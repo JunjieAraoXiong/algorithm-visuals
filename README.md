@@ -95,23 +95,35 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 ### 11 · Trees / 树
 
-#### DFS / 深度优先
+#### DFS Fundamentals / DFS 基础
 
 - [Invert Binary Tree / 翻转二叉树](https://junjiearaoxiong.github.io/algorithm-visuals/invert-binary-tree/)
-- [Balanced Binary Tree Validation / 平衡二叉树验证](https://junjiearaoxiong.github.io/algorithm-visuals/balanced-binary-tree-validation/)
-- [Binary Search Tree Validation / 二叉搜索树验证](https://junjiearaoxiong.github.io/algorithm-visuals/binary-search-tree-validation/)
-- [Lowest Common Ancestor / 最近公共祖先](https://junjiearaoxiong.github.io/algorithm-visuals/lowest-common-ancestor/)
-- [Build Binary Tree From Preorder and Inorder Traversals / 从前序与中序遍历构建二叉树](https://junjiearaoxiong.github.io/algorithm-visuals/build-binary-tree-from-preorder-and-inorder-traversals/)
-- [Maximum Sum of a Continuous Path in a Binary Tree / 二叉树最大路径和](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-sum-of-a-continuous-path-in-a-binary-tree/)
 - [Binary Tree Symmetry / 二叉树对称性](https://junjiearaoxiong.github.io/algorithm-visuals/binary-tree-symmetry/)
-- [Kth Smallest Number in a Binary Search Tree / 二叉搜索树中第 K 小的数](https://junjiearaoxiong.github.io/algorithm-visuals/kth-smallest-number-in-a-binary-search-tree/)
-- [Serialize and Deserialize a Binary Tree / 二叉树的序列化与反序列化](https://junjiearaoxiong.github.io/algorithm-visuals/serialize-and-deserialize-a-binary-tree/)
 
-#### BFS / 广度优先
+#### Postorder DFS & Tree DP / 后序 DFS 与树形 DP
+
+- [Balanced Binary Tree Validation / 平衡二叉树验证](https://junjiearaoxiong.github.io/algorithm-visuals/balanced-binary-tree-validation/)
+- [Maximum Sum of a Continuous Path in a Binary Tree / 二叉树最大路径和](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-sum-of-a-continuous-path-in-a-binary-tree/)
+
+#### Paths & Ancestors / 路径与祖先
+
+- [Lowest Common Ancestor / 最近公共祖先](https://junjiearaoxiong.github.io/algorithm-visuals/lowest-common-ancestor/)
+
+#### BFS & Level Structure / BFS 与层级结构
 
 - [Rightmost Nodes of a Binary Tree / 二叉树每层最右节点](https://junjiearaoxiong.github.io/algorithm-visuals/rightmost-nodes-of-a-binary-tree/)
 - [Widest Binary Tree Level / 二叉树最大层宽](https://junjiearaoxiong.github.io/algorithm-visuals/widest-binary-tree-level/)
 - [Binary Tree Columns / 二叉树的垂序遍历](https://junjiearaoxiong.github.io/algorithm-visuals/binary-tree-columns/)
+
+#### Binary Search Trees / 二叉搜索树
+
+- [Binary Search Tree Validation / 二叉搜索树验证](https://junjiearaoxiong.github.io/algorithm-visuals/binary-search-tree-validation/)
+- [Kth Smallest Number in a Binary Search Tree / 二叉搜索树中第 K 小的数](https://junjiearaoxiong.github.io/algorithm-visuals/kth-smallest-number-in-a-binary-search-tree/)
+
+#### Construction & Serialization / 构建与序列化
+
+- [Build Binary Tree From Preorder and Inorder Traversals / 从前序与中序遍历构建二叉树](https://junjiearaoxiong.github.io/algorithm-visuals/build-binary-tree-from-preorder-and-inorder-traversals/)
+- [Serialize and Deserialize a Binary Tree / 二叉树的序列化与反序列化](https://junjiearaoxiong.github.io/algorithm-visuals/serialize-and-deserialize-a-binary-tree/)
 
 ### 12 · Graphs / 图
 
