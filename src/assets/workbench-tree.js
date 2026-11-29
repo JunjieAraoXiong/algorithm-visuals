@@ -94,7 +94,9 @@
   }
 
   function rowName(call) {
-    if (call.locals && Object.hasOwn(call.locals, 'left') && Object.hasOwn(call.locals, 'right')) {
+    // Only the reconstruction lesson names its bounds left/right; other lessons
+    // may use those names for child results, so the recorder marks it explicitly.
+    if (call.build && call.locals) {
       return `build_subtree(${call.locals.left}, ${call.locals.right})`;
     }
     return call.label;

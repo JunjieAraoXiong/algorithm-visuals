@@ -122,15 +122,18 @@ test('BST bounds reject ancestor violations, short-circuit the right subtree, an
 });
 
 test('LCA handles both child regions, an ancestor target, and targets inside the same child', async ({page}) => {
-  await page.goto('/lowest-common-ancestor/#step=0');
   const cases={split:'LCA(8, 7) = 3',selfLeft:'LCA(3, 8) = 3',selfRight:'LCA(3, 7) = 3',same:'LCA(8, 9) = 6'};
-  for (const [mode,answer] of Object.entries(cases)) {
-    await chooseCase(page, mode);
-    await finish(page);
-    await expect(page.locator('[data-result]')).toHaveText(answer);
+  // Node 6 is the LCA of 8 and 9; node 3 only passes it up from one side.
+  for (const [query,labels] of [['',{f:'↑6',c:'↑6'}],['?method=flags',{f:'T*',c:'T'}]]) {
+    await page.goto(`/lowest-common-ancestor/${query}#step=0`);
+    for (const [mode,answer] of Object.entries(cases)) {
+      await chooseCase(page, mode);
+      await finish(page);
+      await expect(page.locator('[data-result]')).toHaveText(answer);
+    }
+    await expect(page.locator('[data-visual-element="label-f"]')).toHaveText(labels.f);
+    await expect(page.locator('[data-visual-element="label-c"]')).toHaveText(labels.c);
   }
-  await expect(page.locator('[data-visual-element="label-f"]')).toHaveText('T*');
-  await expect(page.locator('[data-visual-element="label-c"]')).toHaveText('T');
 });
 
 test('reconstruction creates roots before connecting returned children and consumes preorder once', async ({page}) => {
@@ -155,7 +158,7 @@ test('maximum path separates the two-arm candidate 30 from gain 21 and accepts a
   await page.goto('/maximum-sum-of-a-continuous-path-in-a-binary-tree/#step=0');
   const index=await page.locator('[data-step-select] option').evaluateAll(items=>items.findIndex(o=>o.textContent.includes('return 8 + max(9, 13)')));
   await page.locator('[data-step-select]').selectOption(String(index));
-  await expect(page.locator('[data-result]')).toHaveText('max_sum = 30');
+  await expect(page.locator('[data-result]')).toHaveText('best = 30');
   await expect(page.locator('[data-visual-element="label-c"]')).toHaveText('↑21');
   const d=await page.locator('[data-visual-element="band-0"]').getAttribute('d');
   expect(d.split('L')).toHaveLength(3);

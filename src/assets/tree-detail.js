@@ -14,7 +14,9 @@
       if (!metadata.has(call)) metadata.set(call, {scope: `call-${++serial}`, waitingKey: null});
       return metadata.get(call);
     };
-    const describe = (call, depth) => `第 ${depth} 层 · ${spec.build ? `build_subtree(${call.left}, ${call.right})` : `node → ${nodeName(state, call.id)}`}`;
+    // Lessons name the recursive parameter differently (node, root); default to node.
+    const param = spec.param || 'node';
+    const describe = (call, depth) => `第 ${depth} 层 · ${spec.build ? `build_subtree(${call.left}, ${call.right})` : `${param} → ${nodeName(state, call.id)}`}`;
     return {frames: recording.frames, emit(key, expression, explanation, changes = {}) {
       Object.assign(state, {returnEdge: null, edited: null}, changes);
       state.landmark = null;
@@ -62,8 +64,8 @@
           const active = index === stack.length - 1, info = meta(call);
           const waiting = info.waitingKey;
           return {
-            scope: info.scope, depth: index + 1, heading: `第 ${index + 1} 层${spec.build ? ` · [${call.left}, ${call.right}]` : ''}`,
-            label: spec.build ? `node = ${call.created ? nodeName(state, call.id) : '未创建'}` : `node = ${base.valueOf(state.nodes, call.id)}`,
+            scope: info.scope, depth: index + 1, build: Boolean(spec.build), heading: `第 ${index + 1} 层${spec.build ? ` · [${call.left}, ${call.right}]` : ''}`,
+            label: spec.build ? `node = ${call.created ? nodeName(state, call.id) : '未创建'}` : `${param} = ${base.valueOf(state.nodes, call.id)}`,
             locals: Object.fromEntries(Object.entries(spec.locals(call)).map(([name, value]) => [name, shown(value)])),
             waitingAt: !active && waiting ? document.querySelector(`[data-source-key="${waiting}"]`).textContent.trim() : null,
             waitingKey: !active ? waiting : null,

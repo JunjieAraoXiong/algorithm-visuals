@@ -123,13 +123,14 @@ test('construction keeps the current operation visible when its call overview gr
 
 test('path sum shows the single-arm return separately from the global two-arm answer', async ({page}) => {
   await page.goto('/maximum-sum-of-a-continuous-path-in-a-binary-tree/#step=0');
-  await page.getByRole('button', {name:'比较两臂候选',exact:true}).click();
+  await page.getByRole('button', {name:'记录两臂路径',exact:true}).click();
   await expect(page.locator('[data-decision]')).toContainText('8 + 9 + 13 = 30');
+  await expect(page.locator('[data-source-key="candidate"]')).toHaveAttribute('aria-current','step');
   await page.getByRole('button', {name:'只返回一臂',exact:true}).click();
   await expect(page.locator('[data-decision]')).toContainText('8 + max(9, 13) = 21');
   await expect(page.locator('[data-handoff]')).toContainText('return 21');
-  await expect(page.locator('[data-handoff]')).toContainText('right_sum = max(21, 0)');
-  await expect(page.locator('[data-result]')).toHaveText('max_sum = 30');
+  await expect(page.locator('[data-handoff]')).toContainText('right = max(0, 21)');
+  await expect(page.locator('[data-result]')).toHaveText('best = 30');
 });
 
 test('the width strip counts gaps and never adds them to the real-node queue', async ({page}) => {
@@ -152,12 +153,14 @@ for (const slug of lessons) {
     const errors=[]; page.on('pageerror', error => errors.push(error.message));
     await page.emulateMedia({reducedMotion:'reduce'});
     const reconstruction=slug==='build-binary-tree-from-preorder-and-inorder-traversals';
-    for (const width of (slug==='lowest-common-ancestor'||reconstruction?[760,1280]:[1280])) {
+    const compact=slug==='lowest-common-ancestor';
+    // LCA offers two methods; each has its own trace for the default example.
+    const runs=(compact||reconstruction?[760,1280]:[1280]).flatMap(width=>compact?[[width,'',76],[width,'?method=flags',96]]:[[width,'',null]]);
+    for (const [width,query,expected] of runs) {
       await page.setViewportSize({width,height:reconstruction&&width===760?700:900});
-      await page.goto(`/${slug}/#step=0`);
-      const compact=slug==='lowest-common-ancestor';
+      await page.goto(`/${slug}/${query}#step=0`);
       const count=compact?Number((await page.locator('[data-count]').innerText()).match(/\/\s*(\d+)/)[1]):await page.locator('[data-step-select] option').count();
-      if(compact) expect(count).toBe(96);
+      if(compact) expect(count).toBe(expected);
       for(let index=0;index<count;index++) {
         if(compact) {
           if(index) await page.locator('[data-action="next"]').click();
@@ -183,6 +186,9 @@ for (const slug of lessons) {
         const active=await page.locator('[data-source-key][aria-current="step"]').evaluateAll(lines=>lines.map(line=>line.dataset.sourceKey).sort());
         if(reconstruction && active.includes('empty')) {
           expect([['check','empty','left'],['check','empty','right']]).toContainEqual(active);
+        } else if(compact && active.length>1) {
+          // One multi-line statement: every highlighted line shares the statement's key.
+          expect(active.every(key=>key===active[0]||key.startsWith(`${active[0]}-`))).toBe(true);
         } else expect(active).toHaveLength(1);
       }
       await page.locator('[data-stage]').press('Home');

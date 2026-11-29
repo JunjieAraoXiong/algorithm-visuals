@@ -2,8 +2,9 @@ const {test, expect} = require('@playwright/test');
 
 const variables={self:'node_is_p_or_q',left:'left_contains_p_or_q',right:'right_contains_p_or_q'};
 
+// The Boolean + nonlocal method keeps the original 96-step trace for p=8, q=9.
 async function goToStep(page, step, mode='same') {
-  await page.goto(`/lowest-common-ancestor/?case=${mode}#step=${step}`);
+  await page.goto(`/lowest-common-ancestor/?method=flags&case=${mode}#step=${step}`);
   await expect(page.locator('[data-count]')).toHaveText(`步骤 ${step+1} / 96`);
 }
 
@@ -98,7 +99,7 @@ test('uncomputed locals stay unassigned until their own line receives a child re
 
 test('rewinding restores the unsaved reference and each query resets the saved answer', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/lowest-common-ancestor/?case=same#step=73');
+  await page.goto('/lowest-common-ancestor/?method=flags&case=same#step=73');
   const reference=page.locator('[data-reference-name="lca"]');
   await expect(reference).toHaveAttribute('data-reference-target','f');
   const stage=page.locator('[data-stage]');
@@ -154,7 +155,7 @@ test('previous and next are the primary controls while example selection stays n
 
 test('a Notion-sized viewport shows the tree, current call, source and primary controls together', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
-  const essentials=['[data-stage]','[data-lca-regions]','[data-current-flow]','.operation','[data-code-panel]','[data-code-scroll]','[data-case]','[data-action="previous"]','[data-count]','[data-action="next"]'];
+  const essentials=['[data-stage]','[data-lca-regions]','[data-current-flow]','.operation','[data-code-panel]','[data-code-scroll]','[data-case]','[data-action="previous"]','[data-count]','[data-action="next"]','[data-method-link="reference"]','[data-method-link="flags"]'];
   for(const width of [900,760]) {
     await page.setViewportSize({width,height:700});
     for(const step of [0,12,72,73,74,75,77,90,95]) {
@@ -169,7 +170,8 @@ test('a Notion-sized viewport shows the tree, current call, source and primary c
       for(const name of Object.values(variables)) await expect(page.locator('[data-lca-regions] code').filter({hasText:name})).toBeInViewport({ratio:1});
       await expect(page.locator('[data-code-scroll]')).toContainText('class TreeNode:');
       await expect(page.locator('[data-code-scroll]')).toContainText('def lowest_common_ancestor(');
-      await expect(page.locator('[data-code-scroll]')).toContainText('def dfs(');
+      await expect(page.locator('[data-code-scroll]')).toContainText('def dfs(node):');
+      await expect(page.locator('[data-code-scroll]')).toContainText('nonlocal lca');
       await expect.poll(()=>page.locator('[data-code-scroll]').evaluate(pre=>{
         const active=pre.querySelector('[aria-current="step"]');
         if(!active) return ['missing active source line'];
@@ -197,7 +199,10 @@ test('region variables and both references fit desktop embed and full-page width
       expect(await page.locator('[data-stage] svg').evaluate(diagramClipping)).toEqual([]);
       const overflowing=await page.locator('[data-region]').evaluateAll(cells=>cells.filter(cell=>cell.scrollWidth>cell.clientWidth+1).map(cell=>cell.dataset.region));
       expect(overflowing).toEqual([]);
-      await expect(page.locator('[data-source-key][aria-current="step"]')).toHaveCount(1);
+      // A multi-line condition or return is one statement, highlighted as one block.
+      const active=await page.locator('[data-code-scroll] .code-line').evaluateAll(lines=>lines.flatMap((line,index)=>line.getAttribute('aria-current')==='step'?[index]:[]));
+      expect(active.length).toBeGreaterThan(0);
+      expect(active.at(-1)-active[0]).toBe(active.length-1);
     }
   }
 });
@@ -207,7 +212,7 @@ test('a returning child flag stays separate from the saved global reference', as
   for(const width of [760,1280]) {
     await page.setViewportSize({width,height:900});
     for(const [mode,step] of [['same',75],['split',92]]) {
-      await page.goto(`/lowest-common-ancestor/?case=${mode}#step=${step}`);
+      await page.goto(`/lowest-common-ancestor/?method=flags&case=${mode}#step=${step}`);
       await expect(page.locator('[data-visual-element="scope-box-saved-lca"]')).toBeVisible();
       await expect(page.locator('[data-visual-element="return-label"]')).toBeVisible();
       const overlapping=await page.locator('[data-stage] svg').evaluate(svg=>{
@@ -218,6 +223,91 @@ test('a returning child flag stays separate from the saved global reference', as
       expect(overlapping,`${mode} #${step} at width ${width}`).toBe(false);
       expect(await page.locator('[data-stage] svg').evaluate(diagramClipping)).toEqual([]);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+  }
+});
+
+async function stepWhere(page, text) {
+  const total=Number((await page.locator('[data-count]').innerText()).match(/\/\s*(\d+)/)[1]);
+  for(let index=0;index<total;index++) {
+    if(index) await page.locator('[data-action="next"]').click();
+    if((await page.locator('[data-explanation]').innerText()).includes(text)) return index;
+  }
+  throw new Error(`no step explains: ${text}`);
+}
+
+test('by default each call returns a node reference, and a target returns before its subtree', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/lowest-common-ancestor/?case=selfLeft#step=0');
+  await expect(page.locator('[data-method-link="reference"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('[data-code-scroll]')).toContainText('return left if left is not None else right');
+  await expect(page.locator('[data-code-scroll]')).not.toContainText('def dfs(');
+  await stepWhere(page,'不再访问它的子树');
+  await expect(page.locator('[data-source-key="hit"]')).toHaveAttribute('aria-current','step');
+  const panel=page.locator('[data-lca-regions]');
+  await expect(panel.locator('[data-region="self"]')).toContainText('root is p or root is q');
+  await expect(panel.locator('[data-region="self"] output')).toHaveText('True');
+  await expect(panel.locator('[data-region="left"] output')).toHaveText('不执行');
+  await expect(page.locator('[data-current-flow]')).toContainText('return 节点 3 → 第 1 层的 right');
+  await page.locator('[data-stage]').press('End');
+  await expect(page.locator('[data-result]')).toHaveText('LCA(3, 8) = 3');
+  // q = 8 sits below p = 3, so its call never runs and it never gets a return label.
+  await expect(page.locator('[data-visual-element="label-h"]')).toHaveText('q');
+  await expect(page.locator('[data-reference-name="lca"]')).toHaveCount(0);
+});
+
+test('a meeting node returns itself and its ancestors pass that reference up unchanged', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/lowest-common-ancestor/?case=same#step=0');
+  await stepWhere(page,'它就是 LCA');
+  await expect(page.locator('[data-source-key="meet"]')).toHaveAttribute('aria-current','step');
+  await expect(page.locator('[data-region="left"] output')).toHaveText('节点 8');
+  await expect(page.locator('[data-region="right"] output')).toHaveText('节点 9');
+  await expect(page.locator('[data-region-heading]')).toContainText('节点 6');
+  await stepWhere(page,'不用更高的自己替换它');
+  await expect(page.locator('[data-source-key="pass"]')).toHaveAttribute('aria-current','step');
+  await expect(page.locator('[data-region-heading]')).toContainText('节点 3');
+  await expect(page.locator('[data-region="left"] output')).toHaveText('节点 6');
+  await expect(page.locator('[data-region="right"] output')).toHaveText('None');
+  await page.locator('[data-stage]').press('End');
+  await expect(page.locator('[data-result]')).toHaveText('LCA(8, 9) = 6');
+  await expect(page.locator('[data-current-flow]')).toContainText('节点 6 的引用');
+});
+
+test('method links keep the chosen example and install only that implementation', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/lowest-common-ancestor/?case=split#step=5');
+  await page.locator('[data-case]').selectOption('same');
+  await page.locator('[data-method-link="flags"]').click();
+  await expect(page).toHaveURL(url=>url.searchParams.get('method')==='flags'&&url.searchParams.get('case')==='same'&&url.hash==='#step=0');
+  await expect(page.locator('[data-method-link="flags"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('[data-count]')).toHaveText('步骤 1 / 96');
+  await expect(page.locator('[data-code-scroll]')).toContainText('nonlocal lca');
+  await expect(page.locator('[data-code-scroll]')).not.toContainText('return left if left is not None else right');
+  await page.locator('[data-method-link="reference"]').click();
+  await expect(page).toHaveURL(url=>url.searchParams.get('method')==='reference'&&url.searchParams.get('case')==='same'&&url.hash==='#step=0');
+  await expect(page.locator('[data-code-scroll]')).not.toContainText('nonlocal lca');
+  await expect(page.locator('[data-case]')).toHaveValue('same');
+});
+
+test('the default method keeps the tree, current call, source and controls in a Notion-sized viewport', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const essentials=['[data-stage]','[data-lca-regions]','[data-current-flow]','.operation','[data-code-scroll]','[data-case]','[data-action="previous"]','[data-count]','[data-action="next"]','[data-method-link="reference"]','[data-method-link="flags"]'];
+  for(const width of [900,760]) {
+    await page.setViewportSize({width,height:700});
+    for(const mode of ['split','selfLeft']) {
+      await page.goto(`/lowest-common-ancestor/?case=${mode}#step=0`);
+      const total=Number((await page.locator('[data-count]').innerText()).match(/\/\s*(\d+)/)[1]);
+      for(const step of [0,Math.floor(total/3),Math.floor(total*2/3),total-2,total-1]) {
+        await page.goto(`/lowest-common-ancestor/?case=${mode}#step=${step}`);
+        await expect(page.locator('[data-count]')).toHaveText(`步骤 ${step+1} / ${total}`);
+        for(const selector of essentials) {
+          await expect(page.locator(selector),`${selector}, ${mode} width ${width}, step ${step}`).toBeInViewport({ratio:1});
+        }
+        await expect(page.locator('[data-code-scroll] [aria-current="step"]').first()).toBeInViewport();
+        expect(await page.locator('[data-stage] svg').evaluate(diagramClipping)).toEqual([]);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      }
     }
   }
 });
