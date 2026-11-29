@@ -113,25 +113,29 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Widest Binary Tree Level / 二叉树最大层宽](https://junjiearaoxiong.github.io/algorithm-visuals/widest-binary-tree-level/)
 - [Binary Tree Columns / 二叉树的垂序遍历](https://junjiearaoxiong.github.io/algorithm-visuals/binary-tree-columns/)
 
-### 12 · Graphs / 图
+### 12 · Tries / 字典树
+
+- [Design a Trie / 设计字典树](https://junjiearaoxiong.github.io/algorithm-visuals/design-a-trie/)
+
+### 13 · Graphs / 图
 
 - [Shortest Path / 最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path/)
 - [Connect the Dots / 连接所有点](https://junjiearaoxiong.github.io/algorithm-visuals/connect-the-dots/)
 
-### 13 · Backtracking / 回溯
+### 14 · Backtracking / 回溯
 
 - [Combinations of a Sum / 组合总和](https://junjiearaoxiong.github.io/algorithm-visuals/combinations-of-a-sum/)
 - [Phone Keypad Combinations / 电话号码字母组合](https://junjiearaoxiong.github.io/algorithm-visuals/phone-keypad-combinations/)
 
-### 14 · Dynamic Programming / 动态规划
+### 15 · Dynamic Programming / 动态规划
 
 - [Largest Square in a Matrix / 矩阵中的最大正方形](https://junjiearaoxiong.github.io/algorithm-visuals/largest-square-in-a-matrix/)
 
-### 15 · Sort and Search / 排序与搜索
+### 16 · Sort and Search / 排序与搜索
 
 - [Dutch National Flag / 荷兰国旗问题](https://junjiearaoxiong.github.io/algorithm-visuals/dutch-national-flag/)
 
-### 16 · Math and Geometry / 数学与几何
+### 17 · Math and Geometry / 数学与几何
 
 - [The Josephus Problem / 约瑟夫问题](https://junjiearaoxiong.github.io/algorithm-visuals/the-josephus-problem/)
 - [Triangle Numbers / 三角形数字](https://junjiearaoxiong.github.io/algorithm-visuals/triangle-numbers/)

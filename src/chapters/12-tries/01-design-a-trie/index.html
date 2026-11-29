@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design a Trie 设计字典树：逐行执行 insert、search 与 has_prefix，观察 node 沿字符路径移动、新节点的创建和 is_word 标记。" />
+    <title>Design a Trie · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="trie-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Design a Trie · 设计字典树</h1></div></header>
+      <p class="problem">Implement a trie with <code>insert(word)</code>, <code>search(word)</code> (is the exact word stored?) and <code>has_prefix(prefix)</code> (does any stored word start with it?). Words contain only lowercase letters.<span lang="zh-CN">示例依次执行 insert("top")、insert("bye")、has_prefix("to")、search("to")、insert("to")、search("to")，输出 [True, False, True]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="字典树逐步执行">
+          <label class="settings">示例 <select data-case aria-label="字典树示例"><option value="book">题目示例：前缀与 is_word</option><option value="miss">路径中断：return False</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="字典树执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="字典树：每个圆圈是一个 TrieNode，圆圈里的字母是从父节点进入它的那个 children 键"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node 所在路径</dt><dd data-value="path"></dd></div>
+              <div><dt>node.children</dt><dd data-value="children"></dd></div>
+              <div><dt>node.is_word</dt><dd data-value="is-word"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="trie-code-title">
+          <h2 id="trie-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.is_word = False</span><span class="code-line"> </span><span class="code-line">class Trie:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init">        self.root = TrieNode()</span><span class="code-line"> </span><span class="code-line">    def insert(self, word: str) -&gt; None:</span><span class="code-line" data-source-key="ins-start">        node = self.root</span><span class="code-line" data-source-key="ins-for">        for c in word:</span><span class="code-line" data-source-key="ins-check">            if c not in node.children:</span><span class="code-line" data-source-key="ins-create">                node.children[c] = TrieNode()</span><span class="code-line" data-source-key="ins-move">            node = node.children[c]</span><span class="code-line" data-source-key="ins-mark">        node.is_word = True</span><span class="code-line"> </span><span class="code-line">    def search(self, word: str) -&gt; bool:</span><span class="code-line" data-source-key="search-start">        node = self.root</span><span class="code-line" data-source-key="search-for">        for c in word:</span><span class="code-line" data-source-key="search-check">            if c not in node.children:</span><span class="code-line" data-source-key="search-false">                return False</span><span class="code-line" data-source-key="search-move">            node = node.children[c]</span><span class="code-line" data-source-key="search-return">        return node.is_word</span><span class="code-line"> </span><span class="code-line">    def has_prefix(self, prefix: str) -&gt; bool:</span><span class="code-line" data-source-key="prefix-start">        node = self.root</span><span class="code-line" data-source-key="prefix-for">        for c in prefix:</span><span class="code-line" data-source-key="prefix-check">            if c not in node.children:</span><span class="code-line" data-source-key="prefix-false">                return False</span><span class="code-line" data-source-key="prefix-move">            node = node.children[c]</span><span class="code-line" data-source-key="prefix-return">        return True</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="trie-idea"><h2 id="trie-idea">共享前缀，逐字符走一条路径</h2><p class="section-intro">每个 TrieNode 只有两样东西：<code>children</code> 字典把下一个字符映射到子节点，<code>is_word</code> 记录“走到这里是否恰好拼完一个已插入的单词”。字母不存在节点里，而是存在父节点 <code>children</code> 的键上；图中把它画在子节点圆圈里，方便读出路径。</p><div class="card-grid"><article class="paper-card"><strong>三个方法，同一个循环</strong><p>三个方法都从 <code>node = self.root</code> 出发，每读一个字符 <code>c</code> 就执行 <code>node = node.children[c]</code> 往下一层。区别只在缺少子节点时怎么做，以及循环结束后返回什么。</p></article><article class="paper-card"><strong>缺少子节点时</strong><p><code>insert</code> 新建一个 <code>TrieNode()</code> 继续走，路径因此被补全；<code>search</code> 和 <code>has_prefix</code> 直接 <code>return False</code>，因为没有任何已存单词经过这里。</p></article></div></section>
+      <section class="section" aria-labelledby="trie-flag"><h2 id="trie-flag">为什么需要 is_word</h2><p class="section-intro">插入 "top" 之后，路径 t → o 已经存在，但 "to" 并没有被插入。仅靠“路径存在”无法区分完整单词和别的单词的前缀，所以结尾节点要单独打标记。</p><div class="card-grid"><article class="paper-card"><strong>search 返回 node.is_word</strong><p>走完 "to" 停在 o 节点，此时 <code>is_word</code> 仍是 False，所以第一次 <code>search("to")</code> 返回 False。<code>insert("to")</code> 不创建任何节点，只把 o 的 <code>is_word</code> 改为 True。</p></article><article class="paper-card"><strong>has_prefix 返回 True</strong><p>能走完前缀就说明至少有一个单词经过这条路径：节点只会因 insert 而创建，而每次 insert 都会在更深处或当前位置留下 <code>is_word = True</code>。</p></article></div></section>
+      <section class="section" aria-labelledby="trie-cost"><h2 id="trie-cost">复杂度与边界</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(L)</strong><p>每个操作对长度为 L 的字符串最多走 L 层，每层一次字典查找或插入，与已存单词的数量无关。</p></article><article class="paper-card"><strong>Space · O(总字符数)</strong><p>最坏情况下单词之间没有公共前缀，每个字符都新建一个节点；前缀共享越多，节点越少。重复插入同一个单词不会新建节点，只是再次把 <code>is_word</code> 设为 True。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../serialize-and-deserialize-a-binary-tree/">二叉树的序列化与反序列化</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#trie-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('trie-link', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('trie-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const R = 20;
+        // Every node keeps the position it has in the final trie, so adding a
+        // node never moves the others. Keys are the path from the root.
+        const layout = {
+          '': { x: 280, y: 46 },
+          t: { x: 170, y: 124 }, to: { x: 170, y: 202 }, top: { x: 170, y: 280 },
+          b: { x: 390, y: 124 }, by: { x: 390, y: 202 }, bye: { x: 390, y: 280 },
+          // Targets for the dashed "missing child" stub only; never drawn as nodes.
+          ty: { x: 230, y: 202 }, ba: { x: 330, y: 202 }
+        };
+        const cases = {
+          book: [['insert', 'top'], ['insert', 'bye'], ['has_prefix', 'to'], ['search', 'to'], ['insert', 'to'], ['search', 'to']],
+          miss: [['insert', 'top'], ['insert', 'bye'], ['has_prefix', 'ty'], ['search', 'bat']]
+        };
+        const selector = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved in cases) selector.value = saved;
+        let calls = cases[selector.value];
+        const show = value => value === true ? 'True' : value === false ? 'False' : 'None';
+        const callText = ([method, arg]) => `${method}("${arg}")`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': false }, node: '', callIndex: -1, index: -1, returns: [], created: null, marked: null, edge: null, miss: null };
+          const add = (key, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: [key], stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add('init', 'self.root = TrieNode()', 'self.root = TrieNode()', '新建空的根节点：children = {}，is_word = False。根不对应任何字符。');
+
+          calls.forEach(([method, word], callIndex) => {
+            state.callIndex = callIndex;
+            state.index = -1;
+            state.node = '';
+            const p = method === 'insert' ? 'ins' : method === 'search' ? 'search' : 'prefix';
+            const name = method === 'has_prefix' ? 'prefix' : 'word';
+            const call = callText([method, word]);
+            add(`${p}-start`, `${call} · node = self.root`, 'node = self.root', `开始 ${call}。node 先指向根节点，只是变量改变，树没有变化。`);
+            let failed = false;
+            for (let i = 0; i < word.length; i += 1) {
+              const c = word[i];
+              const child = state.node + c;
+              state.index = i;
+              add(`${p}-for`, `${call} · c = '${c}'`, `for c in ${name}  # c = '${c}'`, `读取 ${name}[${i}] = '${c}'。接下来检查 node.children 里有没有键 '${c}'。`);
+              const exists = child in state.nodes;
+              add(`${p}-check`, `${call} · '${c}' ${exists ? '在' : '不在'} children 中`, `if c not in node.children  # ${exists ? 'False' : 'True'}`,
+                exists ? `node.children 已有键 '${c}'，这条路径之前的插入已经建好，不需要新建。` : `node.children 没有键 '${c}'：已存的单词里没有前缀 "${child}"。`,
+                exists ? { edge: child } : { miss: child });
+              if (!exists) {
+                if (p !== 'ins') {
+                  state.returns.push(false);
+                  add(`${p}-false`, `${call} 返回 False`, 'return False', `路径在 "${state.node}" 之后断开，"${word}" ${method === 'search' ? '不可能是已存单词' : '不是任何已存单词的前缀'}。`, { miss: child });
+                  failed = true;
+                  break;
+                }
+                state.nodes[child] = false;
+                add('ins-create', `${call} · 新建 '${c}' 子节点`, `node.children['${c}'] = TrieNode()`, `只修改 node.children：加入键 '${c}'，值是一个新的空 TrieNode。node 本身仍停在原节点。`, { created: child, edge: child });
+              }
+              state.node = child;
+              add(`${p}-move`, `${call} · node 移到 "${child}"`, `node = node.children['${c}']`, `node 沿键 '${c}' 下移一层，现在代表前缀 "${child}"。只有变量 node 改变。`);
+            }
+            if (failed) return;
+            state.index = word.length;
+            if (p === 'ins') {
+              const before = state.nodes[state.node];
+              state.nodes[state.node] = true;
+              state.returns.push(null);
+              add('ins-mark', `${call} · is_word = True`, 'node.is_word = True', before
+                ? `"${word}" 的结尾节点早已标记，再设一次 True 没有变化。`
+                : `循环结束，node 停在 "${word}" 的最后一个字符。把它的 is_word 改为 True，"${word}" 从此算作完整单词。`, { marked: state.node });
+            } else if (p === 'search') {
+              const value = state.nodes[state.node];
+              state.returns.push(value);
+              add('search-return', `${call} 返回 ${show(value)}`, `return node.is_word  # ${show(value)}`, value
+                ? `路径走完，且结尾节点 is_word = True："${word}" 是已插入的单词。`
+                : `路径 "${word}" 存在，但它只是别的单词的前缀：结尾节点 is_word = False。`, { marked: state.node });
+            } else {
+              state.returns.push(true);
+              add('prefix-return', `${call} 返回 True`, 'return True', `前缀的每个字符都找到了子节点。不必检查 is_word，至少有一个单词经过这里。`);
+            }
+          });
+          return frames;
+        }
+
+        function children(state, prefix) {
+          return Object.keys(state.nodes).filter(key => key.length === prefix.length + 1 && key.startsWith(prefix)).map(key => key.at(-1));
+        }
+
+        function labelPosition(prefix) {
+          const point = layout[prefix];
+          const side = prefix === '' || point.x < 280 ? -1 : 1;
+          return { x: point.x + side * 66, y: point.y, side };
+        }
+
+        function draw(state, labelAt = labelPosition(state.node)) {
+          scene.update(({ path, text, circle }) => {
+            text('root-name', { x: 280 + R + 8, y: 30, 'font-size': 12, class: 'mono', fill: '#555' }, 'self.root');
+            for (const prefix of Object.keys(state.nodes)) {
+              if (!prefix) continue;
+              const parent = layout[prefix.slice(0, -1)];
+              const child = layout[prefix];
+              const dx = child.x - parent.x;
+              const dy = child.y - parent.y;
+              const length = Math.hypot(dx, dy);
+              const ux = dx / length;
+              const uy = dy / length;
+              const fresh = state.edge === prefix;
+              path(`edge-${prefix}`, { d: `M${parent.x + ux * R} ${parent.y + uy * R} L${child.x - ux * (R + 3)} ${child.y - uy * (R + 3)}`, stroke: '#333', 'stroke-width': fresh ? 2.6 : 1.4, fill: 'none', 'marker-end': 'url(#trie-link)' });
+            }
+            if (state.miss) {
+              const parent = layout[state.miss.slice(0, -1)];
+              const target = layout[state.miss];
+              const sx = parent.x;
+              const sy = parent.y + R;
+              const ex = parent.x + (target.x - parent.x) * 0.5;
+              const ey = parent.y + (target.y - parent.y) * 0.5;
+              path('miss', { d: `M${sx} ${sy} L${ex} ${ey}`, stroke: '#999', 'stroke-width': 1.2, 'stroke-dasharray': '4 4', fill: 'none' });
+              text('miss-label', { x: ex + 6, y: ey + 16, 'font-size': 12, class: 'mono', fill: '#555' }, `'${state.miss.at(-1)}' ✗`);
+            }
+            for (const [prefix, isWord] of Object.entries(state.nodes)) {
+              const { x, y } = layout[prefix];
+              const current = prefix === state.node;
+              circle(`node-${prefix}`, { cx: x, cy: y, r: R, fill: current ? '#e9e5d9' : '#fffdf8', stroke: '#272727', 'stroke-width': current ? 2 : 1.3 });
+              if (isWord) circle(`ring-${prefix}`, { cx: x, cy: y, r: R - 4, fill: 'none', stroke: '#272727', 'stroke-width': 1 });
+              text(`char-${prefix}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: '#272727' }, prefix ? prefix.at(-1) : '');
+              if (isWord) text(`word-${prefix}`, { x, y: y + R + 21, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#555' }, 'is_word');
+              if (state.created === prefix || state.marked === prefix) {
+                path(`focus-${prefix}`, { d: `M${x - R - 6} ${y - R - 6} H${x + R + 6} V${y + R + 6} H${x - R - 6} Z`, fill: 'none', stroke: '#777', 'stroke-dasharray': '4 4' });
+              }
+            }
+
+            // The variable label `node` and its short reference move together.
+            const target = layout[state.node];
+            const w = 48;
+            const lx = labelAt.x - w / 2;
+            path('node-label', { d: `M${lx + 4} ${labelAt.y - 12} H${lx + w - 4} Q${lx + w} ${labelAt.y - 12} ${lx + w} ${labelAt.y - 8} V${labelAt.y + 8} Q${lx + w} ${labelAt.y + 12} ${lx + w - 4} ${labelAt.y + 12} H${lx + 4} Q${lx} ${labelAt.y + 12} ${lx} ${labelAt.y + 8} V${labelAt.y - 8} Q${lx} ${labelAt.y - 12} ${lx + 4} ${labelAt.y - 12} Z`, fill: '#fffdf8', stroke: '#555', 'stroke-width': 1 });
+            text('node-label-text', { x: labelAt.x, y: labelAt.y + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, 'node');
+            const fromX = labelAt.x - labelAt.side * w / 2;
+            const dx = target.x - fromX;
+            const dy = target.y - labelAt.y;
+            const length = Math.hypot(dx, dy) || 1;
+            path('node-ref', { d: `M${fromX} ${labelAt.y} L${target.x - dx / length * (R + 4)} ${target.y - dy / length * (R + 4)}`, stroke: '#555', 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#trie-ref)' });
+
+            // The string being read, as indexed cells with the loop variable c.
+            if (state.callIndex >= 0) {
+              const [method, word] = calls[state.callIndex];
+              const name = method === 'has_prefix' ? 'prefix' : 'word';
+              const cell = 40;
+              const left = 280 - (word.length * cell) / 2;
+              const top = 336;
+              text('word-name', { x: left - 14, y: top + 26, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: '#555' }, `${name} =`);
+              [...word].forEach((char, i) => {
+                const x = left + i * cell;
+                const active = i === state.index;
+                path(`cell-${i}`, { d: `M${x} ${top} H${x + cell} V${top + cell} H${x} Z`, fill: active ? '#e9e5d9' : '#fffdf8', stroke: active ? '#272727' : '#999', 'stroke-width': active ? 2 : 1 });
+                text(`cell-char-${i}`, { x: x + cell / 2, y: top + 26, 'text-anchor': 'middle', 'font-size': 17, fill: i < state.index || active ? '#272727' : '#555' }, char);
+                text(`cell-index-${i}`, { x: x + cell / 2, y: top + cell + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#555' }, String(i));
+              });
+              if (state.index >= 0 && state.index < word.length) {
+                text('c-label', { x: left + state.index * cell + cell / 2, y: top - 8, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, 'c ↓');
+              }
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="path"]').textContent = state.node ? `"${state.node}"` : 'root';
+          const keys = children(state, state.node);
+          $('[data-value="children"]').textContent = keys.length ? `{${keys.map(key => `'${key}'`).join(', ')}}` : '{}';
+          $('[data-value="is-word"]').textContent = show(state.nodes[state.node]);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            item.textContent = done ? `${callText(call)} → ${show(state.returns[index])}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || beforeState.node === state.node) return;
+            const from = labelPosition(beforeState.node);
+            const to = labelPosition(state.node);
+            if (Math.hypot(to.x - from.x, to.y - from.y) > 150 || from.side !== to.side) {
+              // A jump back to the root: reposition and fade in instead of
+              // dragging the reference across the drawing.
+              svg.querySelectorAll('[data-visual-element^="node-"]').forEach(element => {
+                if (/node-(label|ref)/.test(element.dataset.visualElement)) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+              });
+              return;
+            }
+            draw(state, from);
+            motion.tween({
+              duration: 300,
+              update: t => draw(state, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, side: to.side }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+        selector.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', selector.value);
+          history.replaceState(history.state, '', url);
+          calls = cases[selector.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+      })();
+    </script>
+  </body>
+</html>
