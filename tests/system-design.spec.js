@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the system design collection opens its own walkthrough and rewinding removes newly added components', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(62);
+  await expect(page.locator('.card:visible')).toHaveCount(68);
   await page.getByRole('tab', { name: 'System Design 系统设计' }).click();
   await expect(page.locator('.card:visible')).toHaveCount(0);
   await page.locator('[data-system-design="design-url-shortener"]').click();

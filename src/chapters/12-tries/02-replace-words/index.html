@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Replace Words 单词替换：先把词根插入字典树，再逐字符查找每个单词，遇到第一个 root_word 就返回最短词根。" />
+    <title>Replace Words · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="replace-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Replace Words · 单词替换</h1></div></header>
+      <p class="problem">Given a dictionary of roots and a sentence, replace each word with the shortest dictionary root that is a prefix of it, if one exists.<span lang="zh-CN">示例：dictionary = ["cat", "bat", "rat"]，sentence = "the cattle was rattled by the battery"，输出 "the cat was rat by the bat"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="单词替换逐步执行">
+          <label class="settings">示例 <select data-case aria-label="单词替换示例"><option value="book">题目示例：cat / bat / rat</option><option value="shortest">最短词根优先：catt 与 cat</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="单词替换执行状态">
+            <svg data-scene viewBox="0 0 560 410" role="img" aria-label="上方是词根字典树，结尾节点下方写着 root_word；中间是正在读取的字符串；下方是句子中每个单词及其替换结果"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node 所在路径</dt><dd data-value="path"></dd></div>
+              <div><dt>node.root_word</dt><dd data-value="root-word"></dd></div>
+              <div><dt>result</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>单词 → 替换</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="replace-code-title">
+          <h2 id="replace-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.root_word = None</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def replaceWords(self, dictionary, sentence):</span><span class="code-line" data-source-key="init">        trie_root = TrieNode()</span><span class="code-line" data-source-key="b-for-root">        for root_word in dictionary:</span><span class="code-line" data-source-key="b-start">            node = trie_root</span><span class="code-line" data-source-key="b-for">            for char in root_word:</span><span class="code-line" data-source-key="b-check">                if char not in node.children:</span><span class="code-line" data-source-key="b-create">                    node.children[char] = TrieNode()</span><span class="code-line" data-source-key="b-move">                node = node.children[char]</span><span class="code-line" data-source-key="b-mark">            node.root_word = root_word</span><span class="code-line"> </span><span class="code-line" data-source-key="result-init">        result = []</span><span class="code-line" data-source-key="w-for">        for word in sentence.split():</span><span class="code-line" data-source-key="w-call">            replacement = self._find_shortest_root(trie_root, word)</span><span class="code-line" data-source-key="w-append">            result.append(replacement)</span><span class="code-line" data-source-key="join">        return " ".join(result)</span><span class="code-line"> </span><span class="code-line">    def _find_shortest_root(self, trie_root, word):</span><span class="code-line" data-source-key="f-start">        node = trie_root</span><span class="code-line" data-source-key="f-for">        for char in word:</span><span class="code-line" data-source-key="f-check">            if char not in node.children:</span><span class="code-line" data-source-key="f-break">                break</span><span class="code-line" data-source-key="f-move">            node = node.children[char]</span><span class="code-line" data-source-key="f-test">            if node.root_word is not None:</span><span class="code-line" data-source-key="f-return-root">                return node.root_word</span><span class="code-line" data-source-key="f-return-word">        return word</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="replace-idea"><h2 id="replace-idea">第一个 root_word 就是最短词根</h2><p class="section-intro">读完单词的前 i 个字符后，node 恰好代表这 i 个字符组成的前缀。每读一个字符就检查一次 <code>node.root_word</code>，所以比它短的前缀都已经检查过：遇到的第一个完整词根一定最短，可以立刻返回。</p><div class="card-grid"><article class="paper-card"><strong>移动之后再检查</strong><p>检查放在 <code>node = node.children[char]</code> 之后，这样 node 已经包含刚读的字符；词根恰好在单词最后一个字符结束时也能被找到。</p></article><article class="paper-card"><strong>缺边就 break</strong><p>如果下一个字符没有子节点，任何更长的词根都需要这条边，所以都不可能匹配。<code>break</code> 跳出循环，返回原单词。</p></article></div></section>
+      <section class="section" aria-labelledby="replace-store"><h2 id="replace-store">为什么存词根字符串</h2><p class="section-intro">结尾节点存 <code>root_word = "cat"</code>，而不是布尔值。查找时遇到它就能直接返回这个字符串，不需要再记录读了几个字符、再去切片。</p><div class="card-grid"><article class="paper-card"><strong>root_word is None</strong><p>说明到这里只是某个词根的前缀，还要继续读。例如读到 "ca" 时，节点存在但 root_word 仍是 None。</p></article><article class="paper-card"><strong>插入顺序无关</strong><p>“最短词根优先”示例里先插入 "catt" 再插入 "cat"。查找沿路径从短到长检查，"cat" 的节点先被读到，所以仍返回 "cat"。</p></article></div></section>
+      <section class="section" aria-labelledby="replace-cost"><h2 id="replace-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(D + S)</strong><p>D 是所有词根的字符总数，建树一次；S 是句子长度，每个单词最多读完自身的字符，split 与 join 也是 O(S)。</p></article><article class="paper-card"><strong>Space · O(P + S)</strong><p>P 是不同前缀的个数，即字典树的节点数（另加根节点）；split 出的单词、result 列表和输出字符串共占 O(S)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../insert-and-search-words-with-wildcards/">带通配符的单词插入与搜索</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#replace-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        T.defineMarkers(scene);
+
+        const R = 18;
+        const cases = {
+          book: { dictionary: ['cat', 'bat', 'rat'], sentence: 'the cattle was rattled by the battery' },
+          shortest: { dictionary: ['catt', 'cat', 'bat'], sentence: 'cattle battle' }
+        };
+        let example;
+        let words;
+        let positions;
+
+        function setCase(name) {
+          example = cases[name];
+          words = example.sentence.split(' ');
+          const depth = Math.max(...example.dictionary.map(word => word.length));
+          positions = T.layout(T.prefixes(example.dictionary), { left: 60, right: 500, top: 36, gap: Math.min(56, 190 / depth) });
+        }
+
+        const q = value => value == null ? 'None' : `"${value}"`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': null }, node: null, mode: 'build', rootIndex: -1, wordIndex: -1, index: -1, result: [], edge: null, miss: null, marks: [] };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init'], 'trie_root = TrieNode()', 'trie_root = TrieNode()', '先建一个空的根节点。第一部分把每个词根插入字典树，第二部分再逐个查找句子里的单词。');
+
+          example.dictionary.forEach((rootWord, rootIndex) => {
+            state.rootIndex = rootIndex;
+            state.node = '';
+            state.index = -1;
+            add(['b-for-root', 'b-start'], `插入词根 "${rootWord}"`, `for root_word in dictionary  # "${rootWord}"`, `插入第 ${rootIndex + 1} 个词根 "${rootWord}"：node 回到 trie_root，从根开始逐字符往下走。`);
+            [...rootWord].forEach((char, i) => {
+              const child = state.node + char;
+              state.index = i;
+              const exists = child in state.nodes;
+              if (!exists) state.nodes[child] = null;
+              state.node = child;
+              add(exists ? ['b-for', 'b-check', 'b-move'] : ['b-for', 'b-check', 'b-create', 'b-move'], `"${rootWord}" · '${char}'`,
+                exists ? `node = node.children['${char}']  # 已存在` : `node.children['${char}'] = TrieNode(); node = ...`,
+                exists ? `'${char}' 子节点已经存在（与之前的词根共享前缀 "${child}"），直接下移。` : `没有 '${char}' 子节点，新建一个 TrieNode，再让 node 下移到 "${child}"。`,
+                { edge: child, marks: exists ? [] : [child] });
+            });
+            state.index = rootWord.length;
+            state.nodes[state.node] = rootWord;
+            add(['b-mark'], `标记 root_word = "${rootWord}"`, `node.root_word = "${rootWord}"`, `"${rootWord}" 的字符读完了，只在结尾节点存下整个词根字符串，路径上的其他节点仍是 None。`, { marks: [state.node] });
+          });
+
+          state.mode = 'lookup';
+          state.node = null;
+          state.index = -1;
+          add(['result-init'], 'result = []', 'result = []', '字典树建好了。接下来按句子顺序逐个单词查找，结果依次放进 result。');
+
+          words.forEach((word, wordIndex) => {
+            state.wordIndex = wordIndex;
+            state.node = null;
+            state.index = -1;
+            add(['w-for', 'w-call'], `查找 "${word}"`, `_find_shortest_root(trie_root, "${word}")`, `取出第 ${wordIndex + 1} 个单词 "${word}"，调用辅助函数为它找最短词根。`);
+            state.node = '';
+            add(['f-start'], `"${word}" · node = trie_root`, 'node = trie_root', `每个单词都从根开始查找。`);
+            let replacement = word;
+            let found = false;
+            for (let i = 0; i < word.length; i += 1) {
+              const char = word[i];
+              const child = state.node + char;
+              state.index = i;
+              if (!(child in state.nodes)) {
+                add(['f-for', 'f-check'], `"${word}" · '${char}' 不在 children`, `if '${char}' not in node.children  # True`, `"${state.node || 'root'}" 下面没有 '${char}'：没有任何词根以 "${child}" 开头。`, { miss: child });
+                add(['f-break'], `"${word}" · break`, 'break', '更长的词根也都需要这条边，全部排除，跳出循环。', { miss: child });
+                break;
+              }
+              add(['f-for', 'f-check'], `"${word}" · '${char}' 在 children`, `if '${char}' not in node.children  # False`, `'${char}' 子节点存在，还可能有词根，继续。`, { edge: child });
+              state.node = child;
+              add(['f-move'], `"${word}" · node → "${child}"`, `node = node.children['${char}']`, `node 下移，现在代表前缀 "${child}"。`, { edge: child });
+              const stored = state.nodes[child];
+              if (stored != null) {
+                replacement = stored;
+                found = true;
+                add(['f-test', 'f-return-root'], `"${word}" → "${stored}"`, `return node.root_word  # "${stored}"`, `这个节点存着词根 "${stored}"。更短的前缀都已检查过，它就是最短词根，立即返回。`, { marks: [child] });
+                break;
+              }
+              add(['f-test'], `"${word}" · "${child}" 不是词根`, 'if node.root_word is not None  # False', `"${child}" 只是某个词根的前缀（root_word 为 None），继续读下一个字符。`);
+            }
+            if (!found) {
+              state.index = -1;
+              add(['f-return-word'], `"${word}" → 原词`, `return word  # "${word}"`, '没有遇到任何 root_word，保留原单词。');
+            }
+            state.result.push(replacement);
+            state.node = null;
+            add(['w-append'], `result.append("${replacement}")`, `result.append("${replacement}")`, `把 "${replacement}" 放到 result 末尾，保持句子顺序。`);
+          });
+          state.wordIndex = words.length;
+          add(['join'], '返回拼接结果', `return "${state.result.join(' ')}"`, '用单个空格把 result 拼回句子。');
+          return frames;
+        }
+
+        function labelPosition(prefix) {
+          if (prefix == null) return null;
+          const point = positions[prefix];
+          const side = point.x <= positions[''].x ? -1 : 1;
+          return { x: point.x + side * 56, y: point.y, side };
+        }
+
+        function draw(state, labelAt = labelPosition(state.node)) {
+          scene.update(helpers => {
+            const { text, path } = helpers;
+            text('root-name', { x: positions[''].x + R + 8, y: positions[''].y - 10, 'font-size': 12, class: 'mono', fill: '#555' }, 'trie_root');
+            T.drawTrie(helpers, positions, state.nodes, {
+              radius: R,
+              current: state.node,
+              edge: state.edge,
+              miss: state.miss,
+              marks: new Set(state.marks),
+              note: (prefix, stored) => stored ? `"${stored}"` : ''
+            });
+            if (labelAt) T.drawPointer(helpers, 'node', 'node', labelAt, positions[state.node], R);
+
+            const cellsTop = 270;
+            if (state.mode === 'build' && state.rootIndex >= 0) {
+              T.drawCells(helpers, 'str', { label: 'root_word =', chars: example.dictionary[state.rootIndex], center: 300, top: cellsTop, cell: 32, index: state.index, marker: 'char ↓' });
+            } else if (state.mode === 'lookup' && state.wordIndex >= 0 && state.wordIndex < words.length) {
+              T.drawCells(helpers, 'str', { label: 'word =', chars: words[state.wordIndex], center: 300, top: cellsTop, cell: 32, index: state.index, marker: 'char ↓' });
+            }
+
+            // Sentence words and their replacements, one column per word.
+            const width = Math.min(76, 470 / words.length);
+            const left = 300 - (words.length * width) / 2;
+            text('row-words', { x: left - 8, y: 352, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: '#555' }, 'word');
+            text('row-result', { x: left - 8, y: 384, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: '#555' }, 'result');
+            // Drawn before the words (and kept, hidden, when idle) so it stays behind them.
+            const focus = state.mode === 'lookup' && state.wordIndex < words.length ? state.wordIndex : -1;
+            path('word-focus', focus < 0
+              ? { d: T.box(left, 334, 0, 0), fill: 'none', stroke: 'none' }
+              : { d: T.box(left + width * focus + 2, 334, width - 4, 62), fill: '#e9e5d9', stroke: '#272727', 'stroke-width': 1.2 });
+            words.forEach((word, i) => {
+              const cx = left + width * i + width / 2;
+              text(`word-${i}`, { x: cx, y: 352, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: i <= state.wordIndex ? '#272727' : '#999' }, word);
+              const out = state.result[i];
+              text(`out-${i}`, { x: cx, y: 384, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: out == null ? '#999' : '#272727' }, out == null ? '·' : out);
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="path"]').textContent = state.node == null ? '—' : state.node ? `"${state.node}"` : 'root';
+          $('[data-value="root-word"]').textContent = state.node == null ? '—' : q(state.nodes[state.node]);
+          $('[data-value="result"]').textContent = `[${state.result.map(word => `"${word}"`).join(', ')}]`;
+          $('[data-calls]').replaceChildren(...words.map((word, index) => {
+            const item = document.createElement('li');
+            const done = index < state.result.length;
+            item.textContent = done ? `${word} → ${state.result[index]}` : word;
+            item.className = index === state.wordIndex && state.mode === 'lookup' ? 'is-current' : done ? '' : 'is-pending';
+            if (item.className === 'is-current') item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (beforeState.node == null || state.node == null || beforeState.node === state.node) return;
+            T.movePointer({ motion, svg, id: 'node', from: labelPosition(beforeState.node), to: labelPosition(state.node), redraw: at => draw(state, at), done: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(T.bindCases($('[data-case]'), cases, name => {
+          setCase(name);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        }));
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

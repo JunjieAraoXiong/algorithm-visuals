@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test('chapter and search state survives reload and browser navigation', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(62);
+  await expect(page.locator('.card:visible')).toHaveCount(68);
   await page.locator('.chapter-link[data-chapter="linked-lists"]').click();
   await expect(page.locator('.card:visible')).toHaveCount(7);
   await page.getByRole('searchbox', { name: '搜索题目或模式' }).fill('递归');
@@ -11,14 +11,14 @@ test('chapter and search state survives reload and browser navigation', async ({
   await expect(page.getByRole('searchbox')).toHaveValue('递归');
   await expect(page.locator('.card:visible')).toHaveCount(1);
   await page.goBack();
-  await expect(page.locator('.card:visible')).toHaveCount(62);
+  await expect(page.locator('.card:visible')).toHaveCount(68);
 });
 
 test('an empty search can recover, and matching questions navigate to working guides', async ({ page }) => {
   await page.goto('/?q=not-a-real-algorithm');
   await expect(page.getByRole('heading', { name: '没有找到匹配的图解' })).toBeVisible();
   await page.getByRole('button', { name: '清除筛选' }).click();
-  await expect(page.locator('.card:visible')).toHaveCount(62);
+  await expect(page.locator('.card:visible')).toHaveCount(68);
   await page.getByRole('searchbox').fill('invert');
   await page.locator('.card:visible').click();
   const next = page.locator('[data-action="next"]:visible').first();
@@ -30,7 +30,7 @@ test('the complete catalog remains usable without JavaScript', async ({ browser,
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(62);
+  await expect(page.locator('.card:visible')).toHaveCount(68);
   await page.locator('.card[href="./reverse-linked-list/"]').click();
   await expect(page).toHaveURL(/\/reverse-linked-list\//);
   await context.close();

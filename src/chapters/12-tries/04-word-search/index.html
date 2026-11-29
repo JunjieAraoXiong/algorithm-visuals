@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Word Search 单词搜索：网格 DFS 与回溯，逐格检查下一个字符，临时把格子标成 '#'，四个方向递归后再恢复。" />
+    <title>Word Search · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="word-search-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Word Search · 单词搜索</h1></div></header>
+      <p class="problem">Given a character grid and one word, determine whether the word can be formed by moving horizontally or vertically between adjacent cells without reusing a cell on the same path.<span lang="zh-CN">示例：board = [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]]，word = "ABCCED" 返回 True；word = "ABCB" 返回 False（B 不能重复使用）。这是 Find All Words on a Board 的前置练习。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="单词搜索逐步执行">
+          <label class="settings">示例 <select data-case aria-label="单词搜索示例"><option value="found">找到："ABCCED"</option><option value="reuse">不能复用格子："ABCB"</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="单词搜索执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="左侧是网格，'#' 表示当前路径上已占用的格子，虚线格是越界或字符不符的尝试；右侧是 dfs 调用栈；下方是目标单词与下标 i"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>当前调用</dt><dd data-value="call"></dd></div>
+              <div><dt>word[i]</dt><dd data-value="target"></dd></div>
+              <div><dt>路径</dt><dd data-value="path"></dd></div>
+            </dl>
+            <div class="calls"><strong>外层循环</strong><p data-outer></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="word-search-code-title">
+          <h2 id="word-search-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def exist(self, board, word):</span><span class="code-line" data-source-key="init">        rows, cols = len(board), len(board[0])</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(r, c, i):</span><span class="code-line" data-source-key="done">            if i == len(word):</span><span class="code-line" data-source-key="done-true">                return True</span><span class="code-line" data-source-key="bounds">            if (r &lt; 0 or r &gt;= rows or c &lt; 0 or c &gt;= cols</span><span class="code-line" data-source-key="bounds-2">                    or board[r][c] != word[i]):</span><span class="code-line" data-source-key="bounds-false">                return False</span><span class="code-line" data-source-key="save">            temp = board[r][c]</span><span class="code-line" data-source-key="mark">            board[r][c] = '#'</span><span class="code-line" data-source-key="dir">            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):</span><span class="code-line" data-source-key="recurse">                if dfs(r + dr, c + dc, i + 1):</span><span class="code-line" data-source-key="restore-true">                    board[r][c] = temp</span><span class="code-line" data-source-key="return-true">                    return True</span><span class="code-line" data-source-key="restore">            board[r][c] = temp</span><span class="code-line" data-source-key="return-false">            return False</span><span class="code-line"> </span><span class="code-line" data-source-key="outer-r">        for r in range(rows):</span><span class="code-line" data-source-key="outer-c">            for c in range(cols):</span><span class="code-line" data-source-key="outer-call">                if dfs(r, c, 0):</span><span class="code-line" data-source-key="outer-true">                    return True</span><span class="code-line" data-source-key="outer-false">        return False</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="ws-idea"><h2 id="ws-idea">每一层只负责一个字符</h2><p class="section-intro"><code>dfs(r, c, i)</code> 的含义：从格子 (r, c) 开始，能否拼出 <code>word[i:]</code>。它先检查越界和字符是否等于 <code>word[i]</code>，通过后再把剩下的 <code>word[i + 1:]</code> 交给四个相邻格子。<code>i == len(word)</code> 说明所有字符都已匹配。</p><div class="card-grid"><article class="paper-card"><strong>标记 '#' 防止复用</strong><p>进入格子后临时写成 '#'，它不等于任何字母，所以同一条路径再走回来会在字符检查处失败。"ABCB" 走到 C 后，旁边的 B 已经是 '#'，只能失败。</p></article><article class="paper-card"><strong>返回前恢复</strong><p>无论成功还是失败，离开这一层前都把 <code>temp</code> 写回去。这样别的起点、别的分支看到的仍是原始网格——这就是回溯。</p></article></div></section>
+      <section class="section" aria-labelledby="ws-order"><h2 id="ws-order">检查放在调用之后</h2><p class="section-intro">这里先调用 <code>dfs</code>，再在函数开头统一检查越界与字符。图中的虚线格就是这些“进门就被拒绝”的调用。也可以在调用前检查，代码稍长，但少一层调用；两种写法的复杂度相同。</p></section>
+      <section class="section" aria-labelledby="ws-cost"><h2 id="ws-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(m · n · 3^L)</strong><p>m · n 个起点，每个起点的路径长度最多 L；除第一步外，每步最多 3 个新方向（来时的格子已标记）。</p></article><article class="paper-card"><strong>Space · O(L)</strong><p>原地标记，不需要 visited 集合；递归深度最多 L + 1。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../find-all-words-on-a-board/">在网格中找出所有单词</a><a href="../combinations-of-a-sum/">组合总和</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#word-search-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ws-path', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+
+        const BOARD = [['A', 'B', 'C', 'E'], ['S', 'F', 'C', 'S'], ['A', 'D', 'E', 'E']];
+        const ROWS = BOARD.length;
+        const COLS = BOARD[0].length;
+        const cases = { found: 'ABCCED', reuse: 'ABCB' };
+        const DIRS = [[1, 0, '下'], [-1, 0, '上'], [0, 1, '右'], [0, -1, '左']];
+        const CELL = 58;
+        const GX = 70;
+        const GY = 62;
+        let word;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { board: clone(BOARD), stack: [], probe: null, outer: null, result: null, index: -1 };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init'], 'rows, cols = 3, 4', `rows, cols = ${ROWS}, ${COLS}`, `网格有 ${ROWS} 行 ${COLS} 列。外层循环把每个格子都当作一次起点。`);
+
+          function dfs(r, c, i, via) {
+            const call = `dfs(${r}, ${c}, ${i})`;
+            if (i === word.length) {
+              state.index = i;
+              add(['done', 'done-true'], `${call} · i == len(word)`, 'return True', `i = ${i} 等于单词长度：word 的每个字符都已在路径上匹配。`, { probe: { r, c, ok: true, end: true } });
+              return true;
+            }
+            state.index = i;
+            const outside = r < 0 || r >= ROWS || c < 0 || c >= COLS;
+            if (outside || state.board[r][c] !== word[i]) {
+              const reason = outside ? `(${r}, ${c}) 越界`
+                : state.board[r][c] === '#' ? `(${r}, ${c}) 已在当前路径上（'#'）`
+                  : `board[${r}][${c}] = '${state.board[r][c]}' ≠ word[${i}] = '${word[i]}'`;
+              add(['dfs-def', 'done', 'bounds', 'bounds-2', 'bounds-false'], `${call} · 拒绝`, `${call} → return False`, `${via ? `${via}：` : ''}${reason}，这个调用立即返回 False。`, { probe: { r, c, ok: false } });
+              return false;
+            }
+            add(['dfs-def', 'done', 'bounds', 'bounds-2'], `${call} · '${word[i]}' 匹配`, `board[${r}][${c}] == word[${i}]  # '${word[i]}'`, `${via ? `${via}：` : ''}(${r}, ${c}) 是 '${word[i]}'，正好等于 word[${i}]。继续匹配下一个字符。`, { probe: { r, c, ok: true } });
+            const frame = { r, c, i, dir: -1, temp: state.board[r][c] };
+            state.stack.push(frame);
+            state.board[r][c] = '#';
+            add(['save', 'mark'], `${call} · 标记 '#'`, `temp = '${frame.temp}'; board[${r}][${c}] = '#'`, `临时把 (${r}, ${c}) 写成 '#'：这条路径之后不能再回到这里。原字符保存在 temp 里。`);
+            for (let d = 0; d < DIRS.length; d += 1) {
+              const [dr, dc, label] = DIRS[d];
+              frame.dir = d;
+              const found = dfs(r + dr, c + dc, i + 1, `向${label}`);
+              state.index = i;
+              if (found) {
+                state.board[r][c] = frame.temp;
+                state.stack.pop();
+                add(['recurse', 'restore-true', 'return-true'], `${call} · 返回 True`, `board[${r}][${c}] = '${frame.temp}'; return True`, `向${label}的子调用成功。恢复 (${r}, ${c}) 再返回 True，一路传回外层。`, { probe: null });
+                return true;
+              }
+            }
+            frame.dir = -1;
+            state.board[r][c] = frame.temp;
+            state.stack.pop();
+            add(['restore', 'return-false'], `${call} · 回溯`, `board[${r}][${c}] = '${frame.temp}'; return False`, `四个方向都失败。把 (${r}, ${c}) 恢复成 '${frame.temp}'，返回 False——上一层会换下一个方向。`, { probe: null });
+            return false;
+          }
+
+          let answer = false;
+          search: for (let r = 0; r < ROWS; r += 1) {
+            for (let c = 0; c < COLS; c += 1) {
+              state.outer = { r, c };
+              state.index = 0;
+              add(['outer-r', 'outer-c', 'outer-call'], `起点 (${r}, ${c})`, `dfs(${r}, ${c}, 0)`, `把 (${r}, ${c}) 当作起点，尝试从这里拼出整个单词。`);
+              if (dfs(r, c, 0, '')) {
+                answer = true;
+                break search;
+              }
+            }
+          }
+          state.result = answer;
+          state.index = -1;
+          add([answer ? 'outer-true' : 'outer-false'], `返回 ${answer ? 'True' : 'False'}`, `return ${answer ? 'True' : 'False'}`, answer
+            ? `从 (${state.outer.r}, ${state.outer.c}) 出发找到了 "${word}"，网格已恢复原样。`
+            : `所有 ${ROWS * COLS} 个起点都试过了，没有一条路径能拼出 "${word}"。`, { probe: null });
+          return frames;
+        }
+
+        const centre = (r, c) => ({ x: GX + c * CELL + CELL / 2, y: GY + r * CELL + CELL / 2 });
+
+        function draw(state) {
+          scene.update(helpers => {
+            const { path, text } = helpers;
+            const top = state.stack.at(-1);
+            for (let r = 0; r < ROWS; r += 1) {
+              for (let c = 0; c < COLS; c += 1) {
+                const x = GX + c * CELL;
+                const y = GY + r * CELL;
+                const value = state.board[r][c];
+                const current = top && top.r === r && top.c === c;
+                const marked = value === '#';
+                path(`cell-${r}-${c}`, { d: T.box(x, y, CELL, CELL), fill: current ? '#e9e5d9' : marked ? '#f8f6f0' : '#fffdf8', stroke: current ? '#272727' : '#999', 'stroke-width': current ? 2.2 : 1 });
+                text(`char-${r}-${c}`, { x: x + CELL / 2, y: y + CELL / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: marked ? '#555' : '#272727' }, value);
+              }
+            }
+            for (let c = 0; c < COLS; c += 1) text(`col-${c}`, { x: GX + c * CELL + CELL / 2, y: GY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#999' }, `c=${c}`);
+            for (let r = 0; r < ROWS; r += 1) text(`row-${r}`, { x: GX - 8, y: GY + r * CELL + CELL / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: '#999' }, `r=${r}`);
+
+            // Path through the cells currently on the stack.
+            const points = state.stack.map(frame => centre(frame.r, frame.c));
+            const d = points.length > 1 ? points.map((p, index) => `${index ? 'L' : 'M'}${p.x} ${p.y}`).join(' ') : 'M0 0';
+            path('trail', { d, stroke: points.length > 1 ? '#333' : 'none', 'stroke-width': 2.4, fill: 'none', 'stroke-linejoin': 'round', 'marker-end': points.length > 1 ? 'url(#ws-path)' : 'none', opacity: 0.55 });
+
+            // The cell the latest call looked at: dashed if it was rejected.
+            if (state.probe && !state.probe.end) {
+              const { r, c, ok } = state.probe;
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              path('probe', { d: T.box(x + 4, y + 4, CELL - 8, CELL - 8), fill: 'none', stroke: ok ? '#272727' : '#777', 'stroke-width': ok ? 1.6 : 1.4, 'stroke-dasharray': ok ? 'none' : '5 4' });
+              text('probe-mark', { x: x + CELL - 9, y: y + 16, 'text-anchor': 'end', 'font-size': 13, fill: ok ? '#272727' : '#555' }, ok ? '✓' : '✗');
+            } else {
+              path('probe', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text('probe-mark', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // Call stack, newest on top.
+            const left = 384;
+            text('stack-title', { x: left, y: 30, 'font-size': 12, class: 'mono', fill: '#555' }, state.stack.length ? '调用栈（上面是当前层）' : '调用栈：空');
+            const shown = state.stack.slice().reverse();
+            shown.forEach((frame, row) => {
+              const y = 42 + row * 40;
+              const isTop = row === 0;
+              path(`frame-${row}`, { d: T.box(left, y, 164, 34), fill: isTop ? '#e9e5d9' : '#fffdf8', stroke: isTop ? '#272727' : '#999', 'stroke-width': isTop ? 1.6 : 1 });
+              text(`frame-a-${row}`, { x: left + 8, y: y + 21, 'font-size': 12, class: 'mono', fill: '#272727' }, `dfs(${frame.r}, ${frame.c}, ${frame.i}) '${word[frame.i]}'`);
+              text(`frame-b-${row}`, { x: left + 158, y: y + 21, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: '#555' }, frame.dir >= 0 ? DIRS[frame.dir][2] : '');
+            });
+            for (let row = shown.length; row < word.length + 1; row += 1) {
+              path(`frame-${row}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text(`frame-a-${row}`, { x: 0, y: 0 }, '');
+              text(`frame-b-${row}`, { x: 0, y: 0 }, '');
+            }
+
+            T.drawCells(helpers, 'word', { label: 'word =', chars: word, center: 200, top: 300, cell: 34, index: state.index, marker: 'i ↓', fontSize: 17 });
+            if (state.index === word.length) text('word-end', { x: 200 + (word.length * 34) / 2 + 8, y: 322, 'font-size': 12, class: 'mono', fill: '#272727' }, 'i == len');
+            else text('word-end', { x: 0, y: 0 }, '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const top = state.stack.at(-1);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="call"]').textContent = top ? `dfs(${top.r}, ${top.c}, ${top.i})` : state.probe ? `dfs(${state.probe.r}, ${state.probe.c}, ${state.index})` : '—';
+          $('[data-value="target"]').textContent = state.index >= 0 && state.index < word.length ? `'${word[state.index]}'` : '—';
+          $('[data-value="path"]').textContent = state.stack.length ? state.stack.map(item => `(${item.r},${item.c})`).join(' → ') : '—';
+          $('[data-outer]').textContent = state.result != null
+            ? `exist("${word}") → ${state.result ? 'True' : 'False'}`
+            : state.outer ? `起点 (${state.outer.r}, ${state.outer.c})，第 ${state.outer.r * COLS + state.outer.c + 1} / ${ROWS * COLS} 个` : '尚未开始';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        word = cases[T.bindCases($('[data-case]'), cases, name => {
+          word = cases[name];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        })];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

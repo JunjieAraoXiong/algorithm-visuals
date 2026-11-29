@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Map Sum Pairs 键值映射前缀和：每个字典树节点保存经过它的所有键的值之和；覆盖旧键时只沿路径加上差值 delta。" />
+    <title>Map Sum Pairs · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="map-sum-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Map Sum Pairs · 键值映射前缀和</h1></div></header>
+      <p class="problem">Design a structure that inserts string keys with integer values and returns the sum of values of all keys beginning with a given prefix. Inserting an existing key replaces its old value.<span lang="zh-CN">示例：insert("apple", 3)、sum("ap") → 3、insert("app", 2)、sum("ap") → 5。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="前缀和字典树逐步执行">
+          <label class="settings">示例 <select data-case aria-label="前缀和示例"><option value="book">题目示例</option><option value="update">覆盖旧值：apple 3 → 1</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="前缀和字典树执行状态">
+            <svg data-scene viewBox="0 0 560 380" role="img" aria-label="左侧是字典树，节点旁的数字是 score，即所有经过该节点的键的值之和；右侧是 self.values 字典、delta 和当前读取的字符串"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node 所在路径</dt><dd data-value="path"></dd></div>
+              <div><dt>node.score</dt><dd data-value="score"></dd></div>
+              <div><dt>delta</dt><dd data-value="delta"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="map-sum-code-title">
+          <h2 id="map-sum-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.score = 0</span><span class="code-line"> </span><span class="code-line">class MapSum:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init">        self.root = TrieNode()</span><span class="code-line" data-source-key="init-values">        self.values = {}</span><span class="code-line"> </span><span class="code-line">    def insert(self, key: str, val: int) -&gt; None:</span><span class="code-line" data-source-key="ins-delta">        delta = val - self.values.get(key, 0)</span><span class="code-line" data-source-key="ins-store">        self.values[key] = val</span><span class="code-line" data-source-key="ins-start">        node = self.root</span><span class="code-line" data-source-key="ins-for">        for c in key:</span><span class="code-line" data-source-key="ins-check">            if c not in node.children:</span><span class="code-line" data-source-key="ins-create">                node.children[c] = TrieNode()</span><span class="code-line" data-source-key="ins-move">            node = node.children[c]</span><span class="code-line" data-source-key="ins-add">            node.score += delta</span><span class="code-line"> </span><span class="code-line">    def sum(self, prefix: str) -&gt; int:</span><span class="code-line" data-source-key="sum-start">        node = self.root</span><span class="code-line" data-source-key="sum-for">        for c in prefix:</span><span class="code-line" data-source-key="sum-check">            if c not in node.children:</span><span class="code-line" data-source-key="sum-zero">                return 0</span><span class="code-line" data-source-key="sum-move">            node = node.children[c]</span><span class="code-line" data-source-key="sum-return">        return node.score</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="ms-idea"><h2 id="ms-idea">把答案提前存在前缀节点上</h2><p class="section-intro">节点 "ap" 的 <code>score</code> 定义为“所有以 ap 开头的键的值之和”。插入一个键时，它的路径恰好经过它的每个前缀节点，所以沿路给每个节点加上它的值，所有前缀和都同时保持正确。<code>sum(prefix)</code> 只需走到前缀节点读出 score，不必再遍历子树。</p><div class="card-grid"><article class="paper-card"><strong>覆盖旧键：只加差值</strong><p>键已经存在时，路径上的每个节点都已包含旧值。<code>delta = val - 旧值</code>，沿路加 delta，相当于先减掉旧值再加新值。"apple" 从 3 改为 1，delta = −2。</p></article><article class="paper-card"><strong>self.values 记住旧值</strong><p>字典树节点只存总和，看不出某个键原来的值，所以另用一个字典记录每个键当前的值；新键的旧值按 0 计算。</p></article></div></section>
+      <section class="section" aria-labelledby="ms-cost"><h2 id="ms-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>insert · O(K)，sum · O(P)</strong><p>K 是键长，P 是前缀长度；每个操作只走一条路径，与已存键的数量无关。</p></article><article class="paper-card"><strong>Space · O(总字符数)</strong><p>字典树节点数最多是所有键的字符总数，另加 values 字典。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../search-suggestions-system/">搜索推荐系统</a><a href="../sum-between-range/">区间和</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#map-sum-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        T.defineMarkers(scene);
+
+        const R = 17;
+        const cases = {
+          book: [['insert', 'apple', 3], ['sum', 'ap'], ['insert', 'app', 2], ['sum', 'ap']],
+          update: [['insert', 'apple', 3], ['insert', 'app', 2], ['insert', 'apple', 1], ['sum', 'ap'], ['sum', 'appl'], ['sum', 'b']]
+        };
+        let calls;
+        let positions;
+        const callText = ([method, key, val]) => method === 'insert' ? `insert("${key}", ${val})` : `sum("${key}")`;
+
+        function setCase(name) {
+          calls = cases[name];
+          positions = T.layout(T.prefixes(calls.filter(([method]) => method === 'insert').map(([, key]) => key)), { left: 60, right: 220, top: 34, gap: 56 });
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': 0 }, values: {}, node: null, callIndex: -1, index: -1, delta: null, returns: [], edge: null, miss: null, marks: [], changed: null };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init', 'init-values'], 'MapSum()', 'self.root = TrieNode(); self.values = {}', '空的根节点，score = 0；values 字典记录每个键当前的值。');
+
+          calls.forEach(([method, key, val], callIndex) => {
+            const call = callText([method, key, val]);
+            state.callIndex = callIndex;
+            state.index = -1;
+            state.delta = null;
+            if (method === 'insert') {
+              const old = state.values[key] ?? 0;
+              const delta = val - old;
+              state.delta = delta;
+              state.node = null;
+              add(['ins-delta'], `${call} · delta = ${delta}`, `delta = ${val} - ${old}  # ${delta}`, key in state.values
+                ? `"${key}" 已经存在，旧值是 ${old}。路径上的节点都含有这个旧值，所以只需加上差值 ${delta}。`
+                : `"${key}" 是新键，旧值按 0 算，delta 就是 ${val}。`);
+              state.values[key] = val;
+              add(['ins-store'], `values["${key}"] = ${val}`, `self.values["${key}"] = ${val}`, `记住 "${key}" 当前的值，下次覆盖时才能算出差值。`);
+              state.node = '';
+              add(['ins-start'], `${call} · node = self.root`, 'node = self.root', '从根开始沿着键的每个字符往下走。');
+              [...key].forEach((char, i) => {
+                const child = state.node + char;
+                state.index = i;
+                const exists = child in state.nodes;
+                if (!exists) state.nodes[child] = 0;
+                state.node = child;
+                add(exists ? ['ins-for', 'ins-check', 'ins-move'] : ['ins-for', 'ins-check', 'ins-create', 'ins-move'], `${call} · '${char}'`,
+                  exists ? `node = node.children['${char}']` : `node.children['${char}'] = TrieNode(); node = ...`,
+                  exists ? `'${char}' 已存在，下移到 "${child}"。` : `新建 '${char}' 节点（score = 0），下移到 "${child}"。`, { edge: child, marks: exists ? [] : [child] });
+                const before = state.nodes[child];
+                state.nodes[child] += delta;
+                add(['ins-add'], `"${child}".score ${before} → ${state.nodes[child]}`, `node.score += ${delta}  # ${before} → ${state.nodes[child]}`, `"${key}" 以 "${child}" 开头，所以它的值计入这个前缀和：${before} ${delta < 0 ? '−' : '+'} ${Math.abs(delta)} = ${state.nodes[child]}。`, { changed: child });
+              });
+              state.returns.push(null);
+              state.node = null;
+              state.index = -1;
+              return;
+            }
+            state.node = '';
+            add(['sum-start'], `${call} · node = self.root`, 'node = self.root', `开始 ${call}：走到前缀 "${key}" 的节点，答案就存在那里。`);
+            for (let i = 0; i < key.length; i += 1) {
+              const char = key[i];
+              const child = state.node + char;
+              state.index = i;
+              if (!(child in state.nodes)) {
+                state.returns.push(0);
+                add(['sum-for', 'sum-check', 'sum-zero'], `${call} 返回 0`, 'return 0', `"${state.node || 'root'}" 下面没有 '${char}'：没有任何键以 "${key}" 开头，和为 0。`, { miss: child });
+                state.node = null;
+                return;
+              }
+              state.node = child;
+              add(['sum-for', 'sum-check', 'sum-move'], `${call} · node → "${child}"`, `node = node.children['${char}']`, `'${char}' 存在，下移到 "${child}"。`, { edge: child });
+            }
+            const value = state.nodes[state.node];
+            state.returns.push(value);
+            state.index = key.length;
+            add(['sum-return'], `${call} 返回 ${value}`, `return node.score  # ${value}`, `"${key}" 节点的 score 就是所有以 "${key}" 开头的键的值之和：${Object.entries(state.values).filter(([k]) => k.startsWith(key)).map(([k, v]) => `${k}=${v}`).join(' + ') || '0'}。`, { marks: [state.node] });
+            state.node = null;
+          });
+          return frames;
+        }
+
+        function labelPosition(prefix) {
+          if (prefix == null) return null;
+          const point = positions[prefix];
+          return { x: point.x - 62, y: point.y, side: -1 };
+        }
+
+        function draw(state, labelAt = labelPosition(state.node)) {
+          scene.update(helpers => {
+            const { text, path } = helpers;
+            text('root-name', { x: positions[''].x + R + 8, y: positions[''].y - 10, 'font-size': 12, class: 'mono', fill: '#555' }, 'self.root');
+            // The double ring marks nodes where a stored key ends; scores are notes.
+            const keyEnds = Object.fromEntries(Object.keys(state.nodes).map(prefix => [prefix, prefix in state.values]));
+            T.drawTrie(helpers, positions, keyEnds, {
+              radius: R, current: state.node, edge: state.edge, miss: state.miss,
+              marks: new Set([...state.marks, ...(state.changed ? [state.changed] : [])]),
+              note: prefix => prefix ? `score=${state.nodes[prefix]}` : '',
+              noteSide: () => 'right'
+            });
+            if (labelAt) T.drawPointer(helpers, 'node', 'node', labelAt, positions[state.node], R);
+
+            // Right column: the call being executed, values and delta.
+            const left = 300;
+            if (state.callIndex >= 0) {
+              const call = calls[state.callIndex];
+              text('call', { x: left, y: 40, 'font-size': 13, class: 'mono', fill: '#272727' }, callText(call));
+              T.drawCells(helpers, 'key', { label: call[0] === 'insert' ? 'key' : 'prefix', chars: call[1], center: left + 140, top: 62, cell: 30, index: state.index, marker: 'c ↓', fontSize: 15 });
+            }
+            text('values-title', { x: left, y: 148, 'font-size': 12, class: 'mono', fill: '#555' }, 'self.values');
+            const entries = Object.entries(state.values);
+            entries.forEach(([key, val], row) => {
+              text(`value-${key}`, { x: left + 12, y: 172 + row * 22, 'font-size': 13, class: 'mono', fill: '#272727' }, `"${key}": ${val}`);
+            });
+            if (!entries.length) text('values-empty', { x: left + 12, y: 172, 'font-size': 13, class: 'mono', fill: '#999' }, '{}');
+            text('delta', { x: left, y: 250, 'font-size': 13, class: 'mono', fill: state.delta == null ? '#999' : '#272727' }, state.delta == null ? 'delta = —' : `delta = ${state.delta}`);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="path"]').textContent = state.node == null ? '—' : state.node ? `"${state.node}"` : 'root';
+          $('[data-value="score"]').textContent = state.node == null ? '—' : String(state.nodes[state.node]);
+          $('[data-value="delta"]').textContent = state.delta == null ? '—' : String(state.delta);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            item.textContent = done && state.returns[index] != null ? `${callText(call)} → ${state.returns[index]}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (beforeState.node == null || state.node == null || beforeState.node === state.node) return;
+            T.movePointer({ motion, svg, id: 'node', from: labelPosition(beforeState.node), to: labelPosition(state.node), redraw: at => draw(state, at), done: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(T.bindCases($('[data-case]'), cases, name => {
+          setCase(name);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        }));
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Insert and Search Words with Wildcards 带通配符的单词插入与搜索：普通字符沿一条边下移，'.' 依次递归尝试每个子节点，观察调用栈的展开与回溯。" />
+    <title>Insert and Search Words with Wildcards · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="wildcard-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Insert and Search Words with Wildcards · 带通配符的单词插入与搜索</h1></div></header>
+      <p class="problem">Design a structure supporting <code>insert(word)</code> and <code>search(word)</code>. A search pattern may contain <code>.</code>, which matches any single lowercase letter.<span lang="zh-CN">示例依次执行 insert("band")、insert("rat")、search("ra.")、search("b..")、insert("ran")、search(".an")，输出 [True, False, True]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="通配符搜索逐步执行">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="通配符搜索执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="左侧是字典树，双圈节点 is_word 为 True；右侧是 search_helper 调用栈，最上面一层正在执行；下方是正在读取的字符串"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>当前层 node</dt><dd data-value="path"></dd></div>
+              <div><dt>node.children</dt><dd data-value="children"></dd></div>
+              <div><dt>递归深度</dt><dd data-value="depth"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="wildcard-code-title">
+          <h2 id="wildcard-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.is_word = False</span><span class="code-line"> </span><span class="code-line">class InsertAndSearchWordsWithWildcards:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init">        self.root = TrieNode()</span><span class="code-line"> </span><span class="code-line">    def insert(self, word: str) -&gt; None:</span><span class="code-line" data-source-key="ins-start">        node = self.root</span><span class="code-line" data-source-key="ins-for">        for c in word:</span><span class="code-line" data-source-key="ins-check">            if c not in node.children:</span><span class="code-line" data-source-key="ins-create">                node.children[c] = TrieNode()</span><span class="code-line" data-source-key="ins-move">            node = node.children[c]</span><span class="code-line" data-source-key="ins-mark">        node.is_word = True</span><span class="code-line"> </span><span class="code-line">    def search(self, word: str) -&gt; bool:</span><span class="code-line" data-source-key="search">        return self.search_helper(0, word, self.root)</span><span class="code-line"> </span><span class="code-line" data-source-key="h-def">    def search_helper(self, word_index, word, node) -&gt; bool:</span><span class="code-line" data-source-key="h-for">        for i in range(word_index, len(word)):</span><span class="code-line" data-source-key="h-c">            c = word[i]</span><span class="code-line" data-source-key="h-dot">            if c == '.':</span><span class="code-line" data-source-key="h-child">                for child in node.children.values():</span><span class="code-line" data-source-key="h-recurse">                    if self.search_helper(i + 1, word, child):</span><span class="code-line" data-source-key="h-true">                        return True</span><span class="code-line" data-source-key="h-dot-false">                return False</span><span class="code-line" data-source-key="h-has">            elif c in node.children:</span><span class="code-line" data-source-key="h-move">                node = node.children[c]</span><span class="code-line">            else:</span><span class="code-line" data-source-key="h-false">                return False</span><span class="code-line" data-source-key="h-return">        return node.is_word</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="wildcard-idea"><h2 id="wildcard-idea">普通字符走一条边，'.' 试所有边</h2><p class="section-intro">没有通配符时，搜索和 Design a Trie 一样：每个字符最多一条可走的边。遇到 <code>'.'</code> 时，它可以匹配当前节点下的任何字符，于是对每个子节点各发起一次递归，让剩下的模式 <code>word[i + 1:]</code> 从那里继续匹配。</p><div class="card-grid"><article class="paper-card"><strong>一个分支成功就停</strong><p>只要某个子调用返回 True，就立刻 <code>return True</code>，剩下的子节点不再尝试。"<code>.an</code>" 先试 b 分支失败，再试 r 分支成功。</p></article><article class="paper-card"><strong>所有分支失败才 False</strong><p>"<code>b..</code>" 走到 ban 时字符读完，但 ban 不是完整单词；回到上一层没有别的子节点可试，只能逐层返回 False。</p></article></div></section>
+      <section class="section" aria-labelledby="wildcard-index"><h2 id="wildcard-index">为什么传 word_index</h2><p class="section-intro">递归函数需要知道“从模式的哪一位接着匹配”。传下标 <code>i + 1</code> 而不是切片 <code>word[i + 1:]</code>，避免每次递归都复制剩余字符串。每一层都有自己的 <code>node</code> 和循环变量 <code>i</code>，返回上一层时，上一层的变量还保持原样。</p></section>
+      <section class="section" aria-labelledby="wildcard-cost"><h2 id="wildcard-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>insert · O(L)</strong><p>和普通字典树一样，长度为 L 的单词走 L 层。</p></article><article class="paper-card"><strong>search · 最坏 O(26^k · L)</strong><p>k 是模式里 '.' 的个数，每个 '.' 最多分出 26 个分支；没有 '.' 时退化为 O(L)。递归深度最多 L，栈空间 O(L)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../replace-words/">单词替换</a><a href="../find-all-words-on-a-board/">在网格中找出所有单词</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#wildcard-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        T.defineMarkers(scene);
+
+        const R = 18;
+        const calls = [['insert', 'band'], ['insert', 'rat'], ['search', 'ra.'], ['search', 'b..'], ['insert', 'ran'], ['search', '.an']];
+        const positions = T.layout(T.prefixes(calls.filter(([method]) => method === 'insert').map(([, word]) => word)), { left: 24, right: 330, top: 40, gap: 56 });
+        const show = value => value === true ? 'True' : value === false ? 'False' : 'None';
+        const callText = ([method, word]) => `${method}("${word}")`;
+        const name = prefix => prefix ? `"${prefix}"` : 'root';
+        // Python dicts keep insertion order, and so do these string keys.
+        const kids = (nodes, prefix) => Object.keys(nodes).filter(key => key.length === prefix.length + 1 && key.startsWith(prefix));
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': false }, callIndex: -1, index: -1, stack: [], node: null, returns: [], edge: null, miss: null, marks: [] };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init'], 'self.root = TrieNode()', 'self.root = TrieNode()', '新建空的根节点。insert 与 Design a Trie 完全相同；不同的是 search 要处理 \'.\'。');
+
+          function helper(wordIndex, word, node, call) {
+            const frame = { wordIndex, node, i: null, child: null };
+            state.stack.push(frame);
+            state.node = node;
+            add(['h-def'], `${call} · 进入 helper(${wordIndex}, ${name(node)})`, `search_helper(${wordIndex}, "${word}", ${name(node)})`,
+              state.stack.length === 1 ? `从 word_index = 0、根节点开始匹配 "${word}"。` : `新的一层：从 word[${wordIndex}] 开始，在 ${name(node)} 之下匹配剩余模式。`);
+            const finish = (value, keys, line, text, extra = {}) => {
+              add(keys, `${call} · helper 返回 ${show(value)}`, line, text, extra);
+              state.stack.pop();
+              const parent = state.stack.at(-1);
+              state.node = parent ? parent.node : null;
+              return value;
+            };
+            for (let i = wordIndex; i < word.length; i += 1) {
+              const c = word[i];
+              frame.i = i;
+              state.index = i;
+              add(['h-for', 'h-c'], `${call} · c = '${c}'`, `c = word[${i}]  # '${c}'`, c === '.' ? `word[${i}] 是通配符 '.'，可以匹配 ${name(frame.node)} 下的任何一个子节点。` : `word[${i}] = '${c}'，是普通字符。`);
+              if (c === '.') {
+                const options = kids(state.nodes, frame.node);
+                add(['h-dot'], `${call} · '.' 有 ${options.length} 个分支`, `if c == '.'  # True, children = [${options.map(key => `'${key.at(-1)}'`).join(', ')}]`,
+                  options.length ? `依次把每个子节点交给下一层递归，让 word[${i + 1}:] 从那里继续匹配。` : `${name(frame.node)} 没有子节点，'.' 找不到任何字符可匹配。`);
+                for (const child of options) {
+                  frame.child = child;
+                  add(['h-child', 'h-recurse'], `${call} · 尝试 '${child.at(-1)}'`, `search_helper(${i + 1}, word, ${name(child)})`, `尝试子节点 '${child.at(-1)}'：递归检查剩余模式能否从 ${name(child)} 匹配。`, { edge: child });
+                  const result = helper(i + 1, word, child, call);
+                  state.index = i;
+                  if (result) {
+                    return finish(true, ['h-true'], 'return True', `子调用返回 True：通过 '${child.at(-1)}' 匹配成功。不必再试其他子节点，直接返回 True。`);
+                  }
+                  add(['h-child'], `${call} · '${child.at(-1)}' 分支失败`, `# '${child.at(-1)}' 返回 False，换下一个 child`, `回到这一层：${name(frame.node)} 的 node 和 i = ${i} 都没变，继续尝试下一个子节点。`);
+                }
+                frame.child = null;
+                return finish(false, ['h-dot-false'], 'return False', `${name(frame.node)} 的所有子节点都试过了，没有一个能让剩余模式匹配成功。`);
+              }
+              const child = frame.node + c;
+              if (child in state.nodes) {
+                frame.node = child;
+                state.node = child;
+                add(['h-has', 'h-move'], `${call} · node → ${name(child)}`, `node = node.children['${c}']`, `'${c}' 子节点存在，这一层的 node 下移到 ${name(child)}。普通字符只有这一条路。`, { edge: child });
+              } else {
+                return finish(false, ['h-has', 'h-false'], 'return False', `${name(frame.node)} 下面没有 '${c}'，这条路径无法匹配。`, { miss: child });
+              }
+            }
+            state.index = word.length;
+            const value = state.nodes[frame.node];
+            return finish(value, ['h-return'], `return node.is_word  # ${show(value)}`, value
+              ? `模式读完，停在 ${name(frame.node)}，它是完整单词。`
+              : `模式读完，停在 ${name(frame.node)}，但它只是别的单词的前缀（is_word = False）。`, { marks: [frame.node] });
+          }
+
+          calls.forEach(([method, word], callIndex) => {
+            state.callIndex = callIndex;
+            state.index = -1;
+            const call = callText([method, word]);
+            if (method === 'insert') {
+              state.node = '';
+              add(['ins-start'], `${call} · node = self.root`, 'node = self.root', `开始 ${call}，从根节点逐字符往下走。`);
+              [...word].forEach((char, i) => {
+                const child = state.node + char;
+                state.index = i;
+                const exists = child in state.nodes;
+                if (!exists) state.nodes[child] = false;
+                state.node = child;
+                add(exists ? ['ins-for', 'ins-check', 'ins-move'] : ['ins-for', 'ins-check', 'ins-create', 'ins-move'], `${call} · '${char}'`,
+                  exists ? `node = node.children['${char}']  # 已存在` : `node.children['${char}'] = TrieNode(); node = ...`,
+                  exists ? `'${char}' 已存在（共享前缀 "${child}"），直接下移。` : `新建 '${char}' 子节点，node 下移到 "${child}"。`, { edge: child, marks: exists ? [] : [child] });
+              });
+              state.index = word.length;
+              state.nodes[state.node] = true;
+              state.returns.push(null);
+              add(['ins-mark'], `${call} · is_word = True`, 'node.is_word = True', `"${word}" 读完，把结尾节点标记为完整单词。`, { marks: [state.node] });
+              state.node = null;
+              return;
+            }
+            add(['search'], `${call} · 调用 helper`, `return self.search_helper(0, "${word}", self.root)`, `search 只负责从下标 0 和根节点开始调用递归函数。`);
+            const value = helper(0, word, '', call);
+            state.returns.push(value);
+            state.index = -1;
+            add(['search'], `${call} 返回 ${show(value)}`, `return ${show(value)}`, `最外层 helper 的返回值就是 ${call} 的结果：${show(value)}。`);
+          });
+          return frames;
+        }
+
+        function labelPosition(prefix) {
+          if (prefix == null) return null;
+          const point = positions[prefix];
+          const side = point.x <= positions[''].x ? -1 : 1;
+          return { x: point.x + side * 54, y: point.y, side };
+        }
+
+        function draw(state, labelAt = labelPosition(state.node)) {
+          scene.update(helpers => {
+            const { text, path } = helpers;
+            text('root-name', { x: positions[''].x + R + 8, y: positions[''].y - 10, 'font-size': 12, class: 'mono', fill: '#555' }, 'self.root');
+            // Nodes held by lower stack frames stay boxed while a deeper call runs.
+            const held = state.stack.slice(0, -1).map(frame => frame.node);
+            T.drawTrie(helpers, positions, state.nodes, {
+              radius: R, current: state.node, edge: state.edge, miss: state.miss,
+              marks: new Set([...state.marks, ...held]),
+              note: (prefix, word) => word ? 'is_word' : ''
+            });
+            if (labelAt) T.drawPointer(helpers, 'node', 'node', labelAt, positions[state.node], R);
+
+            // Call stack, bottom frame first.
+            const left = 372;
+            text('stack-title', { x: left, y: 30, 'font-size': 12, class: 'mono', fill: '#555' }, state.stack.length ? '调用栈（上面是当前层）' : '调用栈：空');
+            const shown = state.stack.slice().reverse();
+            shown.forEach((frame, row) => {
+              const y = 42 + row * 48;
+              const top = row === 0;
+              path(`frame-${row}`, { d: T.box(left, y, 176, 40), fill: top ? '#e9e5d9' : '#fffdf8', stroke: top ? '#272727' : '#999', 'stroke-width': top ? 1.6 : 1 });
+              text(`frame-a-${row}`, { x: left + 8, y: y + 16, 'font-size': 11, class: 'mono', fill: '#272727' }, `helper(${frame.wordIndex}, node=${frame.node ? frame.node : 'root'})`);
+              const detail = frame.i == null ? '' : `i=${frame.i}${frame.child ? `  child='${frame.child.at(-1)}'` : ''}`;
+              text(`frame-b-${row}`, { x: left + 8, y: y + 32, 'font-size': 11, class: 'mono', fill: '#555' }, detail);
+            });
+
+            if (state.callIndex >= 0) {
+              const [method, word] = calls[state.callIndex];
+              T.drawCells(helpers, 'word', { label: 'word =', chars: word, center: 190, top: 330, cell: 32, index: state.index, marker: method === 'search' ? 'i ↓' : 'c ↓' });
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="path"]').textContent = state.node == null ? '—' : name(state.node);
+          $('[data-value="children"]').textContent = state.node == null ? '—' : `{${kids(state.nodes, state.node).map(key => `'${key.at(-1)}'`).join(', ')}}`;
+          $('[data-value="depth"]').textContent = String(state.stack.length);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            item.textContent = done ? `${callText(call)}${state.returns[index] == null ? '' : ` → ${show(state.returns[index])}`}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (beforeState.node == null || state.node == null || beforeState.node === state.node) return;
+            T.movePointer({ motion, svg, id: 'node', from: labelPosition(beforeState.node), to: labelPosition(state.node), redraw: at => draw(state, at), done: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Find All Words on a Board 在网格中找出所有单词：把单词表建成字典树，网格 DFS 时同步沿字典树下移，相邻字母不在 children 中就剪枝。" />
+    <title>Find All Words on a Board · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-found { color: #272727; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="board-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Find All Words on a Board · 在网格中找出所有单词</h1></div></header>
+      <p class="problem">Given a two-dimensional character board and a list of words, return every listed word that can be formed by moving horizontally or vertically through adjacent cells. A cell cannot be reused within the same word.<span lang="zh-CN">示例：board = [["b","y","s"],["r","t","e"],["a","i","n"]]，words = ["byte", "bytes", "rat", "rain", "trait", "train"]，输出 ["byte", "bytes", "rain", "train"]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="网格找单词逐步执行">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="网格找单词执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="左侧是网格，'#' 表示当前路径占用的格子，虚线格是被剪掉的相邻格；右侧是单词表字典树，加粗的路径就是 node 当前代表的前缀，节点旁的文字是 node.word"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>当前调用</dt><dd data-value="call"></dd></div>
+              <div><dt>node 前缀</dt><dd data-value="prefix"></dd></div>
+              <div><dt>node.children</dt><dd data-value="children"></dd></div>
+              <div><dt>res</dt><dd data-value="res"></dd></div>
+            </dl>
+            <div class="calls"><strong>words → res</strong><ol data-words></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="board-code-title">
+          <h2 id="board-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.word = None</span><span class="code-line"> </span><span class="code-line">def find_all_words_on_a_board(board, words):</span><span class="code-line" data-source-key="init">    root = TrieNode()</span><span class="code-line" data-source-key="build-for">    for word in words:</span><span class="code-line" data-source-key="build-start">        node = root</span><span class="code-line" data-source-key="build-char">        for c in word:</span><span class="code-line" data-source-key="build-check">            if c not in node.children:</span><span class="code-line" data-source-key="build-create">                node.children[c] = TrieNode()</span><span class="code-line" data-source-key="build-move">            node = node.children[c]</span><span class="code-line" data-source-key="build-mark">        node.word = word</span><span class="code-line" data-source-key="res">    res = []</span><span class="code-line" data-source-key="outer-r">    for r in range(len(board)):</span><span class="code-line" data-source-key="outer-c">        for c in range(len(board[0])):</span><span class="code-line" data-source-key="outer-check">            if board[r][c] in root.children:</span><span class="code-line" data-source-key="outer-call">                dfs(board, r, c, root.children[board[r][c]], res)</span><span class="code-line" data-source-key="return">    return res</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">def dfs(board, r, c, node, res):</span><span class="code-line" data-source-key="found-check">    if node.word:</span><span class="code-line" data-source-key="found-append">        res.append(node.word)</span><span class="code-line" data-source-key="found-clear">        node.word = None</span><span class="code-line" data-source-key="save">    temp = board[r][c]</span><span class="code-line" data-source-key="mark">    board[r][c] = '#'</span><span class="code-line" data-source-key="dir">    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):</span><span class="code-line" data-source-key="next">        nr, nc = r + dr, c + dc</span><span class="code-line" data-source-key="check">        if (0 &lt;= nr &lt; len(board) and 0 &lt;= nc &lt; len(board[0])</span><span class="code-line" data-source-key="check-2">                and board[nr][nc] in node.children):</span><span class="code-line" data-source-key="recurse">            dfs(board, nr, nc, node.children[board[nr][nc]], res)</span><span class="code-line" data-source-key="restore">    board[r][c] = temp</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="board-idea"><h2 id="board-idea">一次 DFS 同时检查所有单词</h2><p class="section-intro">如果对每个单词单独做 Word Search，相同的前缀会被反复搜索。把单词表建成字典树后，网格上的一条路径对应字典树上的一条路径：<code>node</code> 始终代表“从起点走到这里拼出的前缀”。走到某个节点时，所有以这个前缀开头的单词都在同时被检查。</p><div class="card-grid"><article class="paper-card"><strong>剪枝：不在 children 就不走</strong><p>相邻格子的字母若不在 <code>node.children</code> 中，说明没有任何单词以“当前前缀 + 这个字母”开头，这个方向整个放弃。'#' 也不在任何 children 中，所以同一路径不会复用格子。</p></article><article class="paper-card"><strong>找到后清空 node.word</strong><p>记录单词后把 <code>node.word</code> 设为 None。同一个单词可能从别的路径再次拼出，清空保证 res 里不会重复。</p></article></div></section>
+      <section class="section" aria-labelledby="board-store"><h2 id="board-store">找到单词也不停</h2><p class="section-intro">"byte" 的结尾节点还有子节点 s，所以记录 "byte" 后继续 DFS，又在下一步找到 "bytes"。这和 Word Search 不同：那里找到一个单词就可以返回 True。</p></section>
+      <section class="section" aria-labelledby="board-cost"><h2 id="board-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(N·L + m·n·3^L)</strong><p>建树需要所有单词的字符总数；L 是最长单词长度，每个起点的搜索深度最多 L，除第一步外每步最多 3 个新方向，实际会被字典树大量剪枝。</p></article><article class="paper-card"><strong>Space · O(N·L)</strong><p>字典树的节点数最多是所有单词的字符总数；递归深度最多 L。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../word-search/">单词搜索</a><a href="../design-a-trie/">设计字典树</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#board-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        T.defineMarkers(scene);
+        scene.defineMarker('board-path', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+
+        const BOARD = [['b', 'y', 's'], ['r', 't', 'e'], ['a', 'i', 'n']];
+        const WORDS = ['byte', 'bytes', 'rat', 'rain', 'trait', 'train'];
+        const ROWS = BOARD.length;
+        const COLS = BOARD[0].length;
+        const DIRS = [[-1, 0, '上'], [1, 0, '下'], [0, -1, '左'], [0, 1, '右']];
+        const CELL = 54;
+        const GX = 30;
+        const GY = 54;
+        const R = 14;
+        const positions = T.layout(T.prefixes(WORDS), { left: 214, right: 556, top: 36, gap: 52 });
+        const kids = (nodes, prefix) => Object.keys(nodes).filter(key => key.length === prefix.length + 1 && key.startsWith(prefix));
+        const centre = (r, c) => ({ x: GX + c * CELL + CELL / 2, y: GY + r * CELL + CELL / 2 });
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': null }, board: clone(BOARD), stack: [], node: null, probe: null, outer: null, res: [], done: false };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init'], 'root = TrieNode()', 'root = TrieNode()', '第一步把整个单词表建成一棵字典树；之后网格上的每次 DFS 都沿着它走。');
+          WORDS.forEach(word => {
+            const created = [];
+            let prefix = '';
+            for (const char of word) {
+              prefix += char;
+              if (!(prefix in state.nodes)) { state.nodes[prefix] = null; created.push(prefix); }
+            }
+            state.nodes[word] = word;
+            state.node = word;
+            add(['build-for', 'build-start', 'build-char', 'build-check', 'build-create', 'build-move', 'build-mark'], `插入 "${word}"`, `node.word = "${word}"`,
+              created.length ? `插入 "${word}"：新建 ${created.length} 个节点（${created.map(key => `'${key.at(-1)}'`).join(' ')}），在结尾节点存下整个单词。` : `"${word}" 的路径已存在，只需在结尾节点存下 word。`,
+              { marks: [word] });
+          });
+          state.node = null;
+          add(['res'], 'res = []', 'res = []', '字典树建好了。接下来把每个格子当作起点，只有它的字母在 root.children 中才值得开始 DFS。');
+
+          function dfs(r, c, prefix) {
+            const call = `dfs(${r}, ${c}, "${prefix}")`;
+            state.stack.push({ r, c, prefix, dir: -1 });
+            state.node = prefix;
+            state.probe = null;
+            const stored = state.nodes[prefix];
+            add(['dfs-def', 'found-check'], `${call}`, `if node.word  # ${stored ? `"${stored}"` : 'None'}`, stored
+              ? `进入 (${r}, ${c}) '${BOARD[r][c]}'，node 代表 "${prefix}"，而且 node.word = "${stored}"：找到了一个单词！`
+              : `进入 (${r}, ${c}) '${BOARD[r][c]}'，node 代表前缀 "${prefix}"。node.word 为 None，还不是完整单词。`);
+            if (stored) {
+              state.res.push(stored);
+              state.nodes[prefix] = null;
+              add(['found-append', 'found-clear'], `res.append("${stored}")`, `res.append("${stored}"); node.word = None`, `把 "${stored}" 加入 res，并把 node.word 清空，避免别的路径再次加入它。注意不返回：更长的单词可能还在下面。`);
+            }
+            state.board[r][c] = '#';
+            add(['save', 'mark'], `${call} · 标记 '#'`, `board[${r}][${c}] = '#'`, `把 (${r}, ${c}) 临时写成 '#'，这条路径不能再回到这里。`);
+            const frame = state.stack.at(-1);
+            DIRS.forEach(([dr, dc, label], d) => {
+              frame.dir = d;
+              const nr = r + dr;
+              const nc = c + dc;
+              const inside = nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS;
+              const letter = inside ? state.board[nr][nc] : null;
+              const next = prefix + letter;
+              const ok = inside && letter !== '#' && next in state.nodes;
+              const why = !inside ? `向${label}是 (${nr}, ${nc})，越界`
+                : letter === '#' ? `向${label}的 (${nr}, ${nc}) 已在当前路径上（'#'）`
+                  : ok ? `向${label}的 '${letter}' 在 node.children 中：有单词以 "${next}" 开头`
+                    : `向${label}的 '${letter}' 不在 node.children 中：没有单词以 "${next}" 开头，剪枝`;
+              state.probe = { r: nr, c: nc, ok, inside };
+              state.node = prefix;
+              add(['dir', 'next', 'check', 'check-2'], `${call} · ${label} ${ok ? '✓' : '✗'}`, `(${nr}, ${nc}) ${ok ? 'in' : 'not in'} node.children`, `${why}。`);
+              if (ok) {
+                add(['recurse'], `${call} → ${label}`, `dfs(board, ${nr}, ${nc}, node.children['${letter}'], res)`, `沿 '${letter}' 同时在网格和字典树上前进一步。`);
+                dfs(nr, nc, next);
+                state.node = prefix;
+              }
+            });
+            state.probe = null;
+            state.board[r][c] = BOARD[r][c];
+            state.stack.pop();
+            add(['restore'], `${call} · 回溯`, `board[${r}][${c}] = '${BOARD[r][c]}'`, `四个方向都处理完，把 (${r}, ${c}) 恢复成 '${BOARD[r][c]}'，回到上一层。`);
+            state.node = state.stack.length ? state.stack.at(-1).prefix : null;
+          }
+
+          for (let r = 0; r < ROWS; r += 1) {
+            for (let c = 0; c < COLS; c += 1) {
+              const letter = BOARD[r][c];
+              state.outer = { r, c };
+              const ok = letter in state.nodes;
+              state.node = null;
+              add(['outer-r', 'outer-c', 'outer-check'], `起点 (${r}, ${c}) '${letter}' ${ok ? '✓' : '✗'}`, `if '${letter}' in root.children  # ${ok ? 'True' : 'False'}`, ok
+                ? `'${letter}' 在 root.children 中，有单词以它开头，从这里开始 DFS。`
+                : `没有任何单词以 '${letter}' 开头，这个起点直接跳过。`, { probe: { r, c, ok, inside: true } });
+              if (ok) {
+                add(['outer-call'], `从 (${r}, ${c}) 开始 DFS`, `dfs(board, ${r}, ${c}, root.children['${letter}'], res)`, `node 从 root 下移到 '${letter}'，开始搜索。`);
+                dfs(r, c, letter);
+              }
+            }
+          }
+          state.outer = null;
+          state.node = null;
+          state.done = true;
+          add(['return'], '返回 res', `return [${state.res.map(word => `"${word}"`).join(', ')}]`, `所有起点都处理完。"rat" 和 "trait" 没被找到：a 的相邻格里没有 t，而 "trait" 需要再次用到已经在路径上的 t。`);
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(helpers => {
+            const { path, text } = helpers;
+            const top = state.stack.at(-1);
+            for (let r = 0; r < ROWS; r += 1) {
+              for (let c = 0; c < COLS; c += 1) {
+                const x = GX + c * CELL;
+                const y = GY + r * CELL;
+                const value = state.board[r][c];
+                const current = top && top.r === r && top.c === c;
+                path(`cell-${r}-${c}`, { d: T.box(x, y, CELL, CELL), fill: current ? '#e9e5d9' : value === '#' ? '#f8f6f0' : '#fffdf8', stroke: current ? '#272727' : '#999', 'stroke-width': current ? 2.2 : 1 });
+                text(`char-${r}-${c}`, { x: x + CELL / 2, y: y + CELL / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: value === '#' ? '#555' : '#272727' }, value);
+              }
+            }
+            const points = state.stack.map(frame => centre(frame.r, frame.c));
+            path('trail', points.length > 1
+              ? { d: points.map((p, index) => `${index ? 'L' : 'M'}${p.x} ${p.y}`).join(' '), stroke: '#333', 'stroke-width': 2.4, fill: 'none', 'stroke-linejoin': 'round', 'marker-end': 'url(#board-path)', opacity: 0.55 }
+              : { d: 'M0 0', stroke: 'none', fill: 'none' });
+            if (state.probe) {
+              const { r, c, ok, inside } = state.probe;
+              // Off-board probes are a narrow strip beside the grid, clear of the trie.
+              const strip = 26;
+              const x = c < 0 ? GX - strip - 3 : c >= COLS ? GX + COLS * CELL + 3 : GX + c * CELL + 4;
+              const y = r < 0 ? GY - strip - 3 : r >= ROWS ? GY + ROWS * CELL + 3 : GY + r * CELL + 4;
+              const w = inside || c < 0 || c >= COLS ? (inside ? CELL - 8 : strip) : CELL - 8;
+              const h = inside || r < 0 || r >= ROWS ? (inside ? CELL - 8 : strip) : CELL - 8;
+              path('probe', { d: T.box(x, y, w, h), fill: 'none', stroke: ok ? '#272727' : '#777', 'stroke-width': ok ? 1.6 : 1.4, 'stroke-dasharray': ok ? 'none' : '5 4' });
+              text('probe-mark', { x: x + w - 4, y: y + 13, 'text-anchor': 'end', 'font-size': 12, fill: ok ? '#272727' : '#555' }, ok ? '✓' : '✗');
+            } else {
+              path('probe', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text('probe-mark', { x: 0, y: 0 }, '');
+            }
+
+            const current = state.node;
+            const onPath = new Set();
+            if (current) for (let i = 1; i <= current.length; i += 1) onPath.add(current.slice(0, i));
+            text('trie-name', { x: positions[''].x + R + 6, y: positions[''].y - 8, 'font-size': 12, class: 'mono', fill: '#555' }, 'root');
+            T.drawTrie(helpers, positions, state.nodes, {
+              radius: R, fontSize: 13, current, path: onPath, marks: new Set(state.marks || []),
+              note: (prefix, word) => word || ''
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const top = state.stack.at(-1);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="call"]').textContent = top ? `dfs(${top.r}, ${top.c})` : '—';
+          $('[data-value="prefix"]').textContent = state.node ? `"${state.node}"` : '—';
+          $('[data-value="children"]').textContent = state.node ? `{${kids(state.nodes, state.node).map(key => `'${key.at(-1)}'`).join(', ')}}` : '—';
+          $('[data-value="res"]').textContent = `[${state.res.map(word => `"${word}"`).join(', ')}]`;
+          $('[data-words]').replaceChildren(...WORDS.map(word => {
+            const item = document.createElement('li');
+            const found = state.res.includes(word);
+            item.textContent = found ? `${word} ✓` : state.done ? `${word} ✗` : word;
+            item.className = found ? 'is-found' : 'is-pending';
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

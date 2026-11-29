@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Search Suggestions System 搜索推荐系统：按字典序插入产品，每个前缀节点最多保留 3 个推荐；输入每个字符后读取当前节点的 suggestions。" />
+    <title>Search Suggestions System · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="suggest-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Search Suggestions System · 搜索推荐系统</h1></div></header>
+      <p class="problem">Given product names and a search word, return up to three lexicographically smallest products matching each successive prefix of the search word.<span lang="zh-CN">示例：products = ["mobile", "mouse", "moneypot", "monitor", "mousepad"]，searchWord = "mouse"，输出 [["mobile","moneypot","monitor"], ["mobile","moneypot","monitor"], ["mouse","mousepad"], ["mouse","mousepad"], ["mouse","mousepad"]]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="搜索推荐逐步执行">
+          <label class="settings">示例 <select data-case aria-label="搜索推荐示例"><option value="book">题目示例："mouse"</option><option value="miss">中途断开："moxie"</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="搜索推荐执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="左侧是产品字典树，节点旁的数字是该节点 suggestions 的个数，加粗路径是 node 的位置；右侧是排序后的产品、当前节点的 suggestions、searchWord 与 result"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node 所在路径</dt><dd data-value="path"></dd></div>
+              <div><dt>node.suggestions</dt><dd data-value="suggestions"></dd></div>
+            </dl>
+            <div class="calls"><strong>result</strong><ol data-result></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="suggest-code-title">
+          <h2 id="suggest-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class TrieNode:</span><span class="code-line">    def __init__(self):</span><span class="code-line">        self.children = {}</span><span class="code-line">        self.suggestions = []</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def suggestedProducts(self, products, searchWord):</span><span class="code-line" data-source-key="init">        root = TrieNode()</span><span class="code-line" data-source-key="b-for">        for product in sorted(products):</span><span class="code-line" data-source-key="b-start">            node = root</span><span class="code-line" data-source-key="b-char">            for c in product:</span><span class="code-line" data-source-key="b-check">                if c not in node.children:</span><span class="code-line" data-source-key="b-create">                    node.children[c] = TrieNode()</span><span class="code-line" data-source-key="b-move">                node = node.children[c]</span><span class="code-line" data-source-key="b-test">                if len(node.suggestions) &lt; 3:</span><span class="code-line" data-source-key="b-append">                    node.suggestions.append(product)</span><span class="code-line"> </span><span class="code-line" data-source-key="result">        result = []</span><span class="code-line" data-source-key="s-start">        node = root</span><span class="code-line" data-source-key="s-for">        for c in searchWord:</span><span class="code-line" data-source-key="s-check">            if node and c in node.children:</span><span class="code-line" data-source-key="s-move">                node = node.children[c]</span><span class="code-line" data-source-key="s-append">                result.append(node.suggestions)</span><span class="code-line">            else:</span><span class="code-line" data-source-key="s-none">                node = None</span><span class="code-line" data-source-key="s-empty">                result.append([])</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="ss-idea"><h2 id="ss-idea">先排序，再让每个前缀只留前三个</h2><p class="section-intro">每个节点的 <code>suggestions</code> 就是“以这个前缀开头、字典序最小的至多 3 个产品”。因为按排序后的顺序插入，先到达某个节点的产品字典序一定更小；名额满了以后，后来的产品只经过、不再加入。</p><div class="card-grid"><article class="paper-card"><strong>查询只读不算</strong><p>输入第 k 个字符后，答案就是前缀节点上现成的列表，不需要遍历子树或排序。"mou" 节点建树时已存好 ["mouse", "mousepad"]。</p></article><article class="paper-card"><strong>断开后一直是 []</strong><p>一旦某个前缀没有子节点，更长的前缀也不可能匹配。把 <code>node</code> 设为 None，之后的条件 <code>node and ...</code> 都为假，每个字符都追加空列表。</p></article></div></section>
+      <section class="section" aria-labelledby="ss-alt"><h2 id="ss-alt">另一种做法</h2><p class="section-intro">也可以不在节点存列表，而是查询时从前缀节点按字母顺序 DFS，找到 3 个单词就停。这样节省空间，但每次查询都要遍历子树。本题输入规模下，预存 3 个名额更直接。</p></section>
+      <section class="section" aria-labelledby="ss-cost"><h2 id="ss-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n log n · L + S)</strong><p>排序比较字符串需要 O(n log n · L)；建树 O(总字符数)；查询每个字符 O(1)，共 S 个字符（复制结果另计）。</p></article><article class="paper-card"><strong>Space · O(总字符数)</strong><p>每个节点最多存 3 个引用，所以额外空间与节点数同阶。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../map-sum-pairs/">键值映射前缀和</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/trie-lesson.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const T = window.TrieLesson;
+        const root = document.querySelector('#suggest-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        T.defineMarkers(scene);
+
+        const PRODUCTS = ['mobile', 'mouse', 'moneypot', 'monitor', 'mousepad'];
+        const SORTED = [...PRODUCTS].sort();
+        const cases = { book: 'mouse', miss: 'moxie' };
+        const R = 11;
+        const positions = T.layout(T.prefixes(PRODUCTS), { left: 16, right: 300, top: 28, gap: 34 });
+        let searchWord;
+        const list = items => `[${items.map(item => `"${item}"`).join(', ')}]`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: { '': [] }, node: null, product: -1, phase: 'build', index: -1, result: [], edge: null, miss: null, marks: [], full: null };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init'], 'root = TrieNode()', 'root = TrieNode()', `先建空的根节点。产品按字典序排序后是 ${list(SORTED)}，接下来按这个顺序插入。`);
+          SORTED.forEach((product, p) => {
+            state.product = p;
+            state.node = '';
+            add(['b-for', 'b-start'], `插入 "${product}"`, `for product in sorted(products)  # "${product}"`, `插入第 ${p + 1} 小的产品 "${product}"，node 回到根。`);
+            for (const char of product) {
+              const child = state.node + char;
+              const exists = child in state.nodes;
+              if (!exists) state.nodes[child] = [];
+              state.node = child;
+              const room = state.nodes[child].length < 3;
+              if (room) state.nodes[child].push(product);
+              const keys = ['b-char', 'b-check', ...(exists ? [] : ['b-create']), 'b-move', 'b-test', ...(room ? ['b-append'] : [])];
+              add(keys, `"${product}" · "${child}" ${room ? '+1' : '已满'}`, room ? `"${child}".suggestions.append("${product}")` : `len("${child}".suggestions) == 3`, room
+                ? `${exists ? '' : '新建节点，'}"${child}" 还有名额：加入 "${product}"，现在是 ${list(state.nodes[child])}。`
+                : `"${child}" 已经有 3 个更小的产品 ${list(state.nodes[child])}，"${product}" 只经过，不加入。`, { edge: child, full: room ? null : child });
+            }
+          });
+          state.phase = 'search';
+          state.product = -1;
+          state.node = '';
+          add(['result', 's-start'], 'result = []; node = root', 'result = []; node = root', `建树完成。现在逐个输入 "${searchWord}" 的字符，每输入一个就读出当前节点的推荐。`);
+          for (let i = 0; i < searchWord.length; i += 1) {
+            const char = searchWord[i];
+            state.index = i;
+            const child = state.node == null ? null : state.node + char;
+            if (child != null && child in state.nodes) {
+              state.node = child;
+              state.result.push(clone(state.nodes[child]));
+              add(['s-for', 's-check', 's-move', 's-append'], `输入 '${char}' → ${state.nodes[child].length} 个推荐`, `result.append(${list(state.nodes[child])})`, `前缀 "${child}" 存在。它的 suggestions 在建树时已经算好，直接追加。`, { edge: child, marks: [child] });
+            } else {
+              const missing = state.node == null ? null : child;
+              const reason = state.node == null ? `node 已经是 None，"${searchWord.slice(0, i + 1)}" 不可能匹配` : `"${state.node}" 下面没有 '${char}'，没有任何产品以 "${child}" 开头`;
+              state.node = null;
+              state.result.push([]);
+              add(['s-for', 's-check', 's-none', 's-empty'], `输入 '${char}' → []`, 'node = None; result.append([])', `${reason}，追加空列表。`, { miss: missing });
+            }
+          }
+          state.index = -1;
+          add(['return'], '返回 result', 'return result', `共 ${searchWord.length} 个列表，对应 "${searchWord}" 的每个前缀。`);
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(helpers => {
+            const { text, path } = helpers;
+            const onPath = new Set();
+            if (state.node) for (let i = 1; i <= state.node.length; i += 1) onPath.add(state.node.slice(0, i));
+            const plain = Object.fromEntries(Object.keys(state.nodes).map(prefix => [prefix, false]));
+            text('root-name', { x: positions[''].x + R + 6, y: positions[''].y - 4, 'font-size': 11, class: 'mono', fill: '#555' }, 'root');
+            T.drawTrie(helpers, positions, plain, {
+              radius: R, fontSize: 12, current: state.node, path: onPath, edge: state.edge, gap: 34,
+              miss: state.miss, marks: new Set([...state.marks, ...(state.full ? [state.full] : [])]),
+              note: prefix => prefix ? String(state.nodes[prefix].length) : '',
+              noteSide: () => 'right'
+            });
+
+            const left = 326;
+            text('products-title', { x: left, y: 30, 'font-size': 12, class: 'mono', fill: '#555' }, 'sorted(products)');
+            SORTED.forEach((product, row) => {
+              const current = row === state.product;
+              text(`product-${row}`, { x: left + 10, y: 50 + row * 19, 'font-size': 12, class: 'mono', fill: current ? '#272727' : state.phase === 'build' && row > state.product ? '#999' : '#555', 'text-decoration': current ? 'underline' : 'none' }, `${row}. ${product}`);
+            });
+            text('sugg-title', { x: left, y: 160, 'font-size': 12, class: 'mono', fill: '#555' }, state.node ? `"${state.node}".suggestions` : 'node.suggestions');
+            const items = state.node ? state.nodes[state.node] : [];
+            [0, 1, 2].forEach(slot => {
+              const y = 168 + slot * 22;
+              path(`slot-${slot}`, { d: T.box(left + 10, y, 120, 19), fill: items[slot] ? '#fffdf8' : 'none', stroke: items[slot] ? '#555' : '#b7b7b1', 'stroke-dasharray': items[slot] ? 'none' : '3 3' });
+              text(`slot-text-${slot}`, { x: left + 16, y: y + 14, 'font-size': 12, class: 'mono', fill: '#272727' }, items[slot] || '');
+            });
+
+            T.drawCells(helpers, 'search', { label: '', chars: searchWord, center: left + 104, top: 254, cell: 26, index: state.index, marker: 'c ↓', fontSize: 14, showIndex: false });
+            text('search-name', { x: left, y: 246, 'font-size': 12, class: 'mono', fill: '#555' }, 'searchWord');
+            state.result.forEach((row, i) => {
+              text(`result-${i}`, { x: left, y: 302 + i * 18, 'font-size': 11, class: 'mono', fill: i === state.result.length - 1 ? '#272727' : '#555' }, `${searchWord.slice(0, i + 1)}: ${row.length ? row.join(', ') : '[]'}`);
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="path"]').textContent = state.node == null ? 'None' : state.node ? `"${state.node}"` : 'root';
+          $('[data-value="suggestions"]').textContent = state.node ? list(state.nodes[state.node]) : '—';
+          $('[data-result]').replaceChildren(...[...searchWord].map((char, index) => {
+            const item = document.createElement('li');
+            const done = index < state.result.length;
+            item.textContent = done ? `"${searchWord.slice(0, index + 1)}" → ${list(state.result[index])}` : `"${searchWord.slice(0, index + 1)}"`;
+            item.className = index === state.result.length - 1 && state.index === index ? 'is-current' : done ? '' : 'is-pending';
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        searchWord = cases[T.bindCases($('[data-case]'), cases, name => {
+          searchWord = cases[name];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        })];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -116,6 +116,12 @@ Source folders are ordered for repository browsing. The build keeps the public U
 ### 12 · Tries / 字典树
 
 - [Design a Trie / 设计字典树](https://junjiearaoxiong.github.io/algorithm-visuals/design-a-trie/)
+- [Replace Words / 单词替换](https://junjiearaoxiong.github.io/algorithm-visuals/replace-words/)
+- [Insert and Search Words with Wildcards / 带通配符的单词插入与搜索](https://junjiearaoxiong.github.io/algorithm-visuals/insert-and-search-words-with-wildcards/)
+- [Word Search / 单词搜索](https://junjiearaoxiong.github.io/algorithm-visuals/word-search/)
+- [Find All Words on a Board / 在网格中找出所有单词](https://junjiearaoxiong.github.io/algorithm-visuals/find-all-words-on-a-board/)
+- [Map Sum Pairs / 键值映射前缀和](https://junjiearaoxiong.github.io/algorithm-visuals/map-sum-pairs/)
+- [Search Suggestions System / 搜索推荐系统](https://junjiearaoxiong.github.io/algorithm-visuals/search-suggestions-system/)
 
 ### 13 · Graphs / 图
 
