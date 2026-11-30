@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Longest Common Prefix 最长公共前缀：竖向扫描，以 strs[0] 为参照逐列比较每个单词，遇到字符不同或单词太短就返回 first[:i]；先检查长度再取下标。" />
+    <title>Longest Common Prefix · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls p { margin: 0; color: #999; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+    </style>
+  </head>
+  <body>
+    <main id="lcp-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Longest Common Prefix · 最长公共前缀</h1></div></header>
+      <p class="problem">Given a list of strings <code>strs</code>, return the longest string that every element starts with. If the strings do not even share their first character, return the empty string <code>""</code>.<span lang="zh-CN">示例：["flower", "flow", "flight"] 输出 "fl"；["dog", "racecar", "car"] 输出 ""（首字母就不同）。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最长公共前缀逐步执行">
+          <label class="settings">示例 <select data-case aria-label="最长公共前缀示例"><option value="flower">示例 1：["flower", "flow", "flight"]</option><option value="dog">示例 2：["dog", "racecar", "car"]</option><option value="short">单词太短：["ab", "a"]</option><option value="car">整行匹配：["car", "cart", "care"]</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最长公共前缀执行状态">
+            <svg data-scene viewBox="0 0 560 300" role="img" aria-label="每个单词是一行格子，同一列的字符上下对齐；虚线框是当前检查的列 i，word 标签指向正在比较的单词；浅色格子是已确认相同的列，最下面一行是目前的前缀 first[:i]"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i, char</dt><dd data-value="column"></dd></div>
+              <div><dt>word</dt><dd data-value="word"></dd></div>
+              <div><dt>len(word)</dt><dd data-value="length"></dd></div>
+              <div><dt>word[i]</dt><dd data-value="char-at"></dd></div>
+              <div><dt>first[:i]</dt><dd data-value="prefix"></dd></div>
+            </dl>
+            <div class="calls"><strong>逐列检查</strong><ol data-history></ol><p data-history-empty>还没有检查任何一列</p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="lcp-code-title">
+          <h2 id="lcp-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def longestCommonPrefix(self, strs: list[str]) -&gt; str:</span><span class="code-line" data-source-key="first">        first = strs[0]</span><span class="code-line" data-source-key="col-loop">        for i, char in enumerate(first):</span><span class="code-line" data-source-key="row-loop">            for word in strs:</span><span class="code-line" data-source-key="check">                if i &gt;= len(word) or word[i] != char:</span><span class="code-line" data-source-key="return-prefix">                    return first[:i]</span><span class="code-line" data-source-key="return-first">        return first</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="lcp-derive"><h2 id="lcp-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the input limits", "say": "I return the longest string that every word in `strs` starts with, and `\"\"` if even the first letters disagree. For `[\"flower\", \"flow\", \"flight\"]` that is `\"fl\"`.", "ask": {"q": "Can `strs` be empty, and can it contain an empty string?", "a": "LeetCode guarantees at least one string, so `strs[0]` always exists; otherwise I'd start with `if not strs: return \"\"`. An empty string is allowed, and it forces the answer to `\"\"`."}, "points": ["Words are lowercase letters, at most 200 of them, so a plain `==` on characters is enough: no case folding or Unicode normalization."]}, {"phase": "idea", "title": "First idea: shrink a prefix against each word", "say": "The first thing I'd write: start with `prefix = strs[0]`, and for each later word chop off the last character until the word starts with `prefix`. Whatever survives every word is shared by all of them.", "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        prefix = strs[0]\n        for word in strs[1:]:\n            while not word.startswith(prefix):\n                prefix = prefix[:-1]\n        return prefix\n", "codeLabel": "Horizontal scan", "notes": [{"match": "while not word.startswith(prefix)", "note": "The loop always ends, because `\"\"` is a prefix of every string."}, {"match": "prefix = prefix[:-1]", "note": "Each trim builds a new string, so removing one character costs O(len(prefix))."}], "points": ["Worst case O(n·m + m²) for n words and m = `len(strs[0])`: one `startswith` per word, plus up to m trims that each copy and recheck the prefix."]}, {"phase": "idea", "title": "Bottleneck: the deciding word may come last", "say": "On `[\"interview\", \"internet\", \"interval\", \"a\"]` I trim and compare against three words to reach `\"inter\"`, and only the last word `\"a\"` shows the answer was `\"\"` all along. A short word or an early mismatch decides the answer, but this scan only learns it when it reaches that word.", "points": ["Comparing column by column instead, column 0 sees `'a'` against `'i'` and stops after 4 character checks.", "The work is then bounded by the answer's length, not by `len(strs[0])` or by where the short word sits in the list."]}, {"phase": "choose", "title": "Which way to scan?", "say": "All three give the same answer, so I pick by how much work a single query costs.", "choices": [{"option": "Sort, then compare only the first and last word", "verdict": "no", "reason": "Sorting takes O(n log n) string comparisons of up to m characters each, more than the one O(n·m) pass it replaces."}, {"option": "Build a trie of every word", "verdict": "no", "reason": "It reads all S characters and allocates up to S nodes for one answer; it pays off only when the same set answers many queries."}, {"option": "Vertical scan, column by column", "verdict": "yes", "reason": "At most n·(L+1) character checks for an answer of length L, stopping at the first failing column, with O(1) extra space."}], "ask": {"q": "In Python, couldn't you just use `zip(*strs)`?", "a": "Yes: `zip(*strs)` yields the columns and stops at the shortest word, so it is the same vertical scan. I'll write the explicit loop so both stopping conditions are visible, and mention `zip` as the compact version."}}, {"phase": "code", "title": "Write the plan as comments first", "say": "I'll put the signature and a four-line plan down first, so you can redirect me before I write logic. Each comment turns into code next.", "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        # 1. The answer is a prefix of strs[0], so use it as the reference\n        # 2. For each column i of strs[0], check that column in every word\n        # 3. A word that is too short or differs at i ends the prefix\n        # 4. If no column failed, all of strs[0] is the answer\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: the reference word and the fall-through return", "say": "`first` is my reference row. If the loops finish without returning, no column failed, so all of `first` is shared.", "notes": [{"match": "first = strs[0]", "note": "The answer can't be longer than any word, so it must be a prefix of `strs[0]`; any word would work as the reference."}, {"match": "return first", "note": "Reached only when every column matched, as in `[\"car\", \"cart\", \"care\"]`, which returns `\"car\"`."}], "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        first = strs[0]\n        # 2. For each column i of strs[0], check that column in every word\n        # 3. A word that is too short or differs at i ends the prefix\n        return first\n"}, {"phase": "code", "title": "Step 2: loop over columns, then over words", "say": "The outer loop walks column `i` of `first` and keeps its character as `char`; the inner loop visits that same column in every word.", "notes": [{"match": "enumerate(first)", "note": "Columns stop at `len(first)`, because the prefix can't extend past the reference word."}, {"match": "for word in strs:", "note": "This includes `strs[0]`, which always matches; `strs[1:]` would skip it but copy the list on every column."}], "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        first = strs[0]\n        for i, char in enumerate(first):\n            for word in strs:\n                # 3. A word that is too short or differs at i ends the prefix\n        return first\n"}, {"phase": "code", "title": "Step 3: the stopping condition, first draft", "say": "A `word` breaks column `i` if its character there differs or it has no character there. Either way columns `0` to `i - 1` matched everywhere, so I return `first[:i]`.", "notes": [{"match": "if word[i] != char", "note": "This draft tests the character first and the length second; I'll check that on a short input."}, {"match": "return first[:i]", "note": "The slice stops before column `i`, the first column that failed."}], "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        first = strs[0]\n        for i, char in enumerate(first):\n            for word in strs:\n                if word[i] != char or i >= len(word):\n                    return first[:i]\n        return first\n"}, {"phase": "test", "title": "Dry run on `[\"ab\", \"a\"]`", "say": "`i = 0`, `char = 'a'`: both words have `'a'` at index 0. `i = 1`, `char = 'b'`: `\"ab\"` matches, and then for `\"a\"` the condition evaluates `word[1]` first.", "ask": {"q": "What happens on that line?", "a": "`IndexError: string index out of range`. The length check is there, but `or` evaluates left to right, so it runs after the index it was meant to guard."}, "focus": ["for i, char in enumerate(first):", "for word in strs:", "if word[i] != char or i >= len(word):"]}, {"phase": "code", "title": "Fix: check the length before indexing", "say": "I swap the two tests. When `i >= len(word)` is true, `or` short-circuits and `word[i]` is never evaluated, so `[\"ab\", \"a\"]` now stops at `i = 1` and returns `\"a\"`.", "notes": [{"match": "if i >= len(word)", "note": "Guard first: in this order `word[i]` is only evaluated when `i` is a valid index."}], "code": "class Solution:\n    def longestCommonPrefix(self, strs: list[str]) -> str:\n        first = strs[0]\n        for i, char in enumerate(first):\n            for word in strs:\n                if i >= len(word) or word[i] != char:\n                    return first[:i]\n        return first\n"}, {"phase": "test", "title": "Dry run on `[\"flower\", \"flow\", \"flight\"]`", "say": "Column 0 is `'f'` in all three words and column 1 is `'l'`. At column 2, `char = 'o'`: `\"flower\"` and `\"flow\"` match, but `\"flight\"` has `'i'`, so I return `first[:2]`, which is `\"fl\"`.", "focus": ["if i >= len(word) or word[i] != char:", "return first[:i]"]}, {"phase": "test", "title": "Edge cases", "say": "A single word only ever compares `first` with itself, so it comes back whole. If `strs[0]` is `\"\"`, the outer loop never runs and I return `\"\"`; if another word is `\"\"`, column 0 fails the length check and `first[:0]` is `\"\"` too.", "points": ["Identical words, or a `strs[0]` that is fully shared, fall through to `return first`."], "focus": [8]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n·(L+1)) character checks for an answer of length L: each of the L matching columns is checked in all n words, plus one failing column, so never more than O(S) for S total characters. Extra space is O(1); only the returned slice is new.", "ask": {"q": "Now the strings are fixed and you get many query words. For each query, return the longest prefix it shares with any string in the set.", "a": "I'd build a trie once in O(S). Each query walks down from the root until its next character has no child, so it costs O(len(query)) instead of rescanning all n strings."}, "points": ["With that trie, the set's own common prefix is the path from the root while each node has exactly one child and no word ends there.", "For a stream of strings, horizontal scanning fits: keep the current prefix and trim it against each new string; it only shrinks, so memory stays O(L)."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="lcp-why"><h2 id="lcp-why">为什么第一次断开就能返回</h2><p class="section-intro">外层循环来到第 <code>i</code> 列时，第 0 到 <code>i − 1</code> 列已经在每个单词里都检查过且相同，所以 <code>first[:i]</code> 一定是公共前缀。第 <code>i</code> 列只要在某一个单词里断开（字符不同，或者单词根本没有第 <code>i</code> 个字符），任何长度至少为 <code>i + 1</code> 的前缀都要求那个单词在第 <code>i</code> 列等于 <code>char</code>，不可能成立。于是 <code>first[:i]</code> 就是最长的公共前缀，剩下的单词和后面的列都不必再看。</p></section>
+      <section class="section" aria-labelledby="lcp-sort"><h2 id="lcp-sort">排序技巧为什么只比较首尾两个</h2><p class="section-intro">按字典序排序后，第一个和最后一个字符串差别最大。如果它们都以 <code>p</code> 开头，排在中间的每个字符串在字典序上夹在两个以 <code>p</code> 开头的字符串之间，也只能以 <code>p</code> 开头；反过来，它们没有共享的字符也不可能被所有字符串共享。所以只需求排序后首尾两个字符串的公共前缀。例如 ["flower", "flow", "flight"] 排序为 ["flight", "flow", "flower"]，比较 "flight" 与 "flower" 得到 "fl"。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../search-suggestions-system/">搜索推荐系统（排序 + 前缀）</a><a href="../longest-unique-substring/">无重复字符的最长子串</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#lcp-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SHADE = '#e9e5d9';
+        const MISS = '#c4c2b8';
+
+        const cases = {
+          flower: ['flower', 'flow', 'flight'],
+          dog: ['dog', 'racecar', 'car'],
+          short: ['ab', 'a'],
+          car: ['car', 'cart', 'care']
+        };
+        const LABEL_X = 118;
+        const CELL_X = 132;
+        const PITCH = 46;
+        const CELL = 40;
+        const TOP = 88;
+        const ROW_PITCH = 52;
+        let strs;
+        let first;
+        let longest;
+
+        const q = value => `"${value}"`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        const HIDDEN = 'M0 0';
+        const cellX = col => CELL_X + col * PITCH;
+        const rowY = row => TOP + row * ROW_PITCH;
+        const answerY = () => rowY(strs.length) + 14;
+
+        function setCase(name) {
+          strs = cases[name];
+          first = strs[0];
+          longest = Math.max(...strs.map(word => word.length));
+          // Size the drawing to the longest word so short examples are not drawn tiny.
+          const width = Math.max(360, cellX(longest) + 100);
+          svg.setAttribute('viewBox', `0 0 ${width} ${answerY() + CELL + 14}`);
+          svg.style.maxWidth = `${width}px`;
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = { i: null, char: null, k: null, result: null, checked: 0, confirmed: 0, columns: [], answer: null, done: false };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          const finish = (i, k) => {
+            state.answer = first.slice(0, i);
+            state.done = true;
+            const why = state.result === 'short' ? `strs[${k}] 没有第 ${i} 列` : `strs[${k}] 的第 ${i} 列与 '${first[i]}' 不同`;
+            add(['return-prefix'], `返回 ${q(state.answer)}`, `return first[:${i}]  # ${q(state.answer)}`,
+              i === 0
+                ? `${why}，连第 0 列都不是所有单词共有，没有公共前缀，返回空字符串 ""。`
+                : `${why}；第 0 到 ${i - 1} 列在所有单词里都相同，答案是 first[:${i}] = ${q(state.answer)}。`);
+          };
+
+          add(['first'], `first = ${q(first)}`, `first = strs[0]  # ${q(first)}`,
+            `以 strs[0] = ${q(first)} 为参照行：公共前缀不可能比任何一个单词长，所以它一定是 ${q(first)} 的前缀。`);
+
+          for (let i = 0; i < first.length; i += 1) {
+            const char = first[i];
+            Object.assign(state, { i, char, k: null, result: null, checked: 0 });
+            state.columns.push({ i, char, status: 'checking', at: null, seen: 0 });
+            const column = state.columns[state.columns.length - 1];
+            add(['col-loop'], `第 ${i} 列 · char = '${char}'`, `for i, char in enumerate(first):  # i = ${i}, char = '${char}'`,
+              i === 0
+                ? `取出参照行第 0 列的字符 '${char}'，接下来在每个单词的第 0 列找它。`
+                : `第 ${i - 1} 列在所有 ${strs.length} 个单词里都相同，first[:${i}] = ${q(first.slice(0, i))} 已确认。现在取第 ${i} 列的字符 '${char}'。`);
+
+            for (let k = 0; k < strs.length; k += 1) {
+              const word = strs[k];
+              state.k = k;
+              if (i >= word.length) {
+                state.result = 'short';
+                column.status = 'short';
+                column.at = k;
+                add(['row-loop', 'check'], `strs[${k}] 太短`, `if ${i} >= len(${q(word)}) or ...:  # ${i} >= ${word.length}，True`,
+                  `strs[${k}] = ${q(word)} 只有 ${word.length} 个字符，没有第 ${i} 列。or 左边的长度检查已经成立，短路，word[${i}] 根本不会被求值，所以不会越界。`);
+                finish(i, k);
+                return frames;
+              }
+              if (word[i] !== char) {
+                state.result = 'mismatch';
+                column.status = 'mismatch';
+                column.at = k;
+                add(['row-loop', 'check'], `strs[${k}][${i}] = '${word[i]}' ≠ '${char}'`, `if ${i} >= ${word.length} or '${word[i]}' != '${char}':  # True`,
+                  `strs[${k}] = ${q(word)} 有第 ${i} 列，但那里是 '${word[i]}'，不是 '${char}'。第 ${i} 列不是所有单词共有，前缀到此为止。`);
+                finish(i, k);
+                return frames;
+              }
+              state.result = 'match';
+              state.checked = k + 1;
+              column.seen = k + 1;
+              add(['row-loop', 'check'], `strs[${k}][${i}] = '${char}' ✓`, `if ${i} >= ${word.length} or '${word[i]}' != '${char}':  # False`,
+                k === 0
+                  ? `word 先取到 strs[0]，也就是 first 自己，第 ${i} 列必然是 '${char}'，条件为假。`
+                  : `strs[${k}] = ${q(word)} 长度 ${word.length} > ${i}，第 ${i} 列也是 '${char}'，条件为假，看下一个单词。`);
+            }
+            column.status = 'all';
+            state.confirmed = i + 1;
+          }
+
+          Object.assign(state, { i: null, char: null, k: null, result: null, checked: 0 });
+          add(['col-loop'], 'enumerate 结束', `for i, char in enumerate(first):  # ${first.length} 列都已检查`,
+            `first 的全部 ${first.length} 列在每个单词里都存在且相同，没有任何一列断开，循环正常结束。`);
+          state.answer = first;
+          state.done = true;
+          add(['return-first'], `返回 ${q(first)}`, `return first  # ${q(first)}`,
+            `没有提前返回，说明整个 first 都是公共前缀，答案是 ${q(first)}。`);
+          return frames;
+        }
+
+        function draw(state, at = {}) {
+          const colAt = at.col ?? state.i;
+          const rowAt = at.row ?? state.k;
+          scene.update(({ path, text }) => {
+            // Column cursor label above the grid.
+            if (state.i != null) {
+              const cx = cellX(colAt) + CELL / 2;
+              path('cursor-pill', { d: pill(cx - 70, 22, 140, 22), fill: PAPER, stroke: INK, 'stroke-width': 1 });
+              text('cursor-text', { x: cx, y: 37, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, `i = ${state.i}, char = '${state.char}'`);
+              path('cursor-tick', { d: `M${cx} 44 V${TOP - 24}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+            } else {
+              path('cursor-pill', { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text('cursor-text', { x: 0, y: 0 }, '');
+              path('cursor-tick', { d: HIDDEN, fill: 'none', stroke: 'none' });
+            }
+
+            for (let col = 0; col < longest; col += 1) {
+              text(`index-${col}`, { x: cellX(col) + CELL / 2, y: TOP - 10, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: col < first.length ? MUTED : FAINT }, String(col));
+            }
+
+            strs.forEach((word, row) => {
+              const y = rowY(row);
+              const current = state.k === row;
+              text(`label-${row}`, { x: LABEL_X, y: y + 25, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: current ? INK : MUTED }, `strs[${row}]`);
+              for (let col = 0; col < word.length; col += 1) {
+                const inScope = col < first.length;
+                const confirmed = col < state.confirmed;
+                const inColumn = col === state.i;
+                const checked = inColumn && row < state.checked;
+                const compared = inColumn && current;
+                let fill = PAPER;
+                let stroke = inScope ? MUTED : RULE;
+                let width = 1;
+                if (confirmed || checked) fill = SHADE;
+                if (compared && state.result === 'match') { fill = SHADE; stroke = INK; width = 2; }
+                if (compared && state.result === 'mismatch') { fill = MISS; stroke = INK; width = 2.4; }
+                path(`cell-${row}-${col}`, { d: box(cellX(col), y, CELL, CELL), fill, stroke, 'stroke-width': width });
+                text(`char-${row}-${col}`, { x: cellX(col) + CELL / 2, y: y + 26, 'text-anchor': 'middle', 'font-size': 18, class: 'mono', fill: inScope ? INK : FAINT }, word[col]);
+              }
+              // A dashed empty slot where a too-short word has no character at column i.
+              const missing = current && state.result === 'short';
+              path(`ghost-${row}`, missing
+                ? { d: box(cellX(state.i), y, CELL, CELL), fill: 'none', stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }
+                : { d: HIDDEN, fill: 'none', stroke: 'none' });
+              // Comparison result to the right of the row being compared.
+              let verdict = '';
+              if (current && state.result === 'match') verdict = `✓ '${state.char}'`;
+              if (current && state.result === 'mismatch') verdict = `✗ '${word[state.i]}' ≠ '${state.char}'`;
+              if (current && state.result === 'short') verdict = `✗ len = ${word.length}`;
+              text(`verdict-${row}`, { x: cellX(longest) + 8, y: y + 25, 'font-size': 13, class: 'mono', fill: INK }, verdict);
+            });
+
+            // Word pointer to the left of the row labels.
+            if (rowAt != null) {
+              const y = rowY(rowAt) + CELL / 2;
+              path('word-pill', { d: pill(4, y - 11, 44, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text('word-text', { x: 26, y: y + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, 'word');
+              path('word-ref', { d: `M48 ${y} H57`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+            } else {
+              path('word-pill', { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text('word-text', { x: 0, y: 0 }, '');
+              path('word-ref', { d: HIDDEN, fill: 'none', stroke: 'none' });
+            }
+
+            // Dashed outline around the column being checked, drawn over the cells.
+            path('cursor-box', state.i != null
+              ? { d: box(cellX(colAt) - 5, TOP - 5, CELL + 10, (strs.length - 1) * ROW_PITCH + CELL + 10), fill: 'none', stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }
+              : { d: HIDDEN, fill: 'none', stroke: 'none' });
+
+            // The prefix confirmed so far, and the returned answer.
+            const ay = answerY();
+            path('answer-rule', { d: `M${CELL_X - 12} ${ay - 8} H${cellX(longest) - 6 + 12}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            const shown = state.done ? state.answer.length : state.confirmed;
+            text('answer-label', { x: LABEL_X, y: ay + 25, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: state.done ? INK : MUTED }, state.done ? 'return' : `first[:${state.confirmed}]`);
+            for (let col = 0; col < first.length; col += 1) {
+              const on = col < shown;
+              path(`answer-cell-${col}`, on
+                ? { d: box(cellX(col), ay, CELL, CELL), fill: SHADE, stroke: state.done ? INK : MUTED, 'stroke-width': state.done ? 1.6 : 1 }
+                : { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text(`answer-char-${col}`, { x: cellX(col) + CELL / 2, y: ay + 26, 'text-anchor': 'middle', 'font-size': 18, class: 'mono', fill: INK }, on ? first[col] : '');
+            }
+            const value = state.done ? state.answer : first.slice(0, state.confirmed);
+            text('answer-value', { x: shown ? cellX(shown) + 4 : CELL_X, y: ay + 25, 'font-size': 14, class: 'mono', fill: state.done ? INK : MUTED }, `= ${q(value)}`);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const word = state.k == null ? null : strs[state.k];
+          $('[data-value="column"]').textContent = state.i == null ? '—' : `${state.i}, '${state.char}'`;
+          $('[data-value="word"]').textContent = word == null ? '—' : `strs[${state.k}] = ${q(word)}`;
+          $('[data-value="length"]').textContent = word == null ? '—' : String(word.length);
+          $('[data-value="char-at"]').textContent = word == null ? '—' : state.i < word.length ? `'${word[state.i]}'` : '越界（未求值）';
+          $('[data-value="prefix"]').textContent = state.done ? `${q(state.answer)} · 返回` : q(first.slice(0, state.confirmed));
+          $('[data-history]').replaceChildren(...state.columns.map(column => {
+            const li = document.createElement('li');
+            const summary = {
+              checking: `检查中 ${column.seen} / ${strs.length}`,
+              all: `${strs.length} / ${strs.length} 相同`,
+              mismatch: `strs[${column.at}] 不同`,
+              short: `strs[${column.at}] 太短`
+            }[column.status];
+            li.textContent = `列 ${column.i} '${column.char}' · ${summary}`;
+            if (column.i === state.i) {
+              li.className = 'is-current';
+              li.setAttribute('aria-current', 'true');
+            }
+            return li;
+          }));
+          $('[data-history-empty]').hidden = state.columns.length > 0;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced) return;
+            const slideCol = beforeState.i != null && state.i != null && Math.abs(beforeState.i - state.i) === 1;
+            const slideRow = beforeState.k != null && state.k != null && Math.abs(beforeState.k - state.k) === 1;
+            if (!slideCol && !slideRow) return;
+            const from = { col: slideCol ? beforeState.i : state.i, row: slideRow ? beforeState.k : state.k };
+            draw(state, from);
+            motion.tween({
+              duration: 260,
+              update: t => draw(state, {
+                col: from.col == null ? null : from.col + (state.i - from.col) * t,
+                row: from.row == null ? null : from.row + (state.k - from.row) * t
+              }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

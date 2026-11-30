@@ -18,7 +18,8 @@
  *   codeLabel caption for the code ("暴力解法", "Python", ...); sticks until changed
  *   fresh     true when the snapshot starts a different solution (no diff shown)
  *   notes     [{ match, note }]: a note under the first current line containing `match`
- *   focus     [string]: outline every current line containing one of these (dry runs)
+ *   focus     [string | number | { match, nth }]: outline current lines for a dry run: every
+ *             line containing a string, a 1-based line number, or only the nth match
  * Lines added since the previous snapshot are highlighted; removed lines are shown struck
  * through for that step only. Text in `backticks` renders as inline code. */
 (() => {
@@ -42,8 +43,9 @@
     let i = 0, j = 0;
     while (i < rows || j < cols) {
       if (i < rows && j < cols && previous[i] === next[j]) { ops.push({ type: 'same', text: next[j] }); i += 1; j += 1; }
-      else if (j < cols && (i === rows || table[i][j + 1] >= table[i + 1][j])) { ops.push({ type: 'add', text: next[j] }); j += 1; }
-      else { ops.push({ type: 'del', text: previous[i] }); i += 1; }
+      // On a tie, show the removed line before its replacement, as a code review diff does.
+      else if (i < rows && (j === cols || table[i + 1][j] >= table[i][j + 1])) { ops.push({ type: 'del', text: previous[i] }); i += 1; }
+      else { ops.push({ type: 'add', text: next[j] }); j += 1; }
     }
     return ops;
   }
@@ -124,7 +126,18 @@
         const index = view.ops.findIndex((op, i) => op.type !== 'del' && op.text.includes(match) && !notes.has(i));
         if (index >= 0) notes.set(index, note);
       }
-      const focus = step.focus || [];
+      // focus entries: a substring (every matching line), a 1-based line number, or
+      // { match, nth } for only the nth line containing `match` (when lines repeat).
+      const focusLines = new Set();
+      const current = view.ops.map((op, index) => ({ op, index })).filter(({ op }) => op.type !== 'del');
+      for (const entry of step.focus || []) {
+        if (typeof entry === 'number') { if (current[entry - 1]) focusLines.add(current[entry - 1].index); }
+        else if (typeof entry === 'string') current.filter(({ op }) => op.text.includes(entry)).forEach(({ index }) => focusLines.add(index));
+        else if (entry?.match) {
+          const hit = current.filter(({ op }) => op.text.includes(entry.match))[(entry.nth || 1) - 1];
+          if (hit) focusLines.add(hit.index);
+        }
+      }
       let number = 0, added = 0, removed = 0, order = 0;
       const html = view.ops.map((op, index) => {
         if (op.type === 'del') {
@@ -139,7 +152,7 @@
           classes.push('is-new');
           if (animate) { classes.push('is-typing'); style = ` style="animation-delay:${Math.min(order, 12) * 45}ms"`; order += 1; }
         }
-        if (focus.some(text => op.text.includes(text))) classes.push('is-focus');
+        if (focusLines.has(index)) classes.push('is-focus');
         const line = `<span class="${classes.join(' ')}" data-line-number="${number}"${style}>${escapeHtml(op.text) || ' '}</span>`;
         return notes.has(index) ? `${line}<span class="derivation-note">${prose(notes.get(index))}</span>` : line;
       }).join('');

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Meeting Rooms II 会议室 II：按开始时间排序，用最小堆保存每个房间的结束时间；堆顶结束时间 ≤ 新会议开始时间就复用这个房间，最后堆的大小就是最少需要的房间数。" />
+    <title>Meeting Rooms II · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 500px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="rooms-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Meeting Rooms II · 会议室 II</h1></div></header>
+      <p class="problem">You get a list of meetings, each written as <code>[start, end]</code> and occupying the half-open time range <code>[start, end)</code>. Two meetings that overlap cannot share a room, but a meeting may start in a room at the exact moment the previous one there ends. Return the minimum number of rooms needed to hold every meeting.<span lang="zh-CN">示例 1：[[0,30],[5,10],[15,20]] 中 [0,30) 与另外两个都重叠，但 [5,10) 结束后房间可以给 [15,20)，返回 2。示例 2：[[7,10],[2,4]] 互不重叠，返回 1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="会议室 II 逐步执行">
+          <label class="settings">示例 <select data-case aria-label="会议室 II 示例"><option value="one">示例 1：[[0,30],[5,10],[15,20]]（答案 2）</option><option value="two">示例 2：[[7,10],[2,4]]（答案 1）</option><option value="touch">示例 3：首尾相接 [[5,9],[1,5],[6,10],[2,6]]（答案 2）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="会议室 II 执行状态">
+            <svg data-scene viewBox="0 0 500 394" role="img" aria-label="上方是按 start 排序后的会议，每行一个，左侧标出它被分到的房间；虚线竖线是当前会议的 start。下方是最小堆 end_times 的 Python 列表，每格是一个房间的结束时间，[0] 是最早空出的房间；右侧是 len(end_times)"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>start, end</dt><dd data-value="current"></dd></div>
+              <div><dt>end_times</dt><dd data-value="heap"></dd></div>
+              <div><dt>end_times[0]</dt><dd data-value="top"></dd></div>
+            </dl>
+            <div class="calls"><strong>进度</strong><p data-progress></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="rooms-code-title">
+          <h2 id="rooms-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def minMeetingRooms(self, intervals: List[List[int]]) -&gt; int:</span><span class="code-line" data-source-key="sort">        meetings = sorted(intervals, key=lambda meeting: meeting[0])</span><span class="code-line" data-source-key="init">        end_times = []</span><span class="code-line" data-source-key="loop">        for start, end in meetings:</span><span class="code-line" data-source-key="check">            if end_times and end_times[0] &lt;= start:</span><span class="code-line" data-source-key="pop">                heapq.heappop(end_times)</span><span class="code-line" data-source-key="push">            heapq.heappush(end_times, end)</span><span class="code-line" data-source-key="return">        return len(end_times)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mr-derive"><h2 id="mr-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the boundary", "say": "Each meeting is `[start, end]`, two meetings that overlap need different rooms, and I return the smallest number of rooms that fits all of them.", "ask": {"q": "If one meeting ends at 10 and another starts at 10, can they use the same room?", "a": "Yes, the end is exclusive, so a room that frees at 10 can host a meeting starting at 10. I'll make sure the comparison treats equal times as free."}, "points": ["I also confirm the input is not sorted and has up to 10^4 meetings, with times up to 10^6."]}, {"phase": "idea", "title": "Straightforward approach: count overlaps at every start", "say": "The number of rooms is the largest number of meetings running at one moment. That count only goes up when a meeting starts, so I check each start time and count the meetings covering it.", "code": "from typing import List\n\nclass Solution:\n    def minMeetingRooms(self, intervals: List[List[int]]) -> int:\n        max_rooms = 0\n        for start, _ in intervals:\n            in_use = 0\n            for other_start, other_end in intervals:\n                if other_start <= start < other_end:\n                    in_use += 1\n            max_rooms = max(max_rooms, in_use)\n        return max_rooms\n", "codeLabel": "Brute force", "notes": [{"match": "for start, _ in intervals:", "note": "Only starts are checked; looping over every time point instead would cost O(n·T) with T up to 10^6."}, {"match": "other_start <= start < other_end", "note": "Half-open check: a meeting ending exactly at `start` is not counted."}]}, {"phase": "idea", "title": "The bottleneck", "say": "Two nested loops over `n` meetings is O(n²), about 10^8 checks for 10^4 meetings, which is too slow in Python.", "points": ["The waste: for every start I recount all meetings from scratch. If I handle meetings in start order, I only need to know when the rooms already in use free up."]}, {"phase": "idea", "title": "Observation: only the earliest-ending room matters", "say": "After sorting by start, when meeting `[15, 20]` arrives every earlier-starting meeting already has a room. If the room that frees up first is still busy at 15, every other room is busier, so I open a new room; otherwise I reuse that one.", "points": ["So each meeting needs one question answered: what is the smallest end time among the rooms?"]}, {"phase": "choose", "title": "How do I find the earliest end time quickly?", "say": "I need the minimum end time, then remove it and add a new end, once per meeting.", "choices": [{"option": "Plain list, scan for the minimum", "verdict": "no", "reason": "Each scan is O(rooms), so all-overlapping input is O(n²) again."}, {"option": "Sweep line: sorted starts and sorted ends with two pointers", "verdict": "no", "reason": "Also O(n log n) with no heap, but it loses which meeting holds which room, and the room-assignment follow-up needs that."}, {"option": "Min-heap of end times with `heapq`", "verdict": "yes", "reason": "`end_times[0]` is the minimum in O(1) and `heappop`/`heappush` are O(log n); one heap entry is one room."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board before any logic, so you can stop me if the structure is off.", "code": "from typing import List\n\nclass Solution:\n    def minMeetingRooms(self, intervals: List[List[int]]) -> int:\n        # 1. Sort meetings by start time\n        # 2. Min-heap of end times, one entry per room opened so far\n        # 3. Each meeting: reuse the earliest-ending room if it is free, then push this end\n        # 4. The heap size is the number of rooms\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1, 2 and 4: sort, empty heap, return", "say": "I sort into a new list, start with no rooms, and return how many end times the heap holds at the end.", "notes": [{"match": "sorted(intervals", "note": "`sorted` returns a copy, so I don't reorder the caller's list."}, {"match": "return len(end_times)", "note": "Each meeting pops at most one entry and always pushes one, so the heap never shrinks and its final size is the peak."}], "code": "from typing import List\n\nclass Solution:\n    def minMeetingRooms(self, intervals: List[List[int]]) -> int:\n        meetings = sorted(intervals, key=lambda meeting: meeting[0])\n        end_times = []\n        # 3. Each meeting: reuse the earliest-ending room if it is free, then push this end\n        return len(end_times)\n"}, {"phase": "code", "title": "Step 3: the loop, first draft", "say": "For each meeting I look at the earliest end time. If that room is free I pop it, and either way I push this meeting's end: that is the reused room's new end, or a brand-new room.", "notes": [{"match": "import heapq", "note": "The heap functions work on a plain list; index 0 is always the smallest."}, {"match": "if end_times and", "note": "`end_times and` stops `IndexError` on the first meeting, and this draft counts a room as free only if it ended before `start`, which I'll check in a dry run."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def minMeetingRooms(self, intervals: List[List[int]]) -> int:\n        meetings = sorted(intervals, key=lambda meeting: meeting[0])\n        end_times = []\n        for start, end in meetings:\n            if end_times and end_times[0] < start:\n                heapq.heappop(end_times)\n            heapq.heappush(end_times, end)\n        return len(end_times)\n"}, {"phase": "test", "title": "Dry run on example 1", "say": "`[0, 30]`: the heap is empty, push 30. `[5, 10]`: is 30 < 5? No, push 10, heap `[10, 30]`. `[15, 20]`: is 10 < 15? Yes, pop 10 and push 20, heap `[20, 30]`. Return 2, which is correct.", "focus": ["if end_times and end_times[0] < start:", "heapq.heappop(end_times)", "heapq.heappush(end_times, end)"]}, {"phase": "test", "title": "Dry run on back-to-back meetings", "say": "Now `[[1, 5], [5, 9]]`. Push 5 for the first meeting. For `[5, 9]`, the check is `5 < 5`.", "ask": {"q": "You said a room that frees at 5 can take a meeting at 5. What does your code return here?", "a": "2, which is wrong. `5 < 5` is False, so it opens a second room although the first one is already empty at 5. The comparison has to be `<=`."}, "focus": ["if end_times and end_times[0] < start:"]}, {"phase": "code", "title": "Fix: equal times mean the room is free", "say": "I change `<` to `<=`. Now `[5, 9]` pops 5 and takes over that room, so the answer is 1.", "notes": [{"match": "end_times[0] <= start", "note": "With `[start, end)` the room is empty from time `end` on, so `end == start` must count as free."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def minMeetingRooms(self, intervals: List[List[int]]) -> int:\n        meetings = sorted(intervals, key=lambda meeting: meeting[0])\n        end_times = []\n        for start, end in meetings:\n            if end_times and end_times[0] <= start:\n                heapq.heappop(end_times)\n            heapq.heappush(end_times, end)\n        return len(end_times)\n"}, {"phase": "test", "title": "Edge cases", "say": "One meeting returns 1. Three copies of `[1, 4]` return 3, because 4 <= 1 fails each time. `[[7, 10], [2, 4]]` returns 1 only because sorting puts `[2, 4]` first; without the sort, 10 <= 2 fails and I'd open two rooms.", "focus": ["meetings = sorted(intervals, key=lambda meeting: meeting[0])"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n log n): the sort is O(n log n) and each meeting does at most one pop and one push at O(log n). Space is O(n) for the sorted copy and up to `n` heap entries when every meeting overlaps.", "ask": {"q": "Now return which room each meeting gets, reusing freed rooms and preferring the lowest room number.", "a": "I keep `(end, room_id)` in the busy heap and a second min-heap `free_rooms` of IDs. For each meeting in start order, I pop every busy room with `end <= start` into `free_rooms`, take the smallest free ID or open ID `len(busy)` if none is free, and push `(end, room_id)`. Still O(n log n)."}, "points": ["Sweep-line alternative for the count alone: sort starts and ends separately and walk both; whenever `ends[j] <= start`, advance `j` instead of opening a room. Same O(n log n), no heap."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="mr-greedy"><h2 id="mr-greedy">为什么这样开房间一定最少</h2><p class="section-intro">代码只在一种情况下新开房间：堆顶（最早空出的房间）结束时间都大于 <code>start</code>。这时已经开出的每个房间里，都有一个会议在 <code>start</code> 之前开始、在 <code>start</code> 之后才结束，再加上当前会议，<code>start</code> 这一刻有 <code>len(end_times) + 1</code> 个会议同时进行。任何安排都至少需要这么多房间，所以每次新开房间都是被迫的，最终的房间数不可能再少。</p><div class="card-grid"><article class="paper-card"><strong>只看堆顶就够了</strong><p>如果连最早空出的房间都还没空，其他房间结束得更晚，也一定没空。所以不需要遍历所有房间，取 <code>end_times[0]</code> 比较一次即可。</p></article><article class="paper-card"><strong>图中的房间编号</strong><p>每行左侧的“房间 k”只是帮助看出哪个会议复用了哪个房间。代码本身只存结束时间：弹出的结束时间对应的房间，就是新会议搬进去的房间。</p></article></div></section>
+      <section class="section" aria-labelledby="mr-stale"><h2 id="mr-stale">堆里留着已经结束的房间也没关系</h2><p class="section-intro">每个会议最多弹出一个元素、一定压入一个元素，所以 <code>end_times</code> 的长度只增不减。它记录的是“到目前为止开过的房间”，而不是“此刻正在使用的房间”。示例 1 结束时堆里是 <code>[20, 30]</code>，两个房间都算在内，答案 2 正是同时进行的会议数的峰值。</p><div class="card-grid"><article class="paper-card"><strong>为什么不需要一次弹出所有空房间</strong><p>假设有三个房间分别在 1、2、3 空出，下一个会议在 10 开始。只弹出 1 并压入新的结束时间，2 和 3 还留在堆里。长度仍是 3，但房间确实开过 3 个；后面的会议遇到它们时还能继续复用。</p></article><article class="paper-card"><strong>需要“此刻在用几个房间”时</strong><p>如果题目要的是每个时刻的使用量，或者要给会议分配具体房间号，就要用 <code>while</code> 把所有已结束的房间都弹出，见上面的 Google 追问。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../largest-overlap-of-intervals/">区间最大重叠数（扫描线）</a><a href="../merge-overlapping-intervals/">合并重叠区间</a><a href="../sort-a-k-sorted-array/">K 有序数组排序（最小堆）</a><a href="../?chapter=intervals">Intervals 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#rooms-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('mr-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        // One shade per room, always paired with the room number in text.
+        const SHADES = ['#e9e5d9', '#d8d8d0', '#c4c2b8', '#f5f2e9'];
+
+        const cases = {
+          one: [[0, 30], [5, 10], [15, 20]],
+          two: [[7, 10], [2, 4]],
+          touch: [[5, 9], [1, 5], [6, 10], [2, 6]]
+        };
+
+        // Timeline geometry: one row per meeting in sorted order.
+        const AX0 = 84;
+        const AX1 = 470;
+        const ROW_Y = 58;
+        const ROW_GAP = 36;
+        const BAR_H = 22;
+        // Heap geometry: the Python list behind the min-heap.
+        const HX = 84;
+        const HY = 296;
+        const HW = 64;
+        const HH = 40;
+        const HGAP = 10;
+        const SLOTS = 4;
+
+        let input;
+        let meetings;
+        let tMin;
+        let tMax;
+
+        const fmt = ([s, e]) => `[${s}, ${e})`;
+        const list = values => `[${values.join(', ')}]`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const xOf = t => AX0 + ((t - tMin) / (tMax - tMin)) * (AX1 - AX0);
+        const axisY = () => ROW_Y + meetings.length * ROW_GAP + 8;
+
+        // Exact heapq behaviour on [end, room] pairs, ordered by end (then room).
+        const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+        function heapPush(heap, item) {
+          heap.push(item);
+          let i = heap.length - 1;
+          while (i > 0) {
+            const parent = (i - 1) >> 1;
+            if (!less(heap[i], heap[parent])) break;
+            [heap[i], heap[parent]] = [heap[parent], heap[i]];
+            i = parent;
+          }
+          return i;
+        }
+        function heapPop(heap) {
+          const top = heap[0];
+          const last = heap.pop();
+          if (heap.length) {
+            heap[0] = last;
+            let i = 0;
+            for (;;) {
+              const l = 2 * i + 1;
+              const r = l + 1;
+              let m = i;
+              if (l < heap.length && less(heap[l], heap[m])) m = l;
+              if (r < heap.length && less(heap[r], heap[m])) m = r;
+              if (m === i) break;
+              [heap[i], heap[m]] = [heap[m], heap[i]];
+              i = m;
+            }
+          }
+          return top;
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            sorted: false, heap: [], rooms: [], current: -1, done: 0,
+            compare: null, popped: null, pushedAt: -1, opened: 0, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const ends = () => state.heap.map(([end]) => end);
+
+          const order = input.map(fmt).join(', ');
+          const sortedOrder = meetings.map(fmt).join(', ');
+          const changed = order !== sortedOrder;
+          state.sorted = true;
+          add(['sort'], '按 start 排序', `meetings = sorted(intervals, ...)  # ${list(meetings.map(fmt))}`,
+            changed
+              ? `输入顺序是 ${order}。按开始时间排序后变成 ${sortedOrder}：这样处理每个会议时，比它早开始的会议都已经安排好了。sorted 返回新列表，不改动调用者的 intervals。`
+              : `输入已经按开始时间排好：${sortedOrder}。排序保证处理每个会议时，比它早开始的会议都已经安排好了。`);
+          add(['init'], 'end_times = []', 'end_times = []',
+            '最小堆 end_times 为空：还没有开任何房间。堆里每个数是一个房间的结束时间，堆顶 end_times[0] 是最早空出的那个。（图中的房间编号只为看图，代码只存结束时间。）');
+
+          meetings.forEach(([start, end], i) => {
+            state.current = i;
+            state.compare = null;
+            state.popped = null;
+            state.pushedAt = -1;
+            add(['loop'], `会议 ${fmt([start, end])}`, `for start, end in meetings:  # start=${start}, end=${end}`,
+              `取出第 ${i + 1} 个会议 ${fmt([start, end])}。它在 ${start} 开始，要找一个在 ${start} 或更早就空出来的房间。`);
+
+            let room;
+            if (!state.heap.length) {
+              add(['check'], 'end_times 为空 · 不成立', 'if end_times and ...:  # end_times 为空 → False',
+                'end_times 为空，还没有任何房间可以复用，条件不成立。and 短路，不会去读 end_times[0]。');
+              state.opened += 1;
+              room = state.opened;
+            } else {
+              const [top, topRoom] = state.heap[0];
+              const free = top <= start;
+              state.compare = { top, start, free };
+              add(['check'], free ? `${top} ≤ ${start} · 复用` : `${top} > ${start} · 新开`,
+                `if end_times and end_times[0] <= start:  # ${top} <= ${start} → ${free ? 'True' : 'False'}`,
+                free
+                  ? `最早空出的房间（房间 ${topRoom}）在 ${top} 结束，${top === start ? `正好等于 start = ${start}：半开区间 [·, ${top}) 在 ${top} 时已经空了` : `早于 start = ${start}`}，可以复用。`
+                  : `最早空出的房间（房间 ${topRoom}）要到 ${top} 才结束，晚于 start = ${start}。连最早的都没空，其他房间更不会空，只能新开一个房间。`);
+              if (free) {
+                const [freedEnd, freedRoom] = heapPop(state.heap);
+                state.popped = { end: freedEnd, room: freedRoom };
+                state.compare = null;
+                add(['pop'], `heappop → ${freedEnd}`, `heapq.heappop(end_times)  # 弹出 ${freedEnd}，end_times = ${list(ends())}`,
+                  `弹出 ${freedEnd}：房间 ${freedRoom} 的旧会议已经结束，把它腾给 ${fmt([start, end])}。房间总数不变。`);
+                room = freedRoom;
+              } else {
+                state.compare = null;
+                state.opened += 1;
+                room = state.opened;
+              }
+            }
+            const reused = state.popped !== null;
+            state.popped = null;
+            state.pushedAt = heapPush(state.heap, [end, room]);
+            state.rooms[i] = room;
+            state.done = i + 1;
+            add(['push'], `heappush ${end} · 房间 ${room}`, `heapq.heappush(end_times, ${end})  # end_times = ${list(ends())}`,
+              reused
+                ? `压入 ${end}：房间 ${room} 现在被 ${fmt([start, end])} 占用到 ${end}。堆的长度仍是 ${state.heap.length}。`
+                : `压入 ${end}：新开房间 ${room}，被 ${fmt([start, end])} 占用到 ${end}。堆的长度变成 ${state.heap.length}。`);
+          });
+
+          state.current = -1;
+          state.pushedAt = -1;
+          state.result = state.heap.length;
+          add(['return'], `返回 ${state.result}`, `return len(end_times)  # ${state.result}`,
+            `所有会议都已安排。每个会议最多弹出一个、一定压入一个，堆的长度只增不减，最终长度 ${state.result} 就是开过的房间数，也是最少需要的房间数。`);
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const ay = axisY();
+            const cur = state.current >= 0 ? meetings[state.current] : null;
+
+            // Column headers.
+            text('h-room', { x: 14, y: 18, 'font-size': 12, class: 'mono', fill: MUTED }, '房间');
+            text('h-meet', { x: AX0, y: 18, 'font-size': 12, class: 'mono', fill: MUTED }, 'meetings（按 start 排序）');
+
+            // Time axis with a tick at every endpoint value.
+            path('axis', { d: `M${AX0 - 6} ${ay} H${AX1 + 8}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+            const ticks = [...new Set(meetings.flat())].sort((a, b) => a - b);
+            for (let k = 0; k < 8; k += 1) {
+              const t = ticks[k];
+              if (t === undefined) {
+                path(`tick-${k}`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+                text(`tick-label-${k}`, { x: 0, y: 0, fill: 'none' }, '');
+                continue;
+              }
+              path(`tick-${k}`, { d: `M${xOf(t)} ${ay} V${ay + 5}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+              text(`tick-label-${k}`, { x: xOf(t), y: ay + 17, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(t));
+            }
+
+            // Marker for end_times[0] while it is being compared (drawn below the bars).
+            const cmp = state.compare;
+            if (cmp && cur) {
+              const x = xOf(cmp.top);
+              path('top-marker', { d: `M${x} ${ROW_Y - 4} V${ay}`, stroke: DASH, 'stroke-width': 1.2, 'stroke-dasharray': '2 3', fill: 'none' });
+              text('top-marker-label', { x: Math.min(436, Math.max(78, x)), y: ay + 33, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `end_times[0] = ${cmp.top}`);
+            } else {
+              path('top-marker', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('top-marker-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            meetings.forEach(([s, e], i) => {
+              const y = ROW_Y + i * ROW_GAP;
+              const x0 = xOf(s);
+              const x1 = xOf(e);
+              const room = state.rooms[i];
+              const isCurrent = i === state.current;
+              const placed = room !== undefined;
+              const fill = placed ? SHADES[(room - 1) % SHADES.length] : PAPER;
+              path(`bar-${i}`, {
+                d: box(x0, y, x1 - x0, BAR_H), fill,
+                stroke: isCurrent ? INK : placed ? MUTED : FAINT,
+                'stroke-width': isCurrent ? 2.4 : 1,
+                'stroke-dasharray': placed || isCurrent ? 'none' : '4 3'
+              });
+              text(`bar-label-${i}`, { x: (x0 + x1) / 2, y: y + BAR_H / 2 + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: placed || isCurrent ? INK : FAINT }, fmt([s, e]));
+              text(`room-${i}`, { x: 14, y: y + BAR_H / 2 + 5, 'font-size': 13, class: 'mono', fill: placed ? INK : FAINT }, placed ? `房间 ${room}` : '—');
+            });
+
+            // Sweep line at the current meeting's start.
+            if (cur) {
+              const x = xOf(cur[0]);
+              path('sweep', { d: `M${x} ${ROW_Y - 10} V${ay}`, stroke: INK, 'stroke-width': 1.3, 'stroke-dasharray': '5 4', fill: 'none' });
+              text('sweep-label', { x: Math.min(456, Math.max(44, x)), y: ROW_Y - 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `start = ${cur[0]}`);
+            } else {
+              path('sweep', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('sweep-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // The heap as its Python list.
+            const hy = HY;
+            text('heap-title', { x: 14, y: hy - 24, 'font-size': 13, class: 'mono', fill: MUTED }, state.heap.length ? 'end_times（最小堆）' : 'end_times（最小堆）：空');
+            for (let k = 0; k < SLOTS; k += 1) {
+              const x = HX + k * (HW + HGAP);
+              const item = state.heap[k];
+              const fresh = k === state.pushedAt;
+              path(`slot-${k}`, {
+                d: box(x, hy, HW, HH),
+                fill: item ? SHADES[(item[1] - 1) % SHADES.length] : PAPER,
+                stroke: item ? INK : RULE,
+                'stroke-width': fresh ? 2.4 : item ? 1.2 : 1,
+                'stroke-dasharray': item ? 'none' : '3 3'
+              });
+              text(`slot-index-${k}`, { x: x + HW / 2, y: hy - 6, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: item ? MUTED : 'none' }, `[${k}]`);
+              text(`slot-value-${k}`, { x: x + HW / 2, y: hy + HH / 2 + 7, 'text-anchor': 'middle', 'font-size': 19, fill: INK }, item ? String(item[0]) : '');
+              text(`slot-room-${k}`, { x: x + HW / 2, y: hy + HH + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: item ? MUTED : 'none' }, item ? `房间 ${item[1]}` : '');
+            }
+            text('top-note', { x: HX - 8, y: hy + HH / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: state.heap.length ? MUTED : 'none' }, '堆顶 →');
+
+            // Popped value and the reuse it enables.
+            text('popped', { x: 14, y: hy + HH + 44, 'font-size': 13, class: 'mono', fill: state.popped ? INK : 'none' },
+              state.popped ? `heappop → ${state.popped.end}：房间 ${state.popped.room} 空出，留给 ${fmt(cur)}` : '');
+
+            // len(end_times), the answer.
+            const bx = 400;
+            text('len-label', { x: bx + 35, y: hy - 24, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'len(end_times)');
+            path('len-box', { d: box(bx, hy - 10, 70, 50), fill: state.result != null ? '#e9e5d9' : PAPER, stroke: INK, 'stroke-width': state.result != null ? 2 : 1.2 });
+            text('len-value', { x: bx + 35, y: hy + 25, 'text-anchor': 'middle', 'font-size': 28, fill: INK }, String(state.heap.length));
+            text('len-note', { x: bx + 35, y: hy + 58, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: state.result != null ? INK : 'none' }, '↑ return');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const cur = state.current >= 0 ? meetings[state.current] : null;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = cur ? `${cur[0]}, ${cur[1]}` : '—';
+          $('[data-value="heap"]').textContent = list(state.heap.map(([end]) => end));
+          $('[data-value="top"]').textContent = state.heap.length ? String(state.heap[0][0]) : '—';
+          $('[data-progress]').textContent = state.result != null
+            ? `minMeetingRooms(intervals) → ${state.result}`
+            : cur ? `第 ${state.current + 1} / ${meetings.length} 个会议，已开 ${state.opened} 个房间` : `${meetings.length} 个会议，尚未开始安排`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          input = cases[name];
+          meetings = [...input].sort((a, b) => a[0] - b[0]);
+          tMin = Math.min(...meetings.map(([s]) => s));
+          tMax = Math.max(...meetings.map(([, e]) => e));
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

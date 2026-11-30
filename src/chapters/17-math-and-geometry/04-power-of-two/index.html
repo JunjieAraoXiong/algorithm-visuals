@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Power of Two 2 的幂：逐位画出 n 和 n - 1，看减 1 如何翻转最低位的 1 及其右边的 0，再看 n &amp; (n - 1) 是否为 0；包括 0、负数和 2^30。" />
+    <title>Power of Two · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 18px; margin: 12px 3px; padding: 10px 12px; border: 1px solid #b7b7b1; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .bits-table { border-collapse: collapse; margin-top: 12px; font: 13px/1.4 monospace; }
+      .bits-table th, .bits-table td { padding: 4px 12px; border: 1px solid #b7b7b1; text-align: right; font-weight: normal; }
+      .bits-table th { color: #555; }
+      .bits-table tr.power td { background: #f1eee5; }
+      .bits-table tr.power td:last-child { outline: 2px solid #272727; outline-offset: -2px; }
+    </style>
+  </head>
+  <body>
+    <main id="power-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Power of Two · 2 的幂</h1></div></header>
+      <p class="problem">Given an integer <code>n</code>, return <code>true</code> if it is a power of two, that is, <code>n == 2<sup>x</sup></code> for some integer <code>x ≥ 0</code>. The input can be any 32-bit signed integer, including <code>0</code> and negative numbers.<span lang="zh-CN">示例：n = 1 → true（2⁰）；n = 16 → true（2⁴）；n = 3 → false。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="2 的幂逐步执行">
+          <label class="settings">示例 <select data-case aria-label="2 的幂示例"><option value="one">示例 1：n = 1（true）</option><option value="sixteen">示例 2：n = 16（true）</option><option value="three">示例 3：n = 3（false）</option><option value="twelve">n = 12（false，不止一个 1）</option><option value="zero">n = 0（false，为什么要 n &gt; 0）</option><option value="negative">n = -16（false，负数）</option><option value="big">n = 2³⁰ = 1073741824（true）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="2 的幂执行状态">
+            <svg data-scene viewBox="0 0 480 314" role="img" aria-label="上方三行逐位画出 n、n - 1 和 n &amp; (n - 1)，最左一格代表更高的所有位；下方是 return 表达式从左到右的求值结果"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <dl class="metrics">
+            <div><dt>n</dt><dd data-value="n"></dd></div>
+            <div><dt>n - 1</dt><dd data-value="m"></dd></div>
+            <div><dt>n &amp; (n - 1)</dt><dd data-value="a"></dd></div>
+            <div><dt>返回值</dt><dd data-value="ret"></dd></div>
+          </dl>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="power-code-title">
+          <h2 id="power-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line" data-source-key="signature">    def isPowerOfTwo(self, n: int) -&gt; bool:</span><span class="code-line" data-source-key="return">        return n &gt; 0 and n &amp; (n - 1) == 0</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="pt-derive"><h2 id="pt-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate and check the input range", "say": "I return `True` when `n` equals `2**k` for some `k >= 0`, so for 1, 2, 4, 8, 16 and so on, and `False` for every other integer.", "ask": {"q": "Can `n` be zero or negative?", "a": "Yes, `n` is any 32-bit signed integer, from `-2**31` to `2**31 - 1`. Since `2**k` is at least 1 for every `k >= 0`, every `n <= 0` must return `False`."}}, {"phase": "idea", "title": "Straightforward: divide by 2 until it stops", "say": "A power of two is 2 multiplied by itself `k` times, so I undo that: while `n` is even, halve it. A power of two ends at exactly 1; a number with an odd factor, like 12 = 4 · 3, stops at that factor.", "code": "class Solution:\n    def isPowerOfTwo(self, n: int) -> bool:\n        if n <= 0:\n            return False\n        while n % 2 == 0:\n            n //= 2\n        return n == 1\n", "codeLabel": "Brute force", "notes": [{"match": "if n <= 0", "note": "Without it, `n = 0` loops forever, because `0 % 2 == 0` and `0 // 2` is still 0."}, {"match": "return n == 1", "note": "Once every factor of 2 is gone, only a power of two has nothing left over."}], "points": ["Cost O(log n): each pass halves `n`, and `n < 2**31`, so there are at most 30 passes."]}, {"phase": "idea", "title": "The interviewer wants O(1): look at the bits", "say": "Halving is a right shift by one bit, so the loop is really reading the binary form until it meets the first 1. A power of two is a single 1 followed by zeros, for example 16 is `0b10000`, so the question becomes: does `n` have exactly one 1 bit?", "ask": {"q": "Can you do it without a loop?", "a": "Yes, if I can test \"exactly one 1 bit\" with a fixed number of operations instead of one per bit."}}, {"phase": "idea", "title": "What subtracting 1 does in binary", "say": "Subtracting 1 borrows from the right: every 0 below the lowest 1 becomes 1, that 1 becomes 0, and the higher bits stay the same. 16 is `10000`, so 15 is `01111`; 12 is `1100`, so 11 is `1011`.", "points": ["So `n & (n - 1)` is `n` with its lowest 1 bit removed: `16 & 15` is 0, but `12 & 11` is 8 because the higher 1 survives.", "If removing one bit leaves 0, that bit was the only one."]}, {"phase": "choose", "title": "Loop or bit trick?", "say": "Both are correct on the whole input range; the difference is what you asked for.", "choices": [{"option": "Halving loop", "verdict": "no", "reason": "Correct and at most 30 passes here, but it is O(log n), not the O(1) you asked for."}, {"option": "A bit test on `n`", "verdict": "yes", "reason": "One subtraction, one AND and one comparison, however large `n` is."}]}, {"phase": "choose", "title": "Which bit test?", "say": "Three constant-time tests work for positive `n`. I pick the one I can justify in a sentence.", "choices": [{"option": "`n & (n - 1) == 0`", "verdict": "yes", "reason": "It removes the lowest 1 bit and checks that nothing is left, which is exactly the observation I just made."}, {"option": "`n & -n == n`", "verdict": "no", "reason": "Also correct, since `n & -n` keeps only the lowest 1 bit, but I would first have to explain why `-n` equals `~n + 1` in two's complement."}, {"option": "`(1 << 30) % n == 0`", "verdict": "no", "reason": "Works because `2**30` is the largest power of two below `2**31` and its only divisors are powers of two, but it is tied to this input range."}]}, {"phase": "code", "title": "Write the plan as comments", "say": "The whole answer is one expression, so the plan is the chain of facts it relies on. Each comment is one of the facts I just argued.", "code": "class Solution:\n    def isPowerOfTwo(self, n: int) -> bool:\n        # 1. A power of two has exactly one 1 bit\n        # 2. n & (n - 1) clears the lowest 1 bit\n        # 3. Nothing left means that bit was the only one\n", "fresh": true, "codeLabel": "Python"}, {"phase": "code", "title": "First draft: one expression", "say": "I clear the lowest 1 bit with `n & (n - 1)` and compare what is left with 0.", "code": "class Solution:\n    def isPowerOfTwo(self, n: int) -> bool:\n        return n & (n - 1) == 0\n", "notes": [{"match": "return n & (n - 1) == 0", "note": "Python's `&` binds tighter than `==`, so this reads `(n & (n - 1)) == 0`; in C or Java the same text compares first and needs parentheses."}]}, {"phase": "test", "title": "Dry run: 16 and 3", "say": "`16 & 15` is `10000 & 01111`, which is 0, so `True`. `3 & 2` is `11 & 10`, which is `10`, that is 2, so `False`. Both are right.", "focus": ["return n & (n - 1) == 0"]}, {"phase": "test", "title": "Dry run: n = 0", "say": "`0 - 1` is `-1`, which in Python's two's complement is all 1 bits, and `0 & -1` is 0. So the draft returns `True` for 0.", "ask": {"q": "Is 0 a power of two?", "a": "No, `2**k` is at least 1. The trick assumes `n` has a lowest 1 bit to remove, and 0 has none, so 0 needs its own check."}, "focus": ["return n & (n - 1) == 0"]}, {"phase": "code", "title": "Fix: require n > 0 first", "say": "I put `n > 0` in front with `and`, so 0 and every negative number return `False` before the bit test runs.", "code": "class Solution:\n    def isPowerOfTwo(self, n: int) -> bool:\n        return n > 0 and n & (n - 1) == 0\n", "notes": [{"match": "n > 0 and", "note": "`and` short-circuits, so for `n <= 0` the bit test is never evaluated."}]}, {"phase": "test", "title": "Negative inputs and the extremes", "say": "For `-16` the guard returns `False`; even without it, `-16 & -17` is `-32`, since both keep infinitely many leading 1 bits in Python. At the other end, `1 & 0` and `2**30 & (2**30 - 1)` are both 0, so both return `True`.", "ask": {"q": "Would the guard matter for negatives in Java?", "a": "Yes. With a 32-bit `int`, `-2**31 - 1` overflows to `2**31 - 1`, and `-2**31 & (2**31 - 1)` is 0, so `-2**31` would return `true` without `n > 0`."}, "focus": ["n > 0 and"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(1): one comparison, one subtraction and one AND on a value below `2**31`. Space is O(1), since nothing is stored.", "ask": {"q": "How would you count the 1 bits of `n` (#191)?", "a": "The same step in a loop: `while n: n &= n - 1; count += 1`. Each pass clears exactly one 1 bit, so it runs once per set bit, at most 32 times, instead of once per bit position."}, "points": ["Power of four (#342): a power of two whose single 1 bit sits at an even position, so I add `n & 0x55555555 != 0` (bits 0, 2, ..., 30), or check `n % 3 == 1`."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="pt-why"><h2 id="pt-why">为什么 n &amp; (n − 1) 恰好去掉最低位的 1</h2><p class="section-intro">把正整数 n 写成 <code>X 1 0…0</code>：最低位的 1 右边有 k 个 0，<code>X</code> 是更高的所有位。减 1 时，右边 k 个 0 都不够减，借位一直传到那个 1，所以 <code>n − 1 = X 0 1…1</code>。两者按位与：<code>X</code> 部分两行相同，原样保留；后 k + 1 位每一列都是一个 0 和一个 1，结果为 0。于是 <code>n &amp; (n − 1) = X 0 0…0</code>，它等于 0 当且仅当 <code>X</code> 全是 0，也就是 n = 2ᵏ。这个推导要求 n 至少有一个 1，n = 0 不满足。</p></section>
+      <section class="section" aria-labelledby="pt-table"><h2 id="pt-table">1 到 8 的规律</h2><p class="section-intro">粗框的 0 只出现在 1、2、4、8 这几行。其他行的结果就是 n 去掉最低位的 1 之后剩下的数。</p>
+        <table class="bits-table"><thead><tr><th scope="col">n</th><th scope="col">二进制</th><th scope="col">n − 1</th><th scope="col">n &amp; (n − 1)</th></tr></thead><tbody>
+          <tr class="power"><td>1</td><td>0001</td><td>0000</td><td>0000</td></tr>
+          <tr class="power"><td>2</td><td>0010</td><td>0001</td><td>0000</td></tr>
+          <tr><td>3</td><td>0011</td><td>0010</td><td>0010</td></tr>
+          <tr class="power"><td>4</td><td>0100</td><td>0011</td><td>0000</td></tr>
+          <tr><td>5</td><td>0101</td><td>0100</td><td>0100</td></tr>
+          <tr><td>6</td><td>0110</td><td>0101</td><td>0100</td></tr>
+          <tr><td>7</td><td>0111</td><td>0110</td><td>0110</td></tr>
+          <tr class="power"><td>8</td><td>1000</td><td>0111</td><td>0000</td></tr>
+        </tbody></table>
+      </section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../happy-number/">快乐数（逐位处理数字）</a><a href="../triangle-numbers/">三角形数字（找规律得 O(1)）</a><a href="../the-josephus-problem/">约瑟夫问题</a><a href="../?chapter=math-and-geometry">Math and Geometry 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#power-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const ONE = '#e9e5d9';
+        const WARN = '#a3402f';
+
+        const cases = { one: 1, sixteen: 16, three: 3, twelve: 12, zero: 0, negative: -16, big: 2 ** 30 };
+        const py = value => (value ? 'True' : 'False');
+        const bit = (x, k) => (x >> k) & 1;
+        const lowestOne = x => { for (let k = 0; k < 32; k += 1) if (bit(x, k)) return k; return null; };
+        const range = (from, to) => (from === to ? `第 ${from} 位` : `第 ${from}–${to} 位`);
+        const low8 = x => Array.from({ length: 8 }, (_, i) => bit(x, 7 - i)).join('');
+        const binary = x => (x >= 0 ? `0b${x.toString(2)}` : `…${low8(x)}`);
+        let n;
+        let slots;
+
+        // Small inputs: the sign column plus bits 7..0. 2^30: bits 31..28, a folded run 27..4, then 3..0.
+        function layout(value) {
+          const bits = Math.abs(value) >= 256
+            ? [31, 30, 29, 28, { from: 27, to: 4 }, 3, 2, 1, 0]
+            : [7, 6, 5, 4, 3, 2, 1, 0];
+          const list = [{ type: 'sign' }, ...bits.map(b => (typeof b === 'number' ? { type: 'bit', k: b } : { type: 'run', ...b }))];
+          const left = 92;
+          const gap = 4;
+          const units = list.reduce((sum, slot) => sum + (slot.type === 'run' ? 1.5 : 1), 0);
+          const unit = (384 - gap * (list.length - 1)) / units;
+          let x = left;
+          for (const slot of list) {
+            slot.x = x;
+            slot.w = slot.type === 'run' ? unit * 1.5 : unit;
+            x += slot.w + gap;
+          }
+          return list;
+        }
+
+        // Value shown in one slot: the sign column stands for every higher bit.
+        function slotText(slot, x) {
+          if (slot.type === 'sign') return x < 0 ? '…1' : '…0';
+          if (slot.type === 'bit') return String(bit(x, slot.k));
+          return `${bit(x, slot.to)}×${slot.from - slot.to + 1}`;
+        }
+        const slotOne = (slot, x) => (slot.type === 'sign' ? x < 0 : slot.type === 'bit' ? bit(x, slot.k) === 1 : bit(x, slot.to) === 1);
+        // Slots changed by n - 1: the lowest 1 bit and every 0 below it (all of them when n = 0).
+        const inBand = (slot, low) => (low === null ? true : slot.type === 'sign' ? false : slot.type === 'bit' ? slot.k <= low : slot.from <= low);
+
+        function buildFrames() {
+          const frames = [];
+          const low = lowestOne(n);
+          const state = { m: null, a: null, band: false, hypo: false, left: null, right: null, ret: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const ones = Array.from({ length: 31 }, (_, k) => bit(n, k)).reduce((sum, b) => sum + b, 0);
+          const big = Math.abs(n) >= 256;
+          const folded = big ? '第 27–4 位折叠成一格（24 个相同的位）。' : '';
+
+          if (n > 0) {
+            add(['signature'], `isPowerOfTwo(${n})`, `isPowerOfTwo(n = ${n})  # ${binary(n)}`,
+              `n = ${n}，二进制 ${binary(n)}，共 ${ones} 个 1。2 的幂在二进制里恰好只有一个 1。最左一格“…0”代表更高的所有位。${folded}`);
+            state.left = true;
+            add(['return'], 'n > 0 → True', `n > 0  # ${n} > 0 → True`,
+              `先算 and 左边：${n} > 0 为 True，所以继续计算右边的 n & (n - 1) == 0。`);
+            state.band = true;
+            add(['return'], '减 1：找最低位的 1', 'n - 1  # 从第 0 位开始借位',
+              low === 0
+                ? '减 1 从第 0 位开始。第 0 位就是 1，直接变成 0，不需要借位；虚线框里只有这一位会翻转。'
+                : `减 1 从第 0 位开始：${range(low - 1, 0)}都是 0，不够减，要向左借位，一直借到第 ${low} 位的 1（最低位的 1）。虚线框里的 ${low + 1} 位都会翻转。`);
+            state.m = n - 1;
+            const higher = n - (1 << low) !== 0;
+            add(['return'], `n - 1 = ${n - 1}`, `n - 1 = ${n - 1}  # ${binary(n - 1)}`,
+              `第 ${low} 位的 1 变成 0${low > 0 ? `，${range(low - 1, 0)}的 0 全变成 1` : ''}。虚线框左边的位${higher ? '原样不变' : '全是 0，也不变'}。粗边框是和 n 不同的位。`);
+            state.a = n & (n - 1);
+            const kept = Array.from({ length: 31 }, (_, k) => k).filter(k => bit(state.a, k)).reverse();
+            add(['return'], `n & (n - 1) = ${state.a}`, `n & (n - 1) = ${n} & ${n - 1} = ${state.a}`,
+              state.a === 0
+                ? `逐位 AND：虚线框里每一列都是一个 1 和一个 0，结果全是 0；框外 n 没有别的 1。所以 ${n} & ${n - 1} = 0。`
+                : `逐位 AND：虚线框里每一列都有一个 0，结果为 0；框外两行相同，n 的其他 1 原样保留（第 ${kept.join('、')} 位）。所以 ${n} & ${n - 1} = ${state.a}，不是 0。`);
+            state.right = state.a === 0;
+            state.ret = state.right;
+            add(['return'], `return ${py(state.ret)}`, `return True and ${state.a} == 0  # → ${py(state.ret)}`,
+              state.ret
+                ? `${state.a} == 0 为 True，and 两边都为 True，返回 True：${n} = 2^${low}。`
+                : `${state.a} == 0 为 False，返回 False：去掉最低位的 1 之后还剩别的 1，${n} 不是 2 的幂。`);
+            return frames;
+          }
+
+          add(['signature'], `isPowerOfTwo(${n})`, `isPowerOfTwo(n = ${n})`,
+            n === 0
+              ? 'n = 0，所有位都是 0，一个 1 都没有。最左一格“…0”代表更高的所有位。'
+              : `n = ${n}。Python 的 & 按补码计算：${n} = ${binary(n)}，左边有无穷多个 1（最左一格“…1”）。bin(${n}) 显示的 '-0b${(-n).toString(2)}' 只是符号加绝对值的写法。`);
+          state.left = false;
+          state.right = 'skip';
+          add(['return'], 'n > 0 → False', `n > 0  # ${n} > 0 → False`,
+            `and 左边 ${n} > 0 为 False。Python 的 and 会短路：右边的 n & (n - 1) == 0 不会计算，结果已经是 False。`);
+          state.hypo = true;
+          state.band = true;
+          state.m = n - 1;
+          state.right = null;
+          add(['return'], '假设没有 n > 0：n - 1', `# 假设漏写 n > 0：n - 1 = ${n - 1}  # ${binary(n - 1)}`,
+            n === 0
+              ? '假设漏写了 n > 0，会接着算 n - 1：0 里没有 1 可借，借位一路传到无穷高位，得到 -1 = …11111111，所有位都翻转。'
+              : `假设漏写了 n > 0：n - 1 = ${n - 1}。借位同样停在最低位的 1（第 ${low} 位），得到 ${binary(n - 1)}；左边无穷多个 1 不变。`);
+          state.a = n & (n - 1);
+          state.right = state.a === 0;
+          add(['return'], `假设：n & (n - 1) = ${state.a}`, `# 假设漏写 n > 0：${n} & ${n - 1} = ${state.a}  → ${state.a} == 0 是 ${py(state.a === 0)}`,
+            n === 0
+              ? '0 & -1 = 0（n 里一个 1 都没有，AND 的结果必然是 0），== 0 为 True：漏写 n > 0 会把 0 误判成 2 的幂。'
+              : `${n} & ${n - 1} = ${state.a} = ${binary(state.a)}，不是 0：两行左边无穷多个 1 都保留下来。所以 Python 里负数即使没有 n > 0 也返回 False，真正需要 n > 0 拦住的是 0。`);
+          Object.assign(state, { hypo: false, band: false, m: null, a: null, right: 'skip', ret: false });
+          add(['return'], 'return False', `return ${n} > 0 and …  # → False`,
+            `回到真实执行：n > 0 为 False，and 短路，n - 1 和 AND 都没有计算，直接返回 False。`);
+          return frames;
+        }
+
+        const ROWS = { n: 44, m: 108, a: 182 };
+        const CH = 40;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+
+        function draw(state) {
+          const low = lowestOne(n);
+          const big = slots.length > 9;
+          const rowValue = { n, m: state.m, a: state.a };
+          scene.update(({ path, text }) => {
+            // Background first: the band of bits that n - 1 flips.
+            const banded = slots.filter(slot => inBand(slot, low));
+            const bandX = banded[0].x - 3;
+            const bandR = banded.at(-1).x + banded.at(-1).w + 3;
+            path('band', { d: box(bandX, ROWS.n - 6, bandR - bandX, ROWS.a + CH - ROWS.n + 12), fill: 'none', stroke: state.band ? MUTED : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '6 4' });
+            const clamp = (x, half) => Math.min(Math.max(x, 92 + half), 476 - half);
+            text('band-label', { x: clamp((bandX + bandR) / 2, 96), y: ROWS.a + CH + 20, 'text-anchor': 'middle', 'font-size': 12, fill: state.band ? MUTED : 'none' }, low === null ? 'n - 1 翻转了所有位' : '翻转区：最低位的 1 及其右边的 0');
+            text('hypo', { x: 92, y: 16, 'font-size': 12, fill: state.hypo ? WARN : 'none' }, '假设：去掉 n > 0，只看右半边会算出什么');
+
+            slots.forEach((slot, i) => {
+              const label = slot.type === 'sign' ? '更高位' : slot.type === 'bit' ? String(slot.k) : `${slot.from}…${slot.to}`;
+              text(`pos-${i}`, { x: slot.x + slot.w / 2, y: ROWS.n - 12, 'text-anchor': 'middle', 'font-size': slot.type === 'bit' ? 12 : 10, class: 'mono', fill: FAINT }, label);
+            });
+
+            const labels = { n: 'n', m: 'n - 1', a: 'n & (n - 1)' };
+            for (const row of ['n', 'm', 'a']) {
+              const y = ROWS[row];
+              const value = rowValue[row];
+              const known = value !== null;
+              text(`label-${row}`, { x: 2, y: y + 17, 'font-size': row === 'a' ? 12 : 15, class: 'mono', fill: INK }, labels[row]);
+              text(`dec-${row}`, { x: 2, y: y + 34, 'font-size': 12, class: 'mono', fill: known ? MUTED : 'none' }, known ? `= ${value}` : '');
+              slots.forEach((slot, i) => {
+                const one = known && slotOne(slot, value);
+                const changed = row === 'm' && known && inBand(slot, low);
+                const kept = row === 'a' && known && one && !state.hypo;
+                path(`cell-${row}-${i}`, {
+                  d: box(slot.x, y, slot.w, CH),
+                  fill: one ? ONE : PAPER,
+                  stroke: known ? (changed || kept ? INK : slot.type === 'sign' ? FAINT : MUTED) : RULE,
+                  'stroke-width': changed || kept ? 2.2 : 1,
+                  'stroke-dasharray': !known || slot.type === 'sign' ? '3 3' : 'none'
+                });
+                text(`bit-${row}-${i}`, {
+                  x: slot.x + slot.w / 2, y: y + CH / 2 + 6, 'text-anchor': 'middle', class: 'mono',
+                  'font-size': slot.type === 'bit' ? (big ? 17 : 20) : 13,
+                  fill: known ? (one || slot.type !== 'bit' ? INK : MUTED) : 'none'
+                }, known ? slotText(slot, value) : '');
+              });
+            }
+            // Marker under the lowest 1 bit of n.
+            const lowSlot = low === null ? null : slots.find(slot => slot.type === 'bit' && slot.k === low);
+            const markX = lowSlot ? clamp(lowSlot.x + lowSlot.w / 2, 36) : 0;
+            const marked = state.band && lowSlot;
+            path('low-mark-bg', { d: box(markX - 35, ROWS.n + CH + 4, 70, 15), fill: marked ? PAPER : 'none', stroke: 'none' });
+            text('low-mark', { x: markX, y: ROWS.n + CH + 16, 'text-anchor': 'middle', 'font-size': 12, fill: marked ? INK : 'none' }, '↑ 最低位的 1');
+            const end = slots.at(-1).x + slots.at(-1).w;
+            path('sum-rule', { d: `M2 ${ROWS.a - 9} H${end}`, stroke: state.a !== null ? MUTED : RULE, 'stroke-width': 1, fill: 'none' });
+
+            // The return expression, evaluated left to right.
+            const chainY = 272;
+            const parts = [
+              { id: 'left', x: 2, w: 112, label: 'n > 0', value: state.left },
+              { id: 'right', x: 152, w: 174, label: 'n & (n - 1) == 0', value: state.right },
+              { id: 'ret', x: 362, w: 114, label: 'return', value: state.ret }
+            ];
+            text('chain-and', { x: 133, y: chainY + 23, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: MUTED }, 'and');
+            text('chain-arrow', { x: 344, y: chainY + 23, 'text-anchor': 'middle', 'font-size': 16, fill: MUTED }, '→');
+            for (const part of parts) {
+              const settled = part.value === true || part.value === false;
+              const wrong = part.id === 'right' && state.hypo && n === 0 && part.value === true;
+              const final = part.id === 'ret' && settled;
+              text(`chain-label-${part.id}`, { x: part.x + part.w / 2, y: chainY - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, part.label);
+              path(`chain-box-${part.id}`, { d: box(part.x, chainY, part.w, 36), fill: final ? ONE : PAPER, stroke: wrong ? WARN : settled ? INK : RULE, 'stroke-width': final || wrong ? 2.2 : 1.2, 'stroke-dasharray': settled ? 'none' : '4 3' });
+              const shown = part.value === 'skip' ? '跳过（短路）' : settled ? `${py(part.value)}${state.hypo && part.id === 'right' ? (wrong ? '  ✗ 误判' : '（假设）') : ''}` : '?';
+              text(`chain-value-${part.id}`, { x: part.x + part.w / 2, y: chainY + 24, 'text-anchor': 'middle', 'font-size': settled ? 16 : 13, class: settled ? 'mono' : '', fill: wrong ? WARN : settled ? INK : FAINT }, shown);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const hypo = state.hypo ? '（假设）' : '';
+          $('[data-value="n"]').textContent = String(n);
+          $('[data-value="m"]').textContent = state.m === null ? '—' : `${state.m}${hypo}`;
+          $('[data-value="a"]').textContent = state.a === null ? '—' : `${state.a}${hypo}`;
+          $('[data-value="ret"]').textContent = state.ret === null ? '—' : py(state.ret);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced) return;
+            const appeared = ['m', 'a'].filter(row => state[row] !== null && beforeState[row] === null);
+            for (const row of appeared) {
+              svg.querySelectorAll(`[data-visual-element^="bit-${row}-"]`)
+                .forEach(element => element.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' }));
+            }
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const useCase = name => { n = cases[name]; slots = layout(n); };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

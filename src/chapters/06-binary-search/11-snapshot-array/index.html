@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Snapshot Array 快照数组：每个下标只保存 (snap_id, value) 修改记录，snap 只把计数器加一；get 在该下标的记录里二分查找最后一条 snap_id ≤ 目标快照的记录。" />
+    <title>Snapshot Array · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 460px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .calls p { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #e9e5d9; font: 12px/1.5 monospace; overflow-wrap: anywhere; }
+      .calls p span { color: #555; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="snapshot-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Snapshot Array · 快照数组</h1></div></header>
+      <p class="problem">Design an array of <code>length</code> integers that all start at 0. <code>set(index, val)</code> writes one slot, <code>snap()</code> takes a snapshot and returns its id (0, 1, 2, …), and <code>get(index, snap_id)</code> returns the value that slot held when snapshot <code>snap_id</code> was taken.<span lang="zh-CN">示例：SnapshotArray(3)、set(0, 5)、snap() → 0、set(0, 6)、get(0, 0) → 5。快照 0 之后的 set(0, 6) 不影响快照 0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="快照数组逐步执行">
+          <label class="settings">示例 <select data-case aria-label="快照数组示例"><option value="book">题目示例：get(0, 0) → 5</option><option value="gaps">覆盖写入 + 跳过的快照 id</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="快照数组执行状态">
+            <svg data-scene viewBox="0 0 410 358" role="img" aria-label="顶部是当前调用和 self.snap_id；下面每一行是一个下标的 history 列表，每格是一条 (snap_id, val) 记录；二分时 mid 标在格子上方，left 和 right 标在格子下方"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>self.snap_id</dt><dd data-value="counter"></dd></div>
+              <div><dt>index, snap_id</dt><dd data-value="args"></dd></div>
+              <div><dt>records</dt><dd data-value="records"></dd></div>
+              <div><dt>left, mid, right</dt><dd data-value="pointers"></dd></div>
+              <div><dt>比较</dt><dd data-value="compare"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol><p><span>输出 </span><span data-output></span></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="snapshot-code-title">
+          <h2 id="snapshot-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class SnapshotArray:</span><span class="code-line">    def __init__(self, length: int):</span><span class="code-line" data-source-key="init-snap">        self.snap_id = 0</span><span class="code-line" data-source-key="init-history">        self.history = [[(0, 0)] for _ in range(length)]</span><span class="code-line"> </span><span class="code-line">    def set(self, index: int, val: int) -&gt; None:</span><span class="code-line" data-source-key="set-records">        records = self.history[index]</span><span class="code-line" data-source-key="set-if">        if records[-1][0] == self.snap_id:</span><span class="code-line" data-source-key="set-overwrite">            records[-1] = (self.snap_id, val)</span><span class="code-line" data-source-key="set-else">        else:</span><span class="code-line" data-source-key="set-append">            records.append((self.snap_id, val))</span><span class="code-line"> </span><span class="code-line">    def snap(self) -&gt; int:</span><span class="code-line" data-source-key="snap-inc">        self.snap_id += 1</span><span class="code-line" data-source-key="snap-return">        return self.snap_id - 1</span><span class="code-line"> </span><span class="code-line">    def get(self, index: int, snap_id: int) -&gt; int:</span><span class="code-line" data-source-key="get-records">        records = self.history[index]</span><span class="code-line" data-source-key="get-init">        left, right = 0, len(records) - 1</span><span class="code-line" data-source-key="get-while">        while left &lt; right:</span><span class="code-line" data-source-key="get-mid">            mid = (left + right) // 2 + 1</span><span class="code-line" data-source-key="get-if">            if records[mid][0] &lt;= snap_id:</span><span class="code-line" data-source-key="get-left">                left = mid</span><span class="code-line" data-source-key="get-else">            else:</span><span class="code-line" data-source-key="get-right">                right = mid - 1</span><span class="code-line" data-source-key="get-return">        return records[left][1]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="sa-derive"><h2 id="sa-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the API and the limits", "say": "I keep `length` integers that all start at 0. `set` writes one slot, `snap` freezes the whole array and returns ids 0, 1, 2 in order, and `get(index, snap_id)` reads a slot as it was when that snapshot was taken.", "ask": {"q": "How large can this get?", "a": "`length` and the total number of calls are both up to 5 × 10^4, so anything that costs O(`length`) per `snap` can reach 2.5 × 10^9 operations."}, "points": ["`get` only receives ids that `snap` already returned, so I do not need to validate `snap_id`."]}, {"phase": "idea", "title": "Brute force: copy the array on every snap", "say": "The direct version keeps the live array and appends a full copy of it on each `snap`. Then `get` is a single lookup, `self.snaps[snap_id][index]`.", "points": ["`set` and `get` are O(1), but every `snap` costs O(`length`) time and O(`length`) memory."], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.array = [0] * length\n        self.snaps = []\n\n    def set(self, index: int, val: int) -> None:\n        self.array[index] = val\n\n    def snap(self) -> int:\n        self.snaps.append(self.array[:])\n        return len(self.snaps) - 1\n\n    def get(self, index: int, snap_id: int) -> int:\n        return self.snaps[snap_id][index]\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: copies of unchanged values", "say": "With 5 × 10^4 snaps of a 5 × 10^4 array, I store 2.5 × 10^9 numbers, and if only a few slots change between snaps, almost all of them are repeats. The only new information between two snapshots is the slots that `set` touched.", "points": ["So memory should grow with the number of `set` calls, not with `length` times the number of snaps."]}, {"phase": "choose", "title": "What do I store instead of copies?", "choices": [{"option": "A dict of changes per snapshot", "verdict": "no", "reason": "`get(i, s)` would walk back through snapshots s, s - 1, ... until one changed `i`, which is O(snaps) per read."}, {"option": "Per index, a list of `(snap_id, value)` records", "verdict": "yes", "reason": "A `set` touches one list, and because `snap_id` only grows, each list is already sorted by snap id."}]}, {"phase": "choose", "title": "How does `get` find the right record?", "say": "In `history[index]` I want the last record whose snap id is `<= snap_id`: that write is the one that was live when the snapshot was taken.", "ask": {"q": "What if the index was never set before that snapshot?", "a": "I seed every list with `(0, 0)`, so a record with snap id 0 always qualifies and the search can never come back empty."}, "choices": [{"option": "Scan the list from the end", "verdict": "no", "reason": "O(k) for an index with k records, and one index written in 5 × 10^4 different snapshots makes every read linear."}, {"option": "`bisect_right(records, (snap_id, inf)) - 1`", "verdict": "no", "reason": "Also O(log k), but the probe tuple is easy to get wrong: `(snap_id, 0)` would skip records with that exact snap id."}, {"option": "Hand-written rightmost-`<=` binary search", "verdict": "yes", "reason": "O(log k), it compares only `records[mid][0]`, and I can justify every pointer move."}]}, {"phase": "code", "title": "Write the plan as comments", "say": "I put down the four methods with one comment each, so you can check the design before I write any logic.", "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        # 1. a snap_id counter; every index starts with one record (0, 0)\n\n    def set(self, index: int, val: int) -> None:\n        # 2. tag val with the current snap_id in history[index]\n\n    def snap(self) -> int:\n        # 3. return the current id, then advance the counter\n\n    def get(self, index: int, snap_id: int) -> int:\n        # 4. binary search history[index]: last record with snap id <= snap_id\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: the counter and the seeded lists", "say": "`self.snap_id` is the id the next `snap` will hand out, and every write made now is tagged with it.", "notes": [{"match": "self.snap_id = 0", "note": "Writes before the first `snap` belong to snapshot 0, so the counter starts there."}, {"match": "[[(0, 0)] for _", "note": "A comprehension gives each index its own list; `[[(0, 0)]] * length` would share one list across all indexes."}], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.snap_id = 0\n        self.history = [[(0, 0)] for _ in range(length)]\n\n    def set(self, index: int, val: int) -> None:\n        # 2. tag val with the current snap_id in history[index]\n\n    def snap(self) -> int:\n        # 3. return the current id, then advance the counter\n\n    def get(self, index: int, snap_id: int) -> int:\n        # 4. binary search history[index]: last record with snap id <= snap_id\n"}, {"phase": "code", "title": "Step 2: `set` keeps one record per snapshot", "say": "If the last record already carries the current `snap_id`, this index was written earlier in the same snapshot and nobody can ever read that older value, so I overwrite it. Otherwise the last record belongs to a frozen snapshot and I append.", "notes": [{"match": "if records[-1][0] == self.snap_id:", "note": "This also catches the seed `(0, 0)` when the first write happens before any `snap`."}, {"match": "records.append", "note": "Appending the current id keeps the list strictly increasing by snap id, which the binary search relies on."}], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.snap_id = 0\n        self.history = [[(0, 0)] for _ in range(length)]\n\n    def set(self, index: int, val: int) -> None:\n        records = self.history[index]\n        if records[-1][0] == self.snap_id:\n            records[-1] = (self.snap_id, val)\n        else:\n            records.append((self.snap_id, val))\n\n    def snap(self) -> int:\n        # 3. return the current id, then advance the counter\n\n    def get(self, index: int, snap_id: int) -> int:\n        # 4. binary search history[index]: last record with snap id <= snap_id\n"}, {"phase": "code", "title": "Step 3: `snap` is just a counter", "say": "Taking a snapshot copies nothing: I move the counter forward so later writes get a new tag, and return the id that was just frozen.", "notes": [{"match": "return self.snap_id - 1", "note": "The counter moves before returning, because any `set` after this call must not change the snapshot being returned."}], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.snap_id = 0\n        self.history = [[(0, 0)] for _ in range(length)]\n\n    def set(self, index: int, val: int) -> None:\n        records = self.history[index]\n        if records[-1][0] == self.snap_id:\n            records[-1] = (self.snap_id, val)\n        else:\n            records.append((self.snap_id, val))\n\n    def snap(self) -> int:\n        self.snap_id += 1\n        return self.snap_id - 1\n\n    def get(self, index: int, snap_id: int) -> int:\n        # 4. binary search history[index]: last record with snap id <= snap_id\n"}, {"phase": "code", "title": "Step 4: first draft of the search", "say": "I keep `left` and `right` on the answer. If `records[mid]` was written at or before `snap_id`, it is a candidate and the answer is `mid` or to its right, so `left = mid`. Otherwise `mid` and everything after it are too new.", "notes": [{"match": "if records[mid][0] <= snap_id:", "note": "`<=` because a value set while `snap_id` was current is part of that snapshot."}, {"match": "return records[left][1]", "note": "The loop ends with `left == right`, and the seed guarantees position 0 always qualifies."}], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.snap_id = 0\n        self.history = [[(0, 0)] for _ in range(length)]\n\n    def set(self, index: int, val: int) -> None:\n        records = self.history[index]\n        if records[-1][0] == self.snap_id:\n            records[-1] = (self.snap_id, val)\n        else:\n            records.append((self.snap_id, val))\n\n    def snap(self) -> int:\n        self.snap_id += 1\n        return self.snap_id - 1\n\n    def get(self, index: int, snap_id: int) -> int:\n        records = self.history[index]\n        left, right = 0, len(records) - 1\n        while left < right:\n            mid = (left + right) // 2\n            if records[mid][0] <= snap_id:\n                left = mid\n            else:\n                right = mid - 1\n        return records[left][1]\n"}, {"phase": "test", "title": "Dry run Example 1: `get(0, 0)`", "say": "After `set(0, 5)`, `snap()` and `set(0, 6)`, `history[0]` is `[(0, 5), (1, 6)]`. For `get(0, 0)`: `left = 0`, `right = 1`, `mid = 0`, and `records[0][0] = 0 <= 0`, so `left = mid = 0`.", "ask": {"q": "What happens on the next iteration?", "a": "Exactly the same thing: `left` and `right` never change, so the loop never ends. With two positions left, rounding `mid` down picks `left` itself, and `left = mid` makes no progress."}, "focus": ["mid = (left + right) // 2", "left = mid"]}, {"phase": "code", "title": "Fix: round `mid` up", "say": "Since the true branch keeps `mid`, I bias `mid` to the right. Rerunning `get(0, 0)`: `mid = 1`, `records[1][0] = 1 > 0`, so `right = 0`, the loop stops and I return `records[0][1] = 5`, the expected answer.", "notes": [{"match": "mid = (left + right) // 2 + 1", "note": "Now `mid > left` whenever `left < right`, so both branches shrink the range."}], "code": "class SnapshotArray:\n    def __init__(self, length: int):\n        self.snap_id = 0\n        self.history = [[(0, 0)] for _ in range(length)]\n\n    def set(self, index: int, val: int) -> None:\n        records = self.history[index]\n        if records[-1][0] == self.snap_id:\n            records[-1] = (self.snap_id, val)\n        else:\n            records.append((self.snap_id, val))\n\n    def snap(self) -> int:\n        self.snap_id += 1\n        return self.snap_id - 1\n\n    def get(self, index: int, snap_id: int) -> int:\n        records = self.history[index]\n        left, right = 0, len(records) - 1\n        while left < right:\n            mid = (left + right) // 2 + 1\n            if records[mid][0] <= snap_id:\n                left = mid\n            else:\n                right = mid - 1\n        return records[left][1]\n"}, {"phase": "test", "title": "Edge cases", "say": "An index that was never set returns the seed's 0 for any `snap_id`. If `history[0]` has snap ids 0, 1 and 3, then `get(0, 2)` lands on the snap-1 record, because nothing wrote index 0 during snapshot 2.", "points": ["Several `snap()` calls in a row cost O(1) each and add no records."], "focus": ["return records[left][1]"]}, {"phase": "wrap", "title": "Complexity and the Google follow-up", "say": "`set` and `snap` are O(1), and `get` is O(log k) for an index with k records. Memory is O(`length` + number of `set` calls), since each `set` adds at most one tuple.", "ask": {"q": "If an index is written three times before the next snapshot, which values must you keep?", "a": "Only the last one. All three carry the same `snap_id`, and no snapshot can see the first two because they are replaced before `snap` freezes anything, so `set` overwrites `records[-1]`. Each index then holds at most one record per snapshot that wrote it."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="sa-why"><h2 id="sa-why">为什么“最后一条 snap_id ≤ 目标”就是答案</h2><p class="section-intro">一个下标的 <code>history</code> 列表按 snap_id 严格递增：<code>set</code> 只会在末尾追加当前 snap_id，或者覆盖末尾那条同 id 的记录，而 <code>self.snap_id</code> 只增不减。打上标签 s 的写入发生在 <code>snap()</code> 返回 s 之前，标签大于 s 的写入都发生在快照 s 之后。所以快照 s 时这个位置的值，就是标签 ≤ s 的记录里最靠后的那一条。</p><div class="card-grid"><article class="paper-card"><strong>快照 id 不必出现在记录里</strong><p>第二个示例中 <code>history[0]</code> 的标签是 0、1、3。查询快照 2 时没有标签为 2 的记录，因为快照 1 和快照 2 之间下标 0 没被写过，值沿用快照 1 的 8。二分找的是“≤ 2 的最后一条”，而不是“等于 2”。</p></article><article class="paper-card"><strong>种子记录 (0, 0) 让答案总存在</strong><p>每个列表一开始就有 <code>(0, 0)</code>，而且 <code>records[0][0] == 0 ≤ snap_id</code> 对任何合法查询都成立。所以下标 0 永远是候选，循环结束时的 <code>left</code> 一定指向有效答案，不需要再判断“找不到”。</p></article></div></section>
+      <section class="section" aria-labelledby="sa-bisect"><h2 id="sa-bisect">换成 bisect 的写法</h2><p class="section-intro">同样的查找可以写成 <code>bisect_right(records, (snap_id, float("inf"))) - 1</code>。元组按字典序比较：先比 snap_id，相等时再比值。第二项用 <code>inf</code>，是为了让标签恰好等于 <code>snap_id</code> 的记录也排在探针左边，<code>bisect_right</code> 返回的位置减一就是最后一条标签 ≤ <code>snap_id</code> 的记录。</p><div class="card-grid"><article class="paper-card"><strong>容易写错的地方</strong><p>如果探针写成 <code>(snap_id, 0)</code>，值为正数的同标签记录会比探针大，结果会错位到前一个快照；只有值恰好是 0 时才碰巧正确，所以小测试很难发现。手写二分只比较 <code>records[mid][0]</code>，没有这个陷阱。</p></article><article class="paper-card"><strong>Python 3.10+ 的 key 参数</strong><p><code>bisect_right(records, snap_id, key=lambda record: record[0]) - 1</code> 只比较标签，读起来最直接。复杂度和手写版一样，都是 O(log k)，k 是该下标的记录条数。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../first-and-last-occurrences-of-a-number/">数字的首尾出现位置（上界二分）</a><a href="../find-the-insertion-index/">搜索插入位置</a><a href="../koko-eating-bananas/">爱吃香蕉的珂珂</a><a href="../design-hashmap/">设计哈希映射</a><a href="../?chapter=binary-search">Binary Search 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#snapshot-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#f8f6f0';
+        const MARK = '#e9e5d9';
+        scene.defineMarker('sa-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const cases = {
+          book: { length: 3, calls: [['set', 0, 5], ['snap'], ['set', 0, 6], ['get', 0, 0]], expected: [null, null, 0, null, 5] },
+          gaps: {
+            length: 2,
+            calls: [['set', 0, 4], ['snap'], ['set', 0, 7], ['set', 0, 8], ['snap'], ['snap'], ['set', 0, 9], ['set', 1, 3], ['snap'], ['get', 0, 2], ['get', 1, 2]],
+            expected: [null, null, 0, null, null, 1, 2, null, null, 3, 8, 0]
+          }
+        };
+        let current;
+
+        // Geometry: one row per index; each row is the history list of (snap_id, val) cells.
+        const ROW_TOP = 84;
+        const ROW_GAP = 90;
+        const CELL_X = 108;
+        const CELL_W = 80;
+        const CELL_H = 32;
+        const CELL_GAP = 8;
+        const cellTop = row => ROW_TOP + 20 + row * ROW_GAP;
+        const cellX = slot => CELL_X + slot * (CELL_W + CELL_GAP);
+        const cellMid = slot => cellX(slot) + CELL_W / 2;
+        const sceneHeight = length => ROW_TOP + length * ROW_GAP + 4;
+        const box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+
+        const callText = ([method, a, b]) => method === 'snap' ? 'snap()' : `${method}(${a}, ${b})`;
+        const showValue = value => value == null ? 'null' : String(value);
+        const pair = record => `(${record[0]}, ${record[1]})`;
+
+        function buildFrames() {
+          const { length, calls } = current;
+          const frames = [];
+          const state = {
+            history: Array.from({ length }, () => [[0, 0]]),
+            snapId: 0, frozen: [], callIndex: -1, row: null, query: null,
+            focus: null, search: null, compare: null, outputs: []
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          state.outputs.push(null);
+          add(['init-snap', 'init-history'], `SnapshotArray(${length})`, `self.snap_id = 0; self.history = [[(0, 0)] for _ in range(${length})]`,
+            `每个下标先放一条记录 (0, 0)：在任何 set 之前，所有位置的值都是 0。有了这条记录，get 在任何下标上都至少能找到一条。`);
+
+          calls.forEach((call, callIndex) => {
+            const [method, a, b] = call;
+            const label = callText(call);
+            Object.assign(state, { callIndex, row: null, query: null, focus: null, search: null, compare: null });
+
+            if (method === 'snap') {
+              const id = state.snapId;
+              state.snapId += 1;
+              state.frozen.push(id);
+              state.outputs.push(id);
+              add(['snap-inc', 'snap-return'], `${label} → ${id}`, `self.snap_id += 1; return ${id}`,
+                `快照 ${id} 就此冻结：之后的 set 都打上标签 ${state.snapId}，不会改动标签 ≤ ${id} 的记录。这里没有复制任何数组，只把计数器加一。`,
+                { focus: { kind: 'snap' } });
+              return;
+            }
+
+            const records = state.history[a];
+            if (method === 'set') {
+              const last = records[records.length - 1];
+              const same = last[0] === state.snapId;
+              state.row = a;
+              state.compare = `${last[0]} == ${state.snapId} → ${same ? 'True' : 'False'}`;
+              state.focus = { kind: 'tail', slot: records.length - 1 };
+              add(['set-records', 'set-if'], `${label} · 看 records[-1]`, `records = self.history[${a}]; records[-1][0] == self.snap_id  # ${state.compare}`,
+                same
+                  ? `末尾记录 ${pair(last)} 的标签也是 ${state.snapId}：它是本次快照里更早的写入，还没被任何快照冻结，以后也不会被读到。`
+                  : `末尾记录 ${pair(last)} 属于快照 ${last[0]}，已经被冻结，必须保留；新值要另起一条记录。`);
+              if (same) {
+                const old = last[1];
+                records[records.length - 1] = [state.snapId, b];
+                state.focus = { kind: 'overwrite', slot: records.length - 1, old };
+                state.outputs.push(null);
+                add(['set-overwrite'], `${label} · 覆盖末尾`, `records[-1] = (${state.snapId}, ${b})`,
+                  `覆盖：(${state.snapId}, ${old}) → (${state.snapId}, ${b})。history[${a}] 仍是 ${records.length} 条记录，每个快照最多一条。`);
+              } else {
+                records.push([state.snapId, b]);
+                state.focus = { kind: 'append', slot: records.length - 1 };
+                state.outputs.push(null);
+                add(['set-else', 'set-append'], `${label} · 追加`, `records.append((${state.snapId}, ${b}))`,
+                  `追加 (${state.snapId}, ${b})。标签只增不减，所以 history[${a}] 依然按 snap_id 递增，get 可以二分。`);
+              }
+              state.compare = null;
+              return;
+            }
+
+            // get(index, snap_id): rightmost record whose snap id <= snap_id.
+            const target = b;
+            state.row = a;
+            state.query = target;
+            let left = 0, right = records.length - 1;
+            state.search = { left, right, mid: null, found: null };
+            add(['get-records', 'get-init'], `${label} · 初始化`, `records = self.history[${a}]; left, right = 0, ${right}`,
+              records.length === 1
+                ? `history[${a}] 只有一条记录 ${pair(records[0])}，区间 [0, 0] 已经只剩一个位置。`
+                : `在 history[${a}] 的 ${records.length} 条记录里，找最后一条标签 ≤ ${target} 的记录：它就是快照 ${target} 冻结时这个位置的值。`);
+            while (left < right) {
+              const mid = Math.floor((left + right) / 2) + 1;
+              const ok = records[mid][0] <= target;
+              state.search = { left, right, mid, found: null };
+              state.compare = `${records[mid][0]} <= ${target} → ${ok ? 'True' : 'False'}`;
+              add(['get-while', 'get-mid', 'get-if'], `${label} · mid = ${mid}`, `mid = (${left} + ${right}) // 2 + 1  # ${mid}; records[${mid}][0] <= snap_id  # ${state.compare}`,
+                ok
+                  ? `${pair(records[mid])} 在快照 ${target} 时已经存在，是候选答案；更靠后的候选只可能在 mid 右边。`
+                  : `${pair(records[mid])} 是快照 ${records[mid][0]} 才写入的，比快照 ${target} 新；答案一定在 mid 左边。`);
+              if (ok) {
+                left = mid;
+                state.search = { left, right, mid, found: null };
+                add(['get-left'], `${label} · left = ${mid}`, `left = mid  # ${mid}`,
+                  `left 移到 mid，mid 本身保留为候选。mid 向上取整，所以区间 [${left}, ${right}] 一定比上一轮小。`);
+              } else {
+                right = mid - 1;
+                state.search = { left, right, mid, found: null };
+                add(['get-else', 'get-right'], `${label} · right = ${right}`, `right = mid - 1  # ${right}`,
+                  `去掉 mid 和它右边的记录，区间变成 [${left}, ${right}]。`);
+              }
+              state.compare = null;
+            }
+            const value = records[left][1];
+            state.search = { left, right, mid: null, found: left };
+            state.outputs.push(value);
+            const finished = callIndex === calls.length - 1;
+            add(['get-while', 'get-return'], `${label} → ${value}`, `left == right == ${left}; return records[${left}][1]  # ${value}`,
+              `区间只剩 ${pair(records[left])}，它是标签 ≤ ${target} 的最后一条记录，返回 ${value}。` + (finished ? `全部输出 [${state.outputs.map(showValue).join(', ')}]，与预期一致。` : ''));
+          });
+          return frames;
+        }
+
+        function pointerAt(state) {
+          if (!state.search || state.search.found != null) return null;
+          const { left, right, mid } = state.search;
+          return { left: cellMid(left), right: cellMid(right), mid: mid == null ? null : cellMid(mid) };
+        }
+
+        function draw(state, pos = pointerAt(state)) {
+          const length = state.history.length;
+          svg.setAttribute('viewBox', `0 0 410 ${sceneHeight(length)}`);
+          scene.update(({ text, path }) => {
+            const call = state.callIndex < 0 ? null : current.calls[state.callIndex];
+            const done = call && state.outputs.length > state.callIndex + 1;
+            const callLabel = !call ? `SnapshotArray(${length})` : done && call[0] !== 'set' ? `${callText(call)} → ${state.outputs[state.callIndex + 1]}` : callText(call);
+            text('call', { x: 12, y: 26, 'font-size': 15, class: 'mono', fill: INK }, callLabel);
+            const snapping = state.focus && state.focus.kind === 'snap';
+            path('counter-box', { d: box(236, 8, 168, 26, 3), fill: snapping ? MARK : PAPER, stroke: snapping ? INK : FAINT, 'stroke-width': snapping ? 1.8 : 1 });
+            text('counter', { x: 320, y: 26, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, `self.snap_id = ${state.snapId}`);
+            text('frozen', { x: 12, y: 52, 'font-size': 12, fill: MUTED }, state.frozen.length ? `已冻结的快照：${state.frozen.join('、')}` : '还没有快照');
+            text('cells-title', { x: CELL_X, y: 68, 'font-size': 12, fill: DASH }, '每格 = (snap_id, val)，按 snap_id 递增');
+
+            for (let row = 0; row < length; row += 1) {
+              const top = cellTop(row);
+              const active = row === state.row;
+              const records = state.history[row];
+              path(`row-label-bg-${row}`, { d: box(4, top + 3, 92, CELL_H - 6, 3), fill: active ? WASH : PAPER, stroke: active ? MUTED : 'none', 'stroke-width': 1 });
+              text(`row-label-${row}`, { x: 50, y: top + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: active ? INK : MUTED }, `history[${row}]`);
+              records.forEach(([snap, val], slot) => {
+                const x = cellX(slot);
+                const focus = active && state.focus ? state.focus : null;
+                const focused = focus && focus.slot === slot;
+                const search = active ? state.search : null;
+                const inRange = search && search.found == null && slot >= search.left && slot <= search.right;
+                const isMid = search && search.mid === slot && search.found == null;
+                const found = search && search.found === slot;
+                const outlined = (focused && focus.kind === 'tail') || isMid;
+                path(`cell-focus-${row}-${slot}`, { d: box(x - 4, top - 4, CELL_W + 8, CELL_H + 8, 3), fill: 'none', stroke: outlined ? DASH : 'none', 'stroke-dasharray': '4 3' });
+                path(`cell-snap-bg-${row}-${slot}`, { d: box(x + 1, top + 1, CELL_W / 2 - 1, CELL_H - 2, 1), fill: isMid || found ? MARK : search && !inRange && !found ? WASH : PAPER, stroke: 'none' });
+                path(`cell-val-bg-${row}-${slot}`, { d: box(x + CELL_W / 2, top + 1, CELL_W / 2 - 1, CELL_H - 2, 1), fill: (focused && focus.kind === 'overwrite') || found ? MARK : search && !inRange && !found ? WASH : PAPER, stroke: 'none' });
+                const strong = found || (focused && focus.kind !== 'tail');
+                path(`cell-${row}-${slot}`, { d: box(x, top, CELL_W, CELL_H), fill: 'none', stroke: search && !inRange && !found ? FAINT : INK, 'stroke-width': strong ? 2.4 : 1.3 });
+                path(`cell-split-${row}-${slot}`, { d: `M${x + CELL_W / 2} ${top} V${top + CELL_H}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+                const ink = search && !inRange && !found ? FAINT : INK;
+                text(`cell-snap-${row}-${slot}`, { x: x + CELL_W / 4, y: top + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: ink }, String(snap));
+                text(`cell-val-${row}-${slot}`, { x: x + CELL_W * 3 / 4, y: top + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: ink }, String(val));
+                let tag = null;
+                if (focused && focus.kind === 'tail') tag = 'records[-1]';
+                if (focused && focus.kind === 'overwrite') tag = `覆盖 ${focus.old} → ${val}`;
+                if (focused && focus.kind === 'append') tag = '新追加';
+                if (found) tag = `返回 ${val}`;
+                if (tag) text(`cell-tag-${row}`, { x: x + CELL_W / 2, y: top - 9, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, tag);
+              });
+            }
+
+            // Binary-search pointers: mid above the cell, left and right below it.
+            if (pos && state.row != null) {
+              const top = cellTop(state.row);
+              const below = top + CELL_H;
+              const label = (name, x, y, tipY) => {
+                text(`ptr-${name}`, { x, y, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, name);
+                path(`ptr-${name}-ref`, { d: `M${x} ${y < tipY ? y + 3 : y - 12} L${x} ${tipY}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#sa-ref)' });
+              };
+              label('left', pos.left - 20, below + 26, below + 3);
+              label('right', pos.right + 20, below + 26, below + 3);
+              if (pos.mid != null) label('mid', pos.mid, top - 14, top - 5);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const records = state.row == null ? null : state.history[state.row];
+          const call = state.callIndex < 0 ? null : current.calls[state.callIndex];
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="counter"]').textContent = String(state.snapId);
+          $('[data-value="args"]').textContent = !call || call[0] === 'snap' ? '—' : call[0] === 'get' ? `${call[1]}, ${call[2]}` : `${call[1]}（val = ${call[2]}）`;
+          $('[data-value="records"]').textContent = records ? `[${records.map(pair).join(', ')}]` : '—';
+          const search = state.search;
+          $('[data-value="pointers"]').textContent = search ? `${search.left}, ${search.mid == null ? '—' : search.mid}, ${search.right}` : '—';
+          $('[data-value="compare"]').textContent = state.compare || '—';
+          const list = [['init'], ...current.calls];
+          $('[data-calls]').replaceChildren(...list.map((item, index) => {
+            const li = document.createElement('li');
+            const doneCall = index < state.outputs.length;
+            const label = index === 0 ? `SnapshotArray(${current.length})` : callText(item);
+            li.textContent = doneCall ? `${label} → ${showValue(state.outputs[index])}` : label;
+            const isCurrent = index === state.callIndex + 1;
+            li.className = isCurrent ? 'is-current' : doneCall ? '' : 'is-pending';
+            if (isCurrent) li.setAttribute('aria-current', 'true');
+            return li;
+          }));
+          $('[data-output]').textContent = `[${state.outputs.map(showValue).join(', ')}]`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            const from = pointerAt(beforeState);
+            const to = pointerAt(state);
+            if (!from || !to || beforeState.row !== state.row || beforeState.callIndex !== state.callIndex || motion.reduced) return;
+            if (from.left === to.left && from.right === to.right) return;
+            const mid = to.mid;
+            const at = t => ({ left: from.left + (to.left - from.left) * t, right: from.right + (to.right - from.right) * t, mid });
+            draw(state, at(0));
+            motion.tween({ duration: 280, update: t => draw(state, at(t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        current = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          current = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

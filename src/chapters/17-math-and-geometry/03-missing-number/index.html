@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Missing Number 丢失的数字：把 0…n 的每个下标和 nums 的每个值都异或进 missing，成对的数 x ^ x = 0 互相抵消，剩下的就是缺失的数。O(n) 时间、O(1) 空间。" />
+    <title>Missing Number · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .invariant { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .invariant strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .invariant p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .bit-table { margin: 10px 0 0; font: 12px/1.6 monospace; white-space: pre; overflow-x: auto; }
+      @media (max-width: 700px) {
+        .state-grid, .card-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="missing-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Missing Number · 丢失的数字</h1></div></header>
+      <p class="problem">An array <code>nums</code> holds <code>n</code> distinct numbers, all taken from the range <code>0…n</code>. Exactly one number of that range is absent; return it.<span lang="zh-CN">示例 1：[3, 0, 1] 的范围是 0…3，缺 2。示例 2：[0, 1] 的范围是 0…2，缺的正是 n = 2。示例 3：[9, 6, 4, 2, 3, 5, 7, 0, 1] 缺 8。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="丢失的数字逐步执行">
+          <label class="settings">示例 <select data-case aria-label="丢失的数字示例"><option value="one">示例 1：[3, 0, 1]（答案 2）</option><option value="two">示例 2：[0, 1]（答案 2，缺的是 n）</option><option value="three">示例 3：[9, 6, 4, 2, 3, 5, 7, 0, 1]（答案 8）</option><option value="zero">补充：[2, 1]（答案 0）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="丢失的数字执行状态">
+            <svg data-scene viewBox="0 0 560 384" role="img" aria-label="上方是 nums 数组；中间每一列是一个数 k，上格表示下标 k 已异或进 missing，下格表示值 k 已异或进 missing，两格都有就互相抵消；下方是本步异或的二进制竖式"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i, num</dt><dd data-value="pair"></dd></div>
+              <div><dt>missing</dt><dd data-value="missing"></dd></div>
+              <div><dt>len(nums)</dt><dd data-value="n"></dd></div>
+            </dl>
+            <article class="invariant"><strong>未抵消的数</strong><p data-invariant></p></article>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="missing-code-title">
+          <h2 id="missing-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def missingNumber(self, nums: List[int]) -&gt; int:</span><span class="code-line" data-source-key="init">        missing = len(nums)</span><span class="code-line" data-source-key="loop">        for i, num in enumerate(nums):</span><span class="code-line" data-source-key="xor">            missing ^= i ^ num</span><span class="code-line" data-source-key="return">        return missing</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mn-derive"><h2 id="mn-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the input", "say": "So `nums` has n numbers taken from 0 to n. That range has n + 1 values, so exactly one of them is not in the list, and I return it.", "ask": {"q": "Can there be duplicates, or more than one number missing?", "a": "No: the n numbers are distinct, so n of the n + 1 candidates are present and exactly one is absent."}, "points": ["The follow-up asks for O(n) time and O(1) extra space, so I'll keep both in mind while comparing approaches."]}, {"phase": "idea", "title": "Straightforward: try every candidate", "say": "The direct version walks the candidates 0 to n and returns the first one that `nums` does not contain.", "code": "from typing import List\n\nclass Solution:\n    def missingNumber(self, nums: List[int]) -> int:\n        for candidate in range(len(nums) + 1):\n            if candidate not in nums:\n                return candidate\n", "codeLabel": "Brute force", "notes": [{"match": "range(len(nums) + 1)", "note": "The `+ 1` matters: n itself is a candidate, as in `[0, 1]` where the answer is 2."}, {"match": "not in nums", "note": "On a list, `in` is a linear scan of up to n elements."}], "points": ["n + 1 candidates times an O(n) scan is O(n²): up to about 10^8 comparisons at n = 10^4, which is seconds in Python."]}, {"phase": "idea", "title": "The bottleneck is the membership test", "say": "All the cost is in `candidate not in nums`, which rescans the list for every candidate. I need an answer without searching the list again and again.", "points": ["A `set` makes each lookup O(1), so the whole thing is O(n) time, but the set is O(n) extra memory.", "Sorting puts the answer at the first index where `nums[i] != i`, but that is O(n log n)."]}, {"phase": "choose", "title": "Can I avoid the extra memory?", "say": "I already know exactly which n + 1 numbers should be there. So instead of looking numbers up, I can compare one number that summarizes the full range with one that summarizes `nums`.", "choices": [{"option": "`set(nums)`, then check 0..n", "verdict": "no", "reason": "O(n) time, but the set holds n integers, which misses the O(1) space follow-up."}, {"option": "Sort, then find the first `nums[i] != i`", "verdict": "no", "reason": "O(n log n) time, and `nums.sort()` mutates the caller's list while `sorted()` copies it."}, {"option": "One running summary in a single pass", "verdict": "yes", "reason": "One integer of state and one pass, so O(n) time and O(1) space."}]}, {"phase": "choose", "title": "Which summary: a sum or XOR?", "say": "Two summaries work: the expected sum `n * (n + 1) // 2` minus `sum(nums)`, or the XOR of every index and every value, where each present number cancels itself.", "ask": {"q": "The sum is one line. Why not use it?", "a": "In Python it is correct, because `int` never overflows. In Java or C++, `n * (n + 1)` passes the 32-bit limit once n > 46,340, while an XOR of numbers up to n never needs more bits than n has."}, "choices": [{"option": "Gauss sum minus `sum(nums)`", "verdict": "no", "reason": "Fine in Python, but the same code overflows in fixed-width languages, so I'd have to explain a caveat."}, {"option": "XOR of all indices and values", "verdict": "yes", "reason": "Same O(n) time and O(1) space, with no overflow in any language."}], "points": ["Why XOR works: `k ^ k = 0` and XOR ignores order, so value k cancels index k wherever k sits in `nums`; the unpaired number is the answer."]}, {"phase": "code", "title": "Write the plan as comments first", "say": "The structure is one variable, one loop and one return, so I write those three as comments under the signature.", "code": "from typing import List\n\nclass Solution:\n    def missingNumber(self, nums: List[int]) -> int:\n        # 1. Start a running XOR\n        # 2. XOR in every index and every value\n        # 3. Whatever did not cancel is the missing number\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 3: the accumulator and the return", "say": "I start the running XOR at 0 and return it at the end.", "notes": [{"match": "missing = 0", "note": "0 is the identity for XOR (`x ^ 0 = x`), so starting there changes nothing."}, {"match": "return missing", "note": "Once every pair has cancelled, the accumulator should hold only the absent number."}], "code": "from typing import List\n\nclass Solution:\n    def missingNumber(self, nums: List[int]) -> int:\n        missing = 0\n        # 2. XOR in every index and every value\n        return missing\n"}, {"phase": "code", "title": "Step 2: XOR in each index and its value", "say": "One `enumerate` loop gives me index `i` and value `num` together, and I fold both into `missing`.", "notes": [{"match": "enumerate(nums)", "note": "Index and value arrive in the same iteration, so one pass covers both sides of the comparison."}, {"match": "missing ^= i ^ num", "note": "XOR is order-independent, so I can mix indices and values as they come instead of collecting them first."}], "code": "from typing import List\n\nclass Solution:\n    def missingNumber(self, nums: List[int]) -> int:\n        missing = 0\n        for i, num in enumerate(nums):\n            missing ^= i ^ num\n        return missing\n"}, {"phase": "test", "title": "Dry run on `[0, 1]`", "say": "`missing` starts at 0. At i = 0, num = 0: 0 ^ 0 ^ 0 = 0. At i = 1, num = 1: 0 ^ 1 ^ 1 = 0. It returns 0, but 0 is in the list; the answer is 2.", "ask": {"q": "Where did 2 go?", "a": "`enumerate` only produces indices 0 to n - 1, so n = 2 never enters the XOR. In general this draft returns `n ^ answer`, so it is wrong on every input, not just this one."}, "focus": ["missing = 0", "for i, num in enumerate(nums):", "missing ^= i ^ num", "return missing"]}, {"phase": "code", "title": "Fix: seed `missing` with n", "say": "n is the one index the loop can't produce, so I put it in before the loop. Now 0 to n each appear once as an index.", "notes": [{"match": "missing = len(nums)", "note": "`len(nums)` is n, the last candidate, which has no position in the list."}], "code": "from typing import List\n\nclass Solution:\n    def missingNumber(self, nums: List[int]) -> int:\n        missing = len(nums)\n        for i, num in enumerate(nums):\n            missing ^= i ^ num\n        return missing\n"}, {"phase": "test", "title": "Re-run `[0, 1]` and `[3, 0, 1]`", "say": "`[0, 1]`: start at 2 (`10`), then 0 ^ 0 and 1 ^ 1 cancel, so it returns 2. `[3, 0, 1]`: 3 ^ (0 ^ 3) ^ (1 ^ 0) ^ (2 ^ 1) leaves 2, because 0, 1 and 3 each appear twice.", "focus": ["missing = len(nums)", "missing ^= i ^ num"]}, {"phase": "test", "title": "Edge cases", "say": "With n = 1, `[0]` returns 1 and `[1]` returns 0, so both ends of the range work. The list can't be empty, since n is at least 1.", "points": ["Order doesn't matter, so an unsorted or reversed list needs no special handling."], "focus": ["return missing"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): one pass with two XORs per element. Space is O(1): only `missing`, `i` and `num`.", "ask": {"q": "What if two numbers are missing from 0 to n + 1?", "a": "XOR every index 0 to n + 1 with every value to get `a ^ b`, which is nonzero because a != b. Its lowest set bit, `diff & -diff`, is a bit where a and b differ, so I split all indices and values by that bit and XOR each group separately to get a and b. Still O(n) time and O(1) space."}, "points": ["If `nums` is a huge stream or a file, XOR still needs one pass and one integer: I fold in each value with a counter as the index and XOR in the final count at the end, so n need not be known up front."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="mn-why"><h2 id="mn-why">为什么剩下的正好是答案</h2><p class="section-intro">把 0…n 写成下标，再把 nums 写成值，一共 2n + 1 个数。除了缺失的数 m，每个数恰好出现两次（一次作下标，一次作值）；m 只作为下标出现一次。异或满足交换律和结合律，可以把相同的数排到一起：每一对 <code>k ^ k = 0</code>，而 <code>0 ^ m = m</code>。</p><div class="card-grid"><article class="paper-card"><strong>按位看：数 1 的奇偶</strong><p>异或的每一位都是“这一列有奇数个 1 吗”。成对的数在每一位上贡献偶数个 1，不影响结果；所以结果的每一位就是 m 的那一位。示例 1 中 0…3 与 3、0、1 的竖式：</p><pre class="bit-table" aria-label="示例 1 的按位竖式">下标  00 01 10 11
+值    11 00 01
+每位 1 的个数   高位 3 个 · 低位 4 个
+结果  10 = 2</pre></article><article class="paper-card"><strong>不变量：missing = 未抵消的数的 XOR</strong><p>每一步之后，missing 都等于“目前只出现过一次的数”的异或。演示中间一行的深色格子就是这些数。循环结束时，所有出现过两次的数都已抵消，只剩 m。</p></article></div></section>
+      <section class="section" aria-labelledby="mn-sum"><h2 id="mn-sum">异或是不进位的加法</h2><p class="section-intro">求和法 <code>n(n+1)/2 - sum(nums)</code> 和异或法是同一个想法：用一个数概括“应该有的数”，再减去“实际有的数”。区别在于加法会进位，中间结果随 n 平方增长；异或在每一位上独立做 mod 2 加法，不进位，结果永远不超过 n 的位数。</p><div class="card-grid"><article class="paper-card"><strong>相减 ↔ 再异或一次</strong><p>加法要用减法撤销，异或自己就是自己的逆运算：<code>a ^ b ^ b = a</code>。所以不必分开算“期望”和“实际”，可以在一次循环里交替异或下标和值。</p></article><article class="paper-card"><strong>Python 里两者都对</strong><p>Python 的 <code>int</code> 没有上限，求和法不会溢出。到了 Java / C++，<code>n * (n + 1)</code> 在 n &gt; 46,340 时就超过 32 位整数；异或法换语言也不需要改。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../longest-chain-of-consecutive-numbers/">最长连续序列（集合查找）</a><a href="../product-array-without-current-element/">除自身以外数组的乘积</a><a href="../happy-number/">快乐数</a><a href="../?chapter=math-and-geometry">Math and Geometry 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#missing-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SHADE = '#e9e5d9';
+        const SPENT = '#f2f0e7';
+        const DASH = '#777';
+
+        const cases = {
+          one: [3, 0, 1],
+          two: [0, 1],
+          three: [9, 6, 4, 2, 3, 5, 7, 0, 1],
+          zero: [2, 1]
+        };
+        let nums;
+        let n;
+        let bits;
+
+        const CW = 48;
+        const LEFT = 64;
+        const RIGHT = 552;
+        const ARR_Y = 34;
+        const ARR_H = 38;
+        const IDX_Y = 114;
+        const VAL_Y = 160;
+        const SLOT_H = 36;
+        const BIN_Y = 246;
+        const BIT_W = 28;
+        const BIT_H = 24;
+        const BIT_GAP = 4;
+        const ROW_GAP = 32;
+        const LABEL_X = 236;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const hidden = { d: 'M0 0', fill: 'none', stroke: 'none' };
+        const binary = value => value.toString(2).padStart(bits, '0');
+        const colX = k => LEFT + (RIGHT - LEFT - (n + 1) * CW) / 2 + k * CW;
+        const xorAll = list => list.reduce((acc, value) => acc ^ value, 0);
+
+        // Numbers XORed in exactly once so far (index k without value k, or the reverse).
+        const unpaired = state => {
+          const out = [];
+          for (let k = 0; k <= n; k += 1) if (state.idx[k] !== state.val[k]) out.push(k);
+          return out;
+        };
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            idx: Array(n + 1).fill(false), val: Array(n + 1).fill(false),
+            i: null, num: null, before: null, missing: null, phase: 'init', fresh: [], result: null
+          };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+
+          state.idx[n] = true;
+          state.missing = n;
+          state.fresh = [`idx-${n}`];
+          add(['init'], `missing = ${n}`, `missing = len(nums)  # ${n} = ${binary(n)}₂`,
+            `nums 有 ${n} 个数，范围是 0…${n}。循环里的下标 i 只会走到 ${n - 1}，所以先把 n = ${n} 本身放进 missing，补上那个没有位置的下标。`);
+
+          nums.forEach((num, i) => {
+            state.phase = 'loop';
+            state.i = i;
+            state.num = num;
+            state.before = state.missing;
+            state.fresh = [];
+            add(['loop'], `i = ${i}, num = ${num}`, `for i, num in enumerate(nums):  # i = ${i}, num = ${num}`,
+              `取出下标 ${i} 和它的值 nums[${i}] = ${num}。虚线框是下一行要异或进 missing 的两个数：上排第 ${i} 列（下标）和下排第 ${num} 列（值）。`);
+
+            const parts = [];
+            if (i === num) {
+              parts.push(`下标和值都是 ${i}，${i} ^ ${i} = 0，这一步自己就抵消了，missing 不变。`);
+            } else {
+              const old = n === num ? `初值 n = ${n}` : `下标 ${num}`;
+              parts.push(state.val[i] ? `下标 ${i} 进来时，值 ${i} 早已在 missing 里，两个 ${i} 抵消。` : `下标 ${i} 暂时没有配对，留在 missing 里。`);
+              parts.push(state.idx[num] ? `值 ${num} 进来时，${old} 早已在 missing 里，两个 ${num} 抵消。` : `值 ${num} 暂时没有配对，留在 missing 里。`);
+            }
+            state.idx[i] = true;
+            state.val[num] = true;
+            state.missing = state.before ^ i ^ num;
+            state.phase = 'xor';
+            state.fresh = [`idx-${i}`, `val-${num}`];
+            const left = unpaired(state);
+            parts.push(left.length ? `现在未抵消的数是 ${left.join('、')}，它们的异或就是 missing = ${state.missing}。` : '');
+            add(['xor'], `missing = ${state.missing}`, `missing ^= i ^ num  # ${state.before} ^ ${i} ^ ${num} = ${state.missing}`, parts.join(''));
+          });
+
+          state.phase = 'return';
+          state.i = null;
+          state.num = null;
+          state.before = null;
+          state.fresh = [];
+          state.result = state.missing;
+          add(['return'], `返回 ${state.missing}`, `return missing  # ${state.missing}`,
+            `循环结束。0…${n} 的每个数都作为下标出现过一次；除了 ${state.missing}，其余的数也作为值出现过一次，已经两两抵消。只有 ${state.missing} 没有配对，所以返回 ${state.missing}。`);
+          return frames;
+        }
+
+        function drawBits({ path, text }, id, y, value, label, options = {}) {
+          const { strong = false, flipFrom = null, note = '' } = options;
+          text(`${id}-label`, { x: LABEL_X, y: y + BIT_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: value == null ? FAINT : MUTED }, label);
+          const digits = value == null ? null : binary(value);
+          for (let b = 0; b < 4; b += 1) {
+            const x = LABEL_X + 12 + b * (BIT_W + BIT_GAP);
+            if (b >= bits) {
+              path(`${id}-box-${b}`, hidden);
+              text(`${id}-bit-${b}`, { x: 0, y: 0, fill: 'none' }, '');
+              continue;
+            }
+            const flipped = digits && flipFrom != null && binary(flipFrom)[b] !== digits[b];
+            path(`${id}-box-${b}`, {
+              d: box(x, y, BIT_W, BIT_H),
+              fill: digits ? (strong ? SHADE : PAPER) : PAPER,
+              stroke: digits ? (flipped ? INK : MUTED) : RULE,
+              'stroke-width': flipped ? 2.2 : 1,
+              'stroke-dasharray': digits ? 'none' : '3 3'
+            });
+            text(`${id}-bit-${b}`, { x: x + BIT_W / 2, y: y + BIT_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, digits ? digits[b] : '');
+          }
+          const right = LABEL_X + 12 + bits * (BIT_W + BIT_GAP) + 6;
+          text(`${id}-dec`, { x: right, y: y + BIT_H / 2 + 5, 'font-size': 13, class: 'mono', fill: value == null ? 'none' : INK }, value == null ? '' : `= ${value}${note}`);
+        }
+
+        function draw(state) {
+          const active = state.phase === 'loop' || state.phase === 'xor';
+          scene.update(api => {
+            const { path, text } = api;
+            // nums, in array order: column i holds nums[i], directly above index slot i.
+            text('nums-label', { x: 8, y: ARR_Y + ARR_H / 2 + 5, 'font-size': 13, class: 'mono', fill: MUTED }, 'nums');
+            text('i-label', { x: 8, y: ARR_Y - 9, 'font-size': 12, class: 'mono', fill: FAINT }, 'i');
+            for (let c = 0; c < 10; c += 1) {
+              if (c >= n) {
+                path(`arr-${c}`, hidden);
+                text(`arr-i-${c}`, { x: 0, y: 0, fill: 'none' }, '');
+                text(`arr-v-${c}`, { x: 0, y: 0, fill: 'none' }, '');
+                continue;
+              }
+              const x = colX(c) + 4;
+              const current = active && state.i === c;
+              const done = state.phase === 'return' || (state.i != null && (c < state.i || (c === state.i && state.phase === 'xor')));
+              path(`arr-${c}`, { d: box(x, ARR_Y, CW - 8, ARR_H), fill: done ? SPENT : PAPER, stroke: current ? INK : MUTED, 'stroke-width': current ? 2.6 : 1 });
+              text(`arr-i-${c}`, { x: x + (CW - 8) / 2, y: ARR_Y - 9, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current ? INK : FAINT }, String(c));
+              text(`arr-v-${c}`, { x: x + (CW - 8) / 2, y: ARR_Y + ARR_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, String(nums[c]));
+            }
+
+            // Columns 0..n: top slot = index k XORed in, bottom slot = value k XORed in.
+            text('idx-label', { x: 8, y: IDX_Y + SLOT_H / 2 + 5, 'font-size': 13, class: 'mono', fill: MUTED }, '下标');
+            text('val-label', { x: 8, y: VAL_Y + SLOT_H / 2 + 5, 'font-size': 13, class: 'mono', fill: MUTED }, '值');
+            text('cols-title', { x: 8, y: IDX_Y - 16, 'font-size': 12, fill: MUTED }, '已异或进 missing 的数（每列一个数 k）');
+            const pending = state.phase === 'loop' || state.phase === 'xor' ? [`idx-${state.i}`, `val-${state.num}`] : [];
+            for (let k = 0; k < 11; k += 1) {
+              if (k > n) {
+                path(`pair-${k}`, hidden);
+                text(`pair-note-${k}`, { x: 0, y: 0, fill: 'none' }, '');
+                text(`n-tag-${k}`, { x: 0, y: 0, fill: 'none' }, '');
+                for (const row of ['idx', 'val']) {
+                  path(`${row}-${k}`, hidden);
+                  text(`${row}-text-${k}`, { x: 0, y: 0, fill: 'none' }, '');
+                  path(`${row}-pend-${k}`, hidden);
+                }
+                continue;
+              }
+              const x = colX(k);
+              const paired = state.idx[k] && state.val[k];
+              const answer = state.result === k;
+              // Pair outline first, so the slots draw on top of it.
+              path(`pair-${k}`, paired
+                ? { d: box(x + 2, IDX_Y - 4, CW - 4, VAL_Y + SLOT_H - IDX_Y + 8), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 3' }
+                : answer ? { d: box(x + 2, IDX_Y - 4, CW - 4, VAL_Y + SLOT_H - IDX_Y + 8), fill: 'none', stroke: INK, 'stroke-width': 2.4 } : hidden);
+              text(`pair-note-${k}`, { x: x + CW / 2, y: VAL_Y + SLOT_H + 18, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: paired ? MUTED : answer ? INK : 'none' }, paired ? '抵消' : answer ? '剩下' : '');
+              text(`n-tag-${k}`, { x: x + CW / 2, y: IDX_Y - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: k === n ? MUTED : 'none' }, k === n ? 'n' : '');
+              for (const [row, y] of [['idx', IDX_Y], ['val', VAL_Y]]) {
+                const on = state[row][k];
+                const live = on && !paired;
+                path(`${row}-${k}`, {
+                  d: box(x + 5, y + 3, CW - 10, SLOT_H - 6),
+                  fill: live ? SHADE : on ? SPENT : PAPER,
+                  stroke: live ? INK : on ? FAINT : RULE,
+                  'stroke-width': live ? 1.4 : 1,
+                  'stroke-dasharray': on ? 'none' : '3 3'
+                });
+                text(`${row}-text-${k}`, { x: x + CW / 2, y: y + SLOT_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: live ? INK : on ? FAINT : RULE }, String(k));
+                const pend = pending.includes(`${row}-${k}`);
+                // Dashed: about to be XORed in (loop line). Solid: just XORed in (this line).
+                path(`${row}-pend-${k}`, pend ? { d: box(x + 3, y, CW - 6, SLOT_H), fill: 'none', stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': state.phase === 'loop' ? '5 3' : 'none' } : hidden);
+              }
+            }
+
+            // Binary column arithmetic for the current XOR.
+            text('bin-title', { x: 8, y: BIN_Y - 10, 'font-size': 12, fill: MUTED }, '本步异或（二进制）');
+            if (state.phase === 'init') {
+              drawBits(api, 'row0', BIN_Y, n, 'missing', { note: '  初值 n' });
+              drawBits(api, 'row1', BIN_Y + ROW_GAP, null, '^ i');
+              drawBits(api, 'row2', BIN_Y + ROW_GAP * 2, null, '^ num');
+              drawBits(api, 'row3', BIN_Y + ROW_GAP * 3 + 10, null, '= missing');
+            } else if (active) {
+              drawBits(api, 'row0', BIN_Y, state.before, 'missing');
+              drawBits(api, 'row1', BIN_Y + ROW_GAP, state.i, '^ i');
+              drawBits(api, 'row2', BIN_Y + ROW_GAP * 2, state.num, '^ num');
+              drawBits(api, 'row3', BIN_Y + ROW_GAP * 3 + 10, state.phase === 'xor' ? state.missing : null, '= missing', { flipFrom: state.before, strong: true });
+            } else {
+              drawBits(api, 'row0', BIN_Y, null, 'missing');
+              drawBits(api, 'row1', BIN_Y + ROW_GAP, null, '^ i');
+              drawBits(api, 'row2', BIN_Y + ROW_GAP * 2, null, '^ num');
+              drawBits(api, 'row3', BIN_Y + ROW_GAP * 3 + 10, state.result, '= missing', { strong: true, note: '  ← return' });
+            }
+            const ruleY = BIN_Y + ROW_GAP * 3 - 2;
+            path('bin-rule', { d: `M${LABEL_X - 70} ${ruleY} H${LABEL_X + 12 + bits * (BIT_W + BIT_GAP)}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+            text('bin-key', { x: LABEL_X + 12, y: BIN_Y + ROW_GAP * 4 + 22, 'font-size': 12, fill: MUTED }, state.phase === 'xor' ? '粗框：这一位被翻转，因为 i ^ num 在这一位是 1' : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="pair"]').textContent = state.i == null ? '—' : `${state.i}, ${state.num}`;
+          $('[data-value="missing"]').textContent = `${state.missing} (${binary(state.missing)}₂)`;
+          $('[data-value="n"]').textContent = String(n);
+          const left = unpaired(state);
+          $('[data-invariant]').textContent = state.result != null
+            ? `只剩 ${state.result}，missingNumber(nums) → ${state.result}`
+            : left.length === 1 ? `只有 ${left[0]}，所以 missing = ${left[0]}` : `${left.join(' ^ ')} = ${xorAll(left)} = missing`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state }) => {
+            if (motion.reduced) return;
+            for (const id of state.fresh) {
+              svg.querySelectorAll(`[data-visual-element="${id}"], [data-visual-element="${id.replace('-', '-text-')}"]`)
+                .forEach(element => element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }));
+            }
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          nums = cases[name];
+          n = nums.length;
+          bits = Math.max(2, n.toString(2).length);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

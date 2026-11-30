@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Sqrt(x) x 的平方根：在候选值 0…x 上二分，找最大的 m 使 m * m &lt;= x，用 answer 记录最后一个满足条件的 mid。" />
+    <title>Sqrt(x) · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; height: 300px; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 10px; margin: 12px 3px; }
+      .invariant, .metrics { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .invariant strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .invariant p { margin: 0; color: #555; font-size: 13px; line-height: 1.5; }
+      .metrics { display: grid; gap: 4px; align-content: start; font: 12px/1.45 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .mini-array { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; align-items: center; }
+      .mini-cell { display: grid; place-items: center; width: 30px; height: 28px; border: 1px solid #777; font: 12px/1 monospace; background: #fffdf8; }
+      .mini-cell.true { border-color: #272727; background: #f5f2e9; }
+      .mini-cell.pick { outline: 2px solid #272727; outline-offset: 2px; }
+      .mini-note { color: #555; font: 11px/1.4 monospace; }
+      @media (max-width: 700px) {
+        .state-grid, .card-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="sqrt-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Sqrt(x) · x 的平方根</h1></div></header>
+      <p class="problem">Given a non-negative integer <code>x</code>, return its square root rounded down to an integer. Built-in power or square-root functions such as <code>x ** 0.5</code> or <code>math.sqrt</code> are not allowed.<span lang="zh-CN">示例：x = 4 输出 2；x = 8 输出 2（√8 ≈ 2.83，向下取整）。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="x 的平方根：在候选值上二分">
+          <label class="settings">示例 <select data-case aria-label="选择示例"><option value="ex1">示例 1：x = 4（答案 2）</option><option value="ex2">示例 2：x = 8（答案 2）</option><option value="ex3">补充：x = 15（答案 3）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="x 的平方根演示">
+            <svg data-scene viewBox="0 0 600 300" preserveAspectRatio="xMinYMin meet" role="img" aria-label="上方是候选值 0 到 x 的数轴，left、right 指针在上，mid 在下，试过的 mid 下面标出 mid * mid 和是否不超过 x；下方比较 mid * mid 与 x"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <article class="invariant"><strong>不变量</strong><p data-invariant></p></article>
+            <dl class="metrics">
+              <div><dt>x</dt><dd data-value="x"></dd></div>
+              <div><dt>left, right</dt><dd data-value="range"></dd></div>
+              <div><dt>mid</dt><dd data-value="mid"></dd></div>
+              <div><dt>mid * mid</dt><dd data-value="square"></dd></div>
+              <div><dt>answer</dt><dd data-value="answer"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="sqrt-code-title">
+          <h2 id="sqrt-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line" data-source-key="func">    def mySqrt(self, x: int) -&gt; int:</span><span class="code-line" data-source-key="init">        left, right = 0, x</span><span class="code-line" data-source-key="answer-init">        answer = 0</span><span class="code-line" data-source-key="loop">        while left &lt;= right:</span><span class="code-line" data-source-key="mid">            mid = (left + right) // 2</span><span class="code-line" data-source-key="check">            if mid * mid &lt;= x:</span><span class="code-line" data-source-key="take">                answer = mid</span><span class="code-line" data-source-key="go-right">                left = mid + 1</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="go-left">                right = mid - 1</span><span class="code-line" data-source-key="return">        return answer</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="sqrt-derive"><h2 id="sqrt-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the limits", "say": "I return the integer part of the square root of `x`: the largest `m` with `m * m <= x`. For `x = 8` that is 2, because 2 * 2 = 4 fits and 3 * 3 = 9 does not.", "ask": {"q": "Can I use `x ** 0.5` or `math.sqrt`?", "a": "No built-ins. And `x` is between 0 and 2^31 - 1, so the answer is at most 46,340."}}, {"phase": "idea", "title": "The straightforward way: count up", "say": "The simplest correct code tries `m = 0, 1, 2, ...` and stops before the first `m` whose square is too big.", "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        m = 0\n        while (m + 1) * (m + 1) <= x:\n            m += 1\n        return m\n", "codeLabel": "Brute force", "notes": [{"match": "(m + 1) * (m + 1) <= x", "note": "Checking the next value lets the loop stop with `m` still on the last square that fits."}], "points": ["This runs about √x times: 46,341 checks for `x = 2^31 - 1`."]}, {"phase": "idea", "title": "The bottleneck and the observation", "say": "The scan asks the same yes or no question, does `m * m <= x`, for every `m`, one at a time. The answers are sorted: True for 0 up to the answer, then False forever, because squares only grow.", "points": ["A sorted True/False sequence means binary search can find the last True in O(log x) checks instead of O(√x)."]}, {"phase": "choose", "title": "Which method?", "say": "There are four ways I could compute it. I want the one I can write correctly and justify on the board.", "choices": [{"option": "`int(x ** 0.5)`", "verdict": "no", "reason": "It is the built-in you ruled out, and floats have 53 bits, so past 2^52 it rounds wrong: `x = (2^26 + 1)^2 - 1` gives 2^26 + 1 instead of 2^26."}, {"option": "Linear scan", "verdict": "no", "reason": "Correct but O(√x), 46,341 iterations at the top of the range."}, {"option": "Newton's method", "verdict": "no", "reason": "Converges in a handful of iterations, but proving it lands exactly on the floor and picking the stop condition is hard to defend on a whiteboard."}, {"option": "Binary search on `m` in `[0, x]`", "verdict": "yes", "reason": "About 31 iterations for x < 2^31, with integer math only and one check per step that is obviously right."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I keep the signature and replace the body with a four-line plan, so you can stop me if the structure is wrong.", "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        # 1. Candidates: every m from 0 to x\n        # 2. While candidates remain, test the middle m\n        # 3. mid * mid <= x: go right for a bigger m; else go left\n        # 4. Return the largest m that fit\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: the search range", "say": "Every integer from 0 to `x` is a candidate, so `left` and `right` start at the two ends.", "notes": [{"match": "left, right = 0, x", "note": "I keep `right = x` rather than `x // 2` because for `x = 1` the answer is 1, which `x // 2 = 0` would exclude."}], "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        left, right = 0, x\n        # 2. While candidates remain, test the middle m\n        # 3. mid * mid <= x: go right for a bigger m; else go left\n        # 4. Return the largest m that fit\n"}, {"phase": "code", "title": "Steps 2 and 3: the loop and both branches", "say": "While the range is non-empty I square the middle value. If it fits, the answer is `mid` or bigger, so I move right; otherwise I move left.", "notes": [{"match": "while left <= right:", "note": "`<=` still tests a range of one value, and both branches drop `mid`, so the range shrinks every pass."}, {"match": "if mid * mid <= x:", "note": "Python integers do not overflow; in Java or C++ I would compare `mid <= x / mid` instead."}, {"match": "left = mid + 1", "note": "`mid` fits, but a bigger `m` might fit too, so I keep looking to the right."}], "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        left, right = 0, x\n        while left <= right:\n            mid = (left + right) // 2\n            if mid * mid <= x:\n                left = mid + 1\n            else:\n                right = mid - 1\n        # 4. Return the largest m that fit\n"}, {"phase": "code", "title": "Step 4: return (first draft)", "say": "The loop ends when `left` passes `right`. `left` only moves after a value fits, so I return `left`.", "notes": [{"match": "return left", "note": "This draft assumes `left` stops on the answer; I will check that with a dry run."}], "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        left, right = 0, x\n        while left <= right:\n            mid = (left + right) // 2\n            if mid * mid <= x:\n                left = mid + 1\n            else:\n                right = mid - 1\n        return left\n"}, {"phase": "test", "title": "Dry run with x = 8", "say": "`[0, 8]`: mid 4, 16 > 8, so `right = 3`. mid 1 fits, `left = 2`. mid 2 fits, `left = 3`. mid 3, 9 > 8, so `right = 2`. Now `left = 3 > right = 2` and the loop stops.", "ask": {"q": "What does it return for x = 8?", "a": "3, which is wrong because 3 * 3 = 9 > 8. After mid 2 fit, `left = mid + 1` moved `left` one past the last value that fit."}, "focus": ["mid = (left + right) // 2", "left = mid + 1", "right = mid - 1", "return left"]}, {"phase": "code", "title": "Fix: record the last mid that fit", "say": "Instead of reasoning about where `left` stops, I save `mid` every time it fits. I only move right after a fit, so the last saved value is the largest one.", "ask": {"q": "Couldn't you just return `right`?", "a": "Yes, at exit `right = left - 1`, the last value that fit. I keep `answer` because it is only ever assigned a value that passed the check, which is easier to defend."}, "notes": [{"match": "answer = 0", "note": "0 * 0 <= x for every valid `x`, so 0 is a safe default and is the result for `x = 0`."}, {"match": "answer = mid", "note": "Later fits are always larger than this `mid`, so the final write is the maximum."}], "code": "class Solution:\n    def mySqrt(self, x: int) -> int:\n        left, right = 0, x\n        answer = 0\n        while left <= right:\n            mid = (left + right) // 2\n            if mid * mid <= x:\n                answer = mid\n                left = mid + 1\n            else:\n                right = mid - 1\n        return answer\n"}, {"phase": "test", "title": "Re-run and edge cases", "say": "For `x = 8`, `answer` becomes 1, then 2, and the function returns 2. For `x = 0` the only mid is 0, which fits, so it returns 0. For `x = 1`, mids 0 and 1 both fit and it returns 1, which is why `right` starts at `x`. For `x = 2^31 - 1` it takes 31 passes and returns 46,340.", "focus": ["answer = mid", "return answer"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(log x): each pass halves `[left, right]`, so about 31 passes for x < 2^31. Space is O(1): three integers and `answer`.", "ask": {"q": "Now return the square root to 3 decimal places.", "a": "Binary search on floats: `lo, hi = 0, max(1, x)`, then a fixed 50 iterations of `mid = (lo + hi) / 2`, keeping `lo = mid` when `mid * mid <= x` and `hi = mid` otherwise. 50 halvings shrink the interval far below 0.0005, and a fixed count avoids comparing floats for equality. Return `round(lo, 3)`."}, "points": ["`hi` needs `max(1, x)` because for 0 < x < 1 the root is larger than `x`.", "Valid Perfect Square (#367) is this same loop returning `True` as soon as `mid * mid == x`."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="sqrt-why">
+        <h2 id="sqrt-why">为什么 answer 一定是最大的那个</h2>
+        <p class="section-intro">循环的每一轮都保持两条性质：<code>left</code> 左边的每个 m 都满足 <code>m * m &lt;= x</code>，<code>right</code> 右边的每个 m 都满足 <code>m * m &gt; x</code>。因为 m 越大 m² 越大，判定 “m * m &lt;= x” 在数轴上是一段 True 接一段 False，二分找的是<strong>最后一个 True</strong>。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>fit → answer = mid, left = mid + 1</strong><p>mid 满足条件，它和它左边的值都不可能比答案更大，所以记下 mid，再到右半边找更大的。下一个被记录的 mid 一定比现在大，所以最后一次写入的 <code>answer</code> 就是最大值。</p></article>
+          <article class="paper-card"><strong>too big → right = mid - 1</strong><p>mid² 已经超过 x，比 mid 大的值平方更大，全部排除。两个分支都把 mid 排除在区间外，区间每轮至少缩小 1，所以 <code>while left &lt;= right</code> 不会死循环。</p></article>
+        </div>
+        <p class="section-intro" style="margin-top:12px">循环结束时 <code>left = right + 1</code>：<code>right</code> 正好停在最后一个 True 上，<code>left</code> 停在第一个 False 上。所以返回 <code>right</code> 也对，返回 <code>left</code> 会多 1。</p>
+      </section>
+
+      <section class="section" aria-labelledby="sqrt-last-true">
+        <h2 id="sqrt-last-true">最后一个 True 与第一个 True</h2>
+        <p class="section-intro">本章的搜索插入位置找的是第一个 <code>nums[i] &gt;= target</code>（第一个 True），这里找的是最后一个 <code>m * m &lt;= x</code>。x = 8 时：</p>
+        <div class="card-grid">
+          <article class="paper-card">
+            <strong>m * m &lt;= 8 ?</strong>
+            <div class="mini-array"><span class="mini-cell true">0</span><span class="mini-cell true">1</span><span class="mini-cell true pick">2</span><span class="mini-cell">3</span><span class="mini-cell">4</span><span class="mini-cell">5</span><span class="mini-cell">6</span><span class="mini-cell">7</span><span class="mini-cell">8</span></div>
+            <span class="mini-note">T T T F F F F F F · 最后一个 True = 2</span>
+          </article>
+          <article class="paper-card">
+            <strong>同一件事的另一种写法</strong>
+            <p>“最后一个 m² ≤ x” 等于 “第一个 m² &gt; x 再减 1”。用第一个 True 的模板（<code>while left &lt; right</code>、<code>right = mid</code>）找第一个 <code>m * m &gt; x</code> 也能做，只是要把搜索区间开到 x + 1 并记得最后减 1；记录 <code>answer</code> 的写法省掉这两处细节。</p>
+          </article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../find-the-insertion-index/">搜索插入位置（第一个 True）</a><a href="../cutting-wood/">砍木头（最后一个可行值）</a><a href="../koko-eating-bananas/">爱吃香蕉的珂珂（在答案上二分）</a><a href="../?chapter=binary-search">Binary Search 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const core = window.AlgorithmVisualCore;
+        const root = document.getElementById('sqrt-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const caseSelect = $('[data-case]');
+        const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        let W = 600;
+        const CASES = { ex1: 4, ex2: 8, ex3: 15 };
+        let X = 4;
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        function makeFrames() {
+          const frames = [];
+          const s = { x: X, left: 0, right: X, mid: null, answer: null, square: null, ok: null, history: [], done: false };
+          const emit = (id, label, keys, line, text, invariant) => frames.push({
+            id, stepLabel: label, sourceKeys: keys, line, text,
+            invariant: invariant || `left 左边的 m 都满足 m * m ≤ ${X}；right 右边的 m 都满足 m * m > ${X}；还没判定的候选是 [${s.left}, ${s.right}]。`,
+            state: clone(s)
+          });
+
+          emit('init', `候选 m ∈ [0, ${X}]`, ['init'], `left, right = 0, x  # [0, ${X}]`,
+            `答案是 0…${X} 中的某个整数 m，所以二分的是这些候选值本身。上界取 x：x = 1 时答案就是 1，取 x // 2 会漏掉它。`,
+            `候选区间 [0, ${X}] 一定包含答案：0 * 0 = 0 ≤ x。`);
+          s.answer = 0;
+          emit('answer', 'answer = 0', ['answer-init'], 'answer = 0',
+            `0 * 0 = 0 ≤ ${X} 对任何 x 都成立，所以 0 是一个保底答案；x = 0 时循环只跑一轮，返回的就是它。`,
+            'answer 始终是某个已确认满足 m * m ≤ x 的值。');
+
+          let round = 0;
+          while (s.left <= s.right) {
+            round += 1;
+            s.mid = Math.floor((s.left + s.right) / 2);
+            s.square = null;
+            s.ok = null;
+            emit(`${round}:mid`, `第 ${round} 轮 · mid = ${s.mid}`, ['loop', 'mid'],
+              `while ${s.left} <= ${s.right}:  mid = (${s.left} + ${s.right}) // 2 = ${s.mid}`,
+              `[${s.left}, ${s.right}] 里还有 ${s.right - s.left + 1} 个候选，取中间的 ${s.mid} 来试。`);
+
+            s.square = s.mid * s.mid;
+            s.ok = s.square <= X;
+            s.history.push({ m: s.mid, square: s.square, ok: s.ok });
+            emit(`${round}:check`, `${s.mid} * ${s.mid} = ${s.square} ${s.ok ? '≤' : '>'} ${X}`, ['check'],
+              `if mid * mid <= x:  # ${s.mid} * ${s.mid} = ${s.square} ${s.ok ? '<=' : '>'} ${X} → ${s.ok ? 'True' : 'False'}`,
+              s.ok ? `${s.square} 不超过 ${X}：${s.mid} 是一个可行的平方根下界，但更大的 m 也许还行。`
+                : `${s.square} 超过 ${X}：${s.mid} 太大，比它更大的 m 平方只会更大。`);
+
+            if (s.ok) {
+              s.answer = s.mid;
+              emit(`${round}:take`, `answer = ${s.mid}`, ['take'], `answer = mid  # answer = ${s.mid}`,
+                `记下 ${s.mid}。之后只会往右找，再被记录的 mid 一定比 ${s.mid} 大，所以最后一次写入的就是最大的可行值。`,
+                `answer = ${s.mid}：目前已知最大的满足 m * m ≤ ${X} 的 m。`);
+              s.left = s.mid + 1;
+              emit(`${round}:right`, `left = ${s.left}`, ['go-right'], `left = mid + 1  # ${s.mid} + 1 = ${s.left}`,
+                `${s.mid} 和它左边的值都已确认可行，不可能比答案更大；排除它们，到 [${s.left}, ${s.right}] 里找更大的。`);
+            } else {
+              s.right = s.mid - 1;
+              emit(`${round}:left`, `right = ${s.right}`, ['else', 'go-left'], `right = mid - 1  # ${s.mid} - 1 = ${s.right}`,
+                `${s.mid} 和它右边的值平方都超过 ${X}，全部排除；答案在 [${s.left}, ${s.right}]。`);
+            }
+          }
+
+          s.mid = null;
+          s.square = null;
+          s.ok = null;
+          emit('exit', `left = ${s.left} > right = ${s.right}`, ['loop'], `while left <= right:  # ${s.left} <= ${s.right} → False`,
+            `left 越过 right，没有未判定的候选了。right = ${s.right} 停在最后一个可行值上，left = ${s.left} 停在第一个太大的值上。`,
+            `0…${s.right} 都满足 m * m ≤ ${X}，${s.left}…${X} 都不满足。`);
+          s.done = true;
+          const a = s.answer;
+          emit('done', `返回 ${a}`, ['return'], `return answer  # ${a}`,
+            `返回 ${a}：${a} * ${a} = ${a * a} ≤ ${X} < ${(a + 1) * (a + 1)} = ${a + 1} * ${a + 1}，所以 ⌊√${X}⌋ = ${a}。`,
+            `answer = ${a} 是最后一个 True。`);
+          return frames;
+        }
+
+        const scene = core.createSvgScene(svg);
+        scene.defineMarker('sqrt-arrow', { fill: '#555', markerWidth: 6, markerHeight: 6, refX: 5, refY: 3 });
+        const motion = core.createMotionController();
+        let transitionFrom = null;
+        const rect = (x, y, w, h) => `M ${x} ${y} h ${w} v ${h} h ${-w} Z`;
+
+        function geometry() {
+          W = Math.max(320, Math.round(stage.clientWidth || 600));
+          svg.setAttribute('viewBox', `0 0 ${W} 300`);
+          const n = X + 1;
+          const slot = Math.min(56, (W - 24) / n);
+          const cellW = slot * 0.8;
+          const start = (W - slot * n) / 2;
+          const cx = m => start + slot * (m + 0.5);
+          return { slot, cellW, cx, font: slot < 30 ? 12 : 15 };
+        }
+
+        function draw(state, progress = 1, from = null) {
+          if (!state) return;
+          const g = geometry();
+          const lerp = (a, b) => a + (b - a) * progress;
+          const at = (now, before) => lerp(g.cx(before ?? now), g.cx(now));
+          scene.update(({ path, text }) => {
+            const label = (id, x, y, value, extra = {}) => text(id, {
+              x, y, fill: '#555', 'font-family': MONO, 'font-size': 12, ...extra
+            }, value);
+            label('title', 4, 17, `候选 m = 0 … ${X}`, { fill: '#272727', 'font-size': 13 });
+            label('range', W - 4, 17, state.left <= state.right ? `待判定 [${state.left}, ${state.right}]` : '区间为空', { 'text-anchor': 'end' });
+
+            // Candidate cells: the searched range is shaded, excluded values fade.
+            const boxTop = 66;
+            const boxH = 30;
+            for (let m = 0; m <= X; m += 1) {
+              const inRange = m >= state.left && m <= state.right;
+              const wasInRange = !from || (m >= from.left && m <= from.right);
+              const isAnswer = state.answer === m;
+              const isMid = state.mid === m;
+              const opacity = isAnswer ? 1 : lerp(wasInRange ? 1 : 0.35, inRange ? 1 : 0.35);
+              path('cell-' + m, {
+                d: rect(g.cx(m) - g.cellW / 2, boxTop, g.cellW, boxH),
+                fill: state.done && isAnswer ? '#e9e5d9' : inRange ? '#f5f2e9' : '#fffdf8',
+                stroke: isAnswer || isMid ? '#272727' : '#999',
+                'stroke-width': isAnswer ? 2.6 : isMid ? 1.6 : 1,
+                'stroke-dasharray': isMid && !isAnswer ? '4 2' : null,
+                opacity
+              });
+              label('value-' + m, g.cx(m), boxTop + boxH / 2 + g.font * 0.36, String(m), {
+                'text-anchor': 'middle', fill: '#272727', 'font-size': g.font, opacity
+              });
+              const trial = state.history.find(item => item.m === m);
+              if (trial) {
+                label('square-' + m, g.cx(m), 142, String(trial.square), { 'text-anchor': 'middle', fill: '#272727', 'font-size': 11 });
+                label('mark-' + m, g.cx(m), 157, trial.ok ? '✓' : '✗', { 'text-anchor': 'middle', fill: '#272727', 'font-size': 12 });
+              }
+            }
+            if (state.history.length) label('square-title', 4, 142, 'm²', { 'font-size': 11 });
+            if (state.answer !== null) {
+              label('answer-tag', Math.max(26, g.cx(state.answer)), 173, 'answer', { 'text-anchor': 'middle', fill: '#272727', 'font-size': 11 });
+            }
+
+            // Pointers: left/right above the cells, mid below. When the two meet they share one label;
+            // when they cross, the labels swap sides so they never overlap.
+            const pointer = (role, text, cx, y, side, up) => {
+              const width = text.length * 6.7 + 12;
+              let x = side === 'left' ? cx - width + 6 : side === 'right' ? cx - 6 : cx - width / 2;
+              x = Math.max(2, Math.min(W - width - 2, x));
+              path('pointer-' + role, { d: rect(x, y, width, 18), fill: '#fffdf8', stroke: '#555', 'stroke-width': 1.1,
+                'stroke-dasharray': role === 'mid' ? '3 2' : null });
+              label('pointer-label-' + role, x + width / 2, y + 13, text, { 'text-anchor': 'middle', 'font-size': 11, fill: '#272727' });
+              path('pointer-arrow-' + role, {
+                d: up ? `M ${cx} ${y} V ${boxTop + boxH + 3}` : `M ${cx} ${y + 18} V ${boxTop - 3}`,
+                stroke: '#555', fill: 'none', 'marker-end': 'url(#sqrt-arrow)'
+              });
+            };
+            const leftX = at(Math.min(state.left, X), from ? Math.min(from.left, X) : null);
+            const rightX = at(Math.max(state.right, 0), from ? Math.max(from.right, 0) : null);
+            if (state.left === state.right) {
+              pointer('both', `left = right = ${state.left}`, leftX, 30, 'center', false);
+            } else {
+              const crossed = state.left > state.right;
+              pointer('left', `left = ${state.left}`, leftX, 30, crossed ? 'right' : 'left', false);
+              pointer('right', `right = ${state.right}`, rightX, 30, crossed ? 'left' : 'right', false);
+            }
+            if (state.mid !== null) {
+              pointer('mid', `mid = ${state.mid}`, at(state.mid, from && from.mid !== null ? from.mid : null), 104, 'center', true);
+            }
+
+            label('legend', 4, 194, '✓ m * m ≤ x · ✗ m * m > x · 淡色 = 已排除', { 'font-size': 11 });
+            path('divider', { d: `M 2 204 H ${W - 2}`, stroke: '#b7b7b1', fill: 'none' });
+
+            // Comparison: the bar is mid * mid, the dashed line is the limit x.
+            label('compare-title', 4, 224, '比较 mid * mid 与 x', { fill: '#272727', 'font-size': 13 });
+            if (state.square !== null) {
+              const scale = Math.max(state.square, X, 1) * 1.1;
+              const x0 = 6;
+              const span = W - 40;
+              const pos = value => x0 + span * value / scale;
+              label('compare-formula', W - 6, 224, `${state.mid} * ${state.mid} = ${state.square} ${state.ok ? '≤' : '>'} ${X}`,
+                { 'text-anchor': 'end', fill: '#272727', 'font-size': 13 });
+              path('compare-axis', { d: `M ${x0} 268 H ${x0 + span}`, stroke: '#999', fill: 'none' });
+              path('compare-bar', { d: rect(x0, 246, Math.max(1.5, pos(state.square) - x0), 20), fill: state.ok ? '#f5f2e9' : '#e9e5d9', stroke: '#272727', 'stroke-width': 1.2 });
+              const barWidth = pos(state.square) - x0;
+              label('compare-bar-label', barWidth >= 84 ? x0 + 6 : x0 + barWidth + 6, 260, 'mid * mid', { fill: '#272727', 'font-size': 11 });
+              path('compare-limit', { d: `M ${pos(X)} 236 V 274`, stroke: '#333', 'stroke-width': 1.4, 'stroke-dasharray': '4 3', fill: 'none' });
+              label('compare-limit-label', pos(X) + 4, 244, `x = ${X}`, { fill: '#272727', 'font-size': 11 });
+              label('compare-verdict', 4, 292, state.ok
+                ? '不超过 x → 可行：记下 mid，往右找更大的'
+                : '超过 x → 太大：答案在 mid 左边', { fill: '#272727', 'font-size': 12 });
+            } else if (state.done) {
+              const a = state.answer;
+              label('compare-done', 4, 256, `${a} * ${a} = ${a * a} ≤ ${X} < ${(a + 1) * (a + 1)} = ${a + 1} * ${a + 1}`, { fill: '#272727', 'font-size': 14 });
+              label('compare-verdict', 4, 284, `所以 ⌊√${X}⌋ = ${a}，返回 answer`, { fill: '#272727', 'font-size': 12 });
+            } else {
+              label('compare-idle', 4, 256, state.left > state.right ? '区间已空，不再取 mid' : '还没有取 mid', { 'font-size': 12 });
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-invariant]').textContent = frame.invariant;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          $('[data-value="x"]').textContent = String(state.x);
+          $('[data-value="range"]').textContent = `${state.left}, ${state.right}`;
+          $('[data-value="mid"]').textContent = state.mid === null ? '—' : String(state.mid);
+          $('[data-value="square"]').textContent = state.square === null ? '—' : String(state.square);
+          $('[data-value="answer"]').textContent = state.answer === null ? '—' : String(state.answer);
+          stage.setAttribute('aria-label', `x 的平方根演示：第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+          draw(state);
+        }
+
+        const trace = core.createTrace({
+          root, cloneState: clone, motion, onRender: render,
+          onBeforeStep: ({ beforeState }) => { motion.cancel(); transitionFrom = beforeState; },
+          onTransition: ({ state }) => {
+            const from = transitionFrom;
+            transitionFrom = null;
+            if (!from || motion.reduced || from.x !== state.x) { draw(state); return; }
+            motion.tween({ duration: 300, update: eased => draw(state, eased, from), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        function install(options) {
+          X = CASES[caseSelect.value];
+          trace.setFrames(makeFrames(), options);
+        }
+
+        const params = new URLSearchParams(location.search);
+        if (params.get('case') in CASES) caseSelect.value = params.get('case');
+        caseSelect.addEventListener('change', () => {
+          motion.cancel();
+          const url = new URL(location.href);
+          url.searchParams.set('case', caseSelect.value);
+          history.replaceState(history.state, '', url.pathname + url.search);
+          install({ initialStep: 0 });
+        });
+        new ResizeObserver(() => { motion.cancel(); draw(trace.state); }).observe(stage);
+        install();
+      })();
+    </script>
+  </body>
+</html>

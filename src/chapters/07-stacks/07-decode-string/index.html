@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="description" content="Decode String 字符串解码：一次遍历，用栈保存 (外层字符串, 重复次数)，遇到 ']' 弹出并把当前内容重复后接回外层。" />
+    <meta name="description" content="Decode String 字符串解码：一次遍历，用栈保存 (外层字符串, 重复次数)，遇到 ']' 弹出并把当前内容重复后接回外层；Google 追问：用回溯列出摩斯码串的所有解码。" />
     <title>Decode String · Algorithm Visuals</title>
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
@@ -32,6 +32,7 @@
       .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
       .paper-card strong { font: 13px/1.4 monospace; }
       .paper-card p { margin: 8px 0 0; }
+      .paper-card pre { margin: 8px 0 0; padding: 8px 10px; border-left: 2px solid #b7b7b1; background: #f8f6f0; font: 11.5px/1.55 monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
   </head>
   <body>
@@ -42,6 +43,10 @@
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="字符串解码逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="stack" aria-label="栈 Stack" aria-pressed="true"><span>栈 Stack</span><small>#394 · 展开 k[text]</small></button>
+<button type="button" class="method-choice" data-method="morse" aria-label="回溯 Backtracking" aria-pressed="false"><span>回溯 Backtracking</span><small>Google 追问 · 摩斯码解码</small></button>
+</div></div>
           <label class="settings">示例 <select data-case aria-label="字符串解码示例"><option value="basic">并列："3[a]2[bc]"</option><option value="nested">嵌套："3[a2[c]]"</option><option value="tail">括号外的字母："2[abc]3[cd]ef"</option><option value="multi">多位数次数："10[a]"</option></select></label>
           <div class="controls">
             <button type="button" data-action="previous">← 上一步</button>
@@ -56,28 +61,37 @@
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
           <div class="state-grid">
             <dl class="metrics">
-              <div><dt>c</dt><dd data-value="char"></dd></div>
-              <div><dt>分支</dt><dd data-value="branch"></dd></div>
-              <div><dt>栈深度</dt><dd data-value="depth"></dd></div>
+              <div><dt data-label="char">c</dt><dd data-value="char"></dd></div>
+              <div><dt data-label="branch">分支</dt><dd data-value="branch"></dd></div>
+              <div><dt data-label="depth">栈深度</dt><dd data-value="depth"></dd></div>
             </dl>
-            <div class="calls"><strong>stack（底 → 顶）</strong><p data-stack-text></p></div>
+            <div class="calls"><strong data-list-title>stack（底 → 顶）</strong><p data-stack-text></p></div>
           </div>
         </section>
 
         <aside class="code-panel" data-code-panel aria-labelledby="decode-string-code-title">
           <h2 id="decode-string-code-title">完整 Python 代码</h2>
           <p class="code-status" data-code-status></p>
-          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def decodeString(self, s: str) -&gt; str:</span><span class="code-line" data-source-key="init-stack">        stack = []        # (prev_string, repeat) pairs</span><span class="code-line" data-source-key="init-str">        curr_string = ''  # text of the current level</span><span class="code-line" data-source-key="init-num">        curr_num = 0      # repeat count being read</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        for c in s:</span><span class="code-line" data-source-key="digit-if">            if c.isdigit():</span><span class="code-line" data-source-key="digit">                curr_num = curr_num * 10 + int(c)</span><span class="code-line" data-source-key="open-elif">            elif c == '[':</span><span class="code-line" data-source-key="open-push">                stack.append((curr_string, curr_num))</span><span class="code-line" data-source-key="open-reset-str">                curr_string = ''</span><span class="code-line" data-source-key="open-reset-num">                curr_num = 0</span><span class="code-line" data-source-key="close-elif">            elif c == ']':</span><span class="code-line" data-source-key="close-pop">                prev_string, repeat = stack.pop()</span><span class="code-line" data-source-key="close-build">                curr_string = prev_string + curr_string * repeat</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="letter">                curr_string += c</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return curr_string</span></code></pre>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def decodeString(self, s: str) -&gt; str:</span><span class="code-line" data-source-key="init-stack">        stack = []        # (prev_string, repeat) pairs</span><span class="code-line" data-source-key="init-str">        curr_string = ''  # text of the current level</span><span class="code-line" data-source-key="init-num">        curr_num = 0      # repeat count being read</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        for c in s:</span><span class="code-line" data-source-key="digit-if">            if c.isdigit():</span><span class="code-line" data-source-key="digit">                curr_num = curr_num * 10 + int(c)</span><span class="code-line" data-source-key="open-elif">            elif c == '[':</span><span class="code-line" data-source-key="open-push">                stack.append((curr_string, curr_num))</span><span class="code-line" data-source-key="open-reset-str">                curr_string = ''</span><span class="code-line" data-source-key="open-reset-num">                curr_num = 0</span><span class="code-line" data-source-key="close-elif">            elif c == ']':</span><span class="code-line" data-source-key="close-pop">                prev_string, repeat = stack.pop()</span><span class="code-line" data-source-key="close-build">                curr_string = prev_string + curr_string * repeat</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="letter">                curr_string += c</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return curr_string</span><span class="code-line"> </span><span class="code-line"># Google follow-up: every decoding of a Morse string with no separators</span><span class="code-line" data-source-key="m-def">def decode_morse(code: str, morse: dict[str, str]) -&gt; list[str]:</span><span class="code-line" data-source-key="m-init-results">    results = []  # every complete decoding</span><span class="code-line" data-source-key="m-init-letters">    letters = []  # letters chosen on the current path</span><span class="code-line"> </span><span class="code-line" data-source-key="m-bt-def">    def backtrack(start):</span><span class="code-line" data-source-key="m-base-if">        if start == len(code):</span><span class="code-line" data-source-key="m-base-append">            results.append(''.join(letters))</span><span class="code-line" data-source-key="m-base-return">            return</span><span class="code-line" data-source-key="m-for">        for letter, pattern in morse.items():</span><span class="code-line" data-source-key="m-match-if">            if code.startswith(pattern, start):</span><span class="code-line" data-source-key="m-push">                letters.append(letter)</span><span class="code-line" data-source-key="m-recurse">                backtrack(start + len(pattern))</span><span class="code-line" data-source-key="m-pop">                letters.pop()</span><span class="code-line"> </span><span class="code-line" data-source-key="m-call">    backtrack(0)</span><span class="code-line" data-source-key="m-return">    return results</span></code></pre>
         </aside>
       </div>
 
-      <section class="section" aria-labelledby="ds-idea"><h2 id="ds-idea">一层括号 = 栈里的一对</h2><p class="section-intro"><code>curr_string</code> 始终表示“当前这一层括号里，到目前为止拼出的内容”。遇到 <code>'['</code> 时要进入更深一层，于是把外层已经拼好的 <code>curr_string</code> 和这一层的次数 <code>curr_num</code> 作为一对压栈，再清空两者。遇到 <code>']'</code> 时这一层结束：弹出那一对，把当前内容重复 <code>repeat</code> 次，接回外层内容后面。</p><div class="card-grid"><article class="paper-card"><strong>为什么存成一对</strong><p>次数在 <code>'['</code> 之前就读完了，而真正用到它是在对应的 <code>']'</code>。把次数和外层内容一起压栈，<code>']'</code> 时栈顶正好是这一层需要的两样东西，不用回头查找数字。</p></article><article class="paper-card"><strong>嵌套自动从内向外</strong><p>"3[a2[c]]" 中，内层的 <code>']'</code> 先出现，先算出 'acc'；外层的 <code>']'</code> 再把 'acc' 重复 3 次。栈的后进先出顺序就是括号的匹配顺序。</p></article></div></section>
-      <section class="section" aria-labelledby="ds-detail"><h2 id="ds-detail">容易出错的两处</h2><div class="card-grid"><article class="paper-card"><strong>多位数次数</strong><p>"10[a]" 的次数是 10，不是 1 和 0。每读一位就做 <code>curr_num * 10 + int(c)</code>，直到 <code>'['</code> 才使用并清零。</p></article><article class="paper-card"><strong>括号外的字母</strong><p>"2[abc]3[cd]ef" 末尾的 "ef" 不在任何括号里，它们直接接到最外层的 <code>curr_string</code> 上。循环结束时栈已为空，<code>curr_string</code> 就是答案。</p></article></div></section>
-      <section class="section" aria-labelledby="ds-cost"><h2 id="ds-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n + d · L)</strong><p>n 是输入长度，L 是输出长度，d 是括号嵌套深度。每个输入字符只读一次；每个 <code>']'</code> 会复制它拼出的字符串，一个输出字符最多在包含它的每一层各被复制一次。</p></article><article class="paper-card"><strong>Space · O(n + L)</strong><p>栈最多有 d ≤ n 对，每对保存的外层内容都是输出的前缀片段，总长不超过 L；<code>curr_string</code> 本身也最多为 L。</p></article></div></section>
-      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../evaluate-expression/">表达式求值</a><a href="../valid-parenthesis-expression/">有效的括号</a><a href="../?chapter=stacks">Stacks 章节</a><a href="../">返回目录</a></nav>
+      <section class="section derivation" data-derivation aria-labelledby="ds-derive"><h2 id="ds-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the input", "say": "`s` uses `k[text]` to mean `text` written `k` times, the brackets can nest as in `3[a2[c]]`, and I return the fully expanded string.", "ask": {"q": "Is the input always valid, and do digits only appear as repeat counts?", "a": "Yes: the brackets are balanced and every digit belongs to a count. `k` can be up to 300, so a count can have several digits, like the `10` in `10[a]`."}, "points": ["`s` has at most 30 characters but the output can reach 10^5, so the cost is dominated by building the output, not by reading `s`."]}, {"phase": "idea", "title": "Brute force: expand the innermost pair, repeat", "say": "The first `]` and the last `[` before it always form an innermost pair with only letters inside. I expand that pair, splice the result back into `s`, and loop until no `[` is left.", "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        while '[' in s:\n            close = s.index(']')\n            open_ = s.rindex('[', 0, close)\n            start = open_\n            while start > 0 and s[start - 1].isdigit():\n                start -= 1\n            repeat = int(s[start:open_])\n            s = s[:start] + s[open_ + 1:close] * repeat + s[close + 1:]\n        return s\n", "codeLabel": "Brute force", "notes": [{"match": "s.rindex('[', 0, close)", "note": "The last `[` before the first `]` cannot contain another bracket, so its text is plain letters."}, {"match": "s[start - 1].isdigit()", "note": "Walk left over every digit so a count like `10` is read as one number."}], "points": ["Each pass rebuilds the whole string, up to L = 10^5 characters, and there is one pass per bracket pair p, so this is O(p · L)."]}, {"phase": "idea", "title": "The bottleneck, and what a single scan needs", "say": "The waste is rescanning and rebuilding all of `s` for every pair. If I scan left to right once instead, then at each `]` I need two things I saw earlier: the text that came before the matching `[`, and that bracket's count.", "points": ["Brackets close in the reverse order they open, so the state saved at the most recent unclosed `[` is exactly what the next `]` needs. That is a stack."]}, {"phase": "choose", "title": "How do I remember the outer levels?", "say": "I want the option with the least bookkeeping at `]`.", "choices": [{"option": "Recursive helper that returns at `]`", "verdict": "no", "reason": "Correct, but every call has to return both the decoded text and the index where it stopped, which is extra plumbing to write and to trace."}, {"option": "Stack of single characters", "verdict": "no", "reason": "At `]` I would pop letters one by one, reverse them, then pop digits to rebuild the count, which is where multi-digit counts usually break."}, {"option": "Stack of `(prev_string, repeat)` pairs", "verdict": "yes", "reason": "Each `[` pushes one pair and each `]` pops one, so the count and the outer text come back together in one pop."}]}, {"phase": "code", "title": "Write the plan as comments", "say": "I write the signature and the plan first so we agree on the structure, then replace each comment with code.", "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        # 1. State: stack of (prev_string, repeat) pairs, curr_string, curr_num\n        # 2. For each c: digit -> curr_num, letter -> curr_string\n        # 3. '[': push (curr_string, curr_num) and start fresh\n        # 4. ']': pop (prev_string, repeat) and expand\n        # 5. Return curr_string\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: state and the return value", "say": "Three pieces of state: the stack, the text of the level I am in, and the count I am reading. Whatever `curr_string` holds after the loop is the answer.", "notes": [{"match": "stack = []", "note": "One pair per `[` I am currently inside, so its length is the current nesting depth."}, {"match": "curr_num = 0      #", "note": "A count is only complete when its `[` arrives, so it accumulates here until then."}], "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []        # (prev_string, repeat) pairs\n        curr_string = ''  # text of the current level\n        curr_num = 0      # repeat count being read\n\n        # 2. For each c: digit -> curr_num, letter -> curr_string\n        # 3. '[': push (curr_string, curr_num) and start fresh\n        # 4. ']': pop (prev_string, repeat) and expand\n        return curr_string\n"}, {"phase": "code", "title": "Step 2: the loop, digits and letters", "say": "One pass over `s`. A digit belongs to the next count and a letter extends the current level; the two bracket cases go in between.", "notes": [{"match": "curr_num = int(c)", "note": "A digit means a count is coming; I keep it until the `[` uses it."}, {"match": "curr_string += c", "note": "Digits and brackets are handled above, so anything reaching `else` is a letter."}], "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []        # (prev_string, repeat) pairs\n        curr_string = ''  # text of the current level\n        curr_num = 0      # repeat count being read\n\n        for c in s:\n            if c.isdigit():\n                curr_num = int(c)\n            # '[': push (curr_string, curr_num) and start fresh\n            # ']': pop (prev_string, repeat) and expand\n            else:\n                curr_string += c\n\n        return curr_string\n"}, {"phase": "code", "title": "Step 3: `[` saves the outer level", "say": "At `[` I go one level deeper: push the text built so far together with this level's count, then start the inner level empty.", "notes": [{"match": "stack.append((curr_string, curr_num))", "note": "Pushed together because the same `]` will need both."}, {"match": "                curr_num = 0", "note": "Without this reset, the next count inside would continue from this one."}], "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []        # (prev_string, repeat) pairs\n        curr_string = ''  # text of the current level\n        curr_num = 0      # repeat count being read\n\n        for c in s:\n            if c.isdigit():\n                curr_num = int(c)\n            elif c == '[':\n                stack.append((curr_string, curr_num))\n                curr_string = ''\n                curr_num = 0\n            # ']': pop (prev_string, repeat) and expand\n            else:\n                curr_string += c\n\n        return curr_string\n"}, {"phase": "code", "title": "Step 4: `]` closes the level", "say": "At `]` the inner level is finished: pop its pair, repeat the inner text `repeat` times, and attach it after the outer text.", "notes": [{"match": "stack.pop()", "note": "The top pair belongs to this `]`, because the most recent unclosed `[` is the one it closes."}, {"match": "prev_string + curr_string * repeat", "note": "The result becomes `curr_string` because I am back in the outer level and may keep appending, as in `3[a]2[bc]`."}], "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []        # (prev_string, repeat) pairs\n        curr_string = ''  # text of the current level\n        curr_num = 0      # repeat count being read\n\n        for c in s:\n            if c.isdigit():\n                curr_num = int(c)\n            elif c == '[':\n                stack.append((curr_string, curr_num))\n                curr_string = ''\n                curr_num = 0\n            elif c == ']':\n                prev_string, repeat = stack.pop()\n                curr_string = prev_string + curr_string * repeat\n            else:\n                curr_string += c\n\n        return curr_string\n"}, {"phase": "test", "title": "Dry run `3[a2[c]]`", "say": "`3` sets `curr_num = 3`; `[` pushes `('', 3)`; `a` gives `'a'`; `2[` pushes `('a', 2)`; `c` gives `'c'`. The first `]` pops `('a', 2)` and builds `'a' + 'cc' = 'acc'`; the second pops `('', 3)` and builds `'accaccacc'`, which is correct.", "focus": ["stack.append((curr_string, curr_num))", "prev_string, repeat = stack.pop()", "curr_string = prev_string + curr_string * repeat"]}, {"phase": "test", "title": "Now a two-digit count: `10[a]`", "say": "`1` sets `curr_num = 1`, then `0` sets `curr_num = 0`, so `[` pushes `('', 0)` and `]` builds `'' + 'a' * 0 = ''`.", "ask": {"q": "What should `10[a]` return?", "a": "Ten `a`s, but this draft returns `''`: each digit overwrites the count instead of being appended to it."}, "focus": ["curr_num = int(c)"]}, {"phase": "code", "title": "Fix: build the count digit by digit", "say": "Each new digit shifts the count one decimal place: `curr_num * 10 + int(c)`. For `10[a]` that gives 1, then 10.", "notes": [{"match": "curr_num * 10 + int(c)", "note": "This reads a number left to right, so `300` works the same way."}], "code": "class Solution:\n    def decodeString(self, s: str) -> str:\n        stack = []        # (prev_string, repeat) pairs\n        curr_string = ''  # text of the current level\n        curr_num = 0      # repeat count being read\n\n        for c in s:\n            if c.isdigit():\n                curr_num = curr_num * 10 + int(c)\n            elif c == '[':\n                stack.append((curr_string, curr_num))\n                curr_string = ''\n                curr_num = 0\n            elif c == ']':\n                prev_string, repeat = stack.pop()\n                curr_string = prev_string + curr_string * repeat\n            else:\n                curr_string += c\n\n        return curr_string\n"}, {"phase": "test", "title": "Edge cases", "say": "With no brackets, like `abc`, only the `else` branch runs and the stack stays empty. Letters after the last `]`, like the `ef` in `2[abc]3[cd]ef`, are appended at the outer level; the stack is empty when the loop ends, so `curr_string` is the whole answer.", "focus": ["curr_string += c", "return curr_string"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Each character of `s` is read once, but every `]` copies the string it builds, and an output character is copied once per level that contains it, so time is O(n + d · L) for depth d and output length L. Space is O(n + L) for the stack and `curr_string`.", "ask": {"q": "Google variant: a Morse string with no separators, like `.-`, and a dict from letters to codes. Return every possible decoding.", "a": "Backtracking on an index `start`: try every letter whose code is a prefix of `code[start:]`, append it, recurse on the rest, then pop it. With A = `.-`, E = `.`, T = `-`, `.-` gives `['A', 'ET']`. If they only want the count, DP over prefixes: `ways[end] += ways[end - len(p)]` for each code `p` that ends at `end`, which is O(n · m · k) for m letters with codes of at most k symbols, instead of listing an exponential number of strings."}, "points": ["The Backtracking method on this page traces that search on `.-` and `.-.-`."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="ds-why"><h2 id="ds-why">为什么一对 (prev_string, repeat) 就够</h2><p class="section-intro">任何时刻，栈里从底到顶依次是还没闭合的每一层括号：每一对记着进入这一层之前外层已经拼好的内容，以及这一层要重复的次数；<code>curr_string</code> 只是最内层到目前为止的内容。遇到 <code>']'</code> 时最内层结束，它需要的两样东西正好在栈顶；展开后的结果又成为外一层的 <code>curr_string</code>，所以这个关系每一步之后都仍然成立。循环结束时栈为空，<code>curr_string</code> 就是最外层，也就是答案。</p></section>
+      <section class="section" aria-labelledby="ds-morse"><h2 id="ds-morse">Google 追问：摩斯码解码（回溯）</h2><p class="section-intro">给一串没有分隔符的点和划，以及字母到摩斯码的字典，返回所有可能的解码。只用 A = <code>.-</code>、E = <code>.</code>、T = <code>-</code> 时，<code>".-"</code> 可以读成 <code>"A"</code>，也可以读成 E + T = <code>"ET"</code>；<code>".-.-"</code> 有 <code>AA</code>、<code>AET</code>、<code>ETA</code>、<code>ETET</code> 四种。和上面的栈解法不同，这里每个位置都可能有好几种读法，所以要把每种选择都试一遍。</p><div class="card-grid"><article class="paper-card"><strong>backtrack(start) 的含义</strong><p><code>code[:start]</code> 已经由 <code>letters</code> 里的字母解码，这次调用只负责剩下的 <code>code[start:]</code>。某个字母的编码是剩余部分的前缀（<code>code.startswith(pattern, start)</code>，不用切片复制），就选它，并递归处理更短的剩余部分；<code>start</code> 走到 <code>len(code)</code> 时，<code>letters</code> 就是一种完整解码。</p></article><article class="paper-card"><strong>为什么要 letters.pop()</strong><p><code>letters</code> 是所有调用共用的一条路径。子调用返回后撤销刚选的字母，下一个字母才从同样的前缀开始试。不撤销的话，<code>".-"</code> 的第二个结果会变成 <code>"AET"</code> 而不是 <code>"ET"</code>。</p></article><article class="paper-card"><strong>复杂度</strong><p>设结果有 R 种，<code>code</code> 长 n，字典有 m 个字母，编码最长 k。有了 E 和 T，任何剩余部分都能继续解码，调用树没有死路，最多 R·(n + 1) 个节点；每个节点试 m 个字母、每次至多比较 k 个符号，时间 O(R·n·m·k)。递归深度和 <code>letters</code> 都不超过 n；输出本身占 O(R·n)。完整的 26 个字母时 R 随 n 指数增长，列出全部结果本身就是指数级的。</p></article><article class="paper-card"><strong>只要数量：前缀 DP</strong><p><code>ways[end]</code> 是 <code>code[:end]</code> 的解码数，等于所有恰好在 <code>end</code> 结束的编码 p 对应的 <code>ways[end - len(p)]</code> 之和。时间 O(n·m·k)，空间 O(n)。<code>".-.-"</code> 得到 <code>ways = [1, 1, 2, 2, 4]</code>。</p><pre>ways = [1] + [0] * len(code)
+for end in range(1, len(code) + 1):
+    for pattern in morse.values():
+        start = end - len(pattern)
+        if start &gt;= 0 and code.startswith(pattern, start):
+            ways[end] += ways[start]
+return ways[-1]</pre></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../evaluate-expression/">表达式求值</a><a href="../valid-parenthesis-expression/">有效的括号</a><a href="../phone-keypad-combinations/">电话号码字母组合</a><a href="../?chapter=stacks">Stacks 章节</a><a href="../">返回目录</a></nav>
     </main>
 
     <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
     <script>
       (() => {
         'use strict';
@@ -103,6 +117,16 @@
           tail: '2[abc]3[cd]ef',
           multi: '10[a]'
         };
+        const caseSets = {
+          stack: [['basic', '并列："3[a]2[bc]"'], ['nested', '嵌套："3[a2[c]]"'], ['tail', '括号外的字母："2[abc]3[cd]ef"'], ['multi', '多位数次数："10[a]"']],
+          morse: [['short', '示例：".-"（A = .-，E = .，T = -）'], ['long', '更长：".-.-"（4 种解码）']]
+        };
+        const MORSE = [['A', '.-'], ['E', '.'], ['T', '-']];
+        const morseCases = { short: '.-', long: '.-.-' };
+        const WASH = '#f8f6f0';
+        const M = { cell: 34, cellsLeft: 84, cellsTop: 34, tableX: 330, tableW: 130, rowH: 24, treeTop: 152, r: 15 };
+        let code;
+        let tree;
         const CELL = 32;
         const CELLS_TOP = 40;
         const SLOTS = 3;
@@ -189,6 +213,7 @@
         }
 
         function draw(state, markerIndex = state.i) {
+          svg.setAttribute('viewBox', '0 0 480 350');
           scene.update(({ path, text }) => {
             // Input s with the pointer c.
             const left = CENTER - (s.length * CELL) / 2;
@@ -247,12 +272,210 @@
           });
         }
 
+        // Google follow-up: every decoding of a Morse string (backtracking).
+        const list = items => `[${items.map(q).join(', ')}]`;
+
+        function buildMorseTree() {
+          const nodes = [];
+          const visit = (start, parent, letter, depth) => {
+            const node = { id: nodes.length, parent, letter, start, depth, children: [], leaf: start === code.length };
+            nodes.push(node);
+            if (parent !== null) nodes[parent].children.push(node.id);
+            if (!node.leaf) {
+              for (const [next, pattern] of MORSE) {
+                if (code.startsWith(pattern, start)) visit(start + pattern.length, node.id, next, depth + 1);
+              }
+            }
+          };
+          visit(0, null, '', 0);
+          const leaves = nodes.filter(node => !node.children.length);
+          const spacing = leaves.length > 1 ? Math.min(100, 380 / (leaves.length - 1)) : 0;
+          leaves.forEach((node, index) => { node.x = 240 - (spacing * (leaves.length - 1)) / 2 + index * spacing; });
+          for (let index = nodes.length - 1; index >= 0; index -= 1) {
+            const node = nodes[index];
+            if (node.children.length) {
+              const xs = node.children.map(child => nodes[child].x);
+              node.x = (Math.min(...xs) + Math.max(...xs)) / 2;
+            }
+          }
+          const maxDepth = Math.max(1, ...nodes.map(node => node.depth));
+          const gap = Math.min(44, 168 / maxDepth);
+          nodes.forEach(node => { node.y = M.treeTop + node.depth * gap; });
+          return nodes;
+        }
+
+        function buildMorseFrames() {
+          const frames = [];
+          const state = { method: 'morse', start: 0, current: null, visible: [], path: [], letters: [], results: [], words: {}, trying: null, changed: [], fresh: null, done: false };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, trying: null, changed: [], fresh: null, ...extra }) });
+          };
+          add(['m-def', 'm-init-results', 'm-init-letters'], '初始化', 'results = []; letters = []',
+            `code = ${q(code)}，长度 ${code.length}。results 收集完整的解码结果；letters 记录当前这条路径上依次选了哪些字母。`);
+          state.visible.push(0);
+          state.path.push(0);
+          state.current = 0;
+          add(['m-call'], 'backtrack(0)', 'backtrack(0)',
+            '从下标 0 开始解码，letters 为空。调用树的根就是这次调用，圆圈里写的是这次调用的 start。');
+
+          const run = nodeId => {
+            const node = tree[nodeId];
+            const start = node.start;
+            if (node.leaf) {
+              const word = state.letters.join('');
+              state.results.push(word);
+              state.words[nodeId] = word;
+              add(['m-base-if', 'm-base-append', 'm-base-return'], `start = ${start} → 收集 ${q(word)}`, `results.append(${q(word)})`,
+                `start = ${start} 等于 len(code)：整串符号都已经用完。把 letters 拼成 ${q(word)} 放进 results，然后 return 回到上一层。`,
+                { changed: ['results'], fresh: `word-${nodeId}` });
+              return;
+            }
+            MORSE.forEach(([letter, pattern], index) => {
+              const ok = code.startsWith(pattern, start);
+              const piece = code.slice(start, start + pattern.length);
+              const lead = index === 0 ? `start = ${start} 还没到 len(code) = ${code.length}，按 A、E、T 的顺序逐个尝试。` : '';
+              const why = ok
+                ? `从下标 ${start} 开始的 ${pattern.length} 个符号正好是 ${q(pattern)}，${letter} 可以作为下一个字母。`
+                : piece.length < pattern.length
+                  ? `从下标 ${start} 起只剩 ${q(piece)}，不够 ${q(pattern)} 的 ${pattern.length} 个符号，跳过 ${letter}。`
+                  : `code[${start}:${start + pattern.length}] = ${q(piece)}，不是 ${q(pattern)}，跳过 ${letter}。`;
+              add(index === 0 ? ['m-base-if', 'm-for', 'm-match-if'] : ['m-for', 'm-match-if'],
+                `start = ${start} 试 ${letter} ${ok ? '✓' : '✗'}`, `code.startswith(${q(pattern)}, ${start})  # ${ok ? 'True' : 'False'}`,
+                lead + why, { trying: { letter, pattern, start, ok } });
+              if (!ok) return;
+              const child = tree.find(item => item.parent === nodeId && item.letter === letter);
+              state.letters.push(letter);
+              state.visible.push(child.id);
+              state.path.push(child.id);
+              state.current = child.id;
+              state.start = child.start;
+              const rest = code.slice(child.start);
+              add(['m-push', 'm-recurse'], `选 ${letter} → backtrack(${child.start})`, `letters.append(${q(letter)}); backtrack(${start} + ${pattern.length})`,
+                `letters 变成 ${list(state.letters)}，递归处理剩下的 ${rest ? q(rest) : '空串'}：新的调用 start = ${child.start}。`,
+                { changed: ['letters'], fresh: child.id, trying: { letter, pattern, start, ok: true } });
+              run(child.id);
+              state.letters.pop();
+              state.path.pop();
+              state.current = nodeId;
+              state.start = start;
+              const finished = child.leaf ? `backtrack(${child.start}) 已经 return` : `backtrack(${child.start}) 的 for 循环试完了所有字母，返回`;
+              add(['m-pop'], `撤销 ${letter}`, `letters.pop()  # 去掉 ${q(letter)}`,
+                `${finished}，回到 start = ${start}。撤销刚才选的 ${letter}，letters 变回 ${list(state.letters)}，下一个字母从同样的前缀开始试。`,
+                { changed: ['letters'] });
+            });
+          };
+          run(0);
+          state.current = null;
+          state.path = [];
+          state.done = true;
+          add(['m-return'], `return ${state.results.length} 种`, `return ${list(state.results)}`,
+            `根调用的 for 循环也试完了。${q(code)} 一共有 ${state.results.length} 种解码：${list(state.results)}，顺序就是 A、E、T 的尝试顺序。`,
+            { changed: ['results'] });
+          return frames;
+        }
+
+        function drawMorse(state) {
+          svg.setAttribute('viewBox', '0 0 480 424');
+          const trying = state.trying;
+          scene.update(({ path, text, circle }) => {
+            // The Morse string and the current start.
+            text('m-code-name', { x: M.cellsLeft - 10, y: M.cellsTop + M.cell / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'code =');
+            [...code].forEach((symbol, i) => {
+              const x = M.cellsLeft + i * M.cell;
+              const inTry = trying && i >= trying.start && i < trying.start + trying.pattern.length;
+              const used = !state.done && i < state.start;
+              path(`m-cell-${i}`, { d: box(x, M.cellsTop, M.cell, M.cell), fill: inTry && trying.ok ? FOCUS : used ? WASH : PAPER, stroke: inTry ? (trying.ok ? INK : DASH) : FAINT, 'stroke-width': inTry ? 2 : 1, 'stroke-dasharray': inTry && !trying.ok ? '4 3' : 'none' });
+              text(`m-sym-${i}`, { x: x + M.cell / 2, y: M.cellsTop + M.cell / 2 + 7, 'text-anchor': 'middle', 'font-size': 22, class: 'mono', fill: used ? MUTED : INK }, symbol);
+              text(`m-idx-${i}`, { x: x + M.cell / 2, y: M.cellsTop + M.cell + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(i));
+            });
+            const showStart = !state.done && state.current !== null;
+            const atEnd = showStart && state.start === code.length;
+            const endX = M.cellsLeft + code.length * M.cell;
+            path('m-end-cell', { d: box(endX + 3, M.cellsTop, M.cell - 6, M.cell), fill: 'none', stroke: atEnd ? DASH : 'none', 'stroke-width': 1, 'stroke-dasharray': '4 3' });
+            text('m-end-label', { x: endX + M.cell / 2, y: M.cellsTop + M.cell + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: atEnd ? MUTED : 'none' }, atEnd ? 'len' : '');
+            text('m-start', { x: M.cellsLeft + state.start * M.cell + M.cell / 2, y: M.cellsTop - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: showStart ? INK : 'none' }, showStart ? 'start ↓' : '');
+            text('m-used', { x: M.cellsLeft, y: M.cellsTop + M.cell + 32, 'font-size': 11, fill: MUTED }, showStart && state.start > 0 ? '浅底：已被 letters 用掉的符号' : '');
+
+            // The letter table, in the order the loop tries it.
+            text('m-table-name', { x: M.tableX, y: M.cellsTop - 8, 'font-size': 12, class: 'mono', fill: MUTED }, 'morse（按顺序尝试）');
+            MORSE.forEach(([letter, pattern], index) => {
+              const y = M.cellsTop + index * M.rowH;
+              const active = trying && trying.letter === letter;
+              path(`m-row-${index}`, { d: box(M.tableX, y, M.tableW, M.rowH - 3), fill: active && trying.ok ? FOCUS : PAPER, stroke: active ? (trying.ok ? INK : DASH) : FAINT, 'stroke-width': active ? 1.8 : 1, 'stroke-dasharray': active && !trying.ok ? '4 3' : 'none' });
+              text(`m-row-l-${index}`, { x: M.tableX + 14, y: y + 16, 'font-size': 14, class: 'mono', fill: INK }, letter);
+              text(`m-row-p-${index}`, { x: M.tableX + 44, y: y + 16, 'font-size': 14, class: 'mono', fill: INK }, q(pattern));
+              text(`m-row-mark-${index}`, { x: M.tableX + M.tableW - 12, y: y + 16, 'text-anchor': 'middle', 'font-size': 14, fill: active ? INK : 'none' }, active ? (trying.ok ? '✓' : '✗') : '');
+            });
+
+            // The call tree: one circle per backtrack(start) call, edges labelled with the chosen letter.
+            text('m-tree-name', { x: 14, y: M.treeTop - 30, 'font-size': 12, fill: MUTED }, '调用树 · 圆圈里是 start，边上是选的字母');
+            const visible = new Set(state.visible);
+            const onPath = new Set(state.path);
+            tree.forEach(node => {
+              if (node.parent === null) return;
+              const parent = tree[node.parent];
+              const shown = visible.has(node.id);
+              const live = onPath.has(node.id);
+              const x1 = parent.x, y1 = parent.y + M.r, x2 = node.x, y2 = node.y - M.r;
+              path(`m-edge-${node.id}`, { d: `M${x1} ${y1} L${x2} ${y2}`, fill: 'none', stroke: shown ? (live ? '#333' : FAINT) : 'none', 'stroke-width': live ? 1.8 : 1 });
+              const side = x2 < x1 ? -1 : 1;
+              const straight = Math.abs(x2 - x1) < 1;
+              text(`m-edge-t-${node.id}`, { x: (x1 + x2) / 2 + side * (straight ? 9 : 7), y: (y1 + y2) / 2 + (straight ? 5 : -5), 'text-anchor': side < 0 ? 'end' : 'start', 'font-size': 13, class: 'mono', fill: shown ? (live ? INK : MUTED) : 'none' }, shown ? node.letter : '');
+            });
+            tree.forEach(node => {
+              const shown = visible.has(node.id);
+              const current = node.id === state.current;
+              const live = onPath.has(node.id);
+              circle(`m-node-${node.id}`, { cx: node.x, cy: node.y, r: M.r, fill: shown ? (current ? FOCUS : PAPER) : 'none', stroke: shown ? (current || live ? INK : FAINT) : 'none', 'stroke-width': current ? 2.4 : live ? 1.6 : 1 });
+              text(`m-node-t-${node.id}`, { x: node.x, y: node.y + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: shown ? INK : 'none' }, shown ? String(node.start) : '');
+              const word = state.words[node.id];
+              text(`m-word-${node.id}`, { x: node.x, y: node.y + M.r + 16, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: word !== undefined ? INK : 'none' }, word !== undefined ? `✓ ${q(word)}` : '');
+            });
+
+            // letters and results.
+            const lettersChanged = state.changed.includes('letters');
+            const resultsChanged = state.changed.includes('results');
+            path('m-letters-box', { d: box(10, 364, 460, 24), fill: lettersChanged ? FOCUS : 'none', stroke: lettersChanged ? INK : 'none', 'stroke-width': 1.2 });
+            text('m-letters', { x: 20, y: 381, 'font-size': 14, class: 'mono', fill: INK }, `letters = ${list(state.letters)}`);
+            path('m-results-box', { d: box(10, 394, 460, 24), fill: resultsChanged ? FOCUS : 'none', stroke: resultsChanged ? INK : 'none', 'stroke-width': state.done ? 2 : 1.2 });
+            text('m-results', { x: 20, y: 411, 'font-size': 14, class: 'mono', fill: INK }, `results = ${list(state.results)}${state.done ? '  · 返回值' : ''}`);
+          });
+        }
+
+        function renderMorse({ frame, state, step, frames }) {
+          drawMorse(state);
+          const trying = state.trying;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-label="char"]').textContent = 'start';
+          $('[data-label="branch"]').textContent = '正在尝试';
+          $('[data-label="depth"]').textContent = '递归深度';
+          $('[data-list-title]').textContent = 'results';
+          $('[data-value="char"]').textContent = state.done ? '—' : `${state.start}，剩下 ${q(code.slice(state.start))}`;
+          $('[data-value="branch"]').textContent = trying ? `${trying.letter} = ${q(trying.pattern)} ${trying.ok ? '✓' : '✗'}` : '—';
+          $('[data-value="depth"]').textContent = String(state.path.length);
+          $('[data-stack-text]').textContent = state.results.length ? list(state.results) : '[]（空）';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          svg.setAttribute('aria-label', '上方是 code 和当前的 start；右上是按顺序尝试的 morse 字母表；中间是 backtrack 的调用树，圆圈里是 start，边上是选的字母；底部是 letters 和 results');
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
         function stackText(state) {
           return state.stack.length ? `[${state.stack.map(pair).join(', ')}]` : '[]（空）';
         }
 
-        function render({ frame, state, step, frames }) {
+        function render(context) {
+          if (context.state.method === 'morse') { renderMorse(context); return; }
+          renderStack(context);
+        }
+
+        function renderStack({ frame, state, step, frames }) {
           draw(state);
+          $('[data-label="char"]').textContent = 'c';
+          $('[data-label="branch"]').textContent = '分支';
+          $('[data-label="depth"]').textContent = '栈深度';
+          $('[data-list-title]').textContent = 'stack（底 → 顶）';
+          svg.setAttribute('aria-label', '上方是输入 s 与当前字符 c 的位置；左下是栈，每一格保存一对 (prev_string, repeat)，最上面一格是栈顶；右侧是 curr_num 与 curr_string；底部虚线框是这一步的计算');
           $('[data-phase]').textContent = frame.stepLabel;
           $('[data-value="char"]').textContent = state.i >= 0 && state.i < s.length ? `s[${state.i}] = '${s[state.i]}'` : '—';
           $('[data-value="branch"]').textContent = state.branch || '—';
@@ -277,6 +500,13 @@
           onBeforeStep: () => motion.cancel(),
           onTransition: ({ state, beforeState }) => {
             if (motion.reduced || !beforeState) return;
+            if (state.method === 'morse' || beforeState.method === 'morse') {
+              if (state.method === 'morse' && state.fresh !== null) {
+                const ids = typeof state.fresh === 'number' ? [`m-node-${state.fresh}`, `m-node-t-${state.fresh}`, `m-edge-${state.fresh}`, `m-edge-t-${state.fresh}`] : [`m-${state.fresh}`, 'm-results'];
+                fadeIn(ids);
+              }
+              return;
+            }
             const changedIds = [];
             if (state.changed.includes('num')) changedIds.push('num-value');
             if (state.changed.includes('str')) changedIds.push('str-value');
@@ -298,18 +528,42 @@
         window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
 
         const select = $('[data-case]');
-        const saved = new URLSearchParams(location.search).get('case');
-        if (saved && saved in cases) select.value = saved;
-        select.addEventListener('change', () => {
+        const fillCases = (method, wanted) => {
+          const options = caseSets[method];
+          select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+          select.value = options.some(([value]) => value === wanted) ? wanted : options[0][0];
+        };
+        const saveCase = () => {
           const url = new URL(location.href);
           url.searchParams.set('case', select.value);
           history.replaceState(history.state, '', url);
+        };
+        const load = method => {
+          if (method === 'morse') {
+            code = morseCases[select.value];
+            tree = buildMorseTree();
+            return buildMorseFrames();
+          }
           s = cases[select.value];
-          motion.cancel();
-          trace.setFrames(buildFrames(), { initialStep: 0 });
+          return buildFrames();
+        };
+        const methods = AlgorithmVisualMethods.create({
+          root,
+          defaultMethod: 'stack',
+          onChange: method => {
+            fillCases(method, null);
+            saveCase();
+            motion.cancel();
+            trace.setFrames(load(method), { initialStep: 0 });
+          }
         });
-        s = cases[select.value];
-        trace.setFrames(buildFrames());
+        select.addEventListener('change', () => {
+          saveCase();
+          motion.cancel();
+          trace.setFrames(load(methods.value), { initialStep: 0 });
+        });
+        fillCases(methods.value, new URLSearchParams(location.search).get('case'));
+        trace.setFrames(load(methods.value));
       })();
     </script>
   </body>

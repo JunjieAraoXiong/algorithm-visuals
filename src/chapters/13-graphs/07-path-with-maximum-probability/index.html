@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Path with Maximum Probability 概率最大的路径：把 Dijkstra 的加法换成乘法，用 heapq 存 (-概率, 节点) 模拟大顶堆，跳过过时条目，终点第一次弹出时直接返回。" />
+    <title>Path with Maximum Probability · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font-size: 13px; line-height: 1.55; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="max-prob-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Path with Maximum Probability · 概率最大的路径</h1></div></header>
+      <p class="problem">An undirected graph has <code>n</code> nodes; edge <code>edges[i]</code> succeeds with probability <code>succProb[i]</code>, and a path succeeds with the product of its edge probabilities. Return the highest success probability of any path from <code>start_node</code> to <code>end_node</code>, or 0 if no path exists.<span lang="zh-CN">示例 1：edges = [[0,1],[1,2],[0,2]]，succProb = [0.5,0.5,0.2]，0 → 2 绕经 1 得 0.5 × 0.5 = 0.25，比直达的 0.2 大，返回 0.25。示例 2：直达边改成 0.3，返回 0.3。示例 3：只有边 [0,1]，到不了 2，返回 0.0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="概率最大的路径逐步执行">
+          <label class="settings">示例 <select data-case aria-label="概率最大的路径示例"><option value="one">示例 1：绕路更好（0.25）</option><option value="two">示例 2：直达更好（0.3）</option><option value="three">示例 3：到不了终点（0.0）</option><option value="stale">补充：弹出过时条目（0.432）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="概率最大的路径执行状态">
+            <svg data-scene viewBox="0 0 560 372" role="img" aria-label="左上是带概率的无向图，方框里是边的成功概率；右上是 best 表；下方是 max_heap，存 (-概率, 节点)，最左边是刚弹出的条目"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node</dt><dd data-value="node"></dd></div>
+              <div><dt>prob</dt><dd data-value="prob"></dd></div>
+              <div><dt>len(max_heap)</dt><dd data-value="heap"></dd></div>
+              <div><dt>已确定节点</dt><dd data-value="settled"></dd></div>
+            </dl>
+            <div class="calls"><strong>不变量</strong><p data-invariant></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="mp-code-title">
+          <h2 id="mp-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from collections import defaultdict</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="func">    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],</span><span class="code-line" data-source-key="func-args">                       start_node: int, end_node: int) -&gt; float:</span><span class="code-line" data-source-key="graph-init">        graph = defaultdict(list)</span><span class="code-line" data-source-key="build-loop">        for (u, v), edge_prob in zip(edges, succProb):</span><span class="code-line" data-source-key="build-u">            graph[u].append((v, edge_prob))</span><span class="code-line" data-source-key="build-v">            graph[v].append((u, edge_prob))</span><span class="code-line"> </span><span class="code-line" data-source-key="best-init">        best = [0.0] * n</span><span class="code-line" data-source-key="best-start">        best[start_node] = 1.0</span><span class="code-line">        # heapq is a min-heap: store -prob</span><span class="code-line" data-source-key="heap-init">        max_heap = [(-1.0, start_node)]</span><span class="code-line"> </span><span class="code-line" data-source-key="while">        while max_heap:</span><span class="code-line" data-source-key="pop">            neg_prob, node = heapq.heappop(max_heap)</span><span class="code-line" data-source-key="prob">            prob = -neg_prob</span><span class="code-line">            # stale: best[node] grew after this push</span><span class="code-line" data-source-key="stale-if">            if prob &lt; best[node]:</span><span class="code-line" data-source-key="stale-continue">                continue</span><span class="code-line" data-source-key="end-if">            if node == end_node:</span><span class="code-line" data-source-key="end-return">                return prob</span><span class="code-line" data-source-key="for">            for neighbor, edge_prob in graph[node]:</span><span class="code-line" data-source-key="new-prob">                new_prob = prob * edge_prob</span><span class="code-line" data-source-key="relax-if">                if new_prob &gt; best[neighbor]:</span><span class="code-line" data-source-key="relax-update">                    best[neighbor] = new_prob</span><span class="code-line" data-source-key="relax-push">                    heapq.heappush(max_heap, (-new_prob, neighbor))</span><span class="code-line" data-source-key="return-zero">        return 0.0</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mp-derive"><h2 id="mp-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the inputs", "say": "So I have `n` nodes and undirected edges, each with a success probability; a path succeeds with the product of its edge probabilities, and I return the best product from `start_node` to `end_node`, or 0 if they are not connected.", "ask": {"q": "Can a probability be 0 or 1, and how exact must the answer be?", "a": "Every `succProb[i]` is between 0 and 1 inclusive, and answers within 1e-5 are accepted, so plain floats are fine. The range matters: since every factor is at most 1, a longer path can never beat the path it extends."}, "points": ["Up to 10^4 nodes and 2·10^4 edges, so I need something close to linear in the edges, not one pass per path."]}, {"phase": "idea", "title": "Straightforward approach: try every simple path", "say": "The direct version is a DFS from `start_node` that tries every simple path, multiplies as it goes, and keeps the best product that reaches `end_node`.", "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        graph = defaultdict(list)\n        for (u, v), edge_prob in zip(edges, succProb):\n            graph[u].append((v, edge_prob))\n            graph[v].append((u, edge_prob))\n\n        best = 0.0\n        on_path = {start_node}\n\n        def dfs(node, prob):\n            nonlocal best\n            if node == end_node:\n                best = max(best, prob)\n                return\n            for neighbor, edge_prob in graph[node]:\n                if neighbor not in on_path:\n                    on_path.add(neighbor)\n                    dfs(neighbor, prob * edge_prob)\n                    on_path.remove(neighbor)\n\n        dfs(start_node, 1.0)\n        return best\n", "codeLabel": "Brute force", "notes": [{"match": "on_path = {start_node}", "note": "Only nodes on the current path are blocked, so a node is re-entered by every different route to it."}, {"match": "dfs(neighbor, prob * edge_prob)", "note": "The recursion is as deep as the longest simple path, up to n = 10^4, past Python's default limit of 1,000."}], "points": ["The number of simple paths grows exponentially: a chain of k small diamonds already has 2^k of them."]}, {"phase": "idea", "title": "The bottleneck, and what actually matters", "say": "The DFS reaches the same node along many routes, yet only the most likely route into a node can matter afterwards, because every continuation multiplies both routes by the same edge factors. So I keep one number per node, `best[node]`, which turns this into a single-source shortest-path problem with multiplication in place of addition.", "points": ["Shortest path: minimize a sum of weights w ≥ 0. Here: maximize a product of factors p ≤ 1."]}, {"phase": "choose", "title": "Which shortest-path algorithm?", "say": "There are three standard single-source options, and the edge factors decide between them.", "choices": [{"option": "BFS", "verdict": "no", "reason": "BFS finalizes nodes by edge count, so in the first example it settles node 2 at 0.2 through the direct edge and misses 0.5 × 0.5 = 0.25 through node 1."}, {"option": "Bellman-Ford", "verdict": "no", "reason": "Correct for any factors, but up to n - 1 rounds over all edges is about 10^4 × 2·10^4 = 2·10^8 relaxations, far too slow in Python."}, {"option": "Dijkstra with a max-heap", "verdict": "yes", "reason": "Each node is finalized once and each edge pushes at most one heap entry, so the cost is O(E log E)."}]}, {"phase": "choose", "title": "Why Dijkstra's greedy step is still safe here", "say": "Dijkstra finalizes the best node in the heap and never revisits it. That only works if extending a path can never improve it: adding a weight w ≥ 0 never shortens a distance, and multiplying by p ≤ 1 never raises a probability.", "ask": {"q": "When you pop the node with the highest probability, why can no later path beat it?", "a": "Any other route to it has to leave the finalized set through some node still in the heap, whose probability is at most the one I just popped, and then multiply by more factors that are at most 1. So it can only tie or lose."}, "points": ["If some factor could exceed 1, that argument breaks the same way negative weights break shortest-path Dijkstra."]}, {"phase": "choose", "title": "How do I get a max-heap in Python?", "say": "Python's `heapq` only gives a min-heap, and I need the most likely node first.", "choices": [{"option": "Push `(-prob, node)` into `heapq`", "verdict": "yes", "reason": "-0.9 < -0.5, so the highest probability pops first, and I negate once on push and once on pop."}, {"option": "Push `(prob, node)` as is", "verdict": "no", "reason": "That pops the least likely node first, so the first time `end_node` pops can be its worst path, 0.2 instead of 0.25 in the first example."}, {"option": "A wrapper class with reversed `__lt__`", "verdict": "no", "reason": "Correct, but it adds a class and a Python-level comparison on every heap operation for the same result."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a six-line plan on the board, so the structure is agreed before any logic. Each comment becomes code next.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        # 1. Adjacency list: node -> [(neighbor, edge_prob)]\n        # 2. best[i] = highest probability found so far, best[start] = 1\n        # 3. Max-heap of (-prob, node): always pop the most likely node\n        # 4. Popping end_node means its prob is final: return it\n        # 5. Relax: push a neighbor when prob * edge_prob beats best\n        # 6. Heap empty: end_node is unreachable, return 0.0\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 6: the graph and the fallback return", "say": "I build the adjacency list and write the final `return 0.0` now, so the function is complete for the unreachable case before the loop exists.", "notes": [{"match": "zip(edges, succProb)", "note": "Pairs each edge with its probability, so I never index two lists in parallel."}, {"match": "graph[v].append", "note": "The graph is undirected, so each edge is stored at both ends."}], "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        graph = defaultdict(list)\n        for (u, v), edge_prob in zip(edges, succProb):\n            graph[u].append((v, edge_prob))\n            graph[v].append((u, edge_prob))\n        # 2. best[i] = highest probability found so far, best[start] = 1\n        # 3. Max-heap of (-prob, node): always pop the most likely node\n        # 4. Popping end_node means its prob is final: return it\n        # 5. Relax: push a neighbor when prob * edge_prob beats best\n        return 0.0\n"}, {"phase": "code", "title": "Steps 2 and 3: best, the heap, and the pop", "say": "`best` starts at 0.0 everywhere except 1.0 at the start, the probability of the empty path. The heap holds the start with -1.0, and each round pops the most likely entry and negates it back.", "notes": [{"match": "best = [0.0] * n", "note": "0.0 means no path found yet, and it is also the answer if `end_node` is never reached."}, {"match": "prob = -neg_prob", "note": "From here on I work with real probabilities; only the heap sees negated ones."}], "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        graph = defaultdict(list)\n        for (u, v), edge_prob in zip(edges, succProb):\n            graph[u].append((v, edge_prob))\n            graph[v].append((u, edge_prob))\n\n        best = [0.0] * n\n        best[start_node] = 1.0\n        # heapq is a min-heap: store -prob\n        max_heap = [(-1.0, start_node)]\n\n        while max_heap:\n            neg_prob, node = heapq.heappop(max_heap)\n            prob = -neg_prob\n            # 4. Popping end_node means its prob is final: return it\n            # 5. Relax: push a neighbor when prob * edge_prob beats best\n        return 0.0\n"}, {"phase": "code", "title": "Steps 4 and 5: early return and relaxing neighbors", "say": "If the popped node is `end_node`, I return its probability. Otherwise each neighbor gets `prob * edge_prob`, and if that beats `best[neighbor]` I record it and push it.", "notes": [{"match": "return prob", "note": "The first pop of `end_node` is already its best value, so I stop instead of draining the heap."}, {"match": "new_prob > best[neighbor]", "note": "Strict `>`: an equal value adds nothing, and an edge with p = 0 can never push anything."}, {"match": "(-new_prob, neighbor)", "note": "Negated again so the heap keeps the most likely node on top."}], "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        graph = defaultdict(list)\n        for (u, v), edge_prob in zip(edges, succProb):\n            graph[u].append((v, edge_prob))\n            graph[v].append((u, edge_prob))\n\n        best = [0.0] * n\n        best[start_node] = 1.0\n        # heapq is a min-heap: store -prob\n        max_heap = [(-1.0, start_node)]\n\n        while max_heap:\n            neg_prob, node = heapq.heappop(max_heap)\n            prob = -neg_prob\n            if node == end_node:\n                return prob\n            for neighbor, edge_prob in graph[node]:\n                new_prob = prob * edge_prob\n                if new_prob > best[neighbor]:\n                    best[neighbor] = new_prob\n                    heapq.heappush(max_heap, (-new_prob, neighbor))\n        return 0.0\n"}, {"phase": "test", "title": "Dry run where a node improves", "say": "Edges 0-1 0.9, 0-2 0.5, 1-2 0.8, 1-3 0.5, 2-4 0.6, 3-4 0.9, from 0 to 4. Pop 0 and push 1 at 0.9 and 2 at 0.5. Pop 1 (0.9): node 2 improves to 0.72 and 3 gets 0.45. Pop 2 (0.72) and push 4 at 0.432. The next pop is the old entry (-0.5, 2).", "ask": {"q": "What does that old (-0.5, 2) entry do in your loop?", "a": "It scans all of node 2's neighbors again with prob 0.5. Every candidate loses to `best`, so the answer is still 0.432, but a node pushed k times scans its neighbors k times, and the O(E log E) bound no longer holds."}, "focus": ["heapq.heappop(max_heap)", "for neighbor, edge_prob in graph[node]:", "if new_prob > best[neighbor]:"]}, {"phase": "code", "title": "Fix: skip stale heap entries", "say": "I drop an entry whose probability is below `best[node]`. That entry was pushed before a better path to the node was found, and the better entry has already been processed.", "notes": [{"match": "if prob < best[node]:", "note": "A live entry holds exactly `best[node]`, the same float negated twice, so a smaller value can only be stale."}, {"match": "continue", "note": "Now every node scans its neighbors at most once, so the total work is O(E) relaxations."}], "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def maxProbability(self, n: int, edges: List[List[int]], succProb: List[float],\n                       start_node: int, end_node: int) -> float:\n        graph = defaultdict(list)\n        for (u, v), edge_prob in zip(edges, succProb):\n            graph[u].append((v, edge_prob))\n            graph[v].append((u, edge_prob))\n\n        best = [0.0] * n\n        best[start_node] = 1.0\n        # heapq is a min-heap: store -prob\n        max_heap = [(-1.0, start_node)]\n\n        while max_heap:\n            neg_prob, node = heapq.heappop(max_heap)\n            prob = -neg_prob\n            # stale: best[node] grew after this push\n            if prob < best[node]:\n                continue\n            if node == end_node:\n                return prob\n            for neighbor, edge_prob in graph[node]:\n                new_prob = prob * edge_prob\n                if new_prob > best[neighbor]:\n                    best[neighbor] = new_prob\n                    heapq.heappush(max_heap, (-new_prob, neighbor))\n        return 0.0\n"}, {"phase": "test", "title": "Edge cases", "say": "If `start_node == end_node`, the very first pop returns 1.0. If `end_node` is unreachable, as in the third example with only edge [0, 1], it never enters the heap, the loop drains, and I return 0.0. An edge with probability 0 gives `new_prob = 0.0`, which never beats `best`, so it is ignored.", "focus": ["if node == end_node:", "return 0.0"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Building the graph is O(n + E). Each relaxation pushes at most one entry, so there are at most 2E + 1 pushes and pops at O(log E) each: O(n + E log E) time. Space is O(n + E) for the graph, `best` and the heap.", "ask": {"q": "This is the Dijkstra problem on our list. Could you solve it with an unmodified shortest-path routine?", "a": "Yes: give each edge weight -log p, which is at least 0 because p ≤ 1. Maximizing a product is minimizing the sum of -log p, so standard min-heap Dijkstra applies and the answer is exp(-distance), or 0 if unreachable. Same complexity; the log and exp add rounding error, which the 1e-5 tolerance absorbs."}, "points": ["#743 Network Delay Time is the additive twin: Dijkstra from `k` with a min-heap, and the answer is the largest finalized distance, or -1 if some node is never popped."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="mp-map"><h2 id="mp-map">乘法版 Dijkstra：与最短路逐项对照</h2><p class="section-intro">代码结构和 <a href="../shortest-path/">最短路径</a> 一模一样，只换了四处。每一处都对应同一个事实：在最短路里“走得越远，距离只增不减”，在这里“走得越远，概率只减不增”。</p><div class="card-grid"><article class="paper-card"><strong>初值：∞ / 0 → 0.0 / 1.0</strong><p>最短路里“还没找到路”是 ∞，起点是 0；这里“还没找到路”是 0.0，起点是 1.0（空路径的乘积）。所以收尾不需要把 ∞ 转成 -1，到不了终点时直接返回 0.0。</p></article><article class="paper-card"><strong>合并与比较：+ / &lt; → × / &gt;</strong><p>延长一条路径时，距离是 <code>curr_dist + weight</code>，概率是 <code>prob * edge_prob</code>；更新条件从“更短”变成“更大”。</p></article><article class="paper-card"><strong>堆：小顶堆 → 取负的小顶堆</strong><p>要先弹出概率最大的节点。heapq 只有小顶堆，于是存 <code>-prob</code>：0.9 &gt; 0.5 对应 -0.9 &lt; -0.5，大的概率排在前面。</p></article><article class="paper-card"><strong>前提：w ≥ 0 → p ≤ 1</strong><p>贪心要求“延长路径不会让它变好”。非负边权保证距离不减；0 ≤ p ≤ 1 保证概率不增。若某条边的“概率”大于 1，这个前提就破了，先确定的节点可能被后来的路径超过。</p></article></div></section>
+      <section class="section" aria-labelledby="mp-invariant"><h2 id="mp-invariant">best 只增不减，活条目恰好等于 best</h2><p class="section-intro"><code>best[i]</code> 始终是某条真实路径的概率，所以它不会超过答案；它只在找到更大的值时被改写，从不变小。每次写入 <code>best[neighbor] = new_prob</code> 的同时压入 <code>-new_prob</code>，弹出后再取负得到的是同一个浮点数，因此“活”条目满足 <code>prob == best[node]</code>，而 <code>prob &lt; best[node]</code> 精确地识别出改进之前留下的旧条目，不需要容差。</p><div class="card-grid"><article class="paper-card"><strong>补充示例里的旧条目</strong><p>节点 2 先以 0.5 入堆，随后经 1 改进到 0.9 × 0.8 = 0.72，堆里同时有 (-0.72, 2) 和 (-0.5, 2)。前者先弹出并确定节点 2；后者弹出时 0.5 &lt; 0.72，直接跳过。</p></article><article class="paper-card"><strong>示例 1 的旧条目没机会弹出</strong><p>(-0.2, 2) 被 (-0.25, 2) 取代后，(-0.25, 2) 先弹出，而 2 正是终点，函数立即返回。堆里剩下的旧条目不必清理。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../shortest-path/">最短路径（加法版 Dijkstra）</a><a href="../k-most-frequent-strings/">前 K 个高频字符串（heapq）</a><a href="../number-of-islands/">岛屿数量（图的 BFS）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#max-prob-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('mp-ink', { fill: '#272727', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('mp-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const SOFT = '#777';
+        const FAINT = '#999';
+        const EDGE = '#8a8a84';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SETTLED = '#eeece2';
+
+        // Node positions inside the graph area (x < 330, y < 250). `role` is the side
+        // for the start/end tag, `tag` the side for the `node` variable label.
+        const TRIANGLE = [
+          { x: 60, y: 172, role: 'down', tag: 'up' },
+          { x: 175, y: 56, role: 'up', tag: 'up' },
+          { x: 290, y: 172, role: 'down', tag: 'up' }
+        ];
+        const cases = {
+          one: { n: 3, edges: [[0, 1], [1, 2], [0, 2]], probs: [0.5, 0.5, 0.2], start: 0, end: 2, pos: TRIANGLE,
+            finale: '绕经 1 的 0.25 比直达边的 0.2 大。' },
+          two: { n: 3, edges: [[0, 1], [1, 2], [0, 2]], probs: [0.5, 0.5, 0.3], start: 0, end: 2, pos: TRIANGLE,
+            finale: '这次直达边 0.3 比绕路的 0.5 × 0.5 = 0.25 大。' },
+          three: { n: 3, edges: [[0, 1]], probs: [0.5], start: 0, end: 2, pos: TRIANGLE, finale: '' },
+          stale: { n: 5, edges: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4]], probs: [0.9, 0.5, 0.8, 0.5, 0.6, 0.9], start: 0, end: 4,
+            pos: [
+              { x: 44, y: 136, role: 'down', tag: 'up' },
+              { x: 152, y: 48, role: 'up', tag: 'up' },
+              { x: 152, y: 214, role: 'down', tag: 'left' },
+              { x: 282, y: 48, role: 'up', tag: 'up' },
+              { x: 292, y: 178, role: 'down', tag: 'right' }
+            ],
+            finale: '另一条 0 → 1 → 3 → 4 只有 0.9 × 0.5 × 0.9 = 0.405。' }
+        };
+        let ex = cases.one;
+
+        const R = 20;
+        const CHIP_H = 28;
+        const POP_X = 8;
+        // Wide stages put the best table beside the graph; narrow ones (desktop
+        // Notion embeds) stack it under the graph so the text is not scaled down.
+        const LAYOUTS = {
+          wide: { W: 560, H: 372, sx: 1, TX: 352, TY: 36, ROW: 36, NOTE_Y: 272, HY: 306, CHIP_W: 92, CHIP_GAP: 8, CHIP_FS: 12, SLOTS: 4 },
+          narrow: { W: 400, H: 446, sx: 1.1, BY: 268, CELL: 56, CELL_GAP: 6, NOTE_Y: 356, HY: 386, CHIP_W: 84, CHIP_GAP: 8, CHIP_FS: 11.5, SLOTS: 3 }
+        };
+        let L = LAYOUTS.wide;
+        const place = p => ({ ...p, x: 8 + (p.x - 8) * L.sx });
+
+        // Probabilities print like Python floats, rounded to 4 places (0.9 * 0.8 shows 0.72).
+        const f = p => {
+          if (p === null || p === undefined) return '—';
+          const rounded = Number(p.toFixed(4));
+          return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
+        };
+        const entry = ([neg, node]) => `(${f(neg)}, ${node})`;
+        const box = (x, y, w, h, r = 3) => `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        const HIDDEN = 'M0 0';
+
+        // Binary heap that matches CPython heapq on (neg_prob, node) tuples.
+        function createHeap() {
+          const items = [];
+          const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+          function siftDown(startPos, pos) {
+            const item = items[pos];
+            while (pos > startPos) {
+              const parentPos = (pos - 1) >> 1;
+              if (!less(item, items[parentPos])) break;
+              items[pos] = items[parentPos];
+              pos = parentPos;
+            }
+            items[pos] = item;
+          }
+          function siftUp(pos) {
+            const endPos = items.length;
+            const startPos = pos;
+            const item = items[pos];
+            let child = 2 * pos + 1;
+            while (child < endPos) {
+              const right = child + 1;
+              if (right < endPos && !less(items[child], items[right])) child = right;
+              items[pos] = items[child];
+              pos = child;
+              child = 2 * pos + 1;
+            }
+            items[pos] = item;
+            siftDown(startPos, pos);
+          }
+          return {
+            items,
+            push(item) { items.push(item); siftDown(0, items.length - 1); },
+            pop() {
+              const last = items.pop();
+              if (!items.length) return last;
+              const top = items[0];
+              items[0] = last;
+              siftUp(0);
+              return top;
+            }
+          };
+        }
+
+        const INV = {
+          input: '路径概率 = 沿途每条边概率的乘积；每个因子都在 [0, 1] 内，所以路径越长，概率只会不变或变小。',
+          graph: 'graph[u] 列出 u 的每个 (邻居, 边概率)；无向边在两端各登记一次。',
+          best: 'best[i] = 目前找到的 start_node → i 的最大概率；0.0 表示还没找到路。',
+          heap: 'max_heap 存 (-prob, node)；堆顶的 -prob 最小，也就是 prob 最大。',
+          settled: '非过时的弹出就是该节点的最终答案：之后的路径只会再乘上 ≤ 1 的概率。',
+          relaxUp: 'new_prob 更大才写入 best 并入堆；best 只增不减。',
+          relaxNo: 'new_prob 不比 best[neighbor] 大：best 和堆都不变。',
+          stale: 'prob < best[node] ⇒ 这是改进之前压入的旧条目，跳过；每个节点只扫描一次邻居。',
+          done: '弹出终点即返回：堆里其余条目的概率都不超过它。',
+          empty: '堆空了还没弹出终点 ⇒ 终点不可达。'
+        };
+
+        function buildFrames() {
+          const { n, edges, probs, start, end } = ex;
+          const frames = [];
+          const graph = Array.from({ length: n }, () => []);
+          const parent = new Array(n).fill(-1);
+          const parentEdge = new Array(n).fill(-1);
+          const state = {
+            built: false, best: null, settled: new Array(n).fill(false), heap: null,
+            node: null, prob: null, popped: null, relax: null, note: '', result: null, path: null
+          };
+          const add = (keys, label, line, text, invariant) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, invariant, state: clone(state) });
+          };
+          const popKeys = ['while', 'pop', 'prob', 'stale-if'];
+
+          state.note = `n = ${n}，start_node = ${start}，end_node = ${end}`;
+          add(['func', 'func-args'], '输入：带概率的无向图', `maxProbability(n=${n}, start_node=${start}, end_node=${end})`,
+            `${n} 个节点、${edges.length} 条无向边，方框里是每条边的成功概率。一条路径的概率是沿途概率的乘积，要求 ${start} → ${end} 的最大值。`, INV.input);
+
+          edges.forEach(([u, v], i) => {
+            graph[u].push([v, probs[i], i]);
+            graph[v].push([u, probs[i], i]);
+          });
+          state.built = true;
+          const first = graph[start].map(([v, p]) => `(${v}, ${f(p)})`).join(', ');
+          state.note = `graph[${start}] = [${first}]`;
+          add(['graph-init', 'build-loop', 'build-u', 'build-v'], '建邻接表 graph', 'for (u, v), edge_prob in zip(edges, succProb): ...',
+            `zip 把每条边和它的概率配成一对；无向边两端各登记一次：graph[u] 加 (v, p)，graph[v] 加 (u, p)。例如 graph[${start}] = [${first}]。`, INV.graph);
+
+          const best = new Array(n).fill(0);
+          best[start] = 1;
+          state.best = best;
+          state.note = `best[${start}] = 1.0，其余 0.0`;
+          add(['best-init', 'best-start'], 'best 初始化', `best = [0.0] * ${n}; best[${start}] = 1.0`,
+            `还没找到任何路径，best 全是 0.0。起点到自己是空路径，乘积为 1.0，所以 best[${start}] = 1.0。`, INV.best);
+
+          const heap = createHeap();
+          heap.push([-1, start]);
+          state.heap = heap.items;
+          state.note = 'heapq 是小顶堆：存 -1.0，概率越大越先弹出';
+          add(['heap-init'], `max_heap = [(-1.0, ${start})]`, `max_heap = [(-1.0, ${start})]`,
+            `堆里先放起点。heapq 只有小顶堆，所以存 -prob：概率 0.9 存成 -0.9，比 -0.5 小，先弹出。这样堆顶永远是概率最大的候选。`, INV.heap);
+
+          while (heap.items.length) {
+            const [neg, node] = heap.pop();
+            const prob = -neg;
+            state.node = node;
+            state.prob = prob;
+            state.popped = { neg, node, stale: false };
+            state.relax = null;
+            if (prob < best[node]) {
+              state.popped.stale = true;
+              state.note = `prob = ${f(prob)} < best[${node}] = ${f(best[node])} → 过时，continue`;
+              add([...popKeys, 'stale-continue'], `弹出 ${entry([neg, node])} · 过时，跳过`, `if prob < best[node]:  # ${f(prob)} < ${f(best[node])} → continue`,
+                `弹出 ${entry([neg, node])}：prob = ${f(prob)}，但 best[${node}] 已经是 ${f(best[node])}。这个条目是在节点 ${node} 被改进之前压入的，而节点 ${node} 已经用 ${f(best[node])} 处理过，直接 continue，不再扫描它的邻居。`, INV.stale);
+              continue;
+            }
+            state.settled[node] = true;
+            if (node === end) {
+              state.note = `prob = ${f(prob)} == best[${node}]，node == end_node`;
+              add([...popKeys, 'end-if'], `弹出 ${entry([neg, node])} · 终点`, `if node == end_node:  # ${node} == ${end}`,
+                `弹出 ${entry([neg, node])}：prob = ${f(prob)} 等于 best[${node}]，不是过时条目，而且 node 就是终点。堆里剩下的条目概率都不超过 ${f(prob)}，从它们出发再乘 ≤ 1 的概率也不会超过它。`, INV.done);
+              const pathNodes = [end];
+              const pathEdges = [];
+              for (let v = end; parent[v] !== -1; v = parent[v]) {
+                pathEdges.push(parentEdge[v]);
+                pathNodes.unshift(parent[v]);
+              }
+              const factors = [];
+              for (let k = 1; k < pathNodes.length; k += 1) factors.push(f(probs[pathEdges[pathNodes.length - 1 - k]]));
+              state.result = prob;
+              state.path = { nodes: pathNodes, edges: pathEdges };
+              const route = pathNodes.join(' → ');
+              const product = factors.length ? `${factors.join(' × ')} = ${f(prob)}` : '空路径 = 1.0';
+              state.note = `路径 ${route}：${product}`;
+              add(['end-return'], `返回 ${f(prob)}`, `return prob  # ${f(prob)}`,
+                `返回 ${f(prob)}。最佳路径是 ${route}，${product}。${ex.finale}`, INV.done);
+              return frames;
+            }
+            const isStart = node === start;
+            state.note = `node = ${node}，prob = ${f(prob)}：不过时，也不是终点`;
+            add([...popKeys, 'end-if'], `弹出 ${entry([neg, node])} · 节点 ${node} 确定`, `neg_prob, node = heapq.heappop(max_heap)  # ${entry([neg, node])}，prob = ${f(prob)}`,
+              isStart
+                ? `弹出堆顶 ${entry([neg, node])}，prob = 1.0 等于 best[${node}]，不是过时条目；${node} 不是终点 ${end}，接着用它松弛邻居。`
+                : `弹出堆顶 ${entry([neg, node])}，prob = ${f(prob)} 等于 best[${node}]，不是过时条目。它是堆里概率最大的节点，别的路线要到达它只能经过堆里概率更小的节点再乘 ≤ 1 的数，所以节点 ${node} 就此确定。它不是终点，继续松弛邻居。`, INV.settled);
+
+            for (const [neighbor, p, edgeIndex] of graph[node]) {
+              const cand = prob * p;
+              const prev = best[neighbor];
+              const up = cand > prev;
+              if (up) {
+                best[neighbor] = cand;
+                parent[neighbor] = node;
+                parentEdge[neighbor] = edgeIndex;
+                heap.push([-cand, neighbor]);
+              }
+              state.relax = { from: node, to: neighbor, edge: edgeIndex, p, cand, prev, up };
+              state.note = up
+                ? `${f(prob)} × ${f(p)} = ${f(cand)} > best[${neighbor}] = ${f(prev)} → 更新并入堆`
+                : `${f(prob)} × ${f(p)} = ${f(cand)} ≤ best[${neighbor}] = ${f(prev)} → 不更新`;
+              const keys = up ? ['for', 'new-prob', 'relax-if', 'relax-update', 'relax-push'] : ['for', 'new-prob', 'relax-if'];
+              let text;
+              if (up && prev > 0) {
+                text = `经 ${node} 走到 ${neighbor} 更好：${f(prob)} × ${f(p)} = ${f(cand)}，大于原来的 ${f(prev)}。改写 best[${neighbor}]，压入 (${f(-cand)}, ${neighbor})。旧条目 (${f(-prev)}, ${neighbor}) 仍在堆里，以后若被弹出就是过时条目。`;
+              } else if (up) {
+                text = `第一次到达 ${neighbor}：${f(prob)} × ${f(p)} = ${f(cand)} > 0.0，写入 best[${neighbor}]，压入 (${f(-cand)}, ${neighbor})。`;
+              } else if (state.settled[neighbor]) {
+                text = `${f(prob)} × ${f(p)} = ${f(cand)}，不大于 best[${neighbor}] = ${f(prev)}。节点 ${neighbor} 已经确定，绕回去只会更小，不更新，堆不变。`;
+              } else {
+                text = `${f(prob)} × ${f(p)} = ${f(cand)}，不大于 best[${neighbor}] = ${f(prev)}，这条路线不如已知的好，不更新，堆不变。`;
+              }
+              add(keys, `松弛 ${node}→${neighbor}：${up ? '更新' : '不更新'}`, `new_prob = ${f(prob)} * ${f(p)} = ${f(cand)}  # best[${neighbor}] = ${f(prev)}`, text, up ? INV.relaxUp : INV.relaxNo);
+            }
+            state.relax = null;
+          }
+
+          state.node = null;
+          state.prob = null;
+          state.popped = null;
+          state.relax = null;
+          state.note = `max_heap 为空，best[${end}] = ${f(best[end])}`;
+          add(['while'], '堆空，循环结束', 'while max_heap:  # []，退出循环',
+            `max_heap 空了，终点 ${end} 从没进过堆，best[${end}] 仍是 0.0：从 ${start} 出发走不到 ${end}。`, INV.empty);
+          state.result = 0;
+          state.note = 'return 0.0：没有从 start_node 到 end_node 的路径';
+          add(['return-zero'], '返回 0.0', 'return 0.0',
+            `返回 0.0。节点 ${end} 与 ${start} 不连通，题目约定这时答案是 0。`, INV.empty);
+          return frames;
+        }
+
+        // Segment between two node circles, shortened at the target end for an arrowhead.
+        function seg(A, B, endGap) {
+          const dx = B.x - A.x;
+          const dy = B.y - A.y;
+          const L = Math.hypot(dx, dy) || 1;
+          const ux = dx / L;
+          const uy = dy / L;
+          return `M${A.x + ux * (R + 2)} ${A.y + uy * (R + 2)} L${B.x - ux * (R + endGap)} ${B.y - uy * (R + endGap)}`;
+        }
+
+        function tagGeometry(p, dir, w, h) {
+          if (dir === 'down') return { x: p.x - w / 2, y: p.y + R + 12, ref: `M${p.x} ${p.y + R + 12} L${p.x} ${p.y + R + 4}` };
+          if (dir === 'left') return { x: p.x - R - 14 - w, y: p.y - h / 2, ref: `M${p.x - R - 14} ${p.y} L${p.x - R - 4} ${p.y}` };
+          if (dir === 'right') return { x: p.x + R + 14, y: p.y - h / 2, ref: `M${p.x + R + 14} ${p.y} L${p.x + R + 4} ${p.y}` };
+          return { x: p.x - w / 2, y: p.y - R - 12 - h, ref: `M${p.x} ${p.y - R - 12} L${p.x} ${p.y - R - 4}` };
+        }
+
+        function draw(state) {
+          L = stage.clientWidth && stage.clientWidth < 500 ? LAYOUTS.narrow : LAYOUTS.wide;
+          svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+          const wide = L === LAYOUTS.wide;
+          const { n, edges, probs, start, end } = ex;
+          const pos = ex.pos.map(place);
+          const { CHIP_W, CHIP_GAP, CHIP_FS, SLOTS, HY, NOTE_Y } = L;
+          const HX0 = POP_X + CHIP_W + (wide ? 28 : 22);
+          const relax = state.relax;
+          const popped = state.popped;
+          const stalePop = Boolean(popped && popped.stale);
+          const pathEdges = new Set(state.path ? state.path.edges : []);
+          const isStale = ([neg, node]) => Boolean(state.best) && -neg < state.best[node];
+
+          scene.update(({ path, text, circle }) => {
+            // ---- edges with their probabilities ----
+            edges.forEach(([u, v], i) => {
+              const active = Boolean(relax) && relax.edge === i;
+              const onPath = pathEdges.has(i);
+              const [a, b] = active && relax.from === v ? [v, u] : [u, v];
+              path(`edge-${i}`, {
+                d: seg(pos[a], pos[b], active ? 5 : 2),
+                stroke: active || onPath ? INK : (state.built ? EDGE : FAINT),
+                'stroke-width': active ? 2.4 : (onPath ? 3 : 1.3),
+                'stroke-dasharray': state.built ? 'none' : '5 4',
+                fill: 'none',
+                'marker-end': active ? 'url(#mp-ink)' : 'none'
+              });
+              const mx = (pos[u].x + pos[v].x) / 2;
+              const my = (pos[u].y + pos[v].y) / 2;
+              const label = f(probs[i]);
+              const bw = label.length * 7.4 + 10;
+              path(`elbox-${i}`, { d: box(mx - bw / 2, my - 9, bw, 18), fill: PAPER, stroke: active || onPath ? INK : FAINT, 'stroke-width': active || onPath ? 1.4 : 1 });
+              text(`el-${i}`, { x: mx, y: my + 4.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: active || onPath ? INK : MUTED }, label);
+            });
+
+            // ---- nodes; rings are drawn first so they sit behind the circle ----
+            for (let i = 0; i < n; i += 1) {
+              const p = pos[i];
+              const current = state.node === i && !stalePop;
+              const ringed = (relax && relax.to === i) || (stalePop && popped.node === i);
+              circle(`ring-${i}`, { cx: p.x, cy: p.y, r: R + 5, fill: 'none', stroke: ringed ? (stalePop ? FAINT : INK) : 'none', 'stroke-width': 1.3, 'stroke-dasharray': '4 3' });
+              circle(`node-${i}`, {
+                cx: p.x, cy: p.y, r: R,
+                fill: current ? INK : (state.settled[i] ? SETTLED : PAPER),
+                stroke: INK,
+                'stroke-width': current || state.settled[i] ? 2 : 1.4
+              });
+              text(`nv-${i}`, { x: p.x, y: p.y + 5.5, 'text-anchor': 'middle', 'font-size': 16, fill: current ? PAPER : INK }, String(i));
+              const roles = [];
+              if (i === start) roles.push('start');
+              if (i === end) roles.push('end');
+              const roleY = p.role === 'up' ? p.y - R - 9 : p.y + R + 16;
+              text(`role-${i}`, { x: p.x, y: roleY, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: roles.length ? MUTED : 'none' }, roles.join(' · '));
+            }
+
+            // ---- the `node` variable: a label beside the popped node ----
+            if (state.node !== null) {
+              const p = pos[state.node];
+              const g = tagGeometry(p, p.tag, 40, 17);
+              path('var-box', { d: box(g.x, g.y, 40, 17), fill: PAPER, stroke: stalePop ? FAINT : MUTED, 'stroke-width': 1, 'stroke-dasharray': stalePop ? '4 3' : 'none' });
+              text('var-text', { x: g.x + 20, y: g.y + 12.5, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: stalePop ? SOFT : INK }, 'node');
+              path('var-ref', { d: g.ref, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#mp-ref)' });
+            } else {
+              path('var-box', { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text('var-text', { x: 0, y: 0, fill: 'none' }, '');
+              path('var-ref', { d: HIDDEN, fill: 'none', stroke: 'none' });
+            }
+
+            // ---- best: a column beside the graph (wide) or a row under it (narrow) ----
+            const cell = i => {
+              if (wide) {
+                const y = L.TY + i * L.ROW;
+                return { x: L.TX + 30, y, w: 84, ix: L.TX + 22, iy: y + 18, ia: 'end', sx: L.TX + 122, sy: y + 18, sa: 'start' };
+              }
+              const x = 8 + i * (L.CELL + L.CELL_GAP);
+              return { x, y: L.BY + 24, w: L.CELL, ix: x + L.CELL / 2, iy: L.BY + 18, ia: 'middle', sx: x + L.CELL / 2, sy: L.BY + 64, sa: 'middle' };
+            };
+            const titleX = wide ? L.TX : 8;
+            const titleY = wide ? 20 : L.BY;
+            text('best-title', { x: titleX, y: titleY, 'font-size': 13, class: 'mono', 'font-weight': 'bold', fill: INK }, 'best');
+            text('best-hint', { x: titleX + 40, y: titleY, 'font-size': 11, class: 'mono', fill: SOFT }, state.best ? '目前最大概率' : '（尚未创建）');
+            for (let i = 0; i < n; i += 1) {
+              const c = cell(i);
+              const settled = state.settled[i];
+              const written = Boolean(relax) && relax.up && relax.to === i;
+              const hot = relax ? relax.to === i : Boolean(popped) && popped.node === i && state.result === null;
+              text(`bi-${i}`, { x: c.ix, y: c.iy, 'text-anchor': c.ia, 'font-size': 12, class: 'mono', fill: SOFT }, `[${i}]`);
+              path(`bring-${i}`, { d: box(c.x - 3, c.y - 3, c.w + 6, 32, 4), fill: 'none', stroke: state.best && hot ? (stalePop ? FAINT : INK) : 'none', 'stroke-width': 1.3, 'stroke-dasharray': '4 3' });
+              path(`bbox-${i}`, { d: box(c.x, c.y, c.w, 26), fill: settled ? SETTLED : PAPER, stroke: state.best ? (settled ? INK : FAINT) : RULE, 'stroke-width': settled ? 1.6 : 1, 'stroke-dasharray': state.best ? 'none' : '3 3' });
+              const value = state.best ? state.best[i] : null;
+              text(`bv-${i}`, { x: c.x + c.w / 2, y: c.y + 18, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: value ? INK : FAINT, 'font-weight': written || settled ? 'bold' : 'normal' }, state.best ? f(value) : '');
+              let status = '';
+              if (state.best) {
+                if (written) status = `原 ${f(relax.prev)}`;
+                else if (stalePop && popped.node === i) status = `${f(state.prob)} 过时`;
+                else if (settled) status = '确定';
+                else if (i === end) status = 'end';
+              }
+              text(`bs-${i}`, { x: c.sx, y: c.sy, 'text-anchor': c.sa, 'font-size': 11, class: 'mono', fill: written ? INK : MUTED }, status);
+            }
+            const done = state.result !== null;
+            const ret = wide
+              ? { x: L.TX + 30, y: L.TY + n * L.ROW + 4, w: 128, label: `return ${f(state.result)}`, head: '' }
+              : { x: 8 + n * (L.CELL + L.CELL_GAP) + 8, y: L.BY + 22, w: 72, label: f(state.result), head: 'return' };
+            path('ret-box', { d: done ? box(ret.x, ret.y, ret.w, 30) : HIDDEN, fill: done ? SETTLED : 'none', stroke: done ? INK : 'none', 'stroke-width': 2 });
+            text('ret-text', { x: ret.x + ret.w / 2, y: ret.y + 20, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', 'font-weight': 'bold', fill: done ? INK : 'none' }, done ? ret.label : '');
+            text('ret-head', { x: ret.x + ret.w / 2, y: L.BY ? L.BY + 18 : 0, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', 'font-weight': 'bold', fill: done && ret.head ? INK : 'none' }, done ? ret.head : '');
+
+            // ---- current arithmetic ----
+            text('note', { x: 8, y: NOTE_Y, 'font-size': 13, class: 'mono', fill: INK }, state.note);
+            path('note-rule', { d: `M8 ${NOTE_Y + 12} H${L.W - 8}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+
+            // ---- max_heap: popped entry on the left, heap array from the top ----
+            text('heap-title', { x: HX0, y: HY, 'font-size': 13, class: 'mono', 'font-weight': 'bold', fill: INK }, 'max_heap');
+            text('heap-hint', { x: HX0 + 72, y: HY, 'font-size': 11, class: 'mono', fill: SOFT }, state.heap ? '(-prob, node)，[0] 是堆顶' : '（尚未创建）');
+            const chipY = HY + 12;
+            const tagY = chipY + CHIP_H + 15;
+            const items = state.heap || [];
+            for (let k = 0; k < SLOTS; k += 1) {
+              const x = HX0 + k * (CHIP_W + CHIP_GAP);
+              const item = items[k];
+              const emptySlot = Boolean(state.heap) && !items.length && k === 0;
+              const stale = Boolean(item) && isStale(item);
+              const pushed = Boolean(item) && Boolean(relax) && relax.up && item[1] === relax.to && item[0] === -relax.cand;
+              path(`chip-ring-${k}`, { d: box(x - 3, chipY - 3, CHIP_W + 6, CHIP_H + 6, 4), fill: 'none', stroke: pushed ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+              path(`chip-${k}`, {
+                d: box(x, chipY, CHIP_W, CHIP_H),
+                fill: item ? PAPER : 'none',
+                stroke: item ? (stale ? FAINT : SOFT) : (emptySlot ? FAINT : 'none'),
+                'stroke-width': 1.2,
+                'stroke-dasharray': stale || emptySlot ? '4 3' : 'none'
+              });
+              text(`chip-text-${k}`, { x: x + CHIP_W / 2, y: chipY + 18.5, 'text-anchor': 'middle', 'font-size': CHIP_FS, class: 'mono', fill: item ? (stale ? SOFT : INK) : FAINT }, item ? entry(item) : (emptySlot ? '空' : ''));
+              path(`chip-strike-${k}`, { d: stale ? `M${x + 6} ${chipY + 14} H${x + CHIP_W - 6}` : HIDDEN, stroke: stale ? FAINT : 'none', 'stroke-width': 1, fill: 'none' });
+              const tags = [];
+              if (item && k === 0) tags.push('堆顶');
+              if (stale) tags.push('过时');
+              if (pushed) tags.push('入堆');
+              text(`chip-tag-${k}`, { x: x + CHIP_W / 2, y: tagY, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: stale ? SOFT : MUTED }, tags.join(' · '));
+            }
+            text('heap-more', { x: L.W - 8, y: chipY + 18.5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, items.length > SLOTS ? `+${items.length - SLOTS}` : '');
+
+            if (popped) {
+              path('pop-chip', { d: box(POP_X, chipY, CHIP_W, CHIP_H), fill: stalePop ? PAPER : SETTLED, stroke: stalePop ? FAINT : INK, 'stroke-width': 1.5, 'stroke-dasharray': stalePop ? '4 3' : 'none' });
+              text('pop-text', { x: POP_X + CHIP_W / 2, y: chipY + 18.5, 'text-anchor': 'middle', 'font-size': CHIP_FS, class: 'mono', 'font-weight': stalePop ? 'normal' : 'bold', fill: stalePop ? SOFT : INK }, entry([popped.neg, popped.node]));
+              path('pop-arrow', { d: `M${HX0 - 5} ${chipY + CHIP_H / 2} L${POP_X + CHIP_W + 8} ${chipY + CHIP_H / 2}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#mp-ref)' });
+              text('pop-tag', { x: POP_X + CHIP_W / 2, y: tagY, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: stalePop ? SOFT : INK }, stalePop ? 'heappop · 过时' : 'heappop');
+            } else {
+              path('pop-chip', { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text('pop-text', { x: 0, y: 0, fill: 'none' }, '');
+              path('pop-arrow', { d: HIDDEN, fill: 'none', stroke: 'none' });
+              text('pop-tag', { x: 0, y: 0, fill: 'none' }, '');
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="node"]').textContent = state.node === null ? '—' : `${state.node}${state.popped && state.popped.stale ? '（过时条目）' : ''}`;
+          $('[data-value="prob"]').textContent = f(state.prob);
+          $('[data-value="heap"]').textContent = state.heap ? String(state.heap.length) : '—';
+          $('[data-value="settled"]').textContent = `${state.settled.filter(Boolean).length} / ${ex.n}`;
+          $('[data-invariant]').textContent = frame.invariant;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          ex = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        ex = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

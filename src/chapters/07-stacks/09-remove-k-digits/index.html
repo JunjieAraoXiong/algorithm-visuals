@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Remove K Digits 移掉 K 位数字：从左往右扫描，栈里保存保留下来的数字；栈顶比当前数字大且 k 还有剩余时就弹出它。扫描完再从末尾切掉剩余的 k 位，去掉前导零，空串返回 &quot;0&quot;。" />
+    <title>Remove K Digits · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .settings select { min-width: 0; flex: 1 1 auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .invariant { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .invariant strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .invariant p { margin: 0; color: #555; font-size: 13px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="remove-k-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Remove K Digits · 移掉 K 位数字</h1></div></header>
+      <p class="problem">You are given a non-negative integer written as a digit string <code>num</code> and a count <code>k</code>. Delete exactly <code>k</code> digits, keep the rest in their original order, and return the smallest number that remains, without leading zeros (an empty result is <code>"0"</code>).<span lang="zh-CN">示例：num = "1432219"，k = 3，删掉 4、3、2 得到 "1219"；num = "10200"，k = 1，删掉 1 得到 "0200"，去掉前导零后是 "200"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="移掉 K 位数字单调栈逐步执行">
+          <label class="settings">示例 <select data-case aria-label="移掉 K 位数字示例"><option value="book">示例 1：num = "1432219"，k = 3</option><option value="zeros">示例 2：num = "10200"，k = 1</option><option value="all">示例 3：num = "10"，k = 2</option><option value="tie">相等不弹出、k 有剩余：num = "112"，k = 1</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="移掉 K 位数字执行状态">
+            <svg data-scene viewBox="0 0 560 300" role="img" aria-label="上面一行是 num 的每一位，划掉的是被删除的数字；中间一行是 stack，左端是栈底，右端是栈顶；右侧是剩余删除次数 k 与当前比较；下面一行是拼接后的结果"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>digit</dt><dd data-value="digit"></dd></div>
+              <div><dt>k</dt><dd data-value="k"></dd></div>
+              <div><dt>stack</dt><dd data-value="stack"></dd></div>
+              <div><dt>已删除</dt><dd data-value="removed"></dd></div>
+            </dl>
+            <article class="invariant"><strong>不变量 / Invariant</strong><p data-invariant></p></article>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="remove-k-code-title">
+          <h2 id="remove-k-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def removeKdigits(self, num: str, k: int) -&gt; str:</span><span class="code-line" data-source-key="init">        stack = []</span><span class="code-line" data-source-key="loop">        for digit in num:</span><span class="code-line" data-source-key="while">            while k &gt; 0 and stack and stack[-1] &gt; digit:</span><span class="code-line" data-source-key="pop">                stack.pop()</span><span class="code-line" data-source-key="dec">                k -= 1</span><span class="code-line" data-source-key="push">            stack.append(digit)</span><span class="code-line"> </span><span class="code-line" data-source-key="trim">        stack = stack[:len(stack) - k]</span><span class="code-line" data-source-key="strip">        result = "".join(stack).lstrip("0")</span><span class="code-line" data-source-key="return">        return result if result else "0"</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="rk-derive"><h2 id="rk-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the input", "say": "I get a digit string `num` and must delete exactly `k` digits. The remaining digits keep their order, and I return the smallest resulting number as a string, without leading zeros.", "ask": {"q": "How long can `num` be, and can it start with zeros?", "a": "Up to 10^5 digits, so I am aiming for O(n). The input has no leading zeros, but deleting can create them: `\"10200\"` with k = 1 becomes `\"0200\"`, which I return as `\"200\"`."}, "points": ["`k` can equal `len(num)`; then every digit is deleted and the answer is `\"0\"`."]}, {"phase": "idea", "title": "If I could delete only one digit, which one?", "say": "Two numbers of the same length compare at their first differing digit. So I scan from the left and delete the first digit that is bigger than the digit after it; if the digits never go down, I delete the last one.", "ask": {"q": "Why not just delete the largest digit?", "a": "For `\"1432219\"` with k = 1, deleting the 9 gives `143221`, but deleting the 4 gives `132219`, which is smaller because the second digit drops from 4 to 3."}, "points": ["Trying every set of k deletions is C(n, k) candidates, so I need a rule like this one instead."]}, {"phase": "idea", "title": "Straightforward version: apply that rule k times", "say": "Each round walks from index 0 to the first peak and rebuilds the string without it. It is correct, but every round costs O(n) for the scan and O(n) for the slice, so the total is O(n·k): with n = 10^5 and k = 5·10^4 that is billions of steps.", "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        for _ in range(k):\n            i = 0\n            while i + 1 < len(num) and num[i] <= num[i + 1]:\n                i += 1\n            num = num[:i] + num[i + 1:]\n        return num.lstrip(\"0\") or \"0\"\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: rescanning the same prefix", "say": "When round one deletes `num[i]`, the digits before `i` are still non-decreasing, so round two walks over them again for nothing. The only new candidate for a peak is the digit right before the one I deleted.", "points": ["So I keep the scanned prefix in a structure where I can look at its last digit and remove it in O(1): a stack."]}, {"phase": "choose", "title": "How do I keep the scanned prefix?", "choices": [{"option": "Rescan the string every round", "verdict": "no", "reason": "O(n·k), and each `num[:i] + num[i + 1:]` copies the whole string again."}, {"option": "DP over (index, deletions left)", "verdict": "no", "reason": "O(n·k) states, the same cost as rescanning, with much more code."}, {"option": "Stack of kept digits", "verdict": "yes", "reason": "Each digit is pushed once and popped at most once, so the scan is O(n), and the digit to compare against is always `stack[-1]`."}]}, {"phase": "choose", "title": "Pop on `>` or on `>=`?", "say": "I want to pop only when it makes the number strictly smaller at that position.", "choices": [{"option": "`stack[-1] >= digit`", "verdict": "no", "reason": "For `\"112\"` with k = 1 it pops the first 1 and returns `\"12\"`, wasting the deletion on a tie."}, {"option": "`stack[-1] > digit`", "verdict": "yes", "reason": "Ties stay, `\"112\"` keeps k = 1 until the end, and cutting the trailing 2 gives the correct `\"11\"`."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the signature and four comments so the interviewer can check the structure before I fill it in.", "points": ["Steps 3 and 4 are the two cleanups that are easy to forget: unused deletions and leading zeros."], "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        # 1. stack: the digits kept so far, left to right\n        # 2. for each digit: while k > 0 and the top is bigger, pop it\n        # 3. k left over: drop the last k digits\n        # 4. strip leading zeros; nothing left means \"0\"\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: the stack and the scan", "say": "I start with an empty stack and push every digit. Which digits survive is decided by the pops I add next.", "notes": [{"match": "stack = []", "note": "It holds the answer's digits in order, so the final `\"\".join` is the number."}, {"match": "stack.append(digit)", "note": "Every digit is pushed exactly once, which is what makes the scan O(n)."}], "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        stack = []\n        for digit in num:\n            # 2. while k > 0 and the top is bigger, pop it\n            stack.append(digit)\n        # 3. k left over: drop the last k digits\n        # 4. strip leading zeros; nothing left means \"0\"\n"}, {"phase": "code", "title": "Step 2: pop bigger digits while deletions remain", "say": "Before pushing `digit`, I delete every top that is bigger than it, because putting `digit` one position earlier makes the number smaller.", "notes": [{"match": "while k > 0", "note": "A `while`, not an `if`: in `\"12341\"` with k = 3 the last 1 pops 4, 3 and 2 in a row."}, {"match": "k -= 1", "note": "Each pop spends one deletion, so `k > 0` stops me from deleting more than allowed."}], "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        stack = []\n        for digit in num:\n            while k > 0 and stack and stack[-1] > digit:\n                stack.pop()\n                k -= 1\n            stack.append(digit)\n        # 3. k left over: drop the last k digits\n        # 4. strip leading zeros; nothing left means \"0\"\n"}, {"phase": "code", "title": "Steps 3 and 4: leftover k and leading zeros", "say": "If `k` is still positive, the stack never went down, so its largest digits are at the end and I cut the last `k`. Then I join, strip zeros, and fall back to `\"0\"`.", "notes": [{"match": "stack[:-k]", "note": "Cuts the last `k` digits; I will check this line on an example next."}, {"match": "lstrip(\"0\")", "note": "Zeros are stripped once at the end because inside the stack they still hold real positions."}], "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        stack = []\n        for digit in num:\n            while k > 0 and stack and stack[-1] > digit:\n                stack.pop()\n                k -= 1\n            stack.append(digit)\n\n        stack = stack[:-k]\n        result = \"\".join(stack).lstrip(\"0\")\n        return result if result else \"0\"\n"}, {"phase": "test", "title": "Dry run `\"10200\"`, k = 1", "say": "The 1 is pushed; the 0 pops it and `k` becomes 0; then 2, 0, 0 are pushed, so `stack` is `[\"0\", \"2\", \"0\", \"0\"]`. Now the trim line runs with `k = 0`.", "ask": {"q": "What does `stack[:-k]` give when `k` is 0?", "a": "`stack[:-0]` is `stack[:0]`, an empty list, so I would return `\"0\"` instead of `\"200\"`. The slice end must be a real index."}, "focus": ["stack.pop()", "k -= 1", "stack = stack[:-k]"]}, {"phase": "code", "title": "Fix: slice to `len(stack) - k`", "say": "I write the end index explicitly. With `k = 0` it keeps the whole stack, and with `k > 0` it still cuts the last `k` digits.", "notes": [{"match": "stack[:len(stack) - k]", "note": "`len(stack) - k` always equals `len(num)` minus the original k, so it is never negative."}], "code": "class Solution:\n    def removeKdigits(self, num: str, k: int) -> str:\n        stack = []\n        for digit in num:\n            while k > 0 and stack and stack[-1] > digit:\n                stack.pop()\n                k -= 1\n            stack.append(digit)\n\n        stack = stack[:len(stack) - k]\n        result = \"\".join(stack).lstrip(\"0\")\n        return result if result else \"0\"\n"}, {"phase": "test", "title": "Edge cases: increasing digits, ties, all removed", "say": "`\"12345\"`, k = 2: nothing is ever popped, so the trim cuts 4 and 5 and returns `\"123\"`. `\"112\"`, k = 1: the tie is kept and the trim returns `\"11\"`. `\"10\"`, k = 2: both digits go, `result` is empty, and I return `\"0\"`.", "points": ["`\"100\"`, k = 1 leaves `\"00\"`; `lstrip` empties it, so it also returns `\"0\"`."], "focus": ["stack = stack[:len(stack) - k]", "return result if result else \"0\""]}, {"phase": "wrap", "title": "Complexity and the Google follow-up", "say": "Time is O(n): each digit is pushed once and popped at most once, and `join` and `lstrip` are linear. Space is O(n) for the stack.", "ask": {"q": "Which digit do you remove, and why is the greedy safe?", "a": "I remove a digit when the next digit is smaller, always the leftmost such peak. At that position the answer is decided: any result that keeps the bigger digit there is larger than one that moves the smaller digit forward, whatever happens later. When no peak is left the kept digits are non-decreasing, so the last k are the largest and cutting them is best."}, "points": ["For the largest number instead, flip the comparison to `stack[-1] < digit`."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="rk-invariant"><h2 id="rk-invariant">只要 k 还有剩余，栈就从不下降</h2><p class="section-intro">每压入一个数字之前，while 已经把所有比它大的栈顶弹走（只要 <code>k &gt; 0</code>），所以压入后栈从栈底到栈顶仍然不下降。栈里保存的就是“当前前缀删掉若干位之后能得到的最小开头”：之后的数字只能接在它后面，或者继续弹掉它末尾比自己大的数字。</p><div class="card-grid"><article class="paper-card"><strong>k 用完以后，栈可以下降</strong><p>示例 1 里第 6 位的 1 弹出 2 后 <code>k</code> 变成 0，之后不能再删，1 和 9 只能原样压入，栈是 <code>1 2 1 9</code>。这时不变量不再成立，但也不需要了：剩下的数字必须全部保留。</p></article><article class="paper-card"><strong>剩余的 k 为什么从末尾切</strong><p>扫描结束还有剩余 <code>k</code>，说明 k 一直没用完，栈全程不下降，最大的数字都在末尾。<code>"112"</code>、k = 1 时栈是 <code>1 1 2</code>，切掉末尾的 2 得到 <code>"11"</code>。</p></article></div></section>
+      <section class="section" aria-labelledby="rk-zeros"><h2 id="rk-zeros">前导零最后统一去掉</h2><p class="section-intro">0 是最小的数字，它进栈后不会被任何数字弹出，所以一旦栈底是 0，它会一直留到最后，再由 <code>lstrip("0")</code> 去掉。把零留在栈里不影响比较：<code>"10200"</code> 里 0 弹出 1 之后，栈 <code>0 2 0 0</code> 拼成 <code>"0200"</code>，数值就是 200。</p><div class="card-grid"><article class="paper-card"><strong>等价写法：栈空时不压 0</strong><p>也可以在压入前判断 <code>if stack or digit != "0"</code>，栈空时直接丢掉 0。效果相同，只是把去前导零提前到扫描里做；本页保留更直接的写法，最后一次性处理。</p></article><article class="paper-card"><strong>全部删光或只剩零</strong><p><code>"10"</code>、k = 2 时两位都被删掉，<code>"".join([])</code> 是空串；<code>"100"</code>、k = 1 时剩下 <code>"00"</code>，去零后也是空串。两种情况都返回 <code>"0"</code>。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../daily-temperatures/">每日温度（单调栈）</a><a href="../next-largest-number-to-the-right/">右侧下一个更大数</a><a href="../repeated-removal-of-adjacent-duplicates/">反复移除相邻重复项（栈保存保留的字符）</a><a href="../?chapter=stacks">Stacks 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#remove-k-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('rk-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const TINT = '#e9e5d9';
+        const GONE = '#f8f6f0';
+        const DASH = '#777';
+
+        const cases = {
+          book: { num: '1432219', k: 3 },
+          zeros: { num: '10200', k: 1 },
+          all: { num: '10', k: 2 },
+          tie: { num: '112', k: 1 }
+        };
+        const INV = {
+          init: 'stack 保存目前保留下来的数字（存下标，画出数字）。k 是还能删除的次数。',
+          check: '栈顶比 digit 大、且 k > 0 时，删掉栈顶能让这一位变小，数字一定更小。',
+          pop: '只要 k 还有剩余，栈从栈底到栈顶就不下降。',
+          push: '每个数字只入栈一次；它会不会留下，由后面更小的数字决定。',
+          trim: '剩余的 k 说明栈全程不下降，最大的数字都在末尾，从末尾切。',
+          strip: '前导零不改变数值，统一在最后去掉。',
+          done: '每个数字最多入栈一次、出栈一次，总时间 O(n)。'
+        };
+
+        const CELL = 46;
+        const NX = 86;
+        const NY = 34;
+        const SY = 146;
+        const RY = 238;
+        const SX = 432;
+        const SW = 116;
+        const HIDDEN = 'M0 0';
+        let num;
+        let K;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const q = text => `"${text}"`;
+
+        function buildFrames() {
+          const n = num.length;
+          const frames = [];
+          const state = {
+            i: null, k: K, stack: [], status: Array(n).fill('pending'), removed: [],
+            phase: 'init', compare: null, popped: null, trimmed: [], joined: null, result: null, done: false
+          };
+          const add = (keys, label, line, text, invariant, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, invariant, state: clone({ ...state, ...extra }) });
+          };
+          const digits = list => list.map(idx => num[idx]).join(' ') || '空';
+
+          add(['init'], `stack = []，k = ${K}`, `stack = []  # k = ${K}`,
+            `准备一个空栈，存放保留下来的数字。一共要删 ${K} 位，k 记录还能删几次。`, INV.init);
+
+          for (let i = 0; i < n; i += 1) {
+            const digit = num[i];
+            state.i = i;
+            state.phase = 'check';
+            let first = true;
+            for (;;) {
+              const keys = first ? ['loop', 'while'] : ['while'];
+              const lead = first ? `digit = "${digit}"（第 ${i} 位）。` : '';
+              const top = state.stack.length ? state.stack[state.stack.length - 1] : null;
+              if (state.k > 0 && top !== null && num[top] > digit) {
+                add(keys, `i = ${i} · ${num[top]} > ${digit}`, `while k > 0 and stack and stack[-1] > digit  # "${num[top]}" > "${digit}"，k = ${state.k}`,
+                  `${lead}栈顶 ${num[top]} 比 ${digit} 大，k 还剩 ${state.k}：删掉 ${num[top]}，让 ${digit} 前移一位，这一位就变小了。`,
+                  INV.check, { compare: { kind: 'pop', top } });
+                state.stack.pop();
+                state.k -= 1;
+                state.status[top] = 'removed';
+                state.removed.push(top);
+                state.phase = 'pop';
+                add(['pop', 'dec'], `i = ${i} · 删除 ${num[top]}`, `stack.pop(); k -= 1  # 删掉 "${num[top]}"，k = ${state.k}`,
+                  `弹出栈顶 ${num[top]}，它被删除，删除次数用掉一次，k = ${state.k}。栈变成 ${digits(state.stack)}。`,
+                  INV.pop, { popped: top });
+                state.phase = 'check';
+                first = false;
+                continue;
+              }
+              let kind;
+              let text;
+              let line;
+              if (state.k === 0) {
+                kind = 'nok';
+                line = `while k > 0 and ...  # k = 0，条件为假`;
+                text = top !== null && num[top] > digit
+                  ? `${lead}栈顶 ${num[top]} 虽然比 ${digit} 大，但 k = 0，已经不能再删，只能保留。`
+                  : `${lead}k = 0，删除次数用完了，后面的数字原样保留。`;
+              } else if (top === null) {
+                kind = 'empty';
+                line = `while k > 0 and stack and ...  # 栈为空，条件为假`;
+                text = `${lead}栈是空的，没有可以比较的数字，不弹出。`;
+              } else {
+                kind = num[top] === digit ? 'tie' : 'small';
+                line = `while k > 0 and stack and stack[-1] > digit  # "${num[top]}" > "${digit}" 不成立`;
+                text = num[top] === digit
+                  ? `${lead}栈顶也是 ${num[top]}：相等不弹出。删掉相等的数字不会让这一位变小，只会浪费一次删除。`
+                  : `${lead}栈顶 ${num[top]} 不比 ${digit} 大，删掉它不会让数字变小，停止弹出。`;
+              }
+              add(keys, `i = ${i} · ${kind === 'empty' ? '栈空' : kind === 'nok' ? 'k = 0' : `${num[top]} ≤ ${digit}`}`, line, text,
+                INV.check, { compare: { kind, top } });
+              break;
+            }
+            state.stack.push(i);
+            state.status[i] = 'kept';
+            state.phase = 'push';
+            add(['push'], `i = ${i} · 压入 ${digit}`, `stack.append("${digit}")  # stack = ${digits(state.stack)}`,
+              `把 ${digit} 压入栈顶，暂时保留。栈现在是 ${digits(state.stack)}。`, INV.push);
+          }
+
+          state.i = null;
+          state.phase = 'trim';
+          const cut = state.k > 0 ? state.stack.slice(state.stack.length - state.k) : [];
+          const keepLen = state.stack.length - state.k;
+          if (cut.length) {
+            add(['trim'], `切掉末尾 ${state.k} 位`, `stack = stack[:${state.stack.length} - ${state.k}]  # 切掉 ${cut.map(idx => q(num[idx])).join(', ')}`,
+              `扫描结束 k 还剩 ${state.k}。栈 ${digits(state.stack)} 从不下降，最大的数字在末尾，所以切掉最后 ${state.k} 位。`,
+              INV.trim, { trimmed: cut });
+            cut.forEach(idx => { state.status[idx] = 'removed'; state.removed.push(idx); });
+            state.stack = state.stack.slice(0, keepLen);
+            state.k = 0;
+          } else {
+            add(['trim'], 'k = 0，不切', `stack = stack[:${state.stack.length} - 0]  # 全部保留`,
+              `扫描中已经删够 ${K} 位，k = 0，切片 stack[:${state.stack.length}] 保留整个栈。`, INV.trim);
+          }
+
+          state.phase = 'strip';
+          state.joined = state.stack.map(idx => num[idx]).join('');
+          state.result = state.joined.replace(/^0+/, '');
+          const zeros = state.joined.length - state.result.length;
+          add(['strip'], `"".join → ${q(state.joined)}`, `result = ${q(state.joined)}.lstrip("0")  # ${q(state.result)}`,
+            state.joined === ''
+              ? '栈已经空了，拼接得到空串，去零后还是空串。'
+              : zeros
+                ? `拼接得到 ${q(state.joined)}，去掉 ${zeros} 个前导零，result = ${q(state.result)}。`
+                : `拼接得到 ${q(state.joined)}，没有前导零，result = ${q(state.result)}。`,
+            INV.strip);
+
+          state.phase = 'return';
+          state.done = true;
+          const answer = state.result || '0';
+          add(['return'], `返回 ${q(answer)}`, `return ${state.result ? 'result' : '"0"'}  # ${q(answer)}`,
+            state.result
+              ? `删掉了 ${state.removed.map(idx => num[idx]).join('、')}，返回 ${q(answer)}。`
+              : `result 是空串（数字全被删掉或只剩 0），按题意返回 "0"。`,
+            INV.done, { answer });
+          return frames;
+        }
+
+        function draw(state) {
+          const n = num.length;
+          const cellX = i => NX + i * CELL;
+          scene.update(({ path, text }) => {
+            // Row 1: num, one cell per digit.
+            text('num-label', { x: NX - 12, y: NY + CELL / 2 + 5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'num');
+            for (let i = 0; i < n; i += 1) {
+              const x = cellX(i);
+              const st = state.status[i];
+              const current = state.i === i;
+              const cutting = state.trimmed.includes(i);
+              text(`idx-${i}`, { x: x + CELL / 2, y: NY - 8, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: FAINT }, String(i));
+              path(`cell-${i}`, { d: box(x, NY, CELL, CELL), fill: st === 'removed' ? GONE : st === 'kept' ? TINT : PAPER, stroke: st === 'removed' ? RULE : MUTED, 'stroke-width': 1 });
+              path(`cur-${i}`, { d: box(x + 3, NY + 3, CELL - 6, CELL - 6), fill: 'none', stroke: current || cutting ? INK : 'none', 'stroke-width': 1.3, 'stroke-dasharray': '4 3' });
+              text(`val-${i}`, { x: x + CELL / 2, y: NY + CELL / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: st === 'removed' ? FAINT : INK }, num[i]);
+              path(`strike-${i}`, { d: st === 'removed' ? `M${x + 9} ${NY + CELL - 9} L${x + CELL - 9} ${NY + 9}` : HIDDEN, stroke: DASH, 'stroke-width': 1.4, fill: 'none' });
+            }
+            // digit pointer under the current cell.
+            const cur = state.i !== null ? cellX(state.i) + CELL / 2 : 0;
+            path('digit-ref', { d: state.i !== null ? `M${cur} ${NY + CELL + 30} V${NY + CELL + 8}` : HIDDEN, stroke: MUTED, 'stroke-width': 1.2, fill: 'none', 'marker-end': state.i !== null ? 'url(#rk-ref)' : 'none' });
+            text('digit-label', { x: cur, y: NY + CELL + 42, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: state.i !== null ? INK : 'none' }, 'digit');
+
+            // Right column, top: k.
+            text('k-label', { x: SX, y: NY - 8, 'font-size': 11, class: 'mono', fill: MUTED }, 'k（还能删）');
+            path('k-box', { d: box(SX, NY, 54, CELL), fill: PAPER, stroke: INK, 'stroke-width': state.phase === 'pop' ? 2 : 1.2 });
+            text('k-value', { x: SX + 27, y: NY + CELL / 2 + 9, 'text-anchor': 'middle', 'font-size': 24, fill: INK }, String(state.k));
+            text('k-used', { x: SX + 62, y: NY + 20, 'font-size': 12, class: 'mono', fill: MUTED }, `已删 ${state.removed.length}`);
+            text('k-total', { x: SX + 62, y: NY + 38, 'font-size': 12, class: 'mono', fill: MUTED }, `共 ${K}`);
+
+            // Row 2: stack, bottom on the left, top on the right.
+            text('stack-label', { x: NX - 12, y: SY + CELL / 2 + 5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'stack');
+            const len = state.stack.length;
+            const compareTop = state.compare && state.compare.top !== null && state.phase === 'check';
+            for (let s = 0; s < n; s += 1) {
+              const x = cellX(s);
+              let idx = s < len ? state.stack[s] : null;
+              let ghost = false;
+              if (state.phase === 'pop' && s === len) { idx = state.popped; ghost = true; }
+              const cutting = idx !== null && state.trimmed.includes(idx);
+              const on = idx !== null;
+              path(`slot-${s}`, { d: box(x, SY, CELL, CELL), fill: on && !ghost && !cutting ? TINT : PAPER, stroke: on ? (ghost || cutting ? DASH : INK) : RULE, 'stroke-width': on ? 1.2 : 1, 'stroke-dasharray': on && !ghost && !cutting ? 'none' : '3 3' });
+              path(`slot-focus-${s}`, { d: box(x + 3, SY + 3, CELL - 6, CELL - 6), fill: 'none', stroke: compareTop && s === len - 1 ? MUTED : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '2 3' });
+              text(`slot-val-${s}`, { x: x + CELL / 2, y: SY + CELL / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: ghost || cutting ? FAINT : INK }, on ? num[idx] : '');
+              path(`slot-strike-${s}`, { d: ghost || cutting ? `M${x + 9} ${SY + CELL - 9} L${x + CELL - 9} ${SY + 9}` : HIDDEN, stroke: DASH, 'stroke-width': 1.4, fill: 'none' });
+            }
+            const topLabelX = state.phase === 'pop' ? cellX(len) + CELL / 2 : len ? cellX(len - 1) + CELL / 2 : 0;
+            const topLabel = state.phase === 'pop' ? '已弹出' : state.trimmed.length ? '' : len ? '栈顶' : '';
+            text('stack-top', { x: topLabelX, y: SY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: topLabel ? MUTED : 'none' }, topLabel);
+            const cutStart = state.trimmed.length ? cellX(len - state.trimmed.length) : 0;
+            text('stack-cut', { x: state.trimmed.length ? cutStart + state.trimmed.length * CELL / 2 : 0, y: SY - 8, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: state.trimmed.length ? INK : 'none' }, `切掉末尾 ${state.trimmed.length} 位`);
+            text('stack-empty', { x: NX + 8, y: SY + CELL / 2 + 5, 'font-size': 11, fill: !len && state.phase !== 'pop' ? FAINT : 'none' }, '（空）');
+            text('stack-bottom', { x: NX + CELL / 2, y: SY + CELL + 15, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '栈底');
+
+            // Right column, middle: the while comparison.
+            const cmp = state.phase === 'check' ? state.compare : null;
+            let cmpText = '';
+            let cmpNote = '';
+            if (cmp) {
+              const d = num[state.i];
+              if (cmp.kind === 'pop') { cmpText = `${num[cmp.top]} > ${d}`; cmpNote = '✓ 弹出'; }
+              else if (cmp.kind === 'empty') { cmpText = '栈空'; cmpNote = '✗ 不弹'; }
+              else if (cmp.kind === 'nok') { cmpText = 'k = 0'; cmpNote = '✗ 不能删'; }
+              else { cmpText = `${num[cmp.top]} ${cmp.kind === 'tie' ? '=' : '<'} ${d}`; cmpNote = cmp.kind === 'tie' ? '✗ 相等不弹' : '✗ 不弹'; }
+            }
+            text('cmp-label', { x: SX, y: SY - 8, 'font-size': 10, class: 'mono', fill: cmp ? MUTED : 'none' }, 'stack[-1] > digit ?');
+            path('cmp-box', { d: cmp ? box(SX, SY, SW, CELL) : HIDDEN, fill: 'none', stroke: MUTED, 'stroke-width': 1.1, 'stroke-dasharray': '4 3' });
+            text('cmp-text', { x: SX + SW / 2, y: SY + 20, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: cmp ? INK : 'none' }, cmpText);
+            text('cmp-note', { x: SX + SW / 2, y: SY + 38, 'text-anchor': 'middle', 'font-size': 11, fill: cmp ? MUTED : 'none' }, cmpNote);
+
+            // Row 3: "".join(stack), with leading zeros struck out.
+            const joined = state.joined;
+            const zeros = joined === null ? 0 : joined.length - joined.replace(/^0+/, '').length;
+            text('join-label', { x: NX - 12, y: RY + 25, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: joined === null ? 'none' : MUTED }, 'join');
+            for (let s = 0; s < n; s += 1) {
+              const x = cellX(s);
+              const ch = joined !== null && s < joined.length ? joined[s] : null;
+              const lead = ch !== null && s < zeros;
+              path(`res-${s}`, { d: ch !== null ? box(x, RY, CELL, 38) : HIDDEN, fill: lead ? GONE : PAPER, stroke: lead ? RULE : INK, 'stroke-width': 1.1 });
+              text(`res-val-${s}`, { x: x + CELL / 2, y: RY + 26, 'text-anchor': 'middle', 'font-size': 18, fill: lead ? FAINT : INK }, ch === null ? '' : ch);
+              path(`res-strike-${s}`, { d: lead ? `M${x + 10} ${RY + 30} L${x + CELL - 10} ${RY + 8}` : HIDDEN, stroke: DASH, 'stroke-width': 1.4, fill: 'none' });
+            }
+            text('res-empty', { x: NX + 8, y: RY + 25, 'font-size': 12, class: 'mono', fill: joined === '' ? MUTED : 'none' }, '""（空串）');
+            text('res-zeros', { x: NX, y: RY + 56, 'font-size': 10.5, class: 'mono', fill: zeros ? MUTED : 'none' }, zeros ? `lstrip("0") 去掉 ${zeros} 个前导零` : '');
+
+            // Right column, bottom: result / return value.
+            const showResult = state.result !== null;
+            text('ret-label', { x: SX, y: RY - 8, 'font-size': 11, class: 'mono', fill: showResult ? MUTED : 'none' }, state.done ? 'return' : 'result');
+            path('ret-box', { d: showResult ? box(SX, RY, SW, 38) : HIDDEN, fill: state.done ? TINT : PAPER, stroke: INK, 'stroke-width': state.done ? 2 : 1.2 });
+            text('ret-value', { x: SX + SW / 2, y: RY + 25, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: showResult ? INK : 'none' }, showResult ? q(state.done ? state.answer : state.result) : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="digit"]').textContent = state.i === null ? '—' : `"${num[state.i]}"（第 ${state.i} 位）`;
+          $('[data-value="k"]').textContent = String(state.k);
+          $('[data-value="stack"]').textContent = `[${state.stack.map(idx => `"${num[idx]}"`).join(', ')}]`;
+          $('[data-value="removed"]').textContent = state.removed.length ? state.removed.map(idx => num[idx]).join('、') : '—';
+          $('[data-invariant]').textContent = frame.invariant;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => { num = cases[name].num; K = cases[name].k; };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Trapping Rain Water 接雨水：每一列的水位是左右两侧最高柱子中较矮的那个；左右指针各带一个前缀最大值，总是结算 max 较小的一侧，O(n) 时间、O(1) 空间。" />
+    <title>Trapping Rain Water · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px 18px; min-width: 0; margin: 12px 3px; padding: 10px 12px; border: 1px solid #b7b7b1; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="rain-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Trapping Rain Water · 接雨水</h1></div></header>
+      <p class="problem">Each value in <code>height</code> is a bar of width 1 on an elevation map. After it rains, water collects above a bar wherever taller bars stand on both sides of it. Return the total units of water held.<span lang="zh-CN">示例：height = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1] 输出 6；height = [4, 2, 0, 3, 2, 5] 输出 9。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="接雨水逐步执行">
+          <label class="settings">示例 <select data-case aria-label="接雨水示例"><option value="book">示例 1：[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]</option><option value="basin">示例 2：[4, 2, 0, 3, 2, 5]</option><option value="tall-left">示例 3：[5, 0, 3, 0, 4, 1, 2]（左墙更高，全从右侧结算）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="接雨水执行状态">
+            <svg data-scene viewBox="0 0 480 336" role="img" aria-label="柱子按下标排列；柱子上方的浅色方块是已经结算的水；长虚线是 left_max 水位，点线是 right_max 水位；虚线框是本步正在处理的那一列；下方表格列出每根柱子的高度和存水量"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <dl class="metrics">
+            <div><dt>left</dt><dd data-value="left"></dd></div>
+            <div><dt>right</dt><dd data-value="right"></dd></div>
+            <div><dt>left_max</dt><dd data-value="left-max"></dd></div>
+            <div><dt>right_max</dt><dd data-value="right-max"></dd></div>
+            <div><dt>water</dt><dd data-value="water"></dd></div>
+          </dl>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="rain-code-title">
+          <h2 id="rain-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def trap(self, height: List[int]) -&gt; int:</span><span class="code-line" data-source-key="init">        left, right = 0, len(height) - 1</span><span class="code-line" data-source-key="max-init">        left_max, right_max = height[left], height[right]</span><span class="code-line" data-source-key="water-init">        water = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        while left &lt; right:</span><span class="code-line" data-source-key="compare">            if left_max &lt; right_max:</span><span class="code-line" data-source-key="move-left">                left += 1</span><span class="code-line" data-source-key="max-left">                left_max = max(left_max, height[left])</span><span class="code-line" data-source-key="add-left">                water += left_max - height[left]</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="move-right">                right -= 1</span><span class="code-line" data-source-key="max-right">                right_max = max(right_max, height[right])</span><span class="code-line" data-source-key="add-right">                water += right_max - height[right]</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return water</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="rain-derive"><h2 id="rain-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the limits", "say": "Each `height[i]` is a bar of width 1. After rain, water stays on top of a bar only if some taller bar stands on each side of it, and I return the total units of water.", "ask": {"q": "What are the limits on `height`?", "a": "LeetCode gives 1 ≤ n ≤ 2·10^4 and 0 ≤ `height[i]` ≤ 10^5, so the list is never empty and the bars are whole numbers. If an empty list were allowed I would return 0 up front, because my code reads `height[0]`."}, "points": ["For `[0,1,0,2,1,0,1,3,2,1,2,1]` the answer is 6: one unit over index 2, four between the bars at index 3 and 7, and one over index 9."]}, {"phase": "idea", "title": "Think per column, not per pool", "say": "Finding pools directly is messy because a pool can have any shape. One column at a time it is simple: the water above column `i` is `min(tallest bar in height[0..i], tallest bar in height[i..n-1]) - height[i]`.", "points": ["Both ranges include `i` itself, so the amount is never negative: a bar taller than everything on one side holds 0.", "Index 5 in example 1: `min(2, 3) - 0 = 2` units."]}, {"phase": "idea", "title": "Brute force: scan both sides for every column", "say": "The direct translation of that formula scans left and right for every column. It is correct, and I state its cost before improving it.", "points": ["Time O(n²): each column reads up to n bars, about 4·10^8 reads at n = 2·10^4, far too slow in Python.", "The slices `height[:i + 1]` and `height[i:]` also copy, so each column allocates O(n) memory."], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        water = 0\n        for i in range(len(height)):\n            left_max = max(height[:i + 1])\n            right_max = max(height[i:])\n            water += min(left_max, right_max) - height[i]\n        return water\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "Bottleneck: the same maxima are recomputed", "say": "Column `i + 1` rescans almost the same prefix as column `i`. The tallest bar in `height[0..i]` is just `max(left_max[i - 1], height[i])`, so one pass from the left and one from the right precompute every max.", "notes": [{"match": "left_max[i] = max(left_max[i - 1]", "note": "Each prefix max reuses the previous one, so the array costs O(n) instead of O(n²)."}, {"match": "for i in range(n - 2, -1, -1)", "note": "The suffix has to be built from the right end, because `right_max[i]` depends on `right_max[i + 1]`."}], "points": ["Now O(n) time, but two extra lists of n integers: O(n) space."], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        n = len(height)\n        left_max = [0] * n\n        right_max = [0] * n\n        left_max[0] = height[0]\n        for i in range(1, n):\n            left_max[i] = max(left_max[i - 1], height[i])\n        right_max[n - 1] = height[n - 1]\n        for i in range(n - 2, -1, -1):\n            right_max[i] = max(right_max[i + 1], height[i])\n\n        water = 0\n        for i in range(n):\n            water += min(left_max[i], right_max[i]) - height[i]\n        return water\n", "codeLabel": "Prefix/suffix max"}, {"phase": "idea", "title": "O(1) space: which column can I settle early?", "ask": {"q": "Can you do it with O(1) extra space?", "a": "Yes. A column never needs both maxima exactly, only the smaller one, so I keep one running max per side and walk two pointers inward."}, "say": "Say `left_max` is the tallest bar in `height[0..left]` and `right_max` the tallest in `height[right..]`. If `left_max < right_max`, the right side of column `left + 1` contains `height[right..]`, so its true right max is at least `right_max` and beats `left_max`. Its level is `left_max`, and I can settle it now.", "points": ["The bars between the pointers are still unknown, but they can only make that right max taller, which never changes the `min`.", "Mirrored: when `right_max <= left_max`, column `right - 1` is settled by `right_max`."]}, {"phase": "choose", "title": "Which O(n) method to write", "say": "There are three O(n)-time options. I want the one whose correctness I can state in one sentence at the board.", "choices": [{"option": "Monotonic stack of indices", "verdict": "no", "reason": "It adds water in horizontal layers when a taller bar arrives, which needs O(n) stack space and width bookkeeping that is easy to get off by one."}, {"option": "Two pointers comparing `height[left] < height[right]`", "verdict": "no", "reason": "Also correct, but it needs an extra argument that the taller current bar implies a taller max on that side, so it is harder to defend."}, {"option": "Two pointers comparing `left_max < right_max`", "verdict": "yes", "reason": "The `if` is exactly the claim I just argued, and the extra space is two pointers and two maxima."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the signature and a three-line plan first, so you can redirect me before any logic exists. Each comment becomes code in the next steps.", "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        # 1. Pointers at both ends, a running max per side, total water\n        # 2. Until the pointers meet, settle one column on the side with the smaller max\n        # 3. Return the total\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 3: state and the return value", "say": "Both pointers start at the ends and each running max starts as its end bar. The end bars hold no water themselves, because nothing stands outside them.", "notes": [{"match": "left_max, right_max = height[left]", "note": "Starting from the end bars gives the first column I settle a real wall to compare against."}, {"match": "water = 0", "note": "Each loop iteration adds exactly one column's water to this total."}], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        left, right = 0, len(height) - 1\n        left_max, right_max = height[left], height[right]\n        water = 0\n\n        # 2. Until the pointers meet, settle one column on the side with the smaller max\n\n        return water\n"}, {"phase": "code", "title": "Step 2: the loop and the left side", "say": "While `left < right`, if `left_max < right_max` I step `left` onto the next column and add its water. My first draft subtracts with the current `left_max`, then lets the new bar update it.", "notes": [{"match": "if left_max < right_max:", "note": "This is the safety claim: only the side with the smaller max knows its level for sure."}, {"match": "left += 1", "note": "Moving first means `left` points at the column being settled, not at the wall behind it."}, {"match": "water += left_max - height[left]", "note": "Draft order: subtract first and update the max after; I will check this order in a dry run."}], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        left, right = 0, len(height) - 1\n        left_max, right_max = height[left], height[right]\n        water = 0\n\n        while left < right:\n            if left_max < right_max:\n                left += 1\n                water += left_max - height[left]\n                left_max = max(left_max, height[left])\n            # else: the same on the right side\n\n        return water\n"}, {"phase": "code", "title": "Mirror it for the right side", "say": "The `else` branch is the mirror: step `right` inward and use `right_max`. Ties land here too, and with equal maxima either side has the same level, so that is still correct.", "notes": [{"match": "else:", "note": "`else` means `left_max >= right_max`, so the right side has the smaller or equal max."}], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        left, right = 0, len(height) - 1\n        left_max, right_max = height[left], height[right]\n        water = 0\n\n        while left < right:\n            if left_max < right_max:\n                left += 1\n                water += left_max - height[left]\n                left_max = max(left_max, height[left])\n            else:\n                right -= 1\n                water += right_max - height[right]\n                right_max = max(right_max, height[right])\n\n        return water\n"}, {"phase": "test", "title": "Dry run on `[2, 0, 3]`", "say": "`left_max = 2`, `right_max = 3`. 2 < 3, so `left` moves to index 1 and adds `2 - 0 = 2`. Still 2 < 3, so `left` moves to index 2 and adds `2 - 3 = -1`; only then does `left_max` become 3.", "ask": {"q": "So what does it return?", "a": "1, but the answer is 2. When the new bar is taller than `left_max`, I subtract before the max includes it and get a negative amount."}, "focus": ["left += 1", "water += left_max - height[left]", "left_max = max(left_max, height[left])"]}, {"phase": "code", "title": "Fix: update the max before adding", "say": "I swap the two lines in both branches, so the new bar is part of the max before I subtract. On `[2, 0, 3]`, index 2 now raises `left_max` to 3 and adds 0, and the total is 2.", "notes": [{"match": "water += left_max - height[left]", "note": "With `height[left]` already in `left_max`, this difference is never negative, just like the per-column formula where both ranges include `i`."}, {"match": "water += right_max - height[right]", "note": "The right branch had the same order bug, so it gets the same swap."}], "code": "from typing import List\n\nclass Solution:\n    def trap(self, height: List[int]) -> int:\n        left, right = 0, len(height) - 1\n        left_max, right_max = height[left], height[right]\n        water = 0\n\n        while left < right:\n            if left_max < right_max:\n                left += 1\n                left_max = max(left_max, height[left])\n                water += left_max - height[left]\n            else:\n                right -= 1\n                right_max = max(right_max, height[right])\n                water += right_max - height[right]\n\n        return water\n"}, {"phase": "test", "title": "Edge cases", "say": "One bar: `left == right` from the start, the loop never runs, and I return 0. Strictly increasing `[1, 2, 3]`: every new bar becomes the max and adds 0. Equal walls `[2, 0, 2]`: the tie goes to `else`, `right` moves to index 1, and it adds `2 - 0 = 2`.", "focus": ["while left < right:", "if left_max < right_max:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): every iteration moves one pointer one step inward, so the loop runs n - 1 times. Space is O(1): two pointers, two maxima and the total.", "ask": {"q": "What if the heights form a 2D grid instead (Trapping Rain Water II, #407)?", "a": "The same rule, settle from the lowest wall inward, becomes a min-heap: push every border cell, pop the lowest, and for each unvisited neighbor add `max(0, wall - cell)` and push it with height `max(wall, cell)`. That is O(m·n·log(m·n)) time."}, "points": ["A monotonic stack also solves the 1D version in one pass: when a taller bar arrives, pop the bottom and add a layer of `(min(left wall, bar) - bottom) × width`. O(n) time, O(n) space."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="rain-invariant"><h2 id="rain-invariant">不变量：指针外侧的列都已结算</h2><p class="section-intro">循环每一轮开始时，下面三件事同时成立：<code>left_max</code> 是 <code>height[0..left]</code> 的最大值，<code>right_max</code> 是 <code>height[right..n-1]</code> 的最大值，下标 <code>left</code> 及其左边、<code>right</code> 及其右边的每一列，存水量都已经按正确值加进 <code>water</code>。每轮只把一个指针向内移一格，并结算它刚踏上的那一列，所以不变量保持；两指针相遇时，所有列都在“外侧”，<code>water</code> 就是答案。</p><div class="card-grid"><article class="paper-card"><strong>right_max 只是下界，但够用</strong><p>结算 <code>left + 1</code> 时，它真正的右侧最高柱在 <code>height[left+1..n-1]</code> 里，代码只知道其中一段 <code>height[right..]</code> 的最大值。中间没看过的柱子只会让真实值更大、不会更小；只要 <code>left_max &lt; right_max</code>，较小的一边始终是 <code>left_max</code>，答案不受影响。</p></article><article class="paper-card"><strong>相遇的那一步加 0</strong><p>最后一轮，移动的指针会踏上另一个指针所在的柱子。这根柱子之前已由另一侧结算过；它的高度不低于移动方的 max，所以 <code>max(...)</code> 更新后两者相等，这次只加 0，不会重复计数。示例 1 最后 left 走到下标 7（高 3），left_max 变成 3，加 0。</p></article></div></section>
+      <section class="section" aria-labelledby="rain-layers"><h2 id="rain-layers">按列算 vs. 按层算</h2><p class="section-intro">双指针和前缀/后缀数组都是“竖着”按列算：每列一次算出它头顶的整根水柱。单调栈是“横着”按层算：栈里保存高度递减的下标，遇到更高的柱子时弹出栈顶作为坑底，用新的栈顶作左墙、当前柱子作右墙，加上一层 <code>(min(左墙, 右墙) − 坑底) × 宽度</code>。以示例 1 为例，下标 3 到 7 之间的 4 格水，双指针是 1 + 2 + 1 三列分别加上；单调栈则在遇到下标 6 时先加下标 5 上方宽 1 的一层（1 格），遇到下标 7 时再加下标 4..6 上方宽 3 的一层（3 格）。两种方法都是 O(n) 时间，单调栈需要 O(n) 的栈空间。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../container-with-most-water/">盛最多水的容器（同样移动较矮一侧）</a><a href="../product-array-without-current-element/">除自身以外数组的乘积（前缀/后缀）</a><a href="../daily-temperatures/">每日温度（单调栈）</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#rain-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const cases = {
+          book: { height: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], expected: 6 },
+          basin: { height: [4, 2, 0, 3, 2, 5], expected: 9 },
+          'tall-left': { height: [5, 0, 3, 0, 4, 1, 2], expected: 10 }
+        };
+        const BASE = 214;
+        const CHART = 158;
+        const LABEL_X = 6;
+        const ROW_I = 232;
+        const ROW_H = 252;
+        const ROW_W = 271;
+        const POINTER_Y = 288;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        let height;
+        let expected;
+        let slot;
+        let startX;
+        let unit;
+
+        function setCase(name) {
+          ({ height, expected } = cases[name]);
+          slot = Math.min(52, 398 / height.length);
+          startX = 66 + (398 - slot * height.length) / 2;
+          unit = CHART / Math.max(1, ...height);
+        }
+
+        const colX = index => startX + slot * index;
+        const cx = index => colX(index) + slot / 2;
+
+        function buildFrames() {
+          const n = height.length;
+          const frames = [];
+          const state = {
+            left: null, right: null, leftMax: null, rightMax: null, water: null,
+            waterAt: height.map(() => null), focus: null, focusKind: null, side: null, added: null, done: false
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+
+          state.left = 0;
+          state.right = n - 1;
+          state.waterAt[0] = 0;
+          state.waterAt[n - 1] = 0;
+          add(['init'], `left = 0, right = ${n - 1}`, `left, right = 0, ${n - 1}`,
+            `两个指针放在两端。最外侧的柱子外面没有墙，存不住水，所以下标 0 和 ${n - 1} 的存水量直接记为 0。`);
+
+          state.leftMax = height[0];
+          state.rightMax = height[n - 1];
+          add(['max-init'], `left_max = ${state.leftMax}, right_max = ${state.rightMax}`, `left_max, right_max = ${height[0]}, ${height[n - 1]}`,
+            `left_max 是 left 及其左边最高的柱子，right_max 是 right 及其右边最高的柱子。一开始各自就是端点那根：${height[0]} 和 ${height[n - 1]}。长虚线和点线画出这两条水位。`);
+
+          state.water = 0;
+          add(['water-init'], 'water = 0', 'water = 0', 'water 记录接到的雨水总量，还没有结算任何一列，从 0 开始。');
+
+          while (state.left < state.right) {
+            const l = state.left;
+            const r = state.right;
+            const lm = state.leftMax;
+            const rm = state.rightMax;
+            const goLeft = lm < rm;
+            state.added = null;
+            state.side = goLeft ? 'left' : 'right';
+            state.focus = goLeft ? l + 1 : r - 1;
+            state.focusKind = 'next';
+            if (goLeft) {
+              add(['loop', 'compare'], `${lm} < ${rm} · 结算左侧`, `while ${l} < ${r}:  if ${lm} < ${rm}:  # True`,
+                `left_max = ${lm} 比 right_max = ${rm} 小。下标 ${l + 1} 右边最高的柱子至少有 ${rm}，一定比 ${lm} 高，所以它的水位只由 left_max 决定，现在就能结算这一列。`);
+            } else {
+              const tie = lm === rm;
+              add(['loop', 'compare', 'else'], `${lm} ${tie ? '==' : '>'} ${rm} · 结算右侧`, `while ${l} < ${r}:  if ${lm} < ${rm}:  # False → else`,
+                tie ? `两边的 max 一样高（都是 ${lm}），走 else。下标 ${r - 1} 左边最高至少有 ${lm}，不低于 right_max，所以它的水位由 right_max 决定，结算右侧同样正确。`
+                  : `left_max = ${lm} 比 right_max = ${rm} 高。下标 ${r - 1} 左边最高至少有 ${lm}，比 ${rm} 高，所以它的水位只由 right_max 决定，结算右侧这一列。`);
+            }
+
+            const side = goLeft ? 'left' : 'right';
+            const moveKey = goLeft ? 'move-left' : 'move-right';
+            const maxKey = goLeft ? 'max-left' : 'max-right';
+            const addKey = goLeft ? 'add-left' : 'add-right';
+            const maxName = goLeft ? 'left_max' : 'right_max';
+            const other = goLeft ? 'right' : 'left';
+            const index = goLeft ? l + 1 : r - 1;
+            if (goLeft) state.left = index;
+            else state.right = index;
+            const meet = state.left === state.right;
+            state.focusKind = 'current';
+            add([moveKey], `${side} → ${index}`, `${side} ${goLeft ? '+=' : '-='} 1  # ${side} = ${index}`,
+              meet ? `${side} 移到下标 ${index}，和 ${other} 重合。这是最后一轮。`
+                : `${side} 移到下标 ${index}，这一列就是本轮要结算的柱子。`);
+
+            const before = goLeft ? state.leftMax : state.rightMax;
+            const bar = height[index];
+            const level = Math.max(before, bar);
+            if (goLeft) state.leftMax = level;
+            else state.rightMax = level;
+            add([maxKey], level > before ? `${maxName} → ${level}` : `${maxName} 保持 ${level}`, `${maxName} = max(${before}, ${bar})  # ${level}`,
+              level > before ? `height[${index}] = ${bar} 比原来的 ${maxName} ${before} 高，水位线升到 ${bar}。这根柱子自己成了新的墙，头顶存不住水。`
+                : `height[${index}] = ${bar} 不超过 ${before}，${maxName} 保持 ${before}。这就是下标 ${index} 的水位。`);
+
+            const amount = level - bar;
+            state.water += amount;
+            const already = state.waterAt[index] !== null;
+            if (!already) state.waterAt[index] = amount;
+            state.added = index;
+            add([addKey], amount > 0 ? `下标 ${index} +${amount}` : `下标 ${index} +0`, `water += ${level} - ${bar}  # +${amount}, water = ${state.water}`,
+              already ? `这根柱子之前已由 ${other} 那一侧结算过；它就是 ${maxName} 本身，这次只加 0，总量仍为 ${state.water}。`
+                : amount > 0 ? `水位 ${level} 比柱高 ${bar} 高出 ${amount}，下标 ${index} 上方存 ${amount} 格水，总量变为 ${state.water}。`
+                  : `水位正好等于柱高 ${bar}，下标 ${index} 存不住水，加 0，总量仍为 ${state.water}。`);
+          }
+
+          state.focus = null;
+          state.focusKind = null;
+          state.side = null;
+          state.added = null;
+          add(['loop'], 'left == right', `while ${state.left} < ${state.right}:  # False`,
+            `left 和 right 在下标 ${state.left} 相遇，每一列都已经结算过，循环结束。`);
+          state.done = true;
+          const filled = state.waterAt.map((value, i) => ({ value, i })).filter(item => item.value > 0);
+          add(['return'], `返回 ${state.water}`, `return water  # ${state.water}`,
+            filled.length ? `总共接到 ${state.water} 格雨水：${filled.map(item => `下标 ${item.i} 存 ${item.value}`).join('，')}。`
+              : `没有任何一列存得住水，返回 0。`);
+          if (state.water !== expected) throw new Error(`trace returned ${state.water}, expected ${expected}`);
+          return frames;
+        }
+
+        function pointerLabel(helpers, id, name, x, y) {
+          const { path, text } = helpers;
+          const w = 54;
+          path(`${id}-tick`, { d: `M${x} ${y - 7} V${y - 1}`, stroke: '#555', 'stroke-width': 1, fill: 'none' });
+          path(`${id}-box`, { d: pill(x - w / 2, y, w, 21), fill: '#fffdf8', stroke: '#555', 'stroke-width': 1 });
+          text(`${id}-text`, { x, y: y + 15, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: '#272727' }, name);
+        }
+
+        function draw(state, at = {}) {
+          const leftAt = at.left ?? state.left;
+          const rightAt = at.right ?? state.right;
+          const n = height.length;
+          scene.update(helpers => {
+            const { path, text } = helpers;
+
+            // Directly labelled key across the top.
+            path('key-left', { d: 'M10 19 H34', stroke: '#272727', 'stroke-width': 1.6, 'stroke-dasharray': '6 4', fill: 'none' });
+            text('key-left-text', { x: 40, y: 23, 'font-size': 14, class: 'mono', fill: '#272727' }, state.leftMax == null ? 'left_max = —' : `left_max = ${state.leftMax}`);
+            path('key-right', { d: 'M166 19 H190', stroke: '#272727', 'stroke-width': 1.6, 'stroke-dasharray': '2 3', fill: 'none' });
+            text('key-right-text', { x: 196, y: 23, 'font-size': 14, class: 'mono', fill: '#272727' }, state.rightMax == null ? 'right_max = —' : `right_max = ${state.rightMax}`);
+            path('key-water', { d: box(338, 13, 16, 12), fill: '#e9e5d9', stroke: '#999', 'stroke-width': 1 });
+            text('key-water-text', { x: 360, y: 23, 'font-size': 14, class: 'mono', fill: '#272727' }, state.water == null ? 'water = —' : `water = ${state.water}`);
+
+            // Column under consideration: background box first, so bars, water and rows draw on top.
+            if (state.focus != null) {
+              path('focus', { d: box(colX(state.focus) + 1, BASE - CHART - 6, slot - 2, ROW_W + 8 - (BASE - CHART - 6)), fill: '#f8f6f0', stroke: state.focusKind === 'current' ? '#272727' : '#999', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+            } else {
+              path('focus', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+
+            // Settled water above each bar.
+            height.forEach((value, i) => {
+              const amount = state.waterAt[i];
+              if (amount > 0) {
+                const top = BASE - (value + amount) * unit;
+                const current = state.added === i;
+                path(`water-${i}`, { d: box(colX(i), top, slot, amount * unit), fill: '#e9e5d9', stroke: current ? '#272727' : '#999', 'stroke-width': current ? 1.6 : 1 });
+              } else {
+                path(`water-${i}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+              }
+            });
+
+            // Bars, ground and the table rows.
+            path('ground', { d: `M${startX} ${BASE} H${startX + slot * n}`, stroke: '#333', 'stroke-width': 1.4, fill: 'none' });
+            text('row-i', { x: LABEL_X, y: ROW_I, 'font-size': 13, class: 'mono', fill: '#555' }, 'i');
+            text('row-h', { x: LABEL_X, y: ROW_H, 'font-size': 13, class: 'mono', fill: '#555' }, 'height');
+            text('row-w', { x: LABEL_X, y: ROW_W, 'font-size': 13, class: 'mono', fill: '#555' }, 'water');
+            height.forEach((value, i) => {
+              const active = !state.done && state.left != null && (i === state.left || i === state.right);
+              path(`bar-${i}`, {
+                d: box(colX(i), BASE - value * unit, slot, value * unit),
+                fill: active ? '#555' : '#b7b7b1',
+                stroke: active ? '#272727' : '#555',
+                'stroke-width': active ? 1.4 : 1
+              });
+              text(`index-${i}`, { x: cx(i), y: ROW_I, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#555' }, String(i));
+              text(`height-${i}`, { x: cx(i), y: ROW_H, 'text-anchor': 'middle', 'font-size': 15, fill: '#272727' }, String(value));
+              const amount = state.waterAt[i];
+              text(`amount-${i}`, { x: cx(i), y: ROW_W, 'text-anchor': 'middle', 'font-size': 15, fill: amount == null ? '#999' : '#272727' }, amount == null ? '·' : String(amount));
+            });
+
+            // Running maxima: a level line over the columns each side has already seen.
+            if (state.leftMax != null && !state.done) {
+              const y = BASE - state.leftMax * unit;
+              path('level-left', { d: `M${startX} ${y} H${colX(state.left) + slot}`, stroke: '#272727', 'stroke-width': state.side === 'left' ? 2 : 1.4, 'stroke-dasharray': '6 4', fill: 'none' });
+              const yr = BASE - state.rightMax * unit;
+              path('level-right', { d: `M${colX(state.right)} ${yr} H${startX + slot * n}`, stroke: '#272727', 'stroke-width': state.side === 'right' ? 2 : 1.4, 'stroke-dasharray': '2 3', fill: 'none' });
+            } else {
+              path('level-left', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              path('level-right', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+
+            // Pointer labels; stack right below left when they meet.
+            if (state.left != null) {
+              const meet = state.left === state.right;
+              pointerLabel(helpers, 'left', 'left', cx(leftAt), POINTER_Y);
+              pointerLabel(helpers, 'right', 'right', cx(rightAt), meet ? POINTER_Y + 25 : POINTER_Y);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="left"]').textContent = state.left == null ? '—' : String(state.left);
+          $('[data-value="right"]').textContent = state.right == null ? '—' : String(state.right);
+          $('[data-value="left-max"]').textContent = state.leftMax == null ? '—' : String(state.leftMax);
+          $('[data-value="right-max"]').textContent = state.rightMax == null ? '—' : String(state.rightMax);
+          $('[data-value="water"]').textContent = state.water == null ? '—' : String(state.water);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || beforeState.left == null || state.left == null) return;
+            const from = { left: beforeState.left, right: beforeState.right };
+            if (from.left === state.left && from.right === state.right) return;
+            if (Math.abs(from.left - state.left) > 1 || Math.abs(from.right - state.right) > 1) return;
+            draw(state, from);
+            motion.tween({
+              duration: 300,
+              update: t => draw(state, { left: from.left + (state.left - from.left) * t, right: from.right + (state.right - from.right) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

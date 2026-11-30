@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Russian Doll Envelopes 俄罗斯套娃信封：按宽度升序、同宽按高度降序排序，再对高度做严格递增的最长子序列（tails 数组 + bisect_left），O(n log n)。" />
+    <title>Russian Doll Envelopes · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 500px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .calls p + p { margin-top: 2px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="envelopes-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Russian Doll Envelopes · 俄罗斯套娃信封问题</h1></div></header>
+      <p class="problem">Each envelope is a pair [width, height]. One envelope fits inside another only when both its width and its height are strictly smaller, and envelopes cannot be rotated. Return the largest number of envelopes that can be nested one inside the next.<span lang="zh-CN">示例 1：[[5,4],[6,4],[6,7],[2,3]] 返回 3（[2,3] → [5,4] → [6,7]）。示例 2：三个 [1,1] 互相套不进，返回 1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="俄罗斯套娃信封逐步执行">
+          <label class="settings">示例 <select data-case aria-label="俄罗斯套娃信封示例"><option value="one">题目示例 1：4 个信封（答案 3）</option><option value="two">题目示例 2：三个 [1,1]（答案 1）</option><option value="three">同宽 + 替换：6 个信封（答案 3）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="俄罗斯套娃信封执行状态">
+            <svg data-scene viewBox="0 0 460 378" role="img" aria-label="上方是信封，按真实宽高比例画成矩形，下面写着 [宽, 高]；同宽的信封下方有括号。下方是 tails 数组，每格下面写着是哪个信封把这个高度放进来的，箭头 k 指向 bisect_left 找到的位置"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>当前信封</dt><dd data-value="current"></dd></div>
+              <div><dt>height</dt><dd data-value="height"></dd></div>
+              <div><dt>k</dt><dd data-value="k"></dd></div>
+              <div><dt>len(tails)</dt><dd data-value="length"></dd></div>
+            </dl>
+            <div class="calls"><strong>tails[k]：长度 k + 1 的链的最小结尾高度</strong><div data-chains></div></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="envelopes-code-title">
+          <h2 id="envelopes-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from bisect import bisect_left</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="signature">    def maxEnvelopes(self, envelopes: List[List[int]]) -&gt; int:</span><span class="code-line" data-source-key="sort">        ordered = sorted(envelopes, key=lambda e: (e[0], -e[1]))</span><span class="code-line">        # tails[k]: smallest last height of a chain of length k + 1</span><span class="code-line" data-source-key="tails">        tails = []</span><span class="code-line" data-source-key="loop">        for _, height in ordered:</span><span class="code-line" data-source-key="bisect">            k = bisect_left(tails, height)</span><span class="code-line" data-source-key="check">            if k == len(tails):</span><span class="code-line" data-source-key="append">                tails.append(height)</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="replace">                tails[k] = height</span><span class="code-line" data-source-key="return">        return len(tails)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="rde-derive"><h2 id="rde-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the rules", "say": "Each envelope is `[width, height]`, one fits inside another only if both sides are strictly smaller, and I return the longest chain of envelopes nested one inside the next.", "ask": {"q": "Can an envelope be rotated?", "a": "No. If you allowed it, I would first sort each pair so the shorter side comes first, and everything after that stays the same."}, "points": ["Strictly smaller on both sides means equal widths never nest: `[3,4]` does not fit in `[3,5]`.", "`n` goes up to 10^5, so I am aiming for something below O(n²)."]}, {"phase": "idea", "title": "Straightforward: sort, then an O(n²) DP", "say": "If I sort by width, every chain appears left to right in that order. Then `longest[i]` is the longest chain ending at envelope `i`: one more than the best earlier `j` that fits strictly inside it.", "points": ["That is n²/2 pair checks, about 5·10^9 at n = 10^5, so it times out."], "code": "from typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        ordered = sorted(envelopes)\n        longest = [1] * len(ordered)\n        for i in range(len(ordered)):\n            for j in range(i):\n                if (ordered[j][0] < ordered[i][0]\n                        and ordered[j][1] < ordered[i][1]):\n                    longest[i] = max(longest[i], longest[j] + 1)\n        return max(longest)\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck is an LIS in disguise", "say": "The inner loop over `j` is the whole cost. With widths already sorted, what it computes is the longest strictly increasing subsequence of the heights, and LIS has a standard O(n log n) method.", "points": ["So sorting on one dimension turns the 2D question into a 1D one on the other dimension."]}, {"phase": "choose", "title": "How do I compute LIS in O(n log n)?", "say": "Two well-known ways reach O(n log n); I pick the one with less code to get wrong.", "choices": [{"option": "Fenwick tree of best lengths by height", "verdict": "no", "reason": "Also O(n log n), but it needs a prefix-max Fenwick tree indexed by height, roughly three times the code for the same bound."}, {"option": "A sorted `tails` list with `bisect_left`", "verdict": "yes", "reason": "One list and one library call; each height costs O(log n) because `tails` stays sorted."}]}, {"phase": "choose", "title": "What `tails` holds, and which bisect", "say": "`tails[k]` is the smallest height that ends any increasing chain of length k + 1 seen so far. A smaller end is never worse: a later height 5 extends a chain ending in 4 but not one ending in 6.", "ask": {"q": "Why overwrite a slot instead of ignoring a height that cannot extend the longest chain?", "a": "Overwriting keeps the same length with a lower end, which only helps later heights. With heights 5, 6, 2, 3, 4, ignoring would stop at length 2; overwriting finds 2, 3, 4."}, "choices": [{"option": "`bisect_right`", "verdict": "no", "reason": "For height 4 with `tails = [3, 4]` it returns 2 and appends, building 3, 4, 4, which is not strictly increasing."}, {"option": "`bisect_left`", "verdict": "yes", "reason": "It returns the first slot with `tails[k] >= height`, so an equal height replaces instead of extending."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan down first so you can stop me if the structure is off. Each comment becomes code next.", "code": "from bisect import bisect_left\nfrom typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        # 1. Sort by width so every chain reads left to right\n        # 2. tails[k]: smallest last height of a chain of length k + 1\n        # 3. Each height: binary search its slot, then extend or replace\n        # 4. Return len(tails)\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: sort by width", "say": "Python compares lists element by element, so plain `sorted` orders by width and breaks ties by height.", "notes": [{"match": "ordered = sorted(envelopes)", "note": "`sorted` returns a new list, so the caller's `envelopes` is left untouched."}], "code": "from bisect import bisect_left\nfrom typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        ordered = sorted(envelopes)\n        # 2. tails[k]: smallest last height of a chain of length k + 1\n        # 3. Each height: binary search its slot, then extend or replace\n        # 4. Return len(tails)\n"}, {"phase": "code", "title": "Steps 2 and 4: `tails` and the answer", "say": "`tails` starts empty, and its length at the end is the answer.", "notes": [{"match": "tails = []", "note": "Empty means the longest chain so far has length 0."}, {"match": "return len(tails)", "note": "There is one slot per achievable chain length, so the number of slots is the longest length."}], "code": "from bisect import bisect_left\nfrom typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        ordered = sorted(envelopes)\n        # tails[k]: smallest last height of a chain of length k + 1\n        tails = []\n        # 3. Each height: binary search its slot, then extend or replace\n        return len(tails)\n"}, {"phase": "code", "title": "Step 3: binary search each height", "say": "For every height I find the first slot whose end is at least this height. Past the end means it extends the longest chain; otherwise it becomes the lower end of a chain of length `k + 1`.", "notes": [{"match": "for _, height in ordered:", "note": "The width is dropped here because the sort order already accounts for it."}, {"match": "k = bisect_left(tails, height)", "note": "Everything left of `k` is below `height`, so `height` can follow the best chain of length `k`."}, {"match": "tails[k] = height", "note": "Same length, end no higher than before: later heights can only gain."}], "code": "from bisect import bisect_left\nfrom typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        ordered = sorted(envelopes)\n        # tails[k]: smallest last height of a chain of length k + 1\n        tails = []\n        for _, height in ordered:\n            k = bisect_left(tails, height)\n            if k == len(tails):\n                tails.append(height)\n            else:\n                tails[k] = height\n        return len(tails)\n"}, {"phase": "test", "title": "Dry run on example 1", "say": "`[[5,4],[6,4],[6,7],[2,3]]` sorts to `[2,3], [5,4], [6,4], [6,7]`, heights 3, 4, 4, 7. `tails` goes `[3]`, `[3,4]`; the second 4 equals `tails[1]`, so `bisect_left` returns 1 and it replaces; then 7 appends. I return 3, which matches.", "focus": ["k = bisect_left(tails, height)", "tails.append(height)", "tails[k] = height"]}, {"phase": "test", "title": "Dry run on two envelopes of equal width", "say": "Now `[[3,4],[3,5]]`. `sorted` keeps `[3,4]` before `[3,5]`, heights 4 then 5, so `tails` becomes `[4, 5]` and I return 2.", "ask": {"q": "Is 2 right?", "a": "No, it should be 1: `[3,4]` cannot go inside `[3,5]` because the widths are equal. The sort only made widths non-decreasing, and with ties in ascending height the LIS chains two envelopes of the same width."}, "focus": ["ordered = sorted(envelopes)", "tails.append(height)"]}, {"phase": "code", "title": "Fix: equal widths go tallest first", "say": "I sort ties by height descending. Inside one width the heights then go down, so a strictly increasing subsequence takes at most one envelope per width, and its widths are strictly increasing too.", "notes": [{"match": "key=lambda e:", "note": "Negating the height flips only the tie-break; widths still go up."}], "points": ["Rerun: `[3,5]` now comes first, heights 5 then 4, `tails` goes `[5]` then `[4]`, and I return 1."], "code": "from bisect import bisect_left\nfrom typing import List\n\nclass Solution:\n    def maxEnvelopes(self, envelopes: List[List[int]]) -> int:\n        ordered = sorted(envelopes, key=lambda e: (e[0], -e[1]))\n        # tails[k]: smallest last height of a chain of length k + 1\n        tails = []\n        for _, height in ordered:\n            k = bisect_left(tails, height)\n            if k == len(tails):\n                tails.append(height)\n            else:\n                tails[k] = height\n        return len(tails)\n"}, {"phase": "test", "title": "Edge cases", "say": "Example 2, three `[1,1]`: every height is 1, `bisect_left` returns 0 each time, so it keeps replacing and returns 1. A single envelope returns 1, and envelopes that all share one width come out with falling heights, so the answer is 1.", "focus": ["k = bisect_left(tails, height)", "tails[k] = height"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n log n): the sort is n log n, and each of the n heights does one binary search over `tails`, which never holds more than n values. Space is O(n) for `ordered` and `tails`.", "ask": {"q": "Can you return the envelopes in the chain, not just its length?", "a": "`tails` holds heights and is not itself a chain, so I also keep `tails_index[k]`, the position in `ordered` that ends slot `k`, and `parent[i] = tails_index[k - 1]` whenever envelope `i` lands in slot `k`. Walking `parent` back from `tails_index[-1]` gives the chain, still O(n log n)."}, "points": ["For 3D boxes the trick stops working: after sorting one dimension, two remain, and a single LIS cannot enforce both, so I fall back to the O(n²) DP that checks all three sides."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="rde-invariant"><h2 id="rde-invariant">tails 为什么能算出答案</h2><p class="section-intro">每处理完一个信封，<code>tails</code> 都满足两条性质：一是严格递增，所以可以二分；二是 <code>tails[k]</code> 等于“到目前为止，所有长度为 k + 1 的合法链里，最小的结尾高度”。追加时，新高度比所有结尾都大，接在最长的链后面，长度加 1；替换时，长度 k + 1 的链换成了一个更矮的结尾，其他格不受影响。所以 <code>len(tails)</code> 始终是目前最长链的长度。</p><div class="card-grid"><article class="paper-card"><strong>tails 不一定是一条真实的链</strong><p>“同宽 + 替换”示例里，处理完 [3,3] 后 <code>tails = [3, 6]</code>：3 来自 [3,3]，6 来自 [1,5] → [2,6]。这两个高度不属于同一条链，但每一格单独都是对的，长度 2 也是对的。要返回真实的链，就得额外记住每个信封接在谁后面。</p></article><article class="paper-card"><strong>替换只会让以后更容易接上</strong><p>同一个示例里，[4,4] 把 <code>tails[1]</code> 从 6 换成 4，链长不变。假如最后一个信封是 [5,5] 而不是 [5,7]，它只能接在 [3,2] → [4,4] 后面；正因为结尾已经变成 4，<code>bisect_left</code> 才会把 5 追加到末尾，得到长度 3。</p></article></div></section>
+      <section class="section" aria-labelledby="rde-ties"><h2 id="rde-ties">同宽为什么要按高度降序</h2><p class="section-intro">排序之后只看高度，宽度的“严格变大”就只能靠排序保证。宽度相同的一组如果按高度降序排列，组内高度是下降的，严格递增子序列在每一组里最多只能选一个，于是选出来的信封宽度也一定严格递增。</p><div class="card-grid"><article class="paper-card"><strong>升序会怎样</strong><p>“同宽 + 替换”示例按 <code>sorted(envelopes)</code> 排序，高度序列是 5, 6, 2, 3, 4, 7，LIS 为 4：其中 2 → 3 来自 [3,2] 和 [3,3]，宽度相同，根本套不进去。正确答案是 3。</p></article><article class="paper-card"><strong>降序之后</strong><p>同一组变成 [3,3]、[3,2]，高度 3 再 2。<code>bisect_left</code> 让 2 替换 3，而不是排在 3 后面，两个同宽信封不会出现在同一条链上。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../find-the-insertion-index/">搜索插入位置（bisect_left）</a><a href="../koko-eating-bananas/">爱吃香蕉的珂珂</a><a href="../climbing-stairs/">爬楼梯（一维 DP）</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#envelopes-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('rde-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#e9e5d9';
+        const LIGHT = '#f0ecdd';
+
+        const cases = {
+          one: [[5, 4], [6, 4], [6, 7], [2, 3]],
+          two: [[1, 1], [1, 1], [1, 1]],
+          three: [[3, 2], [5, 7], [1, 5], [4, 4], [2, 6], [3, 3]]
+        };
+        const BASE = 124;
+        const MAX_H = 80;
+        const TX = 70;
+        const TY = 230;
+        const TW = 58;
+        const TH = 46;
+        let envelopes;
+        let n;
+
+        const pair = ([w, h]) => `[${w},${h}]`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const list = values => `[${values.join(', ')}]`;
+
+        // Sorted order: width ascending, equal widths by height descending (stable).
+        function sortedOrder() {
+          return envelopes.map((_, i) => i).sort((a, b) => envelopes[a][0] - envelopes[b][0] || envelopes[b][1] - envelopes[a][1]);
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const order = sortedOrder();
+          const state = {
+            sorted: false, order: envelopes.map((_, i) => i), tails: null, tailsFrom: [], parent: {},
+            current: null, done: [], k: null, changed: null, replacedOld: null, result: null
+          };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+
+          add(['signature'], '输入', `maxEnvelopes(${list(envelopes.map(pair))})`,
+            `共 ${n} 个信封，按输入顺序画出。一个信封要装进另一个，宽和高都必须严格更小。`);
+
+          state.sorted = true;
+          state.order = order;
+          const sortedList = order.map(i => pair(envelopes[i]));
+          const groups = widthGroups(order).filter(group => group.length > 1);
+          const tieText = groups.length
+            ? `同宽的 ${groups.map(group => group.map(i => pair(envelopes[i])).join('、')).join('；')} 按高度从高到低排。`
+            : '没有同宽的信封。';
+          add(['sort'], '排序', `ordered = ${list(sortedList)}`,
+            `按宽度升序排好后，任何一条链都是从左往右选出来的，只剩高度需要比较。${tieText}`);
+
+          state.tails = [];
+          add(['tails'], 'tails = []', 'tails = []', '还没有处理任何信封，tails 为空：目前最长链的长度是 0。');
+
+          order.forEach((index, position) => {
+            const [width, height] = envelopes[index];
+            const tails = state.tails;
+            let k = 0;
+            while (k < tails.length && tails[k] < height) k += 1;
+            state.current = index;
+            state.k = k;
+            state.changed = null;
+            state.replacedOld = null;
+            const prev = position > 0 ? envelopes[order[position - 1]] : null;
+            const sameWidth = prev && prev[0] === width;
+            const where = k === tails.length
+              ? `tails = ${list(tails)} 中没有 ≥ ${height} 的数，k = len(tails) = ${k}。`
+              : `tails = ${list(tails)} 中第一个 ≥ ${height} 的是 tails[${k}] = ${tails[k]}，所以 k = ${k}。`;
+            const tie = sameWidth ? `它和前一个信封 ${pair(prev)} 同宽，高度不比前一个大，所以不会排在前一个后面。` : '';
+            add(['loop', 'bisect'], `${pair(envelopes[index])} · k = ${k}`, `k = bisect_left(${list(tails)}, ${height})  # ${k}`,
+              `取出 ${pair(envelopes[index])}，height = ${height}。${where}${tie}`);
+
+            state.parent[index] = k > 0 ? state.tailsFrom[k - 1] : null;
+            state.changed = k;
+            if (k === tails.length) {
+              tails.push(height);
+              state.tailsFrom.push(index);
+              const behind = k > 0 ? `接在长度 ${k} 的链（结尾 ${tails[k - 1]}）后面，` : '';
+              add(['check', 'append'], `追加 ${height}`, `tails.append(${height})  # ${list(tails)}`,
+                `${height} 比所有结尾都高，${behind}得到第一条长度 ${k + 1} 的链。len(tails) 变成 ${tails.length}。`);
+            } else {
+              const old = tails[k];
+              tails[k] = height;
+              state.tailsFrom[k] = index;
+              state.replacedOld = old;
+              const why = old === height
+                ? `高度相等不能延长链（必须严格更高），只是用 ${pair(envelopes[index])} 当这条长度 ${k + 1} 的链的结尾，最小结尾仍是 ${height}。`
+                : `长度 ${k + 1} 的链现在可以以更矮的 ${height} 结尾（原来是 ${old}）。链长不变，但以后更容易接上新信封。`;
+              add(['check', 'else', 'replace'], `替换 tails[${k}] = ${height}`, `tails[${k}] = ${height}  # ${list(tails)}`, why);
+            }
+            state.done.push(index);
+          });
+
+          state.current = null;
+          state.k = null;
+          state.changed = null;
+          state.replacedOld = null;
+          state.result = state.tails.length;
+          const chain = chainFor(state.tailsFrom.at(-1), state.parent).map(i => pair(envelopes[i])).join(' → ');
+          add(['return'], `返回 ${state.result}`, `return len(tails)  # ${state.result}`,
+            `所有信封处理完毕，tails = ${list(state.tails)}，最长链长度为 ${state.result}，例如 ${chain}。`);
+          return frames;
+        }
+
+        function widthGroups(order) {
+          const groups = [];
+          order.forEach(i => {
+            const last = groups.at(-1);
+            if (last && envelopes[last[0]][0] === envelopes[i][0]) last.push(i);
+            else groups.push([i]);
+          });
+          return groups;
+        }
+
+        function chainFor(index, parent) {
+          const chain = [];
+          for (let i = index; i != null; i = parent[i]) chain.unshift(i);
+          return chain;
+        }
+
+        function layout() {
+          const slot = 420 / n;
+          const maxW = Math.max(...envelopes.map(e => e[0]));
+          const maxH = Math.max(...envelopes.map(e => e[1]));
+          const unit = Math.min((slot - 18) / maxW, MAX_H / maxH, 26);
+          return { slot, unit };
+        }
+
+        function draw(state) {
+          const { slot, unit } = layout();
+          const centreOf = index => 20 + (state.order.indexOf(index) + 0.5) * slot;
+          scene.update(({ path, text }) => {
+            text('env-title', { x: 20, y: 24, 'font-size': 13, class: 'mono', fill: MUTED },
+              state.sorted ? 'ordered：宽度升序，同宽时高度降序' : 'envelopes：输入顺序');
+
+            envelopes.forEach(([w, h], index) => {
+              const cx = centreOf(index);
+              const rw = w * unit;
+              const rh = h * unit;
+              const current = state.current === index;
+              const done = state.done.includes(index);
+              path(`env-${index}`, {
+                d: box(cx - rw / 2, BASE - rh, rw, rh),
+                fill: current ? LIGHT : done ? WASH : PAPER,
+                stroke: current ? INK : done ? MUTED : FAINT,
+                'stroke-width': current ? 2.4 : 1.2
+              });
+              text(`env-label-${index}`, { x: cx, y: BASE + 18, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, pair([w, h]));
+              text(`env-mark-${index}`, { x: cx, y: BASE + 35, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current ? INK : MUTED },
+                current ? `↑ height ${h}` : done ? '✓' : '');
+            });
+
+            // Brackets under each group of equal widths (after sorting).
+            const groups = state.sorted ? widthGroups(state.order).filter(group => group.length > 1) : [];
+            for (let g = 0; g < 3; g += 1) {
+              const group = groups[g];
+              if (group) {
+                const left = centreOf(group[0]) - slot / 2 + 10;
+                const right = centreOf(group.at(-1)) + slot / 2 - 10;
+                path(`tie-${g}`, { d: `M${left} ${BASE + 42} V${BASE + 48} H${right} V${BASE + 42}`, fill: 'none', stroke: MUTED, 'stroke-width': 1 });
+                text(`tie-text-${g}`, { x: (left + right) / 2, y: BASE + 63, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED }, `同宽 ${envelopes[group[0]][0]}：高 → 矮`);
+              } else {
+                path(`tie-${g}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`tie-text-${g}`, { x: 0, y: 0, fill: 'none' }, '');
+              }
+            }
+
+            // tails array.
+            const tails = state.tails || [];
+            text('tails-label', { x: 20, y: TY + TH / 2 + 5, 'font-size': 14, class: 'mono', fill: state.tails ? INK : FAINT }, 'tails');
+            for (let k = 0; k < n; k += 1) {
+              const x = TX + k * TW;
+              const filled = k < tails.length;
+              const changed = state.changed === k;
+              const target = state.k === k && state.changed == null;
+              text(`k-${k}`, { x: x + TW / 2, y: TY - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, `k=${k}`);
+              path(`slot-${k}`, {
+                d: box(x, TY, TW, TH),
+                fill: changed ? LIGHT : PAPER,
+                stroke: changed || target ? INK : filled ? MUTED : RULE,
+                'stroke-width': changed ? 2.4 : target ? 1.6 : 1,
+                'stroke-dasharray': filled ? 'none' : '3 3'
+              });
+              text(`slot-text-${k}`, { x: x + TW / 2, y: TY + 33, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, filled ? String(tails[k]) : '');
+              text(`slot-old-${k}`, { x: x + TW - 5, y: TY + 12, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: changed && state.replacedOld != null ? MUTED : 'none' },
+                changed && state.replacedOld != null ? `原 ${state.replacedOld}` : '');
+              text(`slot-from-${k}`, { x: x + TW / 2, y: TY + TH + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: filled ? MUTED : 'none' },
+                filled ? pair(envelopes[state.tailsFrom[k]]) : '');
+            }
+
+            // Pointer k under the slot bisect_left chose.
+            if (state.k != null) {
+              const x = TX + state.k * TW + TW / 2;
+              path('k-arrow', { d: `M${x} ${TY + TH + 44} V${TY + TH + 25}`, stroke: MUTED, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#rde-ref)' });
+              const atEnd = state.changed == null && state.k === tails.length;
+              text('k-text', { x, y: TY + TH + 60, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK },
+                atEnd ? `k = len(tails) = ${state.k}` : `k = ${state.k}`);
+            } else {
+              path('k-arrow', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('k-text', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            const answer = state.result != null;
+            text('length', { x: 20, y: 366, 'font-size': 14, class: 'mono', fill: state.tails ? (answer ? INK : MUTED) : 'none' },
+              state.tails ? (answer ? `return len(tails) = ${state.result}` : `len(tails) = ${tails.length}`) : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = state.current != null ? pair(envelopes[state.current]) : '—';
+          $('[data-value="height"]').textContent = state.current != null ? String(envelopes[state.current][1]) : '—';
+          $('[data-value="k"]').textContent = state.k != null ? String(state.k) : '—';
+          $('[data-value="length"]').textContent = state.result != null ? `${state.result}（返回值）` : state.tails ? String(state.tails.length) : '—';
+          const chains = $('[data-chains]');
+          if (!state.tails || !state.tails.length) {
+            chains.innerHTML = `<p>${state.tails ? 'tails 为空' : '排序后创建 tails'}</p>`;
+          } else {
+            chains.replaceChildren(...state.tails.map((value, k) => {
+              const line = document.createElement('p');
+              const chain = chainFor(state.tailsFrom[k], state.parent).map(i => pair(envelopes[i])).join('→');
+              line.textContent = `k=${k}: ${value} ← ${chain}`;
+              return line;
+            }));
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          envelopes = cases[name];
+          n = envelopes.length;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

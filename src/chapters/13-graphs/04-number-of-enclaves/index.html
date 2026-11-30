@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Number of Enclaves 飞地的数量：把所有边界陆地同时放进队列做一次多源 BFS，标记能走到边界的陆地，再数剩下没被标记的陆地格。" />
+    <title>Number of Enclaves · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="enclaves-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Number of Enclaves · 飞地的数量</h1></div></header>
+      <p class="problem">A grid holds 0 (sea) and 1 (land). From a land cell you may step up, down, left or right onto another land cell, and stepping past the grid's edge means walking off. Return the number of land cells from which you can never walk off the grid.<span lang="zh-CN">示例 1：(1, 0) 在边界上可以直接走出去；中间 3 个陆地格四周都是水，走不出去，返回 3。示例 2：所有陆地都和第一行的陆地相连，都能走出去，返回 0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="飞地的数量逐步执行">
+          <label class="settings">示例 <select data-case aria-label="飞地的数量示例"><option value="one">示例 1：中间 3 格走不出去（答案 3）</option><option value="zero">示例 2：全部连到边界（答案 0）</option><option value="mixed">示例 3：两个边界起点 + 1 格飞地（答案 1）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="飞地的数量执行状态">
+            <svg data-scene viewBox="0 0 560 460" role="img" aria-label="左侧是网格，粗外框是网格边界，格子角上的“可达”表示能从边界走到，“飞地”表示已计数；右侧是三个阶段与 enclave_count；下方是 BFS 队列，左端是队头 front，右端是队尾 rear"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>row, col</dt><dd data-value="current"></dd></div>
+              <div><dt>next_row, next_col</dt><dd data-value="next"></dd></div>
+              <div><dt>len(visited)</dt><dd data-value="visited"></dd></div>
+            </dl>
+            <div class="calls"><strong>当前阶段</strong><p data-outer></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="enclaves-code-title">
+          <h2 id="enclaves-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import deque</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def numEnclaves(self, grid: List[List[int]]) -&gt; int:</span><span class="code-line" data-source-key="init">        rows, cols = len(grid), len(grid[0])</span><span class="code-line" data-source-key="init-visited">        visited = set()</span><span class="code-line" data-source-key="init-queue">        queue = deque()</span><span class="code-line"> </span><span class="code-line" data-source-key="seed-row">        for row in range(rows):</span><span class="code-line" data-source-key="seed-col">            for col in range(cols):</span><span class="code-line" data-source-key="seed-border">                on_border = row in (0, rows - 1) or col in (0, cols - 1)</span><span class="code-line" data-source-key="seed-check">                if on_border and grid[row][col] == 1:</span><span class="code-line" data-source-key="seed-mark">                    visited.add((row, col))</span><span class="code-line" data-source-key="seed-append">                    queue.append((row, col))</span><span class="code-line"> </span><span class="code-line" data-source-key="while">        while queue:</span><span class="code-line" data-source-key="pop">            row, col = queue.popleft()</span><span class="code-line" data-source-key="dir">            for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):</span><span class="code-line" data-source-key="next">                next_row, next_col = row + d_row, col + d_col</span><span class="code-line" data-source-key="check-bounds">                if (0 &lt;= next_row &lt; rows and 0 &lt;= next_col &lt; cols</span><span class="code-line" data-source-key="check-land">                        and grid[next_row][next_col] == 1</span><span class="code-line" data-source-key="check-visited">                        and (next_row, next_col) not in visited):</span><span class="code-line" data-source-key="mark">                    visited.add((next_row, next_col))</span><span class="code-line" data-source-key="append">                    queue.append((next_row, next_col))</span><span class="code-line"> </span><span class="code-line" data-source-key="count-init">        enclave_count = 0</span><span class="code-line" data-source-key="count-row">        for row in range(rows):</span><span class="code-line" data-source-key="count-col">            for col in range(cols):</span><span class="code-line" data-source-key="count-check">                if grid[row][col] == 1 and (row, col) not in visited:</span><span class="code-line" data-source-key="count-inc">                    enclave_count += 1</span><span class="code-line" data-source-key="return">        return enclave_count</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="ne-derive"><h2 id="ne-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down what is counted", "say": "The grid holds the integers `0` for sea and `1` for land. I can step between land cells up, down, left or right, and from a land cell on the boundary I can step off the grid. I return how many land cells can never get off.", "ask": {"q": "Do I count enclosed islands or enclosed cells?", "a": "Cells. In example 1 the three middle cells form one enclosed island, and the answer is 3, not 1."}, "points": ["The grid is at most 500×500, so up to 250,000 cells: the work per cell has to be close to O(1)."]}, {"phase": "idea", "title": "Start from Number of Islands: one BFS per island", "say": "This is #200 with one extra fact per island. I walk each island with BFS, count its cells in `size`, and set `touches_border` if any of them sits on the edge. An island that never touches the edge adds its `size` to the answer.", "notes": [{"match": "touches_border = True", "note": "I can't break out here: the rest of the island still has to be marked, or the scan would start on it again later."}, {"match": "enclave_count += size", "note": "An island is all-or-nothing: either every cell can walk off or none can."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        enclave_count = 0\n\n        for start_row in range(rows):\n            for start_col in range(cols):\n                if grid[start_row][start_col] != 1 or (start_row, start_col) in visited:\n                    continue\n                queue = deque([(start_row, start_col)])\n                visited.add((start_row, start_col))\n                size, touches_border = 0, False\n                while queue:\n                    row, col = queue.popleft()\n                    size += 1\n                    if row in (0, rows - 1) or col in (0, cols - 1):\n                        touches_border = True\n                    for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                        next_row, next_col = row + d_row, col + d_col\n                        if (0 <= next_row < rows and 0 <= next_col < cols\n                                and grid[next_row][next_col] == 1\n                                and (next_row, next_col) not in visited):\n                            visited.add((next_row, next_col))\n                            queue.append((next_row, next_col))\n                if not touches_border:\n                    enclave_count += size\n        return enclave_count\n", "codeLabel": "Per-island BFS (#200)", "fresh": true}, {"phase": "idea", "title": "Where the per-island version hurts", "say": "It is already O(m·n), since every land cell is pushed once. The cost is in the logic: every island carries `size` and `touches_border`, and only islands whose flag stayed false contribute.", "points": ["The tempting early exit breaks it: stopping the BFS on the first edge cell leaves part of the island unvisited, the scan starts a second BFS on that leftover part, and if it does not reach the edge it gets counted.", "The real brute force, a fresh BFS from every land cell looking for an exit, is O((m·n)²): up to 250,000 searches of up to 250,000 cells."]}, {"phase": "choose", "title": "Flip the question: which land can the edge reach?", "say": "A cell can get off exactly when it is connected to some boundary land cell, and connection works both ways. So instead of asking each island whether it reaches the edge, I start from the edge and see which land it reaches.", "choices": [{"option": "One BFS per island (#200 style)", "verdict": "no", "reason": "Correct and O(m·n), but it needs a size and a flag per island and is easy to break with an early exit."}, {"option": "A BFS from every land cell", "verdict": "no", "reason": "O((m·n)²): on a 500×500 grid of land that is about 6·10¹⁰ cell visits."}, {"option": "One multi-source BFS from all boundary land", "verdict": "yes", "reason": "One pass marks every cell that can walk off, and the answer is simply the land left unmarked."}]}, {"phase": "choose", "title": "How to traverse, and how to mark", "ask": {"q": "Can you modify the grid?", "a": "If you allow it, I can sink reachable land to `0` and then count the remaining `1`s, which drops the `visited` set. By default I keep the input intact and use `visited`."}, "choices": [{"option": "Recursive DFS from each boundary cell", "verdict": "no", "reason": "A 500×500 grid of land recurses up to 250,000 deep, far past Python's default limit of 1,000."}, {"option": "BFS with one shared `deque`", "verdict": "yes", "reason": "Iterative, so there is no depth limit; all seeds share one queue and `popleft()` is O(1)."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board so you can check the structure before any logic. Each comment becomes code next.", "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        # 1. State: grid size, visited set, one shared queue\n        # 2. Seed: every boundary land cell goes into visited and the queue\n        # 3. BFS from all seeds at once: mark land that can reach the boundary\n        # 4. Count land cells the BFS never reached\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: the state", "say": "Besides the grid size I need a `visited` set and a queue. There is one queue for the whole grid, not one per island.", "notes": [{"match": "visited = set()", "note": "When the BFS ends it holds exactly the land cells that can walk off the grid."}, {"match": "queue = deque()", "note": "It starts empty because the seeding loop puts every boundary start into it before the BFS runs."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        queue = deque()\n        # 2. Seed: every boundary land cell goes into visited and the queue\n        # 3. BFS from all seeds at once: mark land that can reach the boundary\n        # 4. Count land cells the BFS never reached\n"}, {"phase": "code", "title": "Step 2: seed the queue from the boundary", "say": "I scan every cell, and if it lies on the first or last row or the first or last column, I mark it and push it.", "notes": [{"match": "on_border =", "note": "Testing each cell avoids pushing the four corners twice, which a loop over the four sides would do."}, {"match": "visited.add((row, col))", "note": "Marking at push time, as in #200, keeps every cell in the queue at most once."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        queue = deque()\n\n        for row in range(rows):\n            for col in range(cols):\n                on_border = row in (0, rows - 1) or col in (0, cols - 1)\n                if on_border:\n                    visited.add((row, col))\n                    queue.append((row, col))\n        # 3. BFS from all seeds at once: mark land that can reach the boundary\n        # 4. Count land cells the BFS never reached\n"}, {"phase": "code", "title": "Step 3: the BFS body from #200", "say": "This loop is the BFS body from #200. The only difference is that the queue already holds every seed, so all of the boundary spreads inward together.", "notes": [{"match": "0 <= next_row < rows", "note": "Bounds first: `and` short-circuits, so an off-grid neighbor never indexes `grid`."}, {"match": "visited.add((next_row, next_col))", "note": "Land next to reachable land is reachable too: it can step onto that cell and leave the same way."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        queue = deque()\n\n        for row in range(rows):\n            for col in range(cols):\n                on_border = row in (0, rows - 1) or col in (0, cols - 1)\n                if on_border:\n                    visited.add((row, col))\n                    queue.append((row, col))\n\n        while queue:\n            row, col = queue.popleft()\n            for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                next_row, next_col = row + d_row, col + d_col\n                if (0 <= next_row < rows and 0 <= next_col < cols\n                        and grid[next_row][next_col] == 1\n                        and (next_row, next_col) not in visited):\n                    visited.add((next_row, next_col))\n                    queue.append((next_row, next_col))\n        # 4. Count land cells the BFS never reached\n"}, {"phase": "code", "title": "Step 4: count what the BFS never reached", "say": "One more scan: land that is not in `visited` has no path to the edge, so it is an enclave cell.", "notes": [{"match": "if grid[row][col] == 1 and (row, col) not in visited:", "note": "The land check matters because sea cells are never in `visited` either."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        queue = deque()\n\n        for row in range(rows):\n            for col in range(cols):\n                on_border = row in (0, rows - 1) or col in (0, cols - 1)\n                if on_border:\n                    visited.add((row, col))\n                    queue.append((row, col))\n\n        while queue:\n            row, col = queue.popleft()\n            for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                next_row, next_col = row + d_row, col + d_col\n                if (0 <= next_row < rows and 0 <= next_col < cols\n                        and grid[next_row][next_col] == 1\n                        and (next_row, next_col) not in visited):\n                    visited.add((next_row, next_col))\n                    queue.append((next_row, next_col))\n\n        enclave_count = 0\n        for row in range(rows):\n            for col in range(cols):\n                if grid[row][col] == 1 and (row, col) not in visited:\n                    enclave_count += 1\n        return enclave_count\n"}, {"phase": "test", "title": "Dry run on example 1", "say": "Example 1 is `[[0,0,0,0],[1,0,1,0],[0,1,1,0],[0,0,0,0]]`, expected 3. Seeding pushes all 12 boundary cells, sea included. Popping the sea cell (0,2) finds unvisited land (1,2) below it and pushes it; the sea seeds (3,1) and (3,2) push (2,1) and (2,2) the same way.", "ask": {"q": "So what does it return?", "a": "0 instead of 3. A sea cell on the edge is not a way out, but I seeded it, and the BFS stepped from it into the enclosed island. Seeds have to be boundary land."}, "focus": ["if on_border:", "and grid[next_row][next_col] == 1"]}, {"phase": "code", "title": "Fix: seed only boundary land", "say": "I add the land check to the seed condition. Now the BFS only ever stands on land, so everything it marks really is connected to an exit.", "notes": [{"match": "if on_border and grid[row][col] == 1:", "note": "Every cell the BFS marks is now joined to an exit by a path of land."}], "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def numEnclaves(self, grid: List[List[int]]) -> int:\n        rows, cols = len(grid), len(grid[0])\n        visited = set()\n        queue = deque()\n\n        for row in range(rows):\n            for col in range(cols):\n                on_border = row in (0, rows - 1) or col in (0, cols - 1)\n                if on_border and grid[row][col] == 1:\n                    visited.add((row, col))\n                    queue.append((row, col))\n\n        while queue:\n            row, col = queue.popleft()\n            for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                next_row, next_col = row + d_row, col + d_col\n                if (0 <= next_row < rows and 0 <= next_col < cols\n                        and grid[next_row][next_col] == 1\n                        and (next_row, next_col) not in visited):\n                    visited.add((next_row, next_col))\n                    queue.append((next_row, next_col))\n\n        enclave_count = 0\n        for row in range(rows):\n            for col in range(cols):\n                if grid[row][col] == 1 and (row, col) not in visited:\n                    enclave_count += 1\n        return enclave_count\n"}, {"phase": "test", "title": "Re-run, then edge cases", "say": "Example 1 again: only (1,0) is seeded, its neighbors are sea or off the grid, so the BFS stops at once and the count finds (1,2), (2,1) and (2,2), which is 3. A single row or column puts every cell on the boundary, so the answer is 0, and an all-sea grid returns 0 with an empty queue.", "focus": ["if on_border and grid[row][col] == 1:", "enclave_count += 1"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(m·n): each scan touches every cell once, and each land cell is pushed and popped at most once with four neighbor checks. Space is O(m·n) for `visited` and the queue.", "ask": {"q": "You just solved Number of Islands. Why not reuse its per-island BFS?", "a": "It would work in the same O(m·n), but it needs a size and an edge flag per island and must not stop early. Asking which cells the boundary reaches takes one BFS and no per-island state. I'd switch back to per-island BFS if you asked how many enclosed islands there are (#1254) or how big each one is."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="ne-why"><h2 id="ne-why">反过来问：边界能走到谁</h2><p class="section-intro">“从这个格子能不能走出网格”等价于“它和某个边界陆地格是否连通”，因为只有边界格能迈出网格一步，而连通是双向的。所以不必从每个格子出发去找出口，只要从所有边界陆地出发，走到的就是全部能出去的陆地；没被走到的陆地就是飞地。</p><div class="card-grid"><article class="paper-card"><strong>不变量：visited = 已确认能出去的陆地</strong><p>边界陆地本身能出去；一个陆地格只在它的某个邻居已在 <code>visited</code> 中时才被加入，所以它能先走到那个邻居再出去。反过来，任何能出去的陆地都有一条通往边界陆地的路，BFS 会沿这条路倒着找到它。</p></article><article class="paper-card"><strong>把“网格外”看成一个节点</strong><p>想象网格外面有一个虚拟节点，和每个边界陆地格相连。多源 BFS 就是从这个虚拟节点出发的普通 BFS：第一层正是所有边界陆地。这里只关心能不能到，不关心多远，所以起点入队的先后顺序不影响结果。</p></article></div></section>
+      <section class="section" aria-labelledby="ne-family"><h2 id="ne-family">同一招的其他题</h2><div class="card-grid"><article class="paper-card"><strong>#130 Surrounded Regions</strong><p>从边界上的 <code>"O"</code> 出发标记能逃出去的格子，剩下的 <code>"O"</code> 全部翻成 <code>"X"</code>：标记步骤和本题完全相同，只是最后一步从“计数”换成“改写”。</p></article><article class="paper-card"><strong>#1254 Number of Closed Islands</strong><p>问的是被围住的岛有几座，而不是几格。这时逐岛 BFS 更顺手：每座岛记一个 <code>touches_border</code>，不碰边界就计 1。也可以先用本题的多源 BFS 删掉碰边的岛，再按 #200 数剩下的岛。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-islands/">岛屿数量（逐岛 BFS）</a><a href="../word-search/">单词搜索（网格 DFS）</a><a href="../rightmost-nodes-of-a-binary-tree/">二叉树的右视图（deque BFS）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#enclaves-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ne-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WATER = '#f8f6f0';
+        const DASH = '#777';
+        const REACH = '#e9e5d9';
+        const ENCLAVE = '#c4c2b8';
+
+        const cases = {
+          one: [
+            [0, 0, 0, 0],
+            [1, 0, 1, 0],
+            [0, 1, 1, 0],
+            [0, 0, 0, 0]
+          ],
+          zero: [
+            [0, 1, 1, 0],
+            [0, 0, 1, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 0]
+          ],
+          mixed: [
+            [0, 0, 0, 1, 0],
+            [0, 1, 0, 1, 0],
+            [0, 1, 0, 0, 0],
+            [1, 1, 0, 1, 0],
+            [0, 0, 0, 0, 0]
+          ]
+        };
+        const DIRS = [[1, 0, '下'], [-1, 0, '上'], [0, 1, '右'], [0, -1, '左']];
+        const CELL = 52;
+        const GX = 60;
+        const GY = 60;
+        const QX = 96;
+        const QW = 58;
+        const QH = 34;
+        const SHOWN_QUEUE = 7;
+        const RIGHT = 392;
+        const PHASES = [['seed', '① 边界陆地入队'], ['bfs', '② 多源 BFS 扩散'], ['count', '③ 数没走到的陆地']];
+        let grid;
+        let rows;
+        let cols;
+        let QY;
+
+        const key = (r, c) => `${r},${c}`;
+        const pair = (r, c) => `(${r}, ${c})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const onBorder = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            phase: 'seed', visited: {}, processed: {}, enclaves: {}, queue: [], count: 0,
+            current: null, probe: null, popped: null, scan: null, skipped: [], result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          add(['init', 'init-visited', 'init-queue'], `rows, cols = ${rows}, ${cols}`, `rows, cols = ${rows}, ${cols}; visited = set(); queue = deque()`,
+            `网格 ${rows} 行 ${cols} 列。visited 将记录“能走到边界的陆地”，queue 将同时装下所有边界起点，现在都为空。`);
+
+          // Phase 1: every boundary land cell becomes a BFS source.
+          let pending = [];
+          const flushSeedScan = () => {
+            if (!pending.length) return;
+            const inner = pending.filter(([r, c]) => !onBorder(r, c)).length;
+            const water = pending.length - inner;
+            const range = pending.length === 1 ? pair(...pending[0]) : `${pair(...pending[0])} … ${pair(...pending.at(-1))}`;
+            const parts = [];
+            if (water) parts.push(`${water} 个边界水格`);
+            if (inner) parts.push(`${inner} 个内部格（on_border 为 False）`);
+            state.scan = pending.at(-1);
+            add(['seed-row', 'seed-col', 'seed-border', 'seed-check'], `扫描 ${range} · 不是起点`, 'if on_border and grid[row][col] == 1:  # False',
+              `扫描 ${range}：${parts.join('；')}。只有“在边界上并且是陆地”的格子才当起点，这些都跳过。`, { skipped: pending.map(([r, c]) => key(r, c)) });
+            pending = [];
+          };
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              if (onBorder(r, c) && grid[r][c] === 1) {
+                flushSeedScan();
+                state.scan = [r, c];
+                state.visited[key(r, c)] = true;
+                state.queue.push([r, c]);
+                add(['seed-row', 'seed-col', 'seed-border', 'seed-check', 'seed-mark', 'seed-append'], `起点 ${pair(r, c)} 入队`, `visited.add(${pair(r, c)}); queue.append(${pair(r, c)})`,
+                  `${pair(r, c)} 在边界上，而且是陆地：它一步就能走出网格。加入 visited 并放进队列，作为第 ${state.queue.length} 个起点。`);
+              } else {
+                pending.push([r, c]);
+              }
+            }
+          }
+          flushSeedScan();
+          state.scan = null;
+          state.phase = 'bfs';
+          add(['while'], `多源 BFS · ${state.queue.length} 个起点`, `while queue:  # ${state.queue.length} 个起点`,
+            state.queue.length
+              ? `队列里同时放着 ${state.queue.length} 个边界陆地起点。BFS 从它们一起向内扩散，凡是能走到的陆地，都能沿原路走回边界出去。`
+              : '没有边界陆地，队列为空，BFS 不会执行：没有任何陆地能走出去。');
+
+          // Phase 2: one BFS from all sources at once.
+          while (state.queue.length) {
+            const [row, col] = state.queue.shift();
+            state.current = [row, col];
+            state.popped = [row, col];
+            state.processed[key(row, col)] = true;
+            add(['while', 'pop'], `popleft → ${pair(row, col)}`, `row, col = queue.popleft()  # ${pair(row, col)}`,
+              `从队头取出 ${pair(row, col)}，它能走到边界。接下来按 下、上、右、左 检查四个邻居。`);
+            for (const [dRow, dCol, name] of DIRS) {
+              const nextRow = row + dRow;
+              const nextCol = col + dCol;
+              const where = `向${name} ${pair(nextRow, nextCol)}`;
+              const base = ['dir', 'next'];
+              const inside = nextRow >= 0 && nextRow < rows && nextCol >= 0 && nextCol < cols;
+              if (!inside) {
+                add([...base, 'check-bounds'], `${pair(row, col)} ${where} · 越界`, `next_row, next_col = ${nextRow}, ${nextCol}  # 不在网格内`,
+                  `${where}在网格外，第一个条件就不成立，跳过。`, { probe: { r: nextRow, c: nextCol, kind: 'outside' } });
+                continue;
+              }
+              if (grid[nextRow][nextCol] !== 1) {
+                add([...base, 'check-bounds', 'check-land'], `${pair(row, col)} ${where} · 水`, `grid[${nextRow}][${nextCol}] == 0`,
+                  `${where}是水，不能踩上去，跳过。`, { probe: { r: nextRow, c: nextCol, kind: 'water' } });
+                continue;
+              }
+              const nextKey = key(nextRow, nextCol);
+              if (nextKey in state.visited) {
+                add([...base, 'check-bounds', 'check-land', 'check-visited'], `${pair(row, col)} ${where} · 已访问`, `${pair(nextRow, nextCol)} in visited`,
+                  state.processed[nextKey]
+                    ? `${where}是陆地，但已经弹出处理过，跳过。`
+                    : `${where}是陆地，但已在 visited 中（还在队列里排队），不会再放一次。`,
+                  { probe: { r: nextRow, c: nextCol, kind: 'seen' } });
+                continue;
+              }
+              state.visited[nextKey] = true;
+              state.queue.push([nextRow, nextCol]);
+              add([...base, 'check-bounds', 'check-land', 'check-visited', 'mark', 'append'], `${pair(row, col)} ${where} · 入队`, `visited.add(${pair(nextRow, nextCol)}); queue.append(${pair(nextRow, nextCol)})`,
+                `${where}是未访问的陆地，和 ${pair(row, col)} 相连，所以也能走到边界：加入 visited，再追加到队尾。`,
+                { probe: { r: nextRow, c: nextCol, kind: 'add' } });
+            }
+          }
+          state.current = null;
+          state.popped = null;
+          const reached = Object.keys(state.visited).length;
+          add(['while'], 'BFS 结束', 'while queue:  # 队列为空',
+            `队列空了。visited 里的 ${reached} 个陆地格就是所有能走出网格的陆地；其他陆地格一定被水围住。`);
+
+          // Phase 3: count land the BFS never reached.
+          state.phase = 'count';
+          add(['count-init'], 'enclave_count = 0', 'enclave_count = 0', '再扫描一遍网格，数“是陆地、但不在 visited 中”的格子。');
+          pending = [];
+          const flushCount = () => {
+            if (!pending.length) return;
+            const seen = pending.filter(([r, c]) => grid[r][c] === 1);
+            const water = pending.length - seen.length;
+            const range = pending.length === 1 ? pair(...pending[0]) : `${pair(...pending[0])} … ${pair(...pending.at(-1))}`;
+            const parts = [];
+            if (water) parts.push(`${water} 个水格`);
+            if (seen.length) parts.push(`陆地 ${seen.map(([r, c]) => pair(r, c)).join('、')} 在 visited 中，能走出去`);
+            state.scan = pending.at(-1);
+            add(['count-row', 'count-col', 'count-check'], `扫描 ${range} · 不计数`, 'if grid[row][col] == 1 and (row, col) not in visited:  # False',
+              `扫描 ${range}：${parts.join('；')}。条件不成立，不计数。`, { skipped: pending.map(([r, c]) => key(r, c)) });
+            pending = [];
+          };
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              if (grid[r][c] === 1 && !(key(r, c) in state.visited)) {
+                flushCount();
+                state.scan = [r, c];
+                state.count += 1;
+                state.enclaves[key(r, c)] = true;
+                add(['count-row', 'count-col', 'count-check', 'count-inc'], `飞地 ${pair(r, c)} · 计数 ${state.count}`, `enclave_count += 1  # ${state.count}`,
+                  `${pair(r, c)} 是陆地，但 BFS 没走到它：从边界走不进来，它也走不出去。enclave_count 变成 ${state.count}。`);
+              } else {
+                pending.push([r, c]);
+              }
+            }
+          }
+          flushCount();
+          state.scan = null;
+          state.phase = 'done';
+          state.result = state.count;
+          add(['return'], `返回 ${state.count}`, `return enclave_count  # ${state.count}`,
+            `扫描结束。${reached} 个陆地格能走到边界，${state.count} 个走不出去，返回 ${state.count}。`);
+          return frames;
+        }
+
+        const centre = (r, c) => ({ x: GX + c * CELL + CELL / 2, y: GY + r * CELL + CELL / 2 });
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const skipped = new Set(state.skipped);
+            const ghost = state.probe && state.probe.kind === 'outside' ? state.probe : null;
+            for (let c = 0; c < cols; c += 1) text(`col-${c}`, { x: GX + c * CELL + CELL / 2, y: GY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: ghost && ghost.r < 0 && ghost.c === c ? 'none' : FAINT }, `c=${c}`);
+            for (let r = 0; r < rows; r += 1) text(`row-${r}`, { x: GX - 8, y: GY + r * CELL + CELL / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: ghost && ghost.c < 0 && ghost.r === r ? 'none' : FAINT }, `r=${r}`);
+
+            for (let r = 0; r < rows; r += 1) {
+              for (let c = 0; c < cols; c += 1) {
+                const x = GX + c * CELL;
+                const y = GY + r * CELL;
+                const land = grid[r][c] === 1;
+                const id = key(r, c);
+                const reach = id in state.visited;
+                const enclave = id in state.enclaves;
+                const current = state.current && state.current[0] === r && state.current[1] === c;
+                const fill = enclave ? ENCLAVE : reach ? REACH : land ? PAPER : WATER;
+                path(`cell-${r}-${c}`, { d: box(x, y, CELL, CELL), fill, stroke: land ? MUTED : RULE, 'stroke-width': 1 });
+                text(`val-${r}-${c}`, { x: x + CELL / 2, y: y + CELL / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, fill: land ? INK : FAINT }, String(grid[r][c]));
+                // Membership is spelled out in the corner, never by shade alone.
+                text(`tag-${r}-${c}`, { x: x + 6, y: y + 14, 'font-size': 10, fill: enclave || reach ? INK : 'none' }, enclave ? '飞地' : reach ? '可达' : '');
+                const waiting = reach && !state.processed[id] && state.phase !== 'count' && state.phase !== 'done';
+                path(`ring-${r}-${c}`, { d: box(x + 3, y + 3, CELL - 6, CELL - 6), fill: 'none', stroke: waiting ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+                path(`skip-${r}-${c}`, { d: box(x + 2, y + 2, CELL - 4, CELL - 4), fill: 'none', stroke: skipped.has(id) ? DASH : 'none', 'stroke-width': 1, 'stroke-dasharray': '2 3' });
+                path(`focus-${r}-${c}`, { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: current ? INK : 'none', 'stroke-width': 2.6 });
+              }
+            }
+            // The grid's edge: the only place a walk can leave the grid.
+            path('edge', { d: box(GX, GY, cols * CELL, rows * CELL), fill: 'none', stroke: INK, 'stroke-width': 2.2 });
+
+            if (state.scan) {
+              const [r, c] = state.scan;
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              path('scan', { d: `M${x + 12} ${y + CELL - 8} H${x + CELL - 12}`, stroke: INK, 'stroke-width': 2.4, fill: 'none' });
+            } else {
+              path('scan', { d: 'M0 0', stroke: 'none', fill: 'none' });
+            }
+
+            if (state.probe && state.current) {
+              const { r, c, kind } = state.probe;
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              const from = centre(...state.current);
+              const to = centre(r, c);
+              const dx = Math.sign(to.x - from.x);
+              const dy = Math.sign(to.y - from.y);
+              path('probe-ref', { d: `M${from.x + dx * 12} ${from.y + dy * 12} L${to.x - dx * 16} ${to.y - dy * 16}`, stroke: MUTED, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#ne-ref)' });
+              path('probe', { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: kind === 'add' ? INK : DASH, 'stroke-width': kind === 'add' ? 2 : 1.4, 'stroke-dasharray': kind === 'add' ? 'none' : '5 4' });
+              const mark = { add: '✓ 入队', seen: '✗ 已访问', water: '✗ 水', outside: '✗ 越界' }[kind];
+              text('probe-mark', { x: x + CELL / 2, y: kind === 'outside' && !dx ? y + CELL / 2 + 4 : y + CELL - 5, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: kind === 'add' ? INK : MUTED }, mark);
+            } else {
+              path('probe-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              path('probe', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('probe-mark', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // Right column: the three phases, then enclave_count.
+            const order = ['seed', 'bfs', 'count', 'done'];
+            const at = order.indexOf(state.phase);
+            PHASES.forEach(([name, label], i) => {
+              const y = 66 + i * 24;
+              const active = name === state.phase;
+              text(`phase-mark-${i}`, { x: RIGHT, y, 'font-size': 12, fill: active ? INK : 'none' }, '▸');
+              text(`phase-${i}`, { x: RIGHT + 14, y, 'font-size': 12, fill: active ? INK : i < at ? MUTED : FAINT, 'font-weight': active ? 700 : 400 }, label);
+            });
+            text('count-label', { x: RIGHT, y: 154, 'font-size': 12, class: 'mono', fill: MUTED }, 'enclave_count');
+            const done = state.result != null;
+            path('count-box', { d: box(RIGHT, 162, 76, 50), fill: done ? REACH : PAPER, stroke: INK, 'stroke-width': done ? 2 : 1.2 });
+            text('count-value', { x: RIGHT + 38, y: 197, 'text-anchor': 'middle', 'font-size': 28, fill: state.phase === 'count' || done ? INK : FAINT }, String(state.count));
+            text('count-note', { x: RIGHT + 86, y: 192, 'font-size': 12, class: 'mono', fill: MUTED }, done ? '← return' : '');
+            path('key-reach', { d: box(RIGHT, 232, 16, 16), fill: REACH, stroke: MUTED, 'stroke-width': 1 });
+            text('key-reach-text', { x: RIGHT + 24, y: 245, 'font-size': 11, fill: MUTED }, '可达：能走到边界');
+            path('key-enclave', { d: box(RIGHT, 256, 16, 16), fill: ENCLAVE, stroke: MUTED, 'stroke-width': 1 });
+            text('key-enclave-text', { x: RIGHT + 24, y: 269, 'font-size': 11, fill: MUTED }, '飞地：走不出去');
+            text('key-ring', { x: RIGHT, y: 294, 'font-size': 11, fill: MUTED }, '虚线框：已入队，待弹出');
+            text('key-edge', { x: RIGHT, y: 312, 'font-size': 11, fill: MUTED }, '粗外框：网格边界');
+
+            text('queue-title', { x: GX - 26, y: QY - 12, 'font-size': 12, class: 'mono', fill: MUTED }, state.queue.length ? 'queue' : 'queue：空');
+            text('front', { x: QX + QW / 2, y: QY + QH + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: state.queue.length ? INK : 'none' }, '↑ front');
+            if (state.popped) {
+              text('popped', { x: QX - 10, y: QY + QH / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, `${pair(...state.popped).replace(' ', '')} ←`);
+              text('popped-note', { x: QX - 10, y: QY + QH + 16, 'text-anchor': 'end', 'font-size': 10, class: 'mono', fill: MUTED }, 'popleft');
+            } else {
+              text('popped', { x: 0, y: 0, fill: 'none' }, '');
+              text('popped-note', { x: 0, y: 0, fill: 'none' }, '');
+            }
+            const shown = state.queue.slice(0, SHOWN_QUEUE);
+            for (let i = 0; i < SHOWN_QUEUE; i += 1) {
+              const x = QX + i * QW;
+              const item = shown[i];
+              path(`slot-${i}`, { d: box(x, QY, QW, QH), fill: item ? REACH : PAPER, stroke: item ? INK : RULE, 'stroke-width': item ? 1.2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+              text(`slot-text-${i}`, { x: x + QW / 2, y: QY + QH / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, item ? pair(...item).replace(' ', '') : '');
+            }
+            const rearIndex = Math.min(state.queue.length, SHOWN_QUEUE) - 1;
+            text('rear', { x: rearIndex >= 0 ? QX + rearIndex * QW + QW / 2 : 0, y: QY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: rearIndex >= 0 ? INK : 'none' }, 'rear ↓');
+            text('queue-more', { x: QX + SHOWN_QUEUE * QW + 6, y: QY + QH / 2 + 4, 'font-size': 12, class: 'mono', fill: MUTED }, state.queue.length > SHOWN_QUEUE ? `+${state.queue.length - SHOWN_QUEUE}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = state.current ? pair(...state.current) : '—';
+          $('[data-value="next"]').textContent = state.probe ? pair(state.probe.r, state.probe.c) : '—';
+          $('[data-value="visited"]').textContent = String(Object.keys(state.visited).length);
+          const scanned = state.scan ? `，扫描到 ${pair(...state.scan)}` : '';
+          $('[data-outer]').textContent = {
+            seed: `① 找边界陆地${scanned}`,
+            bfs: `② BFS，队列中 ${state.queue.length} 格`,
+            count: `③ 计数${scanned}`,
+            done: `numEnclaves(grid) → ${state.result}`
+          }[state.phase];
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          grid = cases[name];
+          rows = grid.length;
+          cols = grid[0].length;
+          // Leave one cell of room below the grid for an out-of-bounds probe.
+          QY = GY + (rows + 1) * CELL + 28;
+          svg.setAttribute('viewBox', `0 0 560 ${QY + QH + 28}`);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

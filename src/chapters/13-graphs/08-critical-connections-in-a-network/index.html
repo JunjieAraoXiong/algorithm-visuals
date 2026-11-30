@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Critical Connections in a Network 查找集群内的关键连接：用 Tarjan 割边算法做一次迭代 DFS，记录每个节点的发现时间 disc 与 low 值；树边 (u, v) 满足 low[v] > disc[u] 时就是桥。" />
+    <title>Critical Connections in a Network · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .calls .seen { color: #999; }
+      .calls .now { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="bridges-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Critical Connections in a Network · 查找集群内的关键连接</h1></div></header>
+      <p class="problem">There are n servers numbered 0 to n − 1, joined by undirected connections, and every server can reach every other one. A connection is critical if removing it leaves some server unable to reach some other server. Return all critical connections in any order.<span lang="zh-CN">示例 1：n = 4，connections = [[0,1],[1,2],[2,0],[1,3]]，0、1、2 构成一个环，只有 [1,3] 删掉后 3 会断开，返回 [[1,3]]。示例 2：n = 2，connections = [[0,1]]，返回 [[0,1]]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="关键连接逐步执行">
+          <label class="settings">示例 <select data-case aria-label="关键连接示例"><option value="one">示例 1：三角形加一条尾边（答案 [[1,3]]）</option><option value="two">示例 2：只有一条边（答案 [[0,1]]）</option><option value="chain">补充：两个环 + 两座桥（答案 [[5,6],[1,3]]）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="关键连接执行状态">
+            <svg data-scene viewBox="0 0 560 460" role="img" aria-label="上方是服务器网络：节点旁的 d 是发现时间 disc，l 是 low 值；实线箭头是 DFS 树边，虚线是回边，加粗并标着“桥”的是关键连接。下方是显式栈 stack（左端栈底，右端栈顶）和 disc、low 两个数组"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>node, parent</dt><dd data-value="top"></dd></div>
+              <div><dt>neighbor</dt><dd data-value="neighbor"></dd></div>
+              <div><dt>time</dt><dd data-value="time"></dd></div>
+              <div><dt>bridges</dt><dd data-value="bridges"></dd></div>
+            </dl>
+            <div class="calls"><strong>graph 邻接表（灰色 = 已看过，下划线 = 当前）</strong><p data-adjacency></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="bridges-code-title">
+          <h2 id="bridges-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def criticalConnections(self, n: int, connections: List[List[int]]) -&gt; List[List[int]]:</span><span class="code-line" data-source-key="graph">        graph = [[] for _ in range(n)]</span><span class="code-line" data-source-key="for-edge">        for a, b in connections:</span><span class="code-line" data-source-key="add-ab">            graph[a].append(b)</span><span class="code-line" data-source-key="add-ba">            graph[b].append(a)</span><span class="code-line"> </span><span class="code-line" data-source-key="disc-init">        disc = [-1] * n</span><span class="code-line" data-source-key="low-init">        low = [0] * n</span><span class="code-line" data-source-key="next-init">        next_index = [0] * n</span><span class="code-line" data-source-key="bridges-init">        bridges = []</span><span class="code-line"> </span><span class="code-line" data-source-key="root">        disc[0] = low[0] = 0</span><span class="code-line" data-source-key="time-init">        time = 1</span><span class="code-line" data-source-key="stack-init">        stack = [(0, -1)]</span><span class="code-line" data-source-key="while">        while stack:</span><span class="code-line" data-source-key="peek">            node, parent = stack[-1]</span><span class="code-line" data-source-key="has-next">            if next_index[node] &lt; len(graph[node]):</span><span class="code-line" data-source-key="neighbor">                neighbor = graph[node][next_index[node]]</span><span class="code-line" data-source-key="advance">                next_index[node] += 1</span><span class="code-line" data-source-key="is-parent">                if neighbor == parent:</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line" data-source-key="is-new">                if disc[neighbor] == -1:</span><span class="code-line" data-source-key="discover">                    disc[neighbor] = low[neighbor] = time</span><span class="code-line" data-source-key="tick">                    time += 1</span><span class="code-line" data-source-key="push">                    stack.append((neighbor, node))</span><span class="code-line" data-source-key="visited">                else:</span><span class="code-line" data-source-key="back">                    low[node] = min(low[node], disc[neighbor])</span><span class="code-line" data-source-key="done">            else:</span><span class="code-line" data-source-key="pop">                stack.pop()</span><span class="code-line" data-source-key="has-parent">                if parent != -1:</span><span class="code-line" data-source-key="lift">                    low[parent] = min(low[parent], low[node])</span><span class="code-line" data-source-key="is-bridge">                    if low[node] &gt; disc[parent]:</span><span class="code-line" data-source-key="append">                        bridges.append([parent, node])</span><span class="code-line" data-source-key="return">        return bridges</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="cc-derive"><h2 id="cc-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the input", "say": "There are `n` servers and undirected `connections`; a connection is critical if deleting it leaves some pair of servers unable to reach each other. I return every critical connection, in any order.", "ask": {"q": "Is the network connected to begin with, and can the same pair appear twice?", "a": "The problem guarantees every server reaches every other and no repeated connections. So one DFS from server 0 sees the whole graph, and a neighbor's number is enough to identify the edge."}, "points": ["`n` and `len(connections)` both go up to 10^5, so I am aiming for O(n + E)."]}, {"phase": "idea", "title": "Brute force: delete each edge and BFS", "say": "The definition gives a direct test: skip connection `i`, BFS from 0, and if fewer than `n` servers are reached, connection `i` is critical.", "code": "from collections import deque\nfrom typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        def connected_without(skip):\n            graph = [[] for _ in range(n)]\n            for i, (a, b) in enumerate(connections):\n                if i != skip:\n                    graph[a].append(b)\n                    graph[b].append(a)\n            seen = {0}\n            queue = deque([0])\n            while queue:\n                node = queue.popleft()\n                for neighbor in graph[node]:\n                    if neighbor not in seen:\n                        seen.add(neighbor)\n                        queue.append(neighbor)\n            return len(seen) == n\n\n        return [edge for i, edge in enumerate(connections) if not connected_without(i)]\n", "codeLabel": "Brute force", "notes": [{"match": "if i != skip:", "note": "Rebuilding the graph without one edge is the literal meaning of removing that connection."}, {"match": "len(seen) == n", "note": "The network starts connected, so reaching fewer than `n` servers means this edge was the only way across."}]}, {"phase": "idea", "title": "The bottleneck, and what to look for instead", "say": "Each BFS is O(n + E) and I run one per edge, so it is O(E·(n + E)), about 2·10^10 steps at the limits. The useful fact: an edge is critical exactly when it lies on no cycle, and one DFS can tell me that for every edge at once.", "points": ["In a DFS tree, a non-tree edge always closes a cycle, so only tree edges can be bridges.", "Tree edge (u, v) is safe if some edge out of v's subtree climbs back to u or above it. That is what `low[v]` measures."]}, {"phase": "choose", "title": "How do I find the edges on no cycle?", "say": "I compare three ways of answering that question.", "choices": [{"option": "Brute force BFS per edge", "verdict": "no", "reason": "Correct but O(E·(n + E)), roughly 2·10^10 steps for 10^5 edges."}, {"option": "Enumerate cycles and mark their edges", "verdict": "no", "reason": "A graph can have exponentially many cycles, so listing them is worse than the brute force."}, {"option": "Tarjan: one DFS with `disc` and `low`", "verdict": "yes", "reason": "Each node and each adjacency entry is handled once, O(n + E), and the bridge test is one comparison per tree edge."}]}, {"phase": "choose", "title": "Recursive DFS or an explicit stack?", "ask": {"q": "Recursive Tarjan is shorter. Why not write that and raise the recursion limit?", "a": "A path of 10^5 servers recurses 10^5 deep. `sys.setrecursionlimit` only lifts Python's counter; each frame still uses C stack, and around that depth CPython can crash with a segfault instead of raising an error. An explicit stack has no depth limit."}, "choices": [{"option": "Recursion + `sys.setrecursionlimit(10**6)`", "verdict": "no", "reason": "Often passes on LeetCode, but the crash at depth 10^5 depends on the machine's stack size, so I can't promise it."}, {"option": "Explicit stack of `(node, parent)` plus `next_index`", "verdict": "yes", "reason": "About eight more lines; `next_index[node]` stores where each node's neighbor loop paused, which is all a recursive frame was holding."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put down the signature and the six parts. Parts 4 and 5 are the body of the loop: one step looks at one neighbor of the node on top of the stack, or finishes that node.", "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        # 1. Build the adjacency list\n        # 2. disc, low, next_index arrays and the bridges list\n        # 3. Start the DFS at server 0 with an explicit stack of (node, parent)\n        # 4. Next neighbor of the top node: tree edge or back edge\n        # 5. No neighbors left: pop, pass low up to parent, test for a bridge\n        # 6. Return bridges\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Parts 1, 2 and 6: graph, arrays, return", "say": "The adjacency list stores each connection at both ends. Then three arrays of size `n` and the result list.", "notes": [{"match": "disc = [-1] * n", "note": "`-1` doubles as the visited flag, so I don't need a separate set."}, {"match": "next_index = [0] * n", "note": "This is what replaces recursion: it remembers how far each node got through its neighbors."}], "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        graph = [[] for _ in range(n)]\n        for a, b in connections:\n            graph[a].append(b)\n            graph[b].append(a)\n\n        disc = [-1] * n\n        low = [0] * n\n        next_index = [0] * n\n        bridges = []\n\n        # 3. Start the DFS at server 0 with an explicit stack of (node, parent)\n        # 4. Next neighbor of the top node: tree edge or back edge\n        # 5. No neighbors left: pop, pass low up to parent, test for a bridge\n        return bridges\n"}, {"phase": "code", "title": "Part 3: seed the stack with server 0", "say": "Server 0 gets discovery time 0 and goes on the stack with parent `-1`. Each loop turn looks at whatever is on top.", "notes": [{"match": "stack = [(0, -1)]", "note": "The parent travels with the node because the bridge test after popping needs it."}, {"match": "node, parent = stack[-1]", "note": "I peek instead of popping, since a node stays on the stack until all its neighbors are done."}], "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        graph = [[] for _ in range(n)]\n        for a, b in connections:\n            graph[a].append(b)\n            graph[b].append(a)\n\n        disc = [-1] * n\n        low = [0] * n\n        next_index = [0] * n\n        bridges = []\n\n        disc[0] = low[0] = 0\n        time = 1\n        stack = [(0, -1)]\n        while stack:\n            node, parent = stack[-1]\n            # 4. Next neighbor of the top node: tree edge or back edge\n            # 5. No neighbors left: pop, pass low up to parent, test for a bridge\n        return bridges\n"}, {"phase": "code", "title": "Part 4: one neighbor per turn", "say": "If the top node has a neighbor left, I take it. Unvisited means a tree edge: give it the next time and push it. Visited means a back edge: the node can reach that neighbor's discovery time.", "notes": [{"match": "next_index[node] += 1", "note": "Advancing before anything else means the next turn on this node resumes at the following neighbor."}, {"match": "low[node] = min(low[node], disc[neighbor])", "note": "`disc[neighbor]`, not `low[neighbor]`, because `low` allows exactly one back edge and this is it."}], "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        graph = [[] for _ in range(n)]\n        for a, b in connections:\n            graph[a].append(b)\n            graph[b].append(a)\n\n        disc = [-1] * n\n        low = [0] * n\n        next_index = [0] * n\n        bridges = []\n\n        disc[0] = low[0] = 0\n        time = 1\n        stack = [(0, -1)]\n        while stack:\n            node, parent = stack[-1]\n            if next_index[node] < len(graph[node]):\n                neighbor = graph[node][next_index[node]]\n                next_index[node] += 1\n                if disc[neighbor] == -1:\n                    disc[neighbor] = low[neighbor] = time\n                    time += 1\n                    stack.append((neighbor, node))\n                else:\n                    low[node] = min(low[node], disc[neighbor])\n            # 5. No neighbors left: pop, pass low up to parent, test for a bridge\n        return bridges\n"}, {"phase": "code", "title": "Part 5: finish a node and test the edge above it", "say": "When the top node has no neighbors left, its subtree is complete, so `low[node]` is final. I pop it, pass its `low` up to the parent, and compare it with the parent's discovery time.", "notes": [{"match": "low[parent] = min(low[parent], low[node])", "note": "Whatever the child's subtree can reach, the parent reaches too, through the tree edge."}, {"match": "if low[node] > disc[parent]:", "note": "Strictly greater: nothing in the child's subtree climbs back to `parent` or above, so this edge is the only link."}], "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        graph = [[] for _ in range(n)]\n        for a, b in connections:\n            graph[a].append(b)\n            graph[b].append(a)\n\n        disc = [-1] * n\n        low = [0] * n\n        next_index = [0] * n\n        bridges = []\n\n        disc[0] = low[0] = 0\n        time = 1\n        stack = [(0, -1)]\n        while stack:\n            node, parent = stack[-1]\n            if next_index[node] < len(graph[node]):\n                neighbor = graph[node][next_index[node]]\n                next_index[node] += 1\n                if disc[neighbor] == -1:\n                    disc[neighbor] = low[neighbor] = time\n                    time += 1\n                    stack.append((neighbor, node))\n                else:\n                    low[node] = min(low[node], disc[neighbor])\n            else:\n                stack.pop()\n                if parent != -1:\n                    low[parent] = min(low[parent], low[node])\n                    if low[node] > disc[parent]:\n                        bridges.append([parent, node])\n        return bridges\n"}, {"phase": "test", "title": "Dry run on example 1", "say": "`graph[1]` is `[0, 2, 3]`. From 0 I push 1 with time 1. On 1, the first neighbor is 0, already visited, so `low[1] = disc[0] = 0`. Later I push 3 with time 3; its only neighbor is 1, visited, so `low[3] = disc[1] = 1`. Popping 3: is `1 > disc[1] = 1`? No.", "ask": {"q": "So what does this return for example 1?", "a": "`[]`, but the answer is `[[1, 3]]`. The edge back to the parent is counted as a back edge, so every child gets `low <= disc[parent]` and no edge can ever pass the test, not even in `[[0, 1]]`."}, "focus": ["low[node] = min(low[node], disc[neighbor])", "if low[node] > disc[parent]:"]}, {"phase": "code", "title": "Fix: skip the edge I arrived by", "say": "The tree edge to `parent` is the edge I'm testing, not a second path, so it must not count. I skip the neighbor equal to `parent`.", "notes": [{"match": "if neighbor == parent:", "note": "Comparing nodes is enough here because the problem rules out repeated connections."}, {"match": "continue", "note": "Safe because `next_index` was already advanced, so the next turn moves past the parent."}], "code": "from typing import List\n\nclass Solution:\n    def criticalConnections(self, n: int, connections: List[List[int]]) -> List[List[int]]:\n        graph = [[] for _ in range(n)]\n        for a, b in connections:\n            graph[a].append(b)\n            graph[b].append(a)\n\n        disc = [-1] * n\n        low = [0] * n\n        next_index = [0] * n\n        bridges = []\n\n        disc[0] = low[0] = 0\n        time = 1\n        stack = [(0, -1)]\n        while stack:\n            node, parent = stack[-1]\n            if next_index[node] < len(graph[node]):\n                neighbor = graph[node][next_index[node]]\n                next_index[node] += 1\n                if neighbor == parent:\n                    continue\n                if disc[neighbor] == -1:\n                    disc[neighbor] = low[neighbor] = time\n                    time += 1\n                    stack.append((neighbor, node))\n                else:\n                    low[node] = min(low[node], disc[neighbor])\n            else:\n                stack.pop()\n                if parent != -1:\n                    low[parent] = min(low[parent], low[node])\n                    if low[node] > disc[parent]:\n                        bridges.append([parent, node])\n        return bridges\n"}, {"phase": "test", "title": "Rerun, then edge cases", "say": "Now 3 skips 1, keeps `low[3] = 3`, and `3 > disc[1] = 1` reports `[1, 3]`; 2 still reaches 0 through a real back edge, so `low[2] = 0` and (1, 2) is safe. For `n = 2` with one edge the leaf keeps `low = 1 > 0`, giving `[[0, 1]]`.", "points": ["A single cycle returns `[]`; a path of 10^5 servers returns all 99,999 edges with a stack 10^5 deep, which is exactly the input that breaks recursion."], "focus": ["if neighbor == parent:", "if low[node] > disc[parent]:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n + E): every server is pushed and popped once, and `next_index` reads each of the 2E adjacency entries once. Space is O(n + E) for the graph, plus O(n) for the arrays and the stack.", "ask": {"q": "What if we want critical servers instead, the ones whose failure splits the network?", "a": "Articulation points, with the same `disc` and `low`. A non-root `parent` is critical if some child has `low[child] >= disc[parent]`; it is `>=` because a back edge into `parent` dies with `parent`. The root is critical if it has two or more DFS children."}, "points": ["If repeated connections were allowed, I'd store `(neighbor, edge_id)` and skip only the edge I arrived by, since a second copy of the parent edge is a real cycle."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="cc-low"><h2 id="cc-low">low 值说明了什么</h2><p class="section-intro">DFS 把图分成树边和回边。<code>low[v]</code> 是从 <code>v</code> 的子树出发、沿树边往下走、最后最多再走一条回边，能到达的最小发现时间。树边 <code>(u, v)</code> 被删掉后，<code>v</code> 的子树想回到图的其余部分，只能靠子树里某条指向 <code>u</code> 或更早祖先的回边，也就是要 <code>low[v] ≤ disc[u]</code>。所以 <code>low[v] &gt; disc[u]</code> 恰好说明“没有第二条路”，这条边是桥。</p><div class="card-grid"><article class="paper-card"><strong>示例 1：为什么 (1, 2) 不是桥</strong><p>2 有一条回边指向 0，<code>low[2] = disc[0] = 0</code>。0 比 1 更早被发现（<code>0 ≤ disc[1] = 1</code>），删掉树边 (1, 2) 后，2 仍能经 0 回到 1。</p></article><article class="paper-card"><strong>示例 1：为什么 (1, 3) 是桥</strong><p>3 唯一的邻居是父节点 1，被跳过，<code>low[3]</code> 保持自己的 <code>disc[3] = 3</code>。<code>3 &gt; disc[1] = 1</code>，3 的子树里没有任何边能绕回去。</p></article><article class="paper-card"><strong>为什么是严格大于</strong><p>如果 <code>low[v] = disc[u]</code>，子树里有一条回边直接连到 <code>u</code>：删掉 (u, v) 后 <code>v</code> 还能经这条回边到 <code>u</code>，所以不是桥。割点（关键服务器）删的是 <code>u</code> 本身，这条回边也随之消失，所以割点的条件是 <code>≥</code>。</p></article><article class="paper-card"><strong>只有树边可能是桥</strong><p>回边 <code>(x, y)</code> 两端之间本来就有一条树路径，它们和回边一起组成环，删掉任何一条都不会断开。所以只需在出栈时检查树边，不必检查回边。</p></article></div></section>
+      <section class="section" aria-labelledby="cc-iter"><h2 id="cc-iter">显式栈怎样对应递归</h2><p class="section-intro">递归写法每进入 <code>dfs(v, u)</code> 都有一个栈帧记住“循环到第几个邻居”。迭代写法把这件事拆成两部分：<code>stack</code> 里的 <code>(node, parent)</code> 就是调用栈，<code>next_index[node]</code> 就是该帧的循环变量。每轮只看栈顶的一个邻居，所以栈顶节点被重新取出时，会从上次停下的位置继续。</p><div class="card-grid"><article class="paper-card"><strong>append = 调用，pop = 返回</strong><p>发现新邻居时 <code>stack.append((neighbor, node))</code>，相当于递归调用；栈顶的邻居都看完后 <code>stack.pop()</code>，相当于函数返回，此时子树的 <code>low</code> 已经最终确定，才能把它交给父节点并检查桥。</p></article><article class="paper-card"><strong>先 += 1 再 continue</strong><p>遇到父节点时直接 <code>continue</code>。因为 <code>next_index[node]</code> 在这之前已经加 1，下一轮会看下一个邻居；如果把加 1 写在后面，循环会永远停在父节点上。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-islands/">岛屿数量（图的遍历）</a><a href="../word-search/">单词搜索（DFS）</a><a href="../connect-the-dots/">连接所有点（并查集）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#bridges-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('cc-tree', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('cc-bridge', { fill: '#a3402f', markerWidth: 5, markerHeight: 5 });
+
+        const INK = '#272727';
+        const STRUCT = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const PATH_FILL = '#e9e5d9';
+        const DONE_FILL = '#f0eee6';
+        const GLOW = '#e5e3dc';
+        const CHANGED = '#d8d8d0';
+        const BRIDGE = '#a3402f';
+
+        // Node positions and the side each disc/low label sits on.
+        const cases = {
+          one: {
+            n: 4, connections: [[0, 1], [1, 2], [2, 0], [1, 3]],
+            pos: [[120, 210], [230, 85], [340, 210], [450, 85]],
+            side: ['below', 'above', 'below', 'above']
+          },
+          two: {
+            n: 2, connections: [[0, 1]],
+            pos: [[170, 150], [390, 150]],
+            side: ['above', 'above']
+          },
+          chain: {
+            n: 7, connections: [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3], [5, 6]],
+            pos: [[60, 75], [150, 155], [60, 235], [270, 155], [365, 75], [365, 235], [490, 235]],
+            side: ['above', 'above', 'below', 'above', 'above', 'below', 'below']
+          }
+        };
+        const R = 19;
+        const SX = 92;
+        const SY = 312;
+        const SW = 62;
+        const SH = 32;
+        const AX = 92;
+        const AW = 56;
+        const AY = 392;
+        const AH = 30;
+        let data;
+
+        const edgeKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+        const pair = (a, b) => `(${a}, ${b})`;
+        const list = items => `[${items.map(([a, b]) => `[${a}, ${b}]`).join(', ')}]`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const none = { d: 'M0 0', fill: 'none', stroke: 'none' };
+
+        function buildFrames() {
+          const { n, connections } = data;
+          const frames = [];
+          const graph = Array.from({ length: n }, () => []);
+          const state = {
+            built: false, arrays: false, graph, disc: Array(n).fill(-1), low: Array(n).fill(0), next: Array(n).fill(0),
+            stack: [], time: null, bridges: [], edges: {}, node: null, parent: null, neighbor: null,
+            probe: null, changed: [], result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, probe: null, changed: [], ...extra }) });
+          };
+
+          for (const [a, b] of connections) { graph[a].push(b); graph[b].push(a); }
+          state.built = true;
+          add(['graph', 'for-edge', 'add-ab', 'add-ba'], '建邻接表', `graph = ${JSON.stringify(graph).replace(/,/g, ', ')}`,
+            `每条连接是无向的，所以 a 记下 b，b 也记下 a。共 ${connections.length} 条连接、${n} 台服务器。`);
+
+          state.arrays = true;
+          add(['disc-init', 'low-init', 'next-init', 'bridges-init'], '初始化数组', `disc = [-1] * ${n}; low = [0] * ${n}; next_index = [0] * ${n}`,
+            'disc[v] = -1 表示 v 还没被访问；next_index[v] 记住 v 的邻居看到了第几个，这就是递归里循环变量的替身。');
+
+          state.disc[0] = 0; state.low[0] = 0; state.time = 1;
+          state.stack = [[0, -1]];
+          state.node = 0; state.parent = -1;
+          add(['root', 'time-init', 'stack-init'], '从 0 出发', 'disc[0] = low[0] = 0; time = 1; stack = [(0, -1)]',
+            '题目保证网络连通，从服务器 0 出发的一次 DFS 就能到达所有节点。0 的发现时间是 0，parent = -1 表示它是根。',
+            { changed: [['disc', 0], ['low', 0]] });
+
+          const head = ['peek', 'has-next', 'neighbor', 'advance', 'is-parent'];
+          while (state.stack.length) {
+            const [node, parent] = state.stack.at(-1);
+            state.node = node; state.parent = parent;
+            if (state.next[node] < graph[node].length) {
+              const neighbor = graph[node][state.next[node]];
+              state.next[node] += 1;
+              state.neighbor = neighbor;
+              const seenText = `栈顶 ${pair(node, parent)}，看 graph[${node}] 的第 ${state.next[node]} 个邻居 ${neighbor}`;
+              if (neighbor === parent) {
+                add([...head, 'continue'], `${node} → ${neighbor} · 父节点，跳过`, `neighbor == parent  # ${neighbor}，continue`,
+                  `${seenText}。它就是来时的父节点，这条边是刚走过的树边，不是第二条路，跳过。`,
+                  { probe: { from: node, to: neighbor, kind: 'parent' } });
+                continue;
+              }
+              if (state.disc[neighbor] === -1) {
+                state.disc[neighbor] = state.time;
+                state.low[neighbor] = state.time;
+                state.edges[edgeKey(node, neighbor)] = { kind: 'tree', from: node, to: neighbor };
+                state.stack.push([neighbor, node]);
+                const t = state.time;
+                state.time += 1;
+                add([...head, 'is-new', 'discover', 'tick', 'push'], `${node} → ${neighbor} · 树边，入栈`,
+                  `disc[${neighbor}] = low[${neighbor}] = ${t}; stack.append(${pair(neighbor, node)})`,
+                  `${seenText}，它还没被访问：这是一条树边。${neighbor} 的发现时间是 ${t}，low 先等于自己；把 ${pair(neighbor, node)} 压栈，相当于递归调用 dfs(${neighbor})。`,
+                  { probe: { from: node, to: neighbor, kind: 'tree' }, changed: [['disc', neighbor], ['low', neighbor]] });
+                continue;
+              }
+              const old = state.low[node];
+              state.low[node] = Math.min(old, state.disc[neighbor]);
+              const ancestor = state.disc[neighbor] < state.disc[node];
+              if (ancestor) {
+                state.edges[edgeKey(node, neighbor)] = { kind: 'back', from: node, to: neighbor };
+                add([...head, 'is-new', 'visited', 'back'], `${node} ⇢ ${neighbor} · 回边`,
+                  `low[${node}] = min(${old}, disc[${neighbor}]=${state.disc[neighbor]}) = ${state.low[node]}`,
+                  `${seenText}，它已被访问，而且比 ${node} 更早（disc ${state.disc[neighbor]} < ${state.disc[node]}），是栈上的祖先：这是一条回边。${node} 能经它到达时间 ${state.disc[neighbor]}，所以 low[${node}] ${old === state.low[node] ? `保持 ${old}` : `从 ${old} 降到 ${state.low[node]}`}。`,
+                  { probe: { from: node, to: neighbor, kind: 'back' }, changed: [['low', node]] });
+              } else {
+                add([...head, 'is-new', 'visited', 'back'], `${node} — ${neighbor} · 已处理的后代`,
+                  `low[${node}] = min(${old}, disc[${neighbor}]=${state.disc[neighbor]}) = ${state.low[node]}`,
+                  `${seenText}，它已被访问，但比 ${node} 更晚（disc ${state.disc[neighbor]} > ${state.disc[node]}）：它是已经出栈的后代，这条边早在 ${neighbor} 那一端作为回边记录过。disc[${neighbor}] 比 low[${node}] 大，min 不变。`,
+                  { probe: { from: node, to: neighbor, kind: 'down' } });
+              }
+              continue;
+            }
+
+            state.stack.pop();
+            state.neighbor = null;
+            if (parent === -1) {
+              add(['peek', 'has-next', 'done', 'pop', 'has-parent'], `${node} 出栈 · 根`, `stack.pop()  # ${pair(node, parent)}，parent == -1`,
+                `根 ${node} 的邻居全部看完，出栈。它没有父节点，不需要上传 low，也没有树边要检查。栈空了，DFS 结束。`,
+                { probe: { from: node, to: null, kind: 'pop' } });
+              continue;
+            }
+            const old = state.low[parent];
+            state.low[parent] = Math.min(old, state.low[node]);
+            add(['peek', 'has-next', 'done', 'pop', 'has-parent', 'lift'], `${node} 出栈 · 上传 low`,
+              `low[${parent}] = min(${old}, low[${node}]=${state.low[node]}) = ${state.low[parent]}`,
+              `${node} 的邻居全部看完，出栈，相当于 dfs(${node}) 返回，此时它的 low 已经确定。${node} 的子树能到的最早时间，${parent} 经树边也能到，所以 low[${parent}] ${old === state.low[parent] ? `保持 ${old}` : `从 ${old} 降到 ${state.low[parent]}`}。`,
+              { probe: { from: node, to: parent, kind: 'lift' }, changed: [['low', parent]] });
+            const isBridge = state.low[node] > state.disc[parent];
+            if (isBridge) {
+              state.bridges.push([parent, node]);
+              state.edges[edgeKey(parent, node)].bridge = true;
+              add(['is-bridge', 'append'], `(${parent}, ${node}) 是桥`, `low[${node}]=${state.low[node]} > disc[${parent}]=${state.disc[parent]}  # bridges.append([${parent}, ${node}])`,
+                `low[${node}] = ${state.low[node]} > disc[${parent}] = ${state.disc[parent]}：${node} 的子树里没有回边能回到 ${parent} 或更早的节点。删掉 (${parent}, ${node}) 后这棵子树就断开了，这是一条关键连接。`,
+                { probe: { from: parent, to: node, kind: 'bridge' }, changed: [['low', node], ['disc', parent]] });
+            } else {
+              add(['is-bridge'], `(${parent}, ${node}) 不是桥`, `low[${node}]=${state.low[node]} > disc[${parent}]=${state.disc[parent]}  # False`,
+                `low[${node}] = ${state.low[node]} ≤ disc[${parent}] = ${state.disc[parent]}：${node} 的子树有回边能到时间 ${state.low[node]} 的节点，它是 ${parent} 本身或 ${parent} 的祖先。删掉 (${parent}, ${node}) 后仍有别的路，不是桥。`,
+                { probe: { from: parent, to: node, kind: 'safe' }, changed: [['low', node], ['disc', parent]] });
+            }
+          }
+          state.node = null; state.parent = null;
+          state.result = state.bridges;
+          add(['while', 'return'], `返回 ${list(state.bridges)}`, `return bridges  # ${list(state.bridges)}`,
+            state.bridges.length === 1
+              ? `栈空，DFS 结束。共找到 1 条关键连接 ${list(state.bridges)}；其余每条边都在某个环上。`
+              : `栈空，DFS 结束。共找到 ${state.bridges.length} 条关键连接 ${list(state.bridges)}，题目允许任意顺序；其余每条边都在某个环上。`);
+          return frames;
+        }
+
+        // A point on segment a→b, `inset` away from each node's edge.
+        function trim(a, b, startInset, endInset) {
+          const [x1, y1] = data.pos[a];
+          const [x2, y2] = data.pos[b];
+          const length = Math.hypot(x2 - x1, y2 - y1);
+          const ux = (x2 - x1) / length;
+          const uy = (y2 - y1) / length;
+          return { x1: x1 + ux * startInset, y1: y1 + uy * startInset, x2: x2 - ux * endInset, y2: y2 - uy * endInset, ux, uy };
+        }
+
+        function draw(state) {
+          const { n, connections, pos, side } = data;
+          const onStack = new Set(state.stack.map(([v]) => v));
+          const top = state.stack.length ? state.stack.at(-1)[0] : null;
+          const focusNode = state.probe ? state.probe.from : top;
+          const changed = new Set(state.changed.map(([arr, i]) => `${arr}-${i}`));
+          scene.update(({ path, text, circle }) => {
+            // Highlight under the edge being examined, drawn before every edge.
+            const probe = state.probe;
+            const probeEdge = probe && probe.to != null ? edgeKey(probe.from, probe.to) : null;
+            for (const [a, b] of connections) {
+              const id = edgeKey(a, b);
+              const s = trim(a, b, 0, 0);
+              path(`glow-${id}`, { d: `M${s.x1} ${s.y1} L${s.x2} ${s.y2}`, fill: 'none', stroke: id === probeEdge ? GLOW : 'none', 'stroke-width': 14, 'stroke-linecap': 'round' });
+            }
+            for (const [a, b] of connections) {
+              const id = edgeKey(a, b);
+              const info = state.edges[id];
+              if (!info) {
+                const s = trim(a, b, R, R);
+                path(`edge-${id}`, { d: `M${s.x1} ${s.y1} L${s.x2} ${s.y2}`, fill: 'none', stroke: RULE, 'stroke-width': 1.4 });
+              } else if (info.kind === 'tree') {
+                const s = trim(info.from, info.to, R, R + 3);
+                path(`edge-${id}`, {
+                  d: `M${s.x1} ${s.y1} L${s.x2} ${s.y2}`, fill: 'none',
+                  stroke: info.bridge ? BRIDGE : STRUCT, 'stroke-width': info.bridge ? 4 : 2,
+                  'marker-end': `url(#${info.bridge ? 'cc-bridge' : 'cc-tree'})`
+                });
+              } else {
+                const s = trim(info.from, info.to, R, R);
+                path(`edge-${id}`, { d: `M${s.x1} ${s.y1} L${s.x2} ${s.y2}`, fill: 'none', stroke: MUTED, 'stroke-width': 1.6, 'stroke-dasharray': '6 5' });
+              }
+              // Edge label: "桥" stays on a bridge; otherwise the current probe's verdict.
+              const s = trim(a, b, 0, 0);
+              const mx = (s.x1 + s.x2) / 2 - s.uy * 18;
+              const my = (s.y1 + s.y2) / 2 + s.ux * 18 + 5;
+              let label = '';
+              let fill = 'none';
+              if (id === probeEdge) {
+                label = { parent: '✗ 父节点', tree: '✓ 树边', back: '回边', down: '已记录', lift: 'low ↑', bridge: '桥 ✓', safe: '✗ 非桥' }[probe.kind];
+                fill = probe.kind === 'bridge' ? BRIDGE : INK;
+              } else if (info && info.bridge) {
+                label = '桥';
+                fill = BRIDGE;
+              } else if (info && info.kind === 'back') {
+                label = '回边';
+                fill = MUTED;
+              }
+              text(`edge-label-${id}`, { x: mx, y: my, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill }, label);
+            }
+
+            for (let v = 0; v < n; v += 1) {
+              const [x, y] = pos[v];
+              const visited = state.disc[v] !== -1;
+              const fill = onStack.has(v) ? PATH_FILL : visited ? DONE_FILL : PAPER;
+              const current = v === focusNode;
+              circle(`node-${v}`, { cx: x, cy: y, r: R, fill, stroke: visited ? INK : FAINT, 'stroke-width': current ? 2.8 : 1.2 });
+              text(`node-id-${v}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: visited ? INK : MUTED }, String(v));
+              const ly = side[v] === 'above' ? y - R - 9 : y + R + 19;
+              const lowChanged = changed.has(`low-${v}`) || changed.has(`disc-${v}`);
+              text(`node-label-${v}`, {
+                x, y: ly, 'text-anchor': 'middle', 'font-size': 13, class: 'mono',
+                fill: visited ? (lowChanged ? INK : MUTED) : 'none', 'font-weight': lowChanged ? 700 : 400
+              }, visited ? `d=${state.disc[v]} l=${state.low[v]}` : '');
+            }
+
+            // Explicit stack: bottom on the left, top on the right.
+            text('stack-title', { x: SX - 10, y: SY + SH / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'stack');
+            text('stack-note', { x: SX, y: SY - 9, 'font-size': 12, fill: MUTED }, state.stack.length ? '(node, parent)  栈底 → 栈顶' : (state.arrays && state.time != null ? '栈为空' : '(node, parent)'));
+            for (let i = 0; i < 7; i += 1) {
+              const item = state.stack[i];
+              const x = SX + i * SW;
+              path(`slot-${i}`, { d: box(x, SY, SW, SH), fill: item ? (i === state.stack.length - 1 ? PATH_FILL : PAPER) : PAPER, stroke: item ? INK : RULE, 'stroke-width': item ? 1.2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+              text(`slot-text-${i}`, { x: x + SW / 2, y: SY + SH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, item ? `(${item[0]},${item[1]})` : '');
+            }
+            const topIndex = state.stack.length - 1;
+            text('stack-top', { x: topIndex >= 0 ? SX + topIndex * SW + SW / 2 : 0, y: SY + SH + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: topIndex >= 0 ? INK : 'none' }, '↑ top');
+            if (probe && (probe.kind === 'lift' || probe.kind === 'pop')) {
+              const popped = topIndex + 1;
+              text('popped', { x: SX + popped * SW + SW / 2, y: SY + SH + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, `pop (${probe.from},${state.parent})`);
+            } else {
+              text('popped', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // disc and low arrays.
+            for (let i = 0; i < n; i += 1) {
+              text(`idx-${i}`, { x: AX + i * AW + AW / 2, y: AY - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, String(i));
+            }
+            ['disc', 'low'].forEach((name, row) => {
+              const y = AY + row * AH;
+              text(`arr-label-${name}`, { x: AX - 10, y: y + AH / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, name);
+              for (let i = 0; i < n; i += 1) {
+                const hit = changed.has(`${name}-${i}`);
+                path(`cell-${name}-${i}`, { d: box(AX + i * AW, y, AW, AH), fill: hit ? CHANGED : PAPER, stroke: hit ? INK : RULE, 'stroke-width': hit ? 1.6 : 1 });
+                const value = state.arrays ? String(state[name][i]) : '';
+                text(`val-${name}-${i}`, { x: AX + i * AW + AW / 2, y: y + AH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: name === 'disc' && state.disc[i] === -1 ? FAINT : INK }, value);
+              }
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="top"]').textContent = state.node == null ? '—' : pair(state.node, state.parent);
+          $('[data-value="neighbor"]').textContent = state.neighbor == null ? '—' : String(state.neighbor);
+          $('[data-value="time"]').textContent = state.time == null ? '—' : String(state.time);
+          $('[data-value="bridges"]').textContent = state.arrays ? list(state.bridges) : '—';
+          const adjacency = $('[data-adjacency]');
+          adjacency.replaceChildren();
+          if (state.built) {
+            state.graph.forEach((neighbors, v) => {
+              const row = document.createElement('span');
+              row.style.display = 'block';
+              row.append(`${v}: [`);
+              neighbors.forEach((u, i) => {
+                const item = document.createElement('span');
+                const scanned = i < state.next[v];
+                const now = state.probe && state.probe.from === v && state.neighbor === u && i === state.next[v] - 1 && state.probe.kind !== 'lift' && state.probe.kind !== 'bridge' && state.probe.kind !== 'safe';
+                item.className = now ? 'now' : scanned ? 'seen' : '';
+                item.textContent = String(u);
+                if (i) row.append(', ');
+                row.append(item);
+              });
+              row.append(']');
+              adjacency.append(row);
+            });
+          } else {
+            adjacency.textContent = '尚未建立';
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          data = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        data = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Count Primes 计数质数：埃拉托斯特尼筛法，每个质数 p 从 p * p 开始划掉自己的倍数，外层循环在 p * p ≥ n 时停止，最后数出仍为 True 的标记，O(n log log n)。" />
+    <title>Count Primes · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .invariant { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .invariant strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .invariant p { margin: 0; color: #555; font-size: 13px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="primes-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Count Primes · 计数质数</h1></div></header>
+      <p class="problem">Given an integer <code>n</code>, return how many prime numbers are strictly less than <code>n</code>. A prime is an integer greater than 1 whose only divisors are 1 and itself; <code>n</code> can be as large as 5 · 10<sup>6</sup>.<span lang="zh-CN">示例 1：n = 10，小于 10 的质数是 2、3、5、7，返回 4。示例 2、3：n = 0 和 n = 1 时没有小于 n 的质数，返回 0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="计数质数逐步执行">
+          <label class="settings">示例 <select data-case aria-label="计数质数示例"><option value="ten">示例 1：n = 10（答案 4）</option><option value="zero">示例 2：n = 0（答案 0）</option><option value="one">示例 3：n = 1（答案 0）</option><option value="thirty">更大：n = 30（跳过 p = 4，答案 10）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="计数质数执行状态">
+            <svg data-scene viewBox="0 0 512 138" role="img" aria-label="is_prime 的下标 0 到 n − 1 排成每行 10 格；被划掉的数带着划掉它的 p 的线型和角标，灰底粗框是已确定的质数"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>n</dt><dd data-value="n"></dd></div>
+              <div><dt>p, p * p</dt><dd data-value="p"></dd></div>
+              <div><dt>multiple</dt><dd data-value="multiple"></dd></div>
+            </dl>
+            <article class="invariant"><strong data-invariant-title></strong><p data-invariant></p></article>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="primes-code-title">
+          <h2 id="primes-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line" data-source-key="sig">    def countPrimes(self, n: int) -&gt; int:</span><span class="code-line" data-source-key="guard">        if n &lt; 3:</span><span class="code-line" data-source-key="guard-return">            return 0</span><span class="code-line" data-source-key="alloc">        is_prime = [True] * n</span><span class="code-line" data-source-key="zero-one">        is_prime[0] = is_prime[1] = False</span><span class="code-line" data-source-key="p-init">        p = 2</span><span class="code-line" data-source-key="while">        while p * p &lt; n:</span><span class="code-line" data-source-key="if">            if is_prime[p]:</span><span class="code-line" data-source-key="for">                for multiple in range(p * p, n, p):</span><span class="code-line" data-source-key="cross">                    is_prime[multiple] = False</span><span class="code-line" data-source-key="p-inc">            p += 1</span><span class="code-line" data-source-key="return">        return sum(is_prime)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="cp-derive"><h2 id="cp-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the boundary", "say": "I count the primes strictly below `n`, so for `n = 10` the answer is 4: 2, 3, 5 and 7. `n` itself never counts even when it is prime, and 0 and 1 are not prime.", "ask": {"q": "How large can `n` get?", "a": "Up to 5·10^6. So I need close to linear work, and one flag per number (about 40 MB as a Python list) is affordable."}}, {"phase": "idea", "title": "Straightforward: trial division", "say": "The direct approach tests each `k` from 2 to `n - 1` with divisors `d` while `d * d <= k`. If `k` had a divisor above `√k`, its partner below `√k` would already have been found.", "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        def is_prime(k):\n            d = 2\n            while d * d <= k:\n                if k % d == 0:\n                    return False\n                d += 1\n            return True\n\n        return sum(1 for k in range(2, n) if is_prime(k))\n", "codeLabel": "Brute force", "points": ["Here `<=` matters because `k` can be a square: `9` is only caught at `d = 3`.", "Cost is O(n√n). At `n = 5·10^6` that is about 6.5·10^8 modulo operations, close to a minute in Python."]}, {"phase": "idea", "title": "Bottleneck: every k is tested on its own", "say": "The same question repeats: 'is it divisible by 2?' is asked separately of every `k`. I flip the direction: each prime `p` crosses out its own multiples, and whatever is never crossed out is prime.", "points": ["Crossing out is one write per multiple: `p = 2` does about n/2 writes, `p = 3` about n/3, so the total stays close to linear. This is the Sieve of Eratosthenes."]}, {"phase": "choose", "title": "Where does crossing start for each p?", "say": "When I reach `p = 5`, its multiples 10, 15 and 20 are already crossed out, by 2, 3 and 2. Any `k * p` with `k < p` has a prime factor smaller than `p` that crossed it earlier, so the first new composite is `p * p`.", "choices": [{"option": "Start at `2 * p`", "verdict": "no", "reason": "Correct, but it rewrites numbers a smaller prime already crossed; `p = 5` would redo 10, 15 and 20."}, {"option": "Start at `p * p`", "verdict": "yes", "reason": "It skips exactly the already-handled multiples; for the prime `p = 2003` at `n = 5·10^6` the inner loop shrinks from 2,495 writes to 494."}]}, {"phase": "choose", "title": "When can the outer loop stop?", "say": "The same fact bounds the outer loop. A composite `m < n` has a prime factor `p` with `p * p <= m < n`, so once `p * p >= n` there is nothing left to cross out and every True flag is a prime.", "choices": [{"option": "`while p < n`", "verdict": "no", "reason": "Same answer, but every `p` past `√n` runs an empty inner loop: 5·10^6 iterations where about 2,200 are enough."}, {"option": "`for p in range(2, int(n ** 0.5))`", "verdict": "no", "reason": "Off by one: for `n = 10` the range is just `[2]`, so `p = 3` never runs, 9 stays marked prime and it returns 5."}, {"option": "`while p * p < n`", "verdict": "yes", "reason": "Integer math with no float rounding, and it states the reason directly: only a `p` whose square is below `n` has work to do."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I keep one flag per number, `is_prime[k]` for `k` from 0 to `n - 1`, so the list's length already encodes 'strictly less than `n`'. Here is the plan before any logic.", "points": ["A `bytearray` would cut memory from about 40 MB to 5 MB; I start with a list of booleans because indexing and `sum` read the same either way."], "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        # 1. is_prime[k] for every k < n, all True to start\n        # 2. For each p with p * p < n that is still prime,\n        #    cross out p * p, p * p + p, ... below n\n        # 3. Count the numbers still marked True\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 3: the flags and the count", "say": "Every number starts as a candidate, and at the end the answer is how many flags are still True.", "notes": [{"match": "[True] * n", "note": "Indices 0 to `n - 1` are exactly the numbers below `n`, so `n` itself can never be counted."}, {"match": "sum(is_prime)", "note": "`True` counts as 1 in Python, so summing the flags counts the primes without a second loop."}], "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        is_prime = [True] * n\n        # 2. For each p with p * p < n that is still prime,\n        #    cross out p * p, p * p + p, ... below n\n        return sum(is_prime)\n"}, {"phase": "code", "title": "Step 2: the sieve loops", "say": "I walk `p` upward while its square is below `n`. A `p` that is still True is prime, so I cross out its multiples starting at `p * p`.", "notes": [{"match": "if is_prime[p]:", "note": "A composite `p` like 4 is skipped: its multiples are multiples of its prime factor 2, already crossed out."}, {"match": "range(p * p, n, p)", "note": "The stop value `n` is exclusive, like the list, and the step `p` visits only multiples of `p`."}], "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        is_prime = [True] * n\n        p = 2\n        while p * p < n:\n            if is_prime[p]:\n                for multiple in range(p * p, n, p):\n                    is_prime[multiple] = False\n            p += 1\n        return sum(is_prime)\n"}, {"phase": "test", "title": "Dry run with n = 10", "say": "`p = 2` crosses out 4, 6 and 8. `p = 3` crosses out 9. At `p = 4`, 16 is not below 10, so the loop ends with 0, 1, 2, 3, 5 and 7 still True.", "ask": {"q": "So what does it return?", "a": "6, not 4. Nothing crosses out 0 and 1, because neither is a multiple of any `p` from `p * p` up, so I have to mark them myself."}, "focus": ["while p * p < n:", "is_prime[multiple] = False", "return sum(is_prime)"]}, {"phase": "code", "title": "Fix: 0 and 1 are not prime", "say": "I set both flags to False right after creating the list. Now `n = 10` leaves 2, 3, 5 and 7, which is 4.", "notes": [{"match": "is_prime[0] = is_prime[1] = False", "note": "These are the only non-primes the sieve cannot reach, since every composite has a prime factor that crosses it out."}], "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        is_prime = [True] * n\n        is_prime[0] = is_prime[1] = False\n        p = 2\n        while p * p < n:\n            if is_prime[p]:\n                for multiple in range(p * p, n, p):\n                    is_prime[multiple] = False\n            p += 1\n        return sum(is_prime)\n"}, {"phase": "test", "title": "Edge cases: n = 0, 1 and 2", "ask": {"q": "The examples include `n = 0` and `n = 1`. Does this handle them?", "a": "No. For `n = 1` the list is `[True]`, so `is_prime[1]` raises IndexError, and `n = 0` fails on `is_prime[0]`. Both answers should be 0."}, "points": ["`n = 2` runs fine (both flags exist and the loop never starts) and also returns 0, so one guard `n < 3` covers all three."], "focus": ["is_prime[0] = is_prime[1] = False"]}, {"phase": "code", "title": "Guard the small inputs", "say": "The smallest prime is 2, and it only counts once `n` is at least 3, so I return 0 before allocating anything.", "notes": [{"match": "if n < 3:", "note": "It also guarantees that indices 0 and 1 exist on the line below."}], "code": "class Solution:\n    def countPrimes(self, n: int) -> int:\n        if n < 3:\n            return 0\n        is_prime = [True] * n\n        is_prime[0] = is_prime[1] = False\n        p = 2\n        while p * p < n:\n            if is_prime[p]:\n                for multiple in range(p * p, n, p):\n                    is_prime[multiple] = False\n            p += 1\n        return sum(is_prime)\n"}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Space is O(n) for the flags. Time is O(n log log n): prime `p` does about `n / p` writes, and the sum of `1 / p` over primes grows like log log n. At `n = 5·10^6` that is about 1.1·10^7 writes against 6.5·10^8 divisions for trial division.", "ask": {"q": "What if I need the primes in a range [L, R] where R is up to 10^12 but R − L is at most 10^6?", "a": "A segmented sieve. I sieve the primes up to √R = 10^6 once, then keep flags only for [L, R]: each such prime `p` crosses out its multiples from `max(p * p, (L + p - 1) // p * p)`, the first one inside the window. Memory is O(√R + (R − L)) instead of O(R)."}, "points": ["For many queries 'how many primes below x', I sieve once up to the largest x and store a prefix count, so each query is an O(1) lookup."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="cp-why"><h2 id="cp-why">为什么剩下的都是质数</h2><p class="section-intro">循环每次检查 <code>p * p &lt; n</code> 时都成立一条不变量：<strong>小于 <code>p * p</code> 且仍为 True 的数都是质数</strong>（演示中的灰底粗框）。理由：一个合数 m 的最小质因子 q 满足 q · q ≤ m。若 m &lt; p · p，则 q &lt; p，而 q 在更早的轮次里从 q · q 起划过它的所有倍数，m 就在其中。循环结束时 p · p ≥ n，这条不变量覆盖了全部小于 n 的数，所以 <code>sum(is_prime)</code> 恰好是答案。</p><div class="card-grid"><article class="paper-card"><strong>划掉的一定是合数</strong><p>被划掉的数都是 p · k 且 k ≥ p ≥ 2，至少有两个大于 1 的因子，不会误伤质数。</p></article><article class="paper-card"><strong>只有质数 p 需要划</strong><p>p = 4 时 <code>is_prime[4]</code> 已是 False。4 的倍数都是 2 的倍数，在 p = 2 那一轮已经划掉，跳过它不会漏掉任何合数。</p></article></div></section>
+      <section class="section" aria-labelledby="cp-repeat"><h2 id="cp-repeat">重复划掉与更快的写法</h2><p class="section-intro">从 <code>p * p</code> 开始只省掉了“小于 p · p 的倍数”这部分重复，并不能保证每个合数只划一次：n = 30 时 12、18、24 先被 p = 2 划掉，又被 p = 3 划了一次（演示里两种线型叠成 ×）。再写一次 False 不影响结果，总写入次数仍是 O(n log log n)。</p><div class="card-grid"><article class="paper-card"><strong>线性筛（欧拉筛）</strong><p>让每个合数只被它的最小质因子划掉一次，时间 O(n)，但要维护质数列表并做额外判断；在 Python 里常数更大，通常不比上面的写法快。</p></article><article class="paper-card"><strong>bytearray 切片赋值</strong><p>Python 中最慢的是内层 for 循环本身。<code>is_prime = bytearray([1]) * n</code> 配合 <code>is_prime[p * p::p] = bytes(len(range(p * p, n, p)))</code> 把一整轮划掉交给 C 完成，n = 5 · 10<sup>6</sup> 时快一个数量级，内存也从约 40 MB 降到 5 MB。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../triangle-numbers/">三角形数字（找规律）</a><a href="../the-josephus-problem/">约瑟夫问题</a><a href="../happy-number/">快乐数（数位运算）</a><a href="../sum-between-range/">区间求和（前缀和，用于多次查询）</a><a href="../?chapter=math-and-geometry">Math and Geometry 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#primes-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('cp-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WATER = '#f8f6f0';
+        const PRIME = '#e9e5d9';
+        // Each p crosses its multiples out with its own stroke direction and color,
+        // and the corner tag names p, so the pattern never relies on color alone.
+        const STRIKES = {
+          2: { color: '#555', shape: 'slash' },
+          3: { color: '#8a2f2f', shape: 'backslash' },
+          5: { color: '#b3611e', shape: 'bar' },
+          7: { color: '#272727', shape: 'column' }
+        };
+        const CASES = { ten: 10, zero: 0, one: 1, thirty: 30 };
+        const COLS = 10;
+        const CELL = 44;
+        const PITCH_X = 48;
+        const PITCH_Y = 78;
+        const X0 = 16;
+        const Y0 = 34;
+        let n = 10;
+
+        const list = values => values.join('、');
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const cellX = k => X0 + (k % COLS) * PITCH_X;
+        const cellY = k => Y0 + Math.floor(k / COLS) * PITCH_Y;
+        const rowsFor = size => Math.max(1, Math.ceil(size / COLS));
+        const primesBelow = limit => Array.from({ length: Math.max(limit, 0) }, (_, k) => k).filter(k => k >= 2 && Array.from({ length: k - 2 }, (_, i) => i + 2).every(d => k % d));
+
+        function buildFrames() {
+          const frames = [];
+          const state = { n, flags: null, by: [], zeroOne: false, p: null, multiple: null, hint: [], confirmedBelow: 0, recross: false, skip: false, result: null, guard: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const alive = () => state.flags.filter(Boolean).length;
+
+          add(['sig'], `countPrimes(${n})`, `countPrimes(n = ${n})`,
+            n === 0 ? '要数出小于 0 的质数个数。' : `要数出小于 ${n} 的质数个数；${n} 本身不算。`);
+          if (n < 3) {
+            state.guard = true;
+            add(['guard'], 'n < 3 成立', `if n < 3:  # ${n} < 3 → True`,
+              `最小的质数是 2，只有 n ≥ 3 时才有“小于 n 的质数”。n = ${n} 时${n === 0 ? '没有任何小于 0 的非负整数' : '小于 n 的只有 0，它不是质数'}。这一步也保证了后面 is_prime[1] 不会越界。`);
+            state.result = 0;
+            add(['guard-return'], '返回 0', 'return 0',
+              `没有创建 is_prime，直接返回 0，与示例答案一致。`);
+            return frames;
+          }
+          state.guard = false;
+          add(['guard'], 'n < 3 不成立', `if n < 3:  # ${n} < 3 → False`, `n = ${n} ≥ 3，至少有质数 2，继续筛。`);
+
+          state.flags = Array(n).fill(true);
+          state.by = Array.from({ length: n }, () => []);
+          add(['alloc'], `is_prime = [True] * ${n}`, `is_prime = [True] * ${n}  # 下标 0…${n - 1}`,
+            `下标 k 代表数字 k。列表长度正好是 n，所以只包含小于 ${n} 的数，${n} 本身没有格子。先假设每个数都是质数。`);
+
+          state.flags[0] = false;
+          state.flags[1] = false;
+          state.zeroOne = true;
+          add(['zero-one'], '0 和 1 不是质数', 'is_prime[0] = is_prime[1] = False',
+            '0 和 1 不是质数，但它们也不是任何 p 从 p * p 起的倍数，筛子永远碰不到它们，只能手动设为 False。');
+
+          let p = 2;
+          state.p = p;
+          add(['p-init'], 'p = 2', 'p = 2', '从最小的质数 2 开始。p 指向当前要用来划掉倍数的数。');
+
+          while (true) {
+            const square = p * p;
+            if (square >= n) {
+              state.confirmedBelow = n;
+              add(['while'], `${p} * ${p} = ${square} ≥ ${n} · 结束`, `while p * p < n:  # ${square} < ${n} → False`,
+                `${p} × ${p} = ${square} 不小于 ${n}，循环结束。任何小于 ${n} 的合数都有一个平方小于 ${n} 的质因子，已经在前面被划掉；所以仍为 True 的 ${list(primesBelow(n))} 都是质数。`);
+              break;
+            }
+            state.confirmedBelow = square;
+            const sure = primesBelow(square).filter(k => k < n);
+            add(['while'], `${p} * ${p} = ${square} < ${n}`, `while p * p < n:  # ${square} < ${n} → True`,
+              `${p} × ${p} = ${square} < ${n}，进入循环。此刻小于 ${square} 且仍为 True 的数（${list(sure)}）已确定是质数（灰底粗框）。`);
+
+            if (!state.flags[p]) {
+              const owner = state.by[p][0];
+              state.skip = true;
+              add(['if'], `is_prime[${p}] 为 False · 跳过`, `if is_prime[${p}]:  # False`,
+                `${p} 已被 p = ${owner} 划掉，是合数。${p} 的倍数都是 ${owner} 的倍数，早就划过了，所以跳过内层循环。`);
+              state.skip = false;
+            } else {
+              add(['if'], `is_prime[${p}] 为 True`, `if is_prime[${p}]:  # True`,
+                `${p} 没被任何更小的质数划掉，所以 ${p} 是质数，用它划掉 ${p} 的倍数。`);
+              const earlier = [];
+              for (let k = 2; k < p && k * p < n; k += 1) earlier.push(k * p);
+              let first = true;
+              for (let multiple = square; multiple < n; multiple += p) {
+                const before = state.by[multiple].slice();
+                state.flags[multiple] = false;
+                state.by[multiple].push(p);
+                state.multiple = multiple;
+                state.recross = before.length > 0;
+                state.hint = first ? earlier : [];
+                let text;
+                if (first) {
+                  text = earlier.length
+                    ? `range(${square}, ${n}, ${p}) 从 ${p} × ${p} = ${square} 开始。虚线框里的 ${list(earlier)} 也是 ${p} 的倍数，但它们是 ${p} × k（k < ${p}），已被 k 的质因子划掉，不必再走。`
+                    : `range(${square}, ${n}, ${p}) 从 ${p} × ${p} = ${square} 开始，步长 ${p}，终点 ${n} 不包含。把 is_prime[${multiple}] 设为 False。`;
+                } else if (state.recross) {
+                  text = `${multiple} 已经被 p = ${before.join('、')} 划掉过，再写一次 False 不影响结果（两种线型叠在一起）。`;
+                } else {
+                  text = `${multiple} = ${p} × ${multiple / p}，设为 False。`;
+                }
+                add(['for', 'cross'], `p = ${p} · 划掉 ${multiple}`, `is_prime[${multiple}] = False  # multiple = ${multiple}`, text);
+                first = false;
+              }
+              state.multiple = null;
+              state.hint = [];
+              state.recross = false;
+            }
+            p += 1;
+            state.p = p;
+            add(['p-inc'], `p = ${p}`, `p += 1  # p = ${p}`,
+              `p 增加到 ${p}，回到 while 检查 ${p} × ${p} = ${p * p} 是否小于 ${n}。目前还有 ${alive()} 个数为 True。`);
+          }
+
+          state.result = alive();
+          state.p = null;
+          add(['return'], `返回 ${state.result}`, `return sum(is_prime)  # ${state.result}`,
+            `True 在求和时算作 1，所以 sum(is_prime) = ${state.result}：小于 ${n} 的质数是 ${list(primesBelow(n))}。`);
+          return frames;
+        }
+
+        // Strikes stay below the corner tag: from y + 15 down to 6px above the bottom edge.
+        function strikePath(shape, x, y) {
+          const top = y + 15;
+          const bottom = y + CELL - 6;
+          if (shape === 'backslash') return `M${x + 9} ${top} L${x + CELL - 9} ${bottom}`;
+          if (shape === 'bar') return `M${x + 6} ${y + 23} H${x + CELL - 6}`;
+          if (shape === 'column') return `M${x + CELL / 2 + 10} ${top} V${bottom}`;
+          return `M${x + 9} ${bottom} L${x + CELL - 9} ${top}`;
+        }
+
+        // Anchor of a variable label: `p` sits above its cell, `multiple` below its cell.
+        const pAnchor = k => ({ x: cellX(k) + CELL / 2, y: cellY(k) });
+        const mAnchor = k => ({ x: cellX(k) + CELL / 2, y: cellY(k) + CELL });
+
+        function draw(state, at = {}) {
+          const size = state.n;
+          const rows = rowsFor(size);
+          const width = X0 * 2 + (COLS - 1) * PITCH_X + CELL;
+          const lastY = Y0 + (rows - 1) * PITCH_Y;
+          svg.setAttribute('viewBox', `0 0 ${width} ${lastY + CELL + 62}`);
+          const hint = new Set(state.hint);
+          scene.update(({ path, text }) => {
+            for (let k = 0; k < size; k += 1) {
+              const x = cellX(k);
+              const y = cellY(k);
+              const created = Boolean(state.flags);
+              const alive = created && state.flags[k];
+              const by = created ? state.by[k] : [];
+              const fixed = state.zeroOne && k < 2;
+              const sure = alive && k >= 2 && k < state.confirmedBelow;
+              const fill = !created ? PAPER : sure ? PRIME : fixed || by.length ? WATER : PAPER;
+              path(`cell-${k}`, {
+                d: box(x, y, CELL, CELL), fill,
+                stroke: !created ? RULE : sure ? INK : FAINT,
+                'stroke-width': sure ? 2 : 1,
+                'stroke-dasharray': created ? 'none' : '3 3'
+              });
+              path(`hint-${k}`, { d: box(x + 3, y + 3, CELL - 6, CELL - 6), fill: 'none', stroke: hint.has(k) ? MUTED : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+              text(`num-${k}`, { x: x + CELL / 2, y: y + CELL / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: !created || fixed || by.length ? FAINT : INK }, String(k));
+              const tag = fixed ? '非质数' : by.length ? `p=${by.join(',')}` : '';
+              text(`tag-${k}`, { x: x + 4, y: y + 12, 'font-size': 10, class: 'mono', fill: tag ? MUTED : 'none' }, tag);
+              for (let i = 0; i < 2; i += 1) {
+                const p = by[i];
+                const style = STRIKES[p] || STRIKES[2];
+                path(`strike-${k}-${i}`, p ? { d: strikePath(style.shape, x, y), fill: 'none', stroke: style.color, 'stroke-width': 1.8, 'stroke-linecap': 'round' } : { d: 'M0 0', fill: 'none', stroke: 'none' });
+              }
+              path(`focus-${k}`, { d: box(x - 2, y - 2, CELL + 4, CELL + 4), fill: 'none', stroke: state.multiple === k ? INK : 'none', 'stroke-width': 2.2 });
+            }
+
+            // Small n never creates is_prime: say what the dashed cells (numbers below n) are.
+            const note = state.flags || size >= 3 ? '' : size === 0 ? 'n = 0：没有小于 n 的数' : size === 1 ? '← 小于 1 的只有 0，它不是质数' : '← 小于 2 的 0 和 1 都不是质数';
+            text('small-note', { x: size ? cellX(size - 1) + CELL + 10 : X0, y: Y0 + CELL / 2 + 5, 'font-size': 14, fill: note ? MUTED : 'none' }, note);
+
+            // Variable labels with short gray references, drawn on top of the grid.
+            const label = (id, word, anchor, below, width) => {
+              if (!anchor) {
+                path(`${id}-box`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`${id}-text`, { x: 0, y: 0, fill: 'none' }, '');
+                path(`${id}-ref`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                return;
+              }
+              const top = below ? anchor.y + 12 : anchor.y - 28;
+              path(`${id}-box`, { d: box(anchor.x - width / 2, top, width, 17), fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text(`${id}-text`, { x: anchor.x, y: top + 12.5, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }, word);
+              path(`${id}-ref`, below
+                ? { d: `M${anchor.x} ${anchor.y + 12} V${anchor.y + 4}`, fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'marker-end': 'url(#cp-ref)' }
+                : { d: `M${anchor.x} ${anchor.y - 11} V${anchor.y - 4}`, fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'marker-end': 'url(#cp-ref)' });
+            };
+            label('p', 'p', at.p || (state.p != null && state.flags ? pAnchor(state.p) : null), false, 26);
+            label('m', 'multiple', at.m || (state.multiple != null ? mAnchor(state.multiple) : null), true, 64);
+
+            const alive = state.flags ? state.flags.filter(Boolean).length : 0;
+            const summary = state.result != null
+              ? `return ${state.result}${state.flags ? `  ← sum(is_prime)：${list(primesBelow(size))}` : '  ← n < 3，没有质数'}`
+              : state.flags ? `True 的个数：${alive}` : size ? 'is_prime 尚未创建（虚线格是小于 n 的数）' : 'n = 0：没有小于 n 的数，is_prime 尚未创建';
+            text('summary', { x: X0, y: lastY + CELL + 50, 'font-size': 15, class: 'mono', fill: state.result != null ? INK : MUTED }, summary);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="n"]').textContent = String(state.n);
+          $('[data-value="p"]').textContent = state.p != null ? `${state.p}, ${state.p * state.p}` : '—';
+          $('[data-value="multiple"]').textContent = state.multiple != null ? String(state.multiple) : '—';
+          let title, body;
+          if (!state.flags) {
+            title = state.guard ? 'n < 3' : '还没有 is_prime';
+            body = state.guard ? '最小的质数是 2，小于 0、1、2 的数里都没有质数。' : '先排除没有质数的小 n，再创建标记列表。';
+          } else if (state.confirmedBelow >= state.n) {
+            title = 'p * p ≥ n：全部确定';
+            body = `每个小于 ${state.n} 的合数都已被它的最小质因子划掉，灰底粗框的数就是全部质数。`;
+          } else if (state.confirmedBelow) {
+            title = `小于 ${state.confirmedBelow} 的已确定`;
+            body = `小于 p * p = ${state.confirmedBelow} 且仍为 True 的数都是质数：若其中有合数 m，它的最小质因子 q 满足 q × q ≤ m < ${state.confirmedBelow}，即 q < ${Math.sqrt(state.confirmedBelow)}，在 q 那一轮就被划掉了。`;
+          } else {
+            title = 'is_prime[k]';
+            body = '表示数字 k 目前是否仍是候选质数；下标 0…n − 1 正好是所有小于 n 的数。';
+          }
+          $('[data-invariant-title]').textContent = title;
+          $('[data-invariant]').textContent = body;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        // Slide a variable label to its new cell within a row; across rows, fade it in.
+        function transition({ state, beforeState }) {
+          const moves = {};
+          const fades = [];
+          const plan = (key, from, to, anchor) => {
+            if (from == null || to == null || from === to) { if (to != null && from !== to) fades.push(key); return; }
+            if (Math.floor(from / COLS) !== Math.floor(to / COLS)) { fades.push(key); return; }
+            moves[key] = [anchor(from), anchor(to)];
+          };
+          if (state.flags && beforeState.flags) plan('p', beforeState.p, state.p, pAnchor);
+          plan('m', beforeState.multiple, state.multiple, mAnchor);
+          const added = state.multiple != null ? svg.querySelector(`[data-visual-element="strike-${state.multiple}-${state.by[state.multiple].length - 1}"]`) : null;
+          if (motion.reduced) return;
+          added?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+          for (const key of fades) {
+            svg.querySelectorAll(`[data-visual-element^="${key}-"]`).forEach(element => element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }));
+          }
+          if (!Object.keys(moves).length) return;
+          motion.tween({
+            duration: 260,
+            update: t => {
+              const at = {};
+              for (const [key, [a, b]] of Object.entries(moves)) at[key] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+              draw(state, at);
+            },
+            complete: () => draw(state)
+          });
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: transition,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in CASES) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          n = CASES[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        n = CASES[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

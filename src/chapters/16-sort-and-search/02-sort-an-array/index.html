@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Sort an Array 排序数组：自顶向下归并排序。递归把数组对半切到只剩一个元素，再用 i、j 两个指针把两段有序数组合并回去，保证 O(n log n)。" />
+    <title>Sort an Array · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; white-space: pre-line; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="merge-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Sort an Array · 排序数组</h1></div></header>
+      <p class="problem">Given an integer array <code>nums</code>, return it sorted in ascending order. Built-in sort functions are not allowed, the solution must run in O(n log n) time, and extra space should stay as small as possible.<span lang="zh-CN">示例 1：[5, 2, 3, 1] → [1, 2, 3, 5]。示例 2：[5, 1, 1, 2, 0, 0] → [0, 0, 1, 1, 2, 5]，重复值要保留。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="归并排序逐步执行">
+          <label class="settings">示例 <select data-case aria-label="排序数组示例"><option value="one">示例 1：[5, 2, 3, 1]</option><option value="two">示例 2：[5, 1, 1, 2, 0, 0]（有重复）</option><option value="sorted">示例 3：[-3, -1, 0, 2, 4]（已有序、奇数长度）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="归并排序执行状态">
+            <svg data-scene viewBox="0 0 494 366" role="img" aria-label="递归树：每一行是一层递归，向下对半切分，合并时子数组的值沿虚线箭头回到上一层；i、j 标出两个子数组的合并指针"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>nums</dt><dd data-value="nums"></dd></div>
+              <div><dt>mid</dt><dd data-value="mid"></dd></div>
+              <div><dt>left / right</dt><dd data-value="halves"></dd></div>
+              <div><dt>i, j</dt><dd data-value="ij"></dd></div>
+              <div><dt>merged</dt><dd data-value="merged"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用栈（底 → 顶）</strong><p data-stack></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="merge-code-title">
+          <h2 id="merge-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="sort-def">    def sortArray(self, nums: List[int]) -&gt; List[int]:</span><span class="code-line" data-source-key="base-check">        if len(nums) &lt;= 1:</span><span class="code-line" data-source-key="base-return">            return nums</span><span class="code-line" data-source-key="mid">        mid = len(nums) // 2</span><span class="code-line" data-source-key="left-call">        left = self.sortArray(nums[:mid])</span><span class="code-line" data-source-key="right-call">        right = self.sortArray(nums[mid:])</span><span class="code-line" data-source-key="merge-call">        return self.merge(left, right)</span><span class="code-line"> </span><span class="code-line" data-source-key="merge-def">    def merge(self, left: List[int], right: List[int]) -&gt; List[int]:</span><span class="code-line" data-source-key="merged-init">        merged = []</span><span class="code-line" data-source-key="index-init">        i = j = 0</span><span class="code-line" data-source-key="while">        while i &lt; len(left) and j &lt; len(right):</span><span class="code-line" data-source-key="compare">            if left[i] &lt;= right[j]:</span><span class="code-line" data-source-key="take-left">                merged.append(left[i])</span><span class="code-line" data-source-key="move-i">                i += 1</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="take-right">                merged.append(right[j])</span><span class="code-line" data-source-key="move-j">                j += 1</span><span class="code-line" data-source-key="extend-left">        merged.extend(left[i:])</span><span class="code-line" data-source-key="extend-right">        merged.extend(right[j:])</span><span class="code-line" data-source-key="return-merged">        return merged</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="sa-derive"><h2 id="sa-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the input", "say": "I get an integer array `nums` and return it in ascending order without `sorted()` or `list.sort()`, in O(n log n) time.", "ask": {"q": "Anything you want to know about the input before you start?", "a": "The size and the values: n goes up to 5·10^4 and values run from -5·10^4 to 5·10^4 with duplicates, so I plan for repeated and negative values. I'll return a new list unless you need it sorted in place."}, "points": ["n = 5·10^4 decides the algorithm: n² is 2.5·10^9 steps, while n log n is about 8·10^5."]}, {"phase": "idea", "title": "Brute force: insertion sort", "say": "The first thing that works is insertion sort: keep `nums[:end]` sorted and slide each new `value` left past every larger value until it fits. That is O(n²) time and O(1) extra space.", "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        for end in range(1, len(nums)):\n            value = nums[end]\n            pos = end - 1\n            while pos >= 0 and nums[pos] > value:\n                nums[pos + 1] = nums[pos]\n                pos -= 1\n            nums[pos + 1] = value\n        return nums\n", "codeLabel": "Brute force", "notes": [{"match": "while pos >= 0 and nums[pos] > value:", "note": "Each pass of this loop moves `value` only one slot, which is where the n² comes from."}]}, {"phase": "idea", "title": "Where the time goes", "say": "On reversed input the value at `end` shifts past all `end` earlier values, so 5·10^4 values cost about n²/2 ≈ 1.25·10^9 shifts, which times out.", "points": ["Bubble and selection sort have the same limit: each comparison fixes at most one out-of-order pair, and a reversed array has n²/2 of them."]}, {"phase": "idea", "title": "The observation: merging sorted halves is linear", "say": "Two sorted lists combine in one pass: compare their front values, take the smaller, repeat. If I sort each half recursively and then merge, each level of halving costs O(n) in total, and 5·10^4 values need only about 16 levels.", "points": ["Halving also makes the cost independent of input order, while insertion sort is fast only on nearly sorted input."]}, {"phase": "choose", "title": "Which O(n log n) sort?", "say": "Three standard sorts reach O(n log n); here they differ in their worst case and their extra space.", "choices": [{"option": "Quicksort", "verdict": "no", "reason": "A fixed pivot degrades to O(n²) on sorted input and a 2-way partition does the same on all-equal input, both legal here, so it needs a random pivot plus a 3-way partition."}, {"option": "Heap sort", "verdict": "no", "reason": "O(n log n) worst case with O(1) extra space, but not stable and its sift-down index math is the easiest to get wrong; I'll keep it for a space follow-up."}, {"option": "Merge sort", "verdict": "yes", "reason": "O(n log n) on every input because the split is always in half, stable, and its O(n) extra space is allowed here."}]}, {"phase": "choose", "title": "Recursive with new lists, or bottom-up?", "ask": {"q": "Python has a recursion limit. Is recursion safe here?", "a": "Yes. The depth is the number of halvings, about 16 for 5·10^4 values, far below the default limit of 1,000."}, "choices": [{"option": "Top-down, returning new lists", "verdict": "yes", "reason": "`merge` then works on two plain lists with no `lo`/`mid`/`hi` offsets, and slicing copies only n values per level, so the total stays O(n log n)."}, {"option": "Bottom-up with one shared buffer", "verdict": "no", "reason": "Same big-O with fewer allocations, but the width-doubling loop and three boundary indices add off-by-one risk for no asymptotic gain."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put down both signatures and the plan, so we agree on the structure before any logic: `sortArray` splits, `merge` combines.", "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        # 1. Base case: a list of 0 or 1 values is already sorted\n        # 2. Split at the middle and sort each half recursively\n        # 3. Merge the two sorted halves and return the result\n\n    def merge(self, left: List[int], right: List[int]) -> List[int]:\n        # 4. Walk both lists with i and j, appending the smaller front value\n        # 5. Return merged\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 to 3: the recursive shell", "say": "The base case stops at 0 or 1 values. Otherwise I split at `mid`, sort both halves with the same function, and hand them to `merge`, which I haven't written yet.", "notes": [{"match": "if len(nums) <= 1:", "note": "`<= 1` and not `== 1`, because an empty `nums` would otherwise split into two empty lists forever."}, {"match": "mid = len(nums) // 2", "note": "Splitting exactly in half, whatever the values are, is what caps the depth at about log2(n)."}, {"match": "return self.merge(left, right)", "note": "Calling it first fixes the helper's contract: two sorted lists in, one sorted list out."}], "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        if len(nums) <= 1:\n            return nums\n        mid = len(nums) // 2\n        left = self.sortArray(nums[:mid])\n        right = self.sortArray(nums[mid:])\n        return self.merge(left, right)\n\n    def merge(self, left: List[int], right: List[int]) -> List[int]:\n        # 4. Walk both lists with i and j, appending the smaller front value\n        # 5. Return merged\n"}, {"phase": "code", "title": "Step 5 and the merge state", "say": "In `merge` I start an empty result and one index per list: `i` and `j` always point at the smallest value not yet taken from each side.", "notes": [{"match": "i = j = 0", "note": "Indices instead of `pop(0)`, because popping the front of a Python list shifts every element and costs O(n)."}], "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        if len(nums) <= 1:\n            return nums\n        mid = len(nums) // 2\n        left = self.sortArray(nums[:mid])\n        right = self.sortArray(nums[mid:])\n        return self.merge(left, right)\n\n    def merge(self, left: List[int], right: List[int]) -> List[int]:\n        merged = []\n        i = j = 0\n        # 4. Walk both lists with i and j, appending the smaller front value\n        return merged\n"}, {"phase": "code", "title": "Step 4: the comparison loop, first draft", "say": "While both lists still have values, I compare the two fronts, append the smaller one and advance its index.", "notes": [{"match": "while i < len(left) and j < len(right):", "note": "Both indices must be in range, because the body reads `left[i]` and `right[j]`."}, {"match": "if left[i] <= right[j]:", "note": "`<=` takes the left value on a tie, so equal values keep their original order and the sort is stable."}], "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        if len(nums) <= 1:\n            return nums\n        mid = len(nums) // 2\n        left = self.sortArray(nums[:mid])\n        right = self.sortArray(nums[mid:])\n        return self.merge(left, right)\n\n    def merge(self, left: List[int], right: List[int]) -> List[int]:\n        merged = []\n        i = j = 0\n        while i < len(left) and j < len(right):\n            if left[i] <= right[j]:\n                merged.append(left[i])\n                i += 1\n            else:\n                merged.append(right[j])\n                j += 1\n        return merged\n"}, {"phase": "test", "title": "Dry run: example 1's last merge", "say": "`merge([2, 5], [1, 3])`: 1 < 2, take 1, `j = 1`. 2 ≤ 3, take 2, `i = 1`. 3 < 5, take 3, `j = 2`. Now `j == len(right)`, the loop stops, and I return `[1, 2, 3]`.", "ask": {"q": "The input had four values. Where did the 5 go?", "a": "It is still in `left[1:]`. The loop stops as soon as one side runs out, and nothing appends what remains on the other side, so this draft drops values."}, "focus": ["while i < len(left) and j < len(right):", "merged.append(left[i])", "merged.append(right[j])", "return merged"]}, {"phase": "code", "title": "Fix: append the leftover tail", "say": "After the loop one side is exhausted. What remains on the other side is already sorted and no smaller than anything in `merged`, so I append it as a block.", "notes": [{"match": "merged.extend(left[i:])", "note": "On the dry run this appends `[5]`, so the merge returns `[1, 2, 3, 5]`."}, {"match": "merged.extend(right[j:])", "note": "At most one of the two slices is non-empty, so writing both avoids an `if` and the empty one costs nothing."}], "code": "from typing import List\n\nclass Solution:\n    def sortArray(self, nums: List[int]) -> List[int]:\n        if len(nums) <= 1:\n            return nums\n        mid = len(nums) // 2\n        left = self.sortArray(nums[:mid])\n        right = self.sortArray(nums[mid:])\n        return self.merge(left, right)\n\n    def merge(self, left: List[int], right: List[int]) -> List[int]:\n        merged = []\n        i = j = 0\n        while i < len(left) and j < len(right):\n            if left[i] <= right[j]:\n                merged.append(left[i])\n                i += 1\n            else:\n                merged.append(right[j])\n                j += 1\n        merged.extend(left[i:])\n        merged.extend(right[j:])\n        return merged\n"}, {"phase": "test", "title": "Edge cases", "say": "An empty list or a single value returns at the base case. All-equal input like `[2, 2, 2, 2]` still splits in half, so it stays O(n log n), which is the input that sinks a naive quicksort. Negative values need nothing special, since only `<=` compares them.", "focus": ["if len(nums) <= 1:", "if left[i] <= right[j]:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n log n): there are about log2(n) levels, and the merges on one level touch each of the n values once. Space is O(n) for the lists being merged, plus O(log n) for the recursion.", "ask": {"q": "Can you sort it with O(1) extra space?", "a": "Heap sort: build a max-heap inside `nums` in O(n), then n times swap the root to the end and sift down the shorter heap. That is O(n log n) in the worst case with O(1) extra space, but it is no longer stable."}, "points": ["Because values lie in -5·10^4..5·10^4, counting sort also fits: count each value at index `value + 50000` in 100,001 slots, then write them back in order, O(n + k) time with k = 100,001."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="sa-invariant"><h2 id="sa-invariant">合并为什么是对的</h2><p class="section-intro">合并时一直保持一个不变量：<code>merged</code> 有序，并且恰好是 <code>left</code> 和 <code>right</code> 里最小的 <code>i + j</code> 个值。两边各自有序，所以剩余值里最小的一定是 <code>left[i]</code> 或 <code>right[j]</code> 之一，取较小的那个追加，不变量继续成立。</p><div class="card-grid"><article class="paper-card"><strong>剩下的尾巴可以整段接上</strong><p>循环停下时有一边已经取完。另一边剩下的值本身有序，而且每个都不小于 <code>merged</code> 的最后一个值，所以 <code>extend</code> 之后整体仍然有序。示例 1 最后一次合并在取完 <code>right = [1, 3]</code> 后，5 正是靠这一行接上的。</p></article><article class="paper-card"><strong>切到长度 1 为止</strong><p>长度为 0 或 1 的数组天然有序，这是递归的出口。树的每一层都把长度减半，所以 n = 5·10⁴ 时大约 16 层就到底了，远低于 Python 默认的 1000 层递归上限。</p></article></div></section>
+      <section class="section" aria-labelledby="sa-stable"><h2 id="sa-stable">相等时取左边：稳定性</h2><p class="section-intro">比较写成 <code>left[i] &lt;= right[j]</code>，两个值相等时先取左边的。左边的值在原数组里本来就排在前面，所以相等元素的先后顺序保持不变，这就是“稳定”。示例 2 中两个 1 合并时，左边那个 1 先进入 <code>merged</code>。</p><div class="card-grid"><article class="paper-card"><strong>写成 &lt; 会怎样</strong><p>排序结果仍然正确，但相等时会先取右边，相等元素的原始顺序被打乱。对纯整数看不出区别；按某个字段给记录排序时，稳定性就会影响结果。</p></article><article class="paper-card"><strong>切片的代价</strong><p><code>nums[:mid]</code> 和 <code>nums[mid:]</code> 会复制出新列表。每一层复制的总长度是 n，和合并的工作量同阶，所以不改变 O(n log n)，只是常数比原地写法大一些。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../dutch-national-flag/">荷兰国旗问题（三路划分）</a><a href="../combine-sorted-linked-lists/">合并有序链表（多路归并）</a><a href="../sort-a-k-sorted-array/">K 有序数组排序（堆）</a><a href="../?chapter=sort-and-search">Sort and Search 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#merge-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('sa-move', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SPENT = '#f8f6f0';
+        const SORTED = '#e9e5d9';
+        const FILLED = '#f0ecdd';
+
+        const cases = {
+          one: [5, 2, 3, 1],
+          two: [5, 1, 1, 2, 0, 0],
+          sorted: [-3, -1, 0, 2, 4]
+        };
+        const CELL = 46;
+        const CH = 38;
+        const GAP = 18;
+        const TOP = 34;
+        const ROW = 88;
+        let input;
+        let x0;
+        let viewWidth;
+
+        const list = values => `[${values.join(', ')}]`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const nodeId = (lo, hi) => `${lo}-${hi}`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { nodes: {}, current: null, stack: [], split: null, merge: null, picks: [], vars: {}, result: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+
+          function sort(lo, hi, depth, side) {
+            const id = nodeId(lo, hi);
+            const nums = input.slice(lo, hi);
+            state.nodes[id] = { lo, hi, depth, status: 'active', values: nums, parent: null };
+            state.stack.push(id);
+            state.current = id;
+            state.vars = { nums, mid: null, left: null, right: null };
+            const callLine = side ? [`${side}-call`] : [];
+            const callText = side ? `调用 self.sortArray(${list(nums)})（${side === 'left' ? '左' : '右'}半）。` : '';
+            if (hi - lo <= 1) {
+              state.nodes[id].status = 'done';
+              add([...callLine, 'base-check', 'base-return'], `sortArray(${list(nums)}) · 到底`, `if len(nums) <= 1:  return nums  # ${list(nums)}`,
+                `${callText}长度 ${nums.length} ≤ 1，一个元素本身就有序，直接返回 ${list(nums)}，${side === 'right' ? 'right' : 'left'} = ${list(nums)}。`);
+              state.stack.pop();
+              return nums;
+            }
+            const mid = Math.floor(nums.length / 2);
+            state.vars.mid = mid;
+            state.split = { id, at: mid };
+            add([...callLine, 'base-check', 'mid'], `sortArray(${list(nums)}) · 切分`, `mid = len(nums) // 2  # ${nums.length} // 2 = ${mid}`,
+              `${callText}长度 ${nums.length} > 1，不是出口。mid = ${mid}，切成左半 ${list(nums.slice(0, mid))} 和右半 ${list(nums.slice(mid))}，先递归排左半。`);
+            state.split = null;
+
+            const left = sort(lo, lo + mid, depth + 1, 'left');
+            state.current = id;
+            state.vars = { nums, mid, left, right: null };
+            if (mid > 1) {
+              add(['left-call'], `left = ${list(left)}`, `left = self.sortArray(nums[:${mid}])  # ${list(left)}`,
+                `左半的调用返回，回到 sortArray(${list(nums)}) 这一层：left = ${list(left)} 已经有序。接着递归排右半。`);
+            }
+            const right = sort(lo + mid, hi, depth + 1, 'right');
+            state.current = id;
+            state.vars = { nums, mid, left, right };
+            if (nums.length - mid > 1) {
+              add(['right-call'], `right = ${list(right)}`, `right = self.sortArray(nums[${mid}:])  # ${list(right)}`,
+                `右半的调用返回：right = ${list(right)} 也有序了。两半都排好，接下来合并。`);
+            }
+
+            // merge(left, right)
+            const leftId = nodeId(lo, lo + mid);
+            const rightId = nodeId(lo + mid, hi);
+            const merged = [];
+            let i = 0;
+            let j = 0;
+            state.nodes[id].status = 'merging';
+            state.nodes[id].values = [];
+            state.merge = { id, leftId, rightId, i, j, merged: [] };
+            add(['merge-call', 'merge-def', 'merged-init', 'index-init'], `merge(${list(left)}, ${list(right)})`, `merged = [];  i = j = 0`,
+              `调用 merge(${list(left)}, ${list(right)})。merged 先是空列表，i 指向 left 的开头，j 指向 right 的开头。上一层的 ${nums.length} 个空格等着被填满。`);
+            while (i < left.length && j < right.length) {
+              const a = left[i];
+              const b = right[j];
+              if (a <= b) {
+                merged.push(a);
+                state.picks = [{ from: leftId, index: i, slot: merged.length - 1 }];
+                i += 1;
+                Object.assign(state.merge, { i, j, merged: [...merged] });
+                state.nodes[id].values = [...merged];
+                add(['while', 'compare', 'take-left', 'move-i'], `${a} ≤ ${b} · 取左边`, `left[${i - 1}] <= right[${j}]  # ${a} <= ${b}`,
+                  a === b
+                    ? `left[${i - 1}] = ${a} 和 right[${j}] = ${b} 相等，按 <= 先取左边的 ${a}，相等元素保持原来的先后顺序。i 前进到 ${i}。`
+                    : `left[${i - 1}] = ${a} 比 right[${j}] = ${b} 小，追加 ${a}，i 前进到 ${i}。merged = ${list(merged)}。`);
+              } else {
+                merged.push(b);
+                state.picks = [{ from: rightId, index: j, slot: merged.length - 1 }];
+                j += 1;
+                Object.assign(state.merge, { i, j, merged: [...merged] });
+                state.nodes[id].values = [...merged];
+                add(['while', 'compare', 'else', 'take-right', 'move-j'], `${a} > ${b} · 取右边`, `left[${i}] <= right[${j - 1}]  # ${a} <= ${b} 为假`,
+                  `left[${i}] = ${a} 比 right[${j - 1}] = ${b} 大，走 else：追加 ${b}，j 前进到 ${j}。merged = ${list(merged)}。`);
+              }
+            }
+            const leftTail = left.slice(i);
+            const rightTail = right.slice(j);
+            state.picks = [
+              ...leftTail.map((_, k) => ({ from: leftId, index: i + k, slot: merged.length + k })),
+              ...rightTail.map((_, k) => ({ from: rightId, index: j + k, slot: merged.length + leftTail.length + k }))
+            ];
+            merged.push(...leftTail, ...rightTail);
+            const spent = i === left.length ? `i = ${i} = len(left)，left 用完` : `j = ${j} = len(right)，right 用完`;
+            const tail = leftTail.length ? `left[${i}:] = ${list(leftTail)}` : `right[${j}:] = ${list(rightTail)}`;
+            const empty = leftTail.length ? `right[${j}:] 为空` : `left[${i}:] 为空`;
+            state.merge = { id, leftId, rightId, i: left.length, j: right.length, merged: [...merged], tailFrom: { i, j } };
+            state.nodes[id].values = [...merged];
+            add(['while', 'extend-left', 'extend-right'], `接上剩余 ${list(leftTail.length ? leftTail : rightTail)}`, `merged.extend(left[${i}:]);  merged.extend(right[${j}:])`,
+              `${spent}，循环结束。另一边剩下的 ${tail} 本身有序且都不小于已合并的值，整段接到末尾；${empty}，什么也不加。`);
+            state.picks = [];
+
+            state.merge = null;
+            state.nodes[id].status = 'done';
+            state.nodes[leftId].parent = 'used';
+            state.nodes[rightId].parent = 'used';
+            state.stack.pop();
+            state.current = id;
+            state.vars = { nums, mid, left, right, merged: [...merged] };
+            const isRoot = depth === 0;
+            if (isRoot) state.result = [...merged];
+            add(['return-merged', 'merge-call'], isRoot ? `返回 ${list(merged)}` : `返回 ${list(merged)} 给上一层`, `return merged  # ${list(merged)}`,
+              isRoot
+                ? `最外层的 merge 返回，sortArray 得到最终结果 ${list(merged)}。递归树共 ${Math.ceil(Math.log2(input.length)) + 1} 层，每一层的合并加起来最多处理 ${input.length} 个值。`
+                : `merge 返回 ${list(merged)}，sortArray(${list(nums)}) 把它返回给上一层。这一层从调用栈弹出。`);
+            return merged;
+          }
+
+          sort(0, input.length, 0, null);
+          return frames;
+        }
+
+        // Every index ends up as its own leaf, so leaf-level x positions are fixed;
+        // a node is centred over the indices it covers.
+        const indexX = k => x0 + k * (CELL + GAP);
+        function nodeBox(node) {
+          const width = (node.hi - node.lo) * CELL;
+          const centre = (indexX(node.lo) + indexX(node.hi - 1) + CELL) / 2;
+          return { x: centre - width / 2, y: TOP + node.depth * ROW, width, centre };
+        }
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const nodes = Object.entries(state.nodes);
+            const merge = state.merge;
+            const maxDepth = Math.ceil(Math.log2(input.length));
+            for (let d = 0; d <= maxDepth; d += 1) {
+              text(`depth-${d}`, { x: 6, y: TOP + d * ROW + CH / 2 + 4, 'font-size': 13, class: 'mono', fill: FAINT }, `深度 ${d}`);
+            }
+
+            // Split edges from each called node to its parent.
+            for (const [id, node] of nodes) {
+              if (node.depth === 0) continue;
+              const parent = nodes.find(([, other]) => other.depth === node.depth - 1 && other.lo <= node.lo && other.hi >= node.hi);
+              if (!parent) continue;
+              const from = nodeBox(parent[1]);
+              const to = nodeBox(node);
+              path(`edge-${id}`, { d: `M${from.centre} ${from.y + CH + 24} L${to.centre} ${to.y - 6}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            }
+
+            for (const [id, node] of nodes) {
+              const { x, y, width } = nodeBox(node);
+              const size = node.hi - node.lo;
+              const isCurrent = state.current === id;
+              // Current call: dashed frame drawn before the cells.
+              path(`frame-${id}`, { d: box(x - 5, y - 5, width + 10, CH + 10), fill: 'none', stroke: isCurrent ? MUTED : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' });
+              for (let m = 0; m < size; m += 1) {
+                const cx = x + m * CELL;
+                let fill = PAPER;
+                let stroke = INK;
+                let dash = 'none';
+                let ink = INK;
+                let value = node.values[m];
+                let weight = 1.2;
+                if (node.status === 'merging') {
+                  const filled = m < node.values.length;
+                  fill = filled ? FILLED : PAPER;
+                  stroke = filled ? INK : FAINT;
+                  dash = filled ? 'none' : '3 3';
+                  if (state.picks.some(pick => pick.slot === m)) weight = 2.4;
+                } else if (node.status === 'done') {
+                  fill = SORTED;
+                  let used = node.parent === 'used';
+                  if (merge && (merge.leftId === id || merge.rightId === id)) {
+                    const pointer = merge.leftId === id ? merge.i : merge.j;
+                    used = m < pointer && !state.picks.some(pick => pick.from === id && pick.index === m);
+                  }
+                  if (used) { fill = SPENT; stroke = FAINT; ink = FAINT; }
+                  if (state.picks.some(pick => pick.from === id && pick.index === m)) weight = 2.4;
+                }
+                path(`cell-${id}-${m}`, { d: box(cx, y, CELL, CH), fill, stroke, 'stroke-width': weight, 'stroke-dasharray': dash });
+                text(`val-${id}-${m}`, { x: cx + CELL / 2, y: y + CH / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: ink }, value === undefined ? '' : String(value));
+              }
+              const sortedMark = node.status === 'done' && size > 1 && node.parent !== 'used' && !(merge && (merge.leftId === id || merge.rightId === id));
+              // Root result sits to its right (free space); other sorted nodes are tagged underneath.
+              const rootResult = state.result && node.depth === 0;
+              text(`mark-${id}`, rootResult
+                ? { x: x + width + 10, y: y + CH / 2 + 5, 'text-anchor': 'start', 'font-size': 13, class: 'mono', fill: INK }
+                : { x: x + width / 2, y: y + CH + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: sortedMark ? MUTED : 'none' },
+              rootResult ? '← 返回' : '✓ 有序');
+            }
+
+            // mid marker on the node being split.
+            if (state.split) {
+              const node = state.nodes[state.split.id];
+              const { x, y } = nodeBox(node);
+              const at = x + state.split.at * CELL;
+              path('mid-line', { d: `M${at} ${y - 9} V${y + CH + 9}`, stroke: INK, 'stroke-width': 2, 'stroke-dasharray': '4 3', fill: 'none' });
+              text('mid-label', { x: at, y: y + CH + 22, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `mid = ${state.split.at}`);
+            } else {
+              path('mid-line', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('mid-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // Merge pointers under the two children, and the move cues up to the parent.
+            const pointer = (name, childId, index) => {
+              const node = state.nodes[childId];
+              const { x, y, width } = nodeBox(node);
+              const size = node.hi - node.lo;
+              const spent = index >= size;
+              const px = spent ? x + width / 2 : x + index * CELL + CELL / 2;
+              text(`ptr-${name}`, { x: px, y: y + CH + 17, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: spent ? MUTED : INK }, spent ? `${name} 用完` : `↑ ${name}`);
+            };
+            if (merge) {
+              const showI = merge.tailFrom ? merge.tailFrom.i : merge.i;
+              const showJ = merge.tailFrom ? merge.tailFrom.j : merge.j;
+              pointer('i', merge.leftId, showI);
+              pointer('j', merge.rightId, showJ);
+              // Tab on the merging node's top-left corner, clear of the edge from its parent.
+              const target = nodeBox(state.nodes[merge.id]);
+              text('merged-label', { x: target.x - 4, y: target.y - 10, 'font-size': 12, class: 'mono', fill: MUTED }, 'merged');
+            } else {
+              text('ptr-i', { x: 0, y: 0, fill: 'none' }, '');
+              text('ptr-j', { x: 0, y: 0, fill: 'none' }, '');
+              text('merged-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+            for (let k = 0; k < input.length; k += 1) {
+              const pick = state.picks[k];
+              if (pick && merge) {
+                const child = nodeBox(state.nodes[pick.from]);
+                const parent = nodeBox(state.nodes[merge.id]);
+                const fx = child.x + pick.index * CELL + CELL / 2;
+                const tx = parent.x + pick.slot * CELL + CELL / 2;
+                const fy = child.y - 4;
+                const ty = parent.y + CH + 5;
+                path(`move-${k}`, { d: `M${fx} ${fy} C${fx} ${fy - 24} ${tx} ${ty + 24} ${tx} ${ty}`, stroke: MUTED, 'stroke-width': 1.3, 'stroke-dasharray': '4 3', fill: 'none', 'marker-end': 'url(#sa-move)' });
+              } else {
+                path(`move-${k}`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+              }
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const vars = state.vars;
+          const merge = state.merge;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="nums"]').textContent = vars.nums ? list(vars.nums) : '—';
+          $('[data-value="mid"]').textContent = vars.mid == null ? '—' : String(vars.mid);
+          $('[data-value="halves"]').textContent = `${vars.left ? list(vars.left) : '—'} / ${vars.right ? list(vars.right) : '—'}`;
+          $('[data-value="ij"]').textContent = merge ? `${merge.i}, ${merge.j}` : '—';
+          $('[data-value="merged"]').textContent = merge ? list(merge.merged) : vars.merged ? list(vars.merged) : '—';
+          $('[data-stack]').textContent = state.result
+            ? `sortArray(nums) → ${list(state.result)}`
+            : state.stack.map((id, depth) => `${'  '.repeat(depth)}sortArray(${list(input.slice(...id.split('-').map(Number)))})${merge && merge.id === id ? ' · merge' : ''}`).join('\n');
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          input = cases[name];
+          // Fit the viewBox to the widest (leaf) row so the tree stays legible in narrow embeds.
+          const total = input.length * CELL + (input.length - 1) * GAP;
+          viewWidth = Math.max(420, total + 128);
+          x0 = Math.round((viewWidth - total) / 2) + 6;
+          const levels = Math.ceil(Math.log2(input.length)) + 1;
+          svg.setAttribute('viewBox', `0 0 ${viewWidth} ${TOP + (levels - 1) * ROW + CH + 30}`);
+          // Same drawing scale for every example instead of stretching small trees.
+          svg.style.maxWidth = `${Math.round(viewWidth * 1.15)}px`;
+          scene.clear();
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

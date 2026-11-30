@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Maximum Good Subarray Sum 最大好子数组和：一次遍历维护前缀和，用哈希表记住每个值出现之前的最小前缀和，对每个结尾查 num - k 与 num + k 两个起点值，O(n)。" />
+    <title>Maximum Good Subarray Sum · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="good-sum-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Maximum Good Subarray Sum · 最大好子数组和</h1></div></header>
+      <p class="problem">Call a subarray <code>nums[i..j]</code> good when its first and last values differ by exactly <code>k</code>, that is <code>|nums[i] - nums[j]| == k</code>. Return the largest sum of any good subarray, or 0 if no subarray is good.<span lang="zh-CN">示例：nums = [-1, 3, 2, 4, 5]，k = 3，好子数组 [2, 4, 5] 的首尾相差 3，和为 11，返回 11。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最大好子数组和逐步执行">
+          <label class="settings">示例 <select data-case aria-label="最大好子数组和示例"><option value="one">示例 1：[1, 2, 3, 4, 5, 6]，k = 1（答案 11）</option><option value="two">示例 2：[-1, 3, 2, 4, 5]，k = 3（答案 11）</option><option value="three">示例 3：[-1, -2, -3, -4]，k = 2（答案 -6）</option><option value="lower">补充 1：[1, -3, 1, 2, 2]，k = 1（答案 5）</option><option value="none">补充 2：[3, 5]，k = 1（答案 0）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最大好子数组和执行状态">
+            <svg data-scene viewBox="0 0 580 372" role="img" aria-label="上方是 nums 数组，箭头指向当前结尾 j；数组下方是每个位置进入时的 prefix_sum；右侧是 min_prefix 哈希表（值、最小前缀、来自哪个下标）；下方虚线框是本轮的查找与记录"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>num</dt><dd data-value="num"></dd></div>
+              <div><dt>prefix_sum</dt><dd data-value="prefix"></dd></div>
+              <div><dt>best</dt><dd data-value="best"></dd></div>
+              <div><dt>k</dt><dd data-value="k"></dd></div>
+            </dl>
+            <div class="calls"><strong>min_prefix</strong><p data-dict></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="good-sum-code-title">
+          <h2 id="good-sum-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="def">    def maximumSubarraySum(self, nums: List[int], k: int) -&gt; int:</span><span class="code-line" data-source-key="init-map">        min_prefix = {}</span><span class="code-line" data-source-key="init-prefix">        prefix_sum = 0</span><span class="code-line" data-source-key="init-best">        best = float("-inf")</span><span class="code-line" data-source-key="loop">        for num in nums:</span><span class="code-line" data-source-key="targets">            for start_value in (num - k, num + k):</span><span class="code-line" data-source-key="lookup">                if start_value in min_prefix:</span><span class="code-line" data-source-key="update-best">                    best = max(best, prefix_sum + num - min_prefix[start_value])</span><span class="code-line" data-source-key="record-check">            if num not in min_prefix or prefix_sum &lt; min_prefix[num]:</span><span class="code-line" data-source-key="record">                min_prefix[num] = prefix_sum</span><span class="code-line" data-source-key="advance">            prefix_sum += num</span><span class="code-line" data-source-key="return">        return best if best != float("-inf") else 0</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mg-derive"><h2 id="mg-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the edges", "say": "A subarray `nums[i..j]` is good when its first and last values differ by exactly `k`. I return the largest sum over all good subarrays, or 0 if none exists.", "ask": {"q": "Can the answer be negative?", "a": "Yes. In `[-1, -2, -3, -4]` with `k = 2` every good subarray has a negative sum and the answer is -6. So 0 means only \"no good subarray at all\", and I can't start `best` at 0."}, "points": ["Constraints: n up to 10^5, values up to 10^9 in size, and `k >= 1`, so the first and last element of a good subarray are always different indices."]}, {"phase": "idea", "title": "Brute force: every pair of endpoints", "say": "I try every start `i` and end `j > i`, keep the pairs whose values differ by `k`, and get each sum in O(1) as `prefix[j + 1] - prefix[i]` from a prefix array.", "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        prefix = [0]\n        for num in nums:\n            prefix.append(prefix[-1] + num)\n        best = float(\"-inf\")\n        for i in range(len(nums)):\n            for j in range(i + 1, len(nums)):\n                if abs(nums[i] - nums[j]) == k:\n                    best = max(best, prefix[j + 1] - prefix[i])\n        return best if best != float(\"-inf\") else 0\n", "codeLabel": "Brute force", "points": ["That is n(n-1)/2 pairs, about 5·10^9 for n = 10^5, so O(n²) is far too slow."]}, {"phase": "idea", "title": "Fix the end; only the smallest start prefix matters", "say": "For a fixed end `j`, `prefix[j + 1]` is the same for every start, so the best start is the one with the smallest `prefix[i]`. And only two start values qualify: `nums[j] - k` and `nums[j] + k`.", "points": ["So for each value I only need one number: the smallest prefix sum seen just before an occurrence of that value.", "It is the Two Sum pattern: scan left to right and look up the partner in a hash map of what came before."]}, {"phase": "choose", "title": "Which structure answers \"best start for value v\"?", "say": "The question per end is a lookup by value, and the answer must only use indices to the left.", "choices": [{"option": "Sliding window", "verdict": "no", "reason": "Goodness depends only on the two endpoint values, so there is no condition that grows or shrinks a window monotonically, and negatives break \"extend while the sum grows\"."}, {"option": "Map each value to all its indices", "verdict": "no", "reason": "An input like `[1, 2, 1, 2, ...]` makes every lookup scan a list of about n/2 indices, which is O(n²) again."}, {"option": "One pass, dict from value to one prefix sum", "verdict": "yes", "reason": "Each end does two O(1) lookups and one O(1) write, so the whole scan is O(n)."}]}, {"phase": "choose", "title": "What does `best` start as?", "say": "I need a value that means \"no good subarray yet\" and that any real sum beats.", "choices": [{"option": "`best = 0`", "verdict": "no", "reason": "Example 3 would return 0 instead of -6, because no negative sum can beat it."}, {"option": "`best = None`", "verdict": "no", "reason": "Works, but `max(None, 5)` raises `TypeError` in Python 3, so every update needs an extra `None` check."}, {"option": "`best = float(\"-inf\")`", "verdict": "yes", "reason": "Any integer beats it inside `max`, and one comparison at the return turns it into 0."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan down first so you can stop me if the structure is wrong. Each comment becomes code next.", "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        # 1. State: value -> smallest prefix sum before it, running prefix, best\n        # 2. For each num, try start values num - k and num + k\n        # 3. Record prefix_sum as a start for num, then add num\n        # 4. Return best, or 0 if no good subarray exists\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: state and the return value", "say": "Three variables carry the whole algorithm, and the return converts the \"nothing found\" marker into the required 0.", "notes": [{"match": "min_prefix = {}", "note": "Keyed by value, not index, because a lookup asks \"has value v appeared to my left?\"."}, {"match": "return best", "note": "Only an untouched `best` is -inf, so a real answer of -6 passes through unchanged."}], "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        min_prefix = {}\n        prefix_sum = 0\n        best = float(\"-inf\")\n        # 2. For each num, try start values num - k and num + k\n        # 3. Record prefix_sum as a start for num, then add num\n        return best if best != float(\"-inf\") else 0\n"}, {"phase": "code", "title": "Step 2: the loop and the two lookups", "say": "For each `num` I try both start values. At this point `prefix_sum` does not include `num` yet, so the sum through `j` is `prefix_sum + num`.", "notes": [{"match": "(num - k, num + k)", "note": "The absolute value allows the start to be smaller or larger than the end by `k`; missing either side loses answers."}, {"match": "best = max(", "note": "Subtracting the stored prefix removes everything before the start, leaving exactly `nums[i..j]`."}], "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        min_prefix = {}\n        prefix_sum = 0\n        best = float(\"-inf\")\n        for num in nums:\n            for start_value in (num - k, num + k):\n                if start_value in min_prefix:\n                    best = max(best, prefix_sum + num - min_prefix[start_value])\n            # 3. Record prefix_sum as a start for num, then add num\n        return best if best != float(\"-inf\") else 0\n"}, {"phase": "code", "title": "Step 3: a first draft of the record", "say": "Then I register this position as a possible start for later ends, and only after that add `num` to the running sum.", "notes": [{"match": "if num not in min_prefix:", "note": "This draft keeps the first occurrence, assuming the earliest start always has the smallest prefix; I'll test that."}, {"match": "prefix_sum += num", "note": "It goes last because the stored value must be the sum before `num`, not including it."}], "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        min_prefix = {}\n        prefix_sum = 0\n        best = float(\"-inf\")\n        for num in nums:\n            for start_value in (num - k, num + k):\n                if start_value in min_prefix:\n                    best = max(best, prefix_sum + num - min_prefix[start_value])\n            if num not in min_prefix:\n                min_prefix[num] = prefix_sum\n            prefix_sum += num\n        return best if best != float(\"-inf\") else 0\n"}, {"phase": "test", "title": "Dry run on [1, -3, 1, 2], k = 1", "say": "Index 0 stores `min_prefix[1] = 0`; index 1 stores `-3: 1`. Index 2 is another 1 with `prefix_sum = -2`, but the draft keeps 0. At index 3, `num = 2` finds start value 1 and computes `1 - 0 = 1`; start value 3 is missing, so it returns 1.", "ask": {"q": "Is 1 the right answer?", "a": "No. `[1, 2]` starting at index 2 is good with sum 3. The -3 between the two 1s makes the later prefix smaller, so the earliest start is not the best start."}, "focus": ["if num not in min_prefix:", "min_prefix[num] = prefix_sum", "best = max("]}, {"phase": "code", "title": "Fix: keep the minimum prefix per value", "say": "I also overwrite when the new prefix is smaller. Rerunning the example, index 2 lowers `min_prefix[1]` to -2, and index 3 gets `1 - (-2) = 3`.", "notes": [{"match": "prefix_sum < min_prefix[num]", "note": "A smaller stored prefix gives a larger sum for every later end, so the larger one can never win."}, {"match": "if num not in min_prefix or", "note": "`or` short-circuits, so `min_prefix[num]` is read only when the key exists."}], "code": "from typing import List\n\nclass Solution:\n    def maximumSubarraySum(self, nums: List[int], k: int) -> int:\n        min_prefix = {}\n        prefix_sum = 0\n        best = float(\"-inf\")\n        for num in nums:\n            for start_value in (num - k, num + k):\n                if start_value in min_prefix:\n                    best = max(best, prefix_sum + num - min_prefix[start_value])\n            if num not in min_prefix or prefix_sum < min_prefix[num]:\n                min_prefix[num] = prefix_sum\n            prefix_sum += num\n        return best if best != float(\"-inf\") else 0\n"}, {"phase": "test", "title": "Edge cases", "say": "`[3, 5]` with `k = 1` never finds a start value, `best` stays -inf and I return 0. Example 3 returns -6 because `best` began below every sum. Sums reach about 10^14, which Python ints hold exactly; in Java I would use `long`.", "focus": ["return best if best != float(\"-inf\") else 0"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): each element does two dict lookups and one dict write, all O(1) on average. Space is O(n) for `min_prefix`, which holds at most one key per distinct value.", "ask": {"q": "What if \"good\" meant first == last, that is k = 0?", "a": "The same code works: both lookups ask for `num` itself, and because I look up before recording, every match is an earlier index, so one element never pairs with itself. `[5, 5, 5]` returns 15. If single elements should count, I record before the lookups."}, "points": ["To return the subarray itself, I store `(prefix, index)` per value and save `(start, j)` whenever `best` improves; still O(n)."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="mg-why"><h2 id="mg-why">为什么只记最小的前缀</h2><p class="section-intro">处理到结尾 <code>j</code> 时，<code>prefix_sum</code> 还没加上 <code>num</code>，所以 <code>prefix_sum + num</code> 是 <code>nums[0..j]</code> 的和；起点 <code>i</code> 的子数组和是它减去“进入 <code>i</code> 时的 prefix_sum”。被减数对所有起点都一样，所以同一个起点值的所有候选里，进入时前缀最小的那个给出最大的和。<code>min_prefix[v]</code> 始终等于：在 <code>j</code> 之前、值为 <code>v</code> 的所有位置中，最小的进入前缀。每个好子数组 <code>(i, j)</code> 都会在 <code>j</code> 那一轮通过值 <code>nums[i]</code> 被比较到，所以不会漏掉答案。</p><div class="card-grid"><article class="paper-card"><strong>最早的起点不一定最好</strong><p>补充示例 [1, -3, 1, 2, 2] 中，值 1 出现在下标 0 和 2，进入前缀分别是 0 和 -2。中间的 -3 让后一个 1 的前缀更小，所以结尾 4 选下标 2 作起点：3 - (-2) = 5；若只记第一次出现，只能得到 3 - 0 = 3。</p></article><article class="paper-card"><strong>更大的前缀可以直接丢弃</strong><p>同一个补充示例里，值 2 第二次出现时进入前缀是 1，比表里的 -1 大。对任何以后的结尾，从它开始都不如从前一个 2 开始，所以条件不成立，表不变。</p></article></div></section>
+      <section class="section" aria-labelledby="mg-both"><h2 id="mg-both">两个起点值，按值而不是按下标查</h2><p class="section-intro"><code>|nums[i] - nums[j]| == k</code> 有两种可能：起点比结尾小 <code>k</code>，或大 <code>k</code>。哈希表的键是数组里的值，所以每个结尾只需两次 O(1) 查找，不用关心起点在哪个下标。</p><div class="card-grid"><article class="paper-card"><strong>num - k：起点更小</strong><p>示例 2 的结尾 5（下标 4）查 5 - 3 = 2，找到下标 2 的 2，子数组 [2, 4, 5] 的和为 13 - 2 = 11。</p></article><article class="paper-card"><strong>num + k：起点更大</strong><p>示例 3 的结尾 -3（下标 2）查 -3 + 2 = -1，找到下标 0 的 -1，子数组 [-1, -2, -3] 的和为 -6。只查 num - k 会漏掉它，答案就变成 0。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../k-sum-subarrays/">和为 K 的子数组（前缀和 + 哈希表）</a><a href="../sum-between-range/">区间求和（前缀和）</a><a href="../longest-chain-of-consecutive-numbers/">最长连续序列（按值查哈希表）</a><a href="../?chapter=prefix-sums">Prefix Sums 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#good-sum-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('mg-ref', { fill: '#333', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const ARROW = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SHADE = '#e5e3dc';
+        const WASH = '#f5f2e9';
+
+        const cases = {
+          one: { nums: [1, 2, 3, 4, 5, 6], k: 1 },
+          two: { nums: [-1, 3, 2, 4, 5], k: 3 },
+          three: { nums: [-1, -2, -3, -4], k: 2 },
+          lower: { nums: [1, -3, 1, 2, 2], k: 1 },
+          none: { nums: [3, 5], k: 1 }
+        };
+        let nums;
+        let k;
+
+        // Two fixed layouts: wide (table beside the array) and compact for narrow panels
+        // (table as three rows under the array), so text never shrinks below ~11px.
+        const LAYOUTS = {
+          wide: {
+            W: 580, H: 372, X0: 64, CW: 50, GAP: 6, CY: 62, CH: 42, PY: 128, PH: 24,
+            CAND_Y: 186, BEST_Y: 210, BOX_X: 20, BOX_Y: 232, BOX_W: 540, BOX_H: 98, LINE: 17,
+            FORMULA_Y: 356, FONT: 12, VAL: 17, TX: 420, TY: 66, TCOL: [38, 52, 44], TRH: 22, LABEL_LIMIT: 412,
+            formula: 'sum(nums[i..j]) = (prefix_sum + num) - min_prefix[start_value]'
+          },
+          compact: {
+            W: 360, H: 430, X0: 46, CW: 46, GAP: 5, CY: 50, CH: 40, PY: 112, PH: 22,
+            CAND_Y: 168, BEST_Y: 190, BOX_X: 8, BOX_Y: 306, BOX_W: 344, BOX_H: 92, LINE: 16,
+            FORMULA_Y: 418, FONT: 11, VAL: 16, TX: 8, TY: 226, TLABEL: 64, TCW: 46, TRH: 22, LABEL_LIMIT: 352,
+            formula: '和 = (prefix_sum + num) - min_prefix[start_value]'
+          }
+        };
+        let L = LAYOUTS.wide;
+
+        const fmt = value => (value === null ? '-inf' : String(value));
+        const paren = value => (value < 0 ? `(${value})` : String(value));
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const cellX = i => L.X0 + i * (L.CW + L.GAP);
+        const cellCx = i => cellX(i) + L.CW / 2;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            j: -1, num: null, prefix: 0, best: null, bestRange: null,
+            table: [], prefixBefore: [], lines: [], cand: null,
+            hitValue: null, rowMark: null, bestFlash: false, startMark: null, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const find = value => state.table.find(row => row.value === value);
+
+          add(['def', 'init-map', 'init-prefix', 'init-best'], '初始化', 'min_prefix = {}; prefix_sum = 0; best = float("-inf")',
+            `min_prefix 记录“每个值出现之前的最小 prefix_sum”，现在为空。prefix_sum 是已经走过的元素之和。best 从 -inf 开始，因为答案可能是负数，不能从 0 开始。`);
+
+          nums.forEach((num, j) => {
+            state.j = j;
+            state.num = num;
+            state.prefixBefore[j] = state.prefix;
+            state.lines = [{ text: `第 ${j + 1} 轮 · num = nums[${j}] = ${num} · prefix_sum = ${state.prefix}`, strong: true }];
+            state.cand = null;
+            add(['loop'], `j = ${j} · num = ${num}`, `for num in nums:  # num = nums[${j}] = ${num}`,
+              `以下标 ${j} 为结尾。prefix_sum = ${state.prefix} 是 nums[0..${j - 1}] 的和，还没加上 num，所以 nums[0..${j}] 的和是 ${state.prefix} + ${paren(num)} = ${state.prefix + num}。`);
+
+            const through = state.prefix + num;
+            [[num - k, '-'], [num + k, '+']].forEach(([target, sign]) => {
+              const row = find(target);
+              const head = `num ${sign} k = ${target}`;
+              if (!row) {
+                state.lines.push({ text: `${head} → 不在 min_prefix 中` });
+                add(['targets', 'lookup'], `查 ${target} · 未命中`, `if start_value in min_prefix:  # start_value = ${num} ${sign} ${k} = ${target}，不在表中`,
+                  `起点值要是 ${target}（num ${sign} k）。表里没有 ${target}：下标 ${j} 之前没有这个值，这个方向没有以 ${j} 结尾的好子数组。`);
+                return;
+              }
+              const sum = through - row.prefix;
+              state.lines.push({ text: `${head} → 在表中，从 i = ${row.idx} 开始：${through} - ${paren(row.prefix)} = ${sum}` });
+              const cand = { start: row.idx, end: j, sum };
+              add(['targets', 'lookup'], `查 ${target} · 命中`, `if start_value in min_prefix:  # start_value = ${num} ${sign} ${k} = ${target}，在表中`,
+                `起点值 ${target} 在表中：min_prefix[${target}] = ${row.prefix}，来自下标 ${row.idx}。nums[${row.idx}..${j}] 的和 = ${through} - ${paren(row.prefix)} = ${sum}。`,
+                { cand, hitValue: target, startMark: row.idx });
+              const old = state.best;
+              const improved = old === null || sum > old;
+              if (improved) {
+                state.best = sum;
+                state.bestRange = { start: row.idx, end: j };
+              }
+              add(['update-best'], `best = ${fmt(state.best)}`, `best = max(${fmt(old)}, ${sum})  # ${fmt(state.best)}`,
+                improved
+                  ? `候选和 ${sum} 比 best = ${fmt(old)} 大，best 更新为 ${sum}，对应子数组 nums[${row.idx}..${j}]。`
+                  : `候选和 ${sum} 不比 best = ${old} 大，best 保持 ${old}。`,
+                { cand, hitValue: target, startMark: row.idx, bestFlash: improved });
+            });
+
+            const existing = find(num);
+            if (!existing) {
+              state.table.push({ value: num, prefix: state.prefix, idx: j });
+              state.lines.push({ text: `记录 ${num}：新值，min_prefix[${num}] = ${state.prefix}` });
+              add(['record-check', 'record'], `记录 min_prefix[${num}] = ${state.prefix}`, `min_prefix[${num}] = ${state.prefix}  # ${num} 第一次出现`,
+                `${num} 还不在表中。把进入下标 ${j} 时的 prefix_sum = ${state.prefix} 记下来：以后某个结尾若需要起点值 ${num}，就能从这里开始。`,
+                { rowMark: num });
+            } else if (state.prefix < existing.prefix) {
+              const old = existing.prefix;
+              const oldIdx = existing.idx;
+              existing.prefix = state.prefix;
+              existing.idx = j;
+              state.lines.push({ text: `记录 ${num}：${state.prefix} < ${old}，min_prefix[${num}] 改为 ${state.prefix}` });
+              add(['record-check', 'record'], `更新 min_prefix[${num}] = ${state.prefix}`, `min_prefix[${num}] = ${state.prefix}  # ${state.prefix} < ${old}`,
+                `${num} 已在表中，前缀是 ${old}（下标 ${oldIdx}）。现在的前缀 ${state.prefix} 更小：以后从这里开始减去的更少，和更大，所以用下标 ${j} 替换它。`,
+                { rowMark: num });
+            } else {
+              state.lines.push({ text: `记录 ${num}：${state.prefix} 不小于 ${existing.prefix}，表不变` });
+              add(['record-check'], `${num} 不更新`, `if num not in min_prefix or prefix_sum < min_prefix[num]:  # ${state.prefix} < ${existing.prefix} 为 False`,
+                `${num} 已在表中，前缀 ${existing.prefix}（下标 ${existing.idx}）。现在的前缀 ${state.prefix} 不更小，从这里开始只会让和更小，所以表不变。`,
+                { rowMark: num });
+            }
+
+            const before = state.prefix;
+            state.prefix += num;
+            state.lines.push({ text: `prefix_sum = ${before} + ${paren(num)} = ${state.prefix}` });
+            add(['advance'], `prefix_sum = ${state.prefix}`, `prefix_sum += num  # ${before} + ${paren(num)} = ${state.prefix}`,
+              `记录之后才把 num 加进 prefix_sum：表里存的必须是“进入这个位置之前”的和。现在 prefix_sum = ${state.prefix}，供下一轮使用。`);
+          });
+
+          state.result = state.best === null ? 0 : state.best;
+          state.j = -1;
+          state.num = null;
+          state.cand = null;
+          state.lines = state.best === null
+            ? [{ text: '遍历结束：best 仍是 -inf，没有任何好子数组', strong: true }, { text: 'return 0' }]
+            : [{ text: `遍历结束：best = ${state.best}，来自 nums[${state.bestRange.start}..${state.bestRange.end}]`, strong: true }, { text: `return ${state.best}` }];
+          add(['return'], `返回 ${state.result}`, `return best if best != float("-inf") else 0  # ${state.result}`,
+            state.best === null
+              ? '所有结尾都没找到起点值，best 仍是 -inf，说明没有好子数组，按题意返回 0。'
+              : `所有结尾都处理完。best = ${state.best}，对应好子数组 nums[${state.bestRange.start}..${state.bestRange.end}] = [${nums.slice(state.bestRange.start, state.bestRange.end + 1).join(', ')}]，返回 ${state.best}。`);
+          return frames;
+        }
+
+        function bracket(id, range, y, label, strong) {
+          return ({ path, text }) => {
+            if (!range) {
+              path(id, { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text(`${id}-label`, { x: 0, y: 0, fill: 'none' }, '');
+              return;
+            }
+            const xa = cellX(range.start) + 4;
+            const xb = cellX(range.end) + L.CW - 4;
+            path(id, { d: `M${xa} ${y - 6} V${y} H${xb} V${y - 6}`, stroke: strong ? INK : MUTED, 'stroke-width': strong ? 1.8 : 1.2, fill: 'none' });
+            // Label to the right of the bracket unless it would leave the free area.
+            const unit = L.FONT * 0.61;
+            const width = [...label].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 255 ? L.FONT : unit), 0);
+            const right = xb + 8 + width <= L.LABEL_LIMIT;
+            const left = xa - 8 - width >= 4;
+            const onLeft = !right && left;
+            text(`${id}-label`, { x: onLeft ? xa - 8 : xb + 8, y: y + 4, 'text-anchor': onLeft ? 'end' : 'start', 'font-size': L.FONT, class: 'mono', fill: strong ? INK : MUTED, 'font-weight': strong ? 700 : 400 }, label);
+          };
+        }
+
+        function drawTable(api, state) {
+          const { path, text } = api;
+          const compact = L === LAYOUTS.compact;
+          const hide = id => path(id, { d: 'M0 0', stroke: 'none', fill: 'none' });
+          const hideText = id => text(id, { x: 0, y: 0, fill: 'none' }, '');
+          const rows = state.table;
+          const empty = !rows.length;
+          if (!compact) {
+            const { TX, TY, TCOL, TRH } = L;
+            const tw = TCOL[0] + TCOL[1] + TCOL[2];
+            const count = Math.max(rows.length, 1);
+            text('t-title', { x: TX, y: 24, 'font-size': 13, class: 'mono', fill: INK, 'font-weight': 700 }, 'min_prefix');
+            text('t-h0', { x: TX + TCOL[0] / 2, y: TY - 8, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '值');
+            text('t-h1', { x: TX + TCOL[0] + TCOL[1] / 2, y: TY - 8, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '最小前缀');
+            text('t-h2', { x: TX + TCOL[0] + TCOL[1] + TCOL[2] / 2, y: TY - 8, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '来自 i');
+            path('t-box', { d: box(TX, TY, tw, count * TRH), fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': empty ? '3 3' : 'none' });
+            path('t-sep', { d: `M${TX + TCOL[0]} ${TY} V${TY + count * TRH}`, stroke: empty ? 'none' : RULE, 'stroke-width': 1, fill: 'none' });
+            text('t-empty', { x: TX + tw / 2, y: TY + 15, 'text-anchor': 'middle', 'font-size': 11, fill: empty ? FAINT : 'none' }, empty ? '{ } 空' : '');
+            for (let r = 0; r < 6; r += 1) {
+              const row = rows[r];
+              if (!row) {
+                hide(`t-shade-${r}`); hide(`t-mark-${r}`);
+                ['v', 'p', 'i'].forEach(c => hideText(`t-${c}-${r}`));
+                continue;
+              }
+              const y = TY + r * TRH;
+              const hit = state.hitValue === row.value;
+              const marked = state.rowMark === row.value;
+              path(`t-shade-${r}`, { d: box(TX + 2, y + 2, tw - 4, TRH - 4), fill: hit ? SHADE : 'none', stroke: 'none' });
+              path(`t-mark-${r}`, { d: box(TX + 2, y + 2, tw - 4, TRH - 4), fill: 'none', stroke: marked ? DASH : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+              text(`t-v-${r}`, { x: TX + TCOL[0] / 2, y: y + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK, 'font-weight': hit ? 700 : 400 }, String(row.value));
+              text(`t-p-${r}`, { x: TX + TCOL[0] + TCOL[1] / 2, y: y + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, String(row.prefix));
+              text(`t-i-${r}`, { x: TX + TCOL[0] + TCOL[1] + TCOL[2] / 2, y: y + 15, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, `i=${row.idx}`);
+            }
+            return;
+          }
+          // Compact: one column per key, rows are value / smallest prefix / index.
+          const { TX, TY, TLABEL, TCW, TRH } = L;
+          const count = Math.max(rows.length, 1);
+          const tw = count * TCW;
+          const x0 = TX + TLABEL;
+          text('t-title', { x: TX, y: TY - 10, 'font-size': 12, class: 'mono', fill: INK, 'font-weight': 700 }, 'min_prefix');
+          text('t-h0', { x: x0 - 6, y: TY + 15, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, '值');
+          text('t-h1', { x: x0 - 6, y: TY + TRH + 15, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, '最小前缀');
+          text('t-h2', { x: x0 - 6, y: TY + 2 * TRH + 15, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, '来自 i');
+          path('t-box', { d: box(x0, TY, tw, 3 * TRH), fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': empty ? '3 3' : 'none' });
+          path('t-sep', { d: `M${x0} ${TY + TRH} H${x0 + tw}`, stroke: empty ? 'none' : RULE, 'stroke-width': 1, fill: 'none' });
+          text('t-empty', { x: x0 + tw / 2, y: TY + TRH + 15, 'text-anchor': 'middle', 'font-size': 11, fill: empty ? FAINT : 'none' }, empty ? '{ }' : '');
+          for (let r = 0; r < 6; r += 1) {
+            const row = rows[r];
+            if (!row) {
+              hide(`t-shade-${r}`); hide(`t-mark-${r}`);
+              ['v', 'p', 'i'].forEach(c => hideText(`t-${c}-${r}`));
+              continue;
+            }
+            const x = x0 + r * TCW;
+            const hit = state.hitValue === row.value;
+            const marked = state.rowMark === row.value;
+            path(`t-shade-${r}`, { d: box(x + 2, TY + 2, TCW - 4, 3 * TRH - 4), fill: hit ? SHADE : 'none', stroke: 'none' });
+            path(`t-mark-${r}`, { d: box(x + 2, TY + 2, TCW - 4, 3 * TRH - 4), fill: 'none', stroke: marked ? DASH : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+            text(`t-v-${r}`, { x: x + TCW / 2, y: TY + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK, 'font-weight': hit ? 700 : 400 }, String(row.value));
+            text(`t-p-${r}`, { x: x + TCW / 2, y: TY + TRH + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, String(row.prefix));
+            text(`t-i-${r}`, { x: x + TCW / 2, y: TY + 2 * TRH + 15, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, `i=${row.idx}`);
+          }
+        }
+
+        function draw(state) {
+          const compact = stage.clientWidth > 0 && stage.clientWidth < 470;
+          L = compact ? LAYOUTS.compact : LAYOUTS.wide;
+          svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+          svg.style.maxWidth = `${L.W}px`;
+          scene.update(api => {
+            const { path, text } = api;
+            const n = nums.length;
+            const cand = state.cand;
+            const { X0, CW, CY, CH, PY, PH, FONT } = L;
+            text('k-label', { x: compact ? 8 : 20, y: compact ? 20 : 24, 'font-size': 13, class: 'mono', fill: INK }, `k = ${k}`);
+            text('nums-label', { x: X0 - 6, y: CY + CH / 2 + 4, 'text-anchor': 'end', 'font-size': FONT, class: 'mono', fill: MUTED }, 'nums');
+
+            // Pointer to the current end j.
+            if (state.j >= 0) {
+              const x = cellCx(state.j);
+              text('j-label', { x, y: compact ? 18 : 24, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `j = ${state.j}`);
+              path('j-ref', { d: `M${x} ${compact ? 23 : 30} L${x} ${CY - 6}`, stroke: ARROW, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#mg-ref)' });
+            } else {
+              text('j-label', { x: 0, y: 0, fill: 'none' }, '');
+              path('j-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+            }
+
+            for (let i = 0; i < 6; i += 1) {
+              if (i >= n) {
+                path(`cell-${i}`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+                text(`cell-v-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+                text(`cell-i-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+                path(`pre-${i}`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+                text(`pre-v-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+                continue;
+              }
+              const x = cellX(i);
+              const inCand = cand && i >= cand.start && i <= cand.end;
+              const current = i === state.j;
+              path(`cell-${i}`, { d: box(x, CY, CW, CH), fill: inCand ? SHADE : current ? WASH : PAPER, stroke: INK, 'stroke-width': current ? 2.4 : 1.2 });
+              text(`cell-v-${i}`, { x: x + CW / 2, y: CY + CH / 2 + 6, 'text-anchor': 'middle', 'font-size': L.VAL, class: 'mono', fill: INK, 'font-weight': current ? 700 : 400 }, String(nums[i]));
+              text(`cell-i-${i}`, { x: x + CW / 2, y: CY + CH + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(i));
+              const known = state.prefixBefore[i] !== undefined && state.prefixBefore[i] !== null;
+              const isStart = state.startMark === i;
+              path(`pre-${i}`, { d: box(x + 3, PY, CW - 6, PH), fill: isStart ? SHADE : 'none', stroke: known ? (isStart ? INK : MUTED) : RULE, 'stroke-width': isStart ? 1.8 : 1, 'stroke-dasharray': known ? 'none' : '3 3' });
+              text(`pre-v-${i}`, { x: x + CW / 2, y: PY + PH / 2 + 4.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: known ? INK : 'none' }, known ? String(state.prefixBefore[i]) : '');
+            }
+            text('pre-caption', { x: compact ? 8 : X0, y: PY + PH + 16, 'font-size': 11, fill: MUTED }, '↑ 进入该下标时的 prefix_sum（不含它自己）');
+
+            bracket('cand', cand ? { start: cand.start, end: cand.end } : null, L.CAND_Y, cand ? `候选和 ${cand.sum}` : '', false)(api);
+            const bestText = state.result !== null
+              ? (state.best === null ? '' : `best = ${state.best} ← return`)
+              : `best = ${fmt(state.best)}`;
+            bracket('best', state.bestRange, L.BEST_Y, bestText, state.bestFlash || state.result !== null)(api);
+            text('best-empty', { x: compact ? 8 : X0, y: L.BEST_Y + 4, 'font-size': FONT, class: 'mono', fill: state.bestRange ? 'none' : INK, 'font-weight': state.result !== null ? 700 : 400 },
+              state.bestRange ? '' : state.result !== null ? 'best = -inf → return 0' : 'best = -inf（还没有好子数组）');
+
+            drawTable(api, state);
+
+            // This round's lookups and record, as a dashed work box.
+            path('box', { d: box(L.BOX_X, L.BOX_Y, L.BOX_W, L.BOX_H), fill: 'none', stroke: FAINT, 'stroke-width': 1.1, 'stroke-dasharray': '5 4' });
+            for (let l = 0; l < 5; l += 1) {
+              const line = state.lines[l];
+              text(`line-${l}`, { x: L.BOX_X + 10, y: L.BOX_Y + 19 + l * L.LINE, 'font-size': FONT, class: 'mono', fill: line ? (line.strong ? INK : MUTED) : 'none', 'font-weight': line && line.strong ? 700 : 400 }, line ? line.text : '');
+            }
+            text('formula', { x: L.BOX_X, y: L.FORMULA_Y, 'font-size': FONT, class: 'mono', fill: MUTED }, L.formula);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="num"]').textContent = state.num === null ? '—' : String(state.num);
+          $('[data-value="prefix"]').textContent = String(state.prefix);
+          $('[data-value="best"]').textContent = state.result !== null ? `${fmt(state.best)} → 返回 ${state.result}` : fmt(state.best);
+          $('[data-value="k"]').textContent = String(k);
+          $('[data-dict]').textContent = `{${state.table.map(row => `${row.value}: ${row.prefix}`).join(', ')}}`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ nums, k } = cases[name]);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

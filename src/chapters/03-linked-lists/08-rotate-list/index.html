@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Rotate List 旋转链表：先数出长度并找到尾节点，k 对长度取余，把尾接回头连成环，再从 head 走 length - k - 1 步找到新尾，在那里切断。" />
+    <title>Rotate List · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 22px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+      .metrics div.wide { grid-column: 1 / -1; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      @media (max-width: 700px) {
+        .metrics { grid-template-columns: minmax(0, 1fr); }
+        .card-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="rotate-list-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Rotate List · 旋转链表</h1></div></header>
+      <p class="problem">Given the head of a singly linked list and a non-negative integer <code>k</code>, rotate the list to the right by <code>k</code> places: every node moves <code>k</code> positions toward the tail, and nodes that run past the end wrap around to the front. The list may be empty and <code>k</code> can be far larger than its length.<span lang="zh-CN">示例 1：[1,2,3,4,5]，k = 2 → [4,5,1,2,3]。示例 2：[0,1,2]，k = 4 → [2,0,1]，转 3 次回到原样，所以等于转 1 次。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="旋转链表逐步执行">
+          <label class="settings">示例 <select data-case aria-label="旋转链表示例"><option value="one">示例 1：[1,2,3,4,5]，k = 2（答案 [4,5,1,2,3]）</option><option value="two">示例 2：[0,1,2]，k = 4（答案 [2,0,1]）</option><option value="lap">补充：[1,2,3]，k = 3（长度的倍数，原样返回）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="旋转链表执行状态">
+            <svg data-scene viewBox="0 0 520 266" role="img" aria-label="一排圆圈是链表节点，位置固定；黑色实线箭头是节点里存的 .next，尾节点接回头节点时画成从下方绕回的环；上方灰框是 head 和 new_head，下方灰框是 tail 和 new_tail，灰色细箭头表示变量指向哪个节点"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>length</dt><dd data-value="length"></dd></div>
+              <div><dt>k</dt><dd data-value="k"></dd></div>
+              <div><dt>length - k - 1</dt><dd data-value="steps"></dd></div>
+              <div><dt>new_head</dt><dd data-value="new-head"></dd></div>
+              <div class="wide"><dt>从 head 沿 .next 读</dt><dd data-value="chain"></dd></div>
+              <div class="wide"><dt>返回</dt><dd data-value="result"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="rotate-code-title">
+          <h2 id="rotate-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import Optional</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class ListNode:</span><span class="code-line">    def __init__(self, val=0, next=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.next = next</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def rotateRight(self, head: Optional[ListNode], k: int) -&gt; Optional[ListNode]:</span><span class="code-line" data-source-key="guard">        if not head:</span><span class="code-line" data-source-key="guard-return">            return head</span><span class="code-line"> </span><span class="code-line" data-source-key="init">        length, tail = 1, head</span><span class="code-line" data-source-key="count-while">        while tail.next:</span><span class="code-line" data-source-key="count-move">            tail = tail.next</span><span class="code-line" data-source-key="count-add">            length += 1</span><span class="code-line"> </span><span class="code-line" data-source-key="mod">        k %= length</span><span class="code-line" data-source-key="mod-check">        if k == 0:</span><span class="code-line" data-source-key="mod-return">            return head</span><span class="code-line"> </span><span class="code-line" data-source-key="ring">        tail.next = head</span><span class="code-line" data-source-key="walk-init">        new_tail = head</span><span class="code-line" data-source-key="walk-for">        for _ in range(length - k - 1):</span><span class="code-line" data-source-key="walk-move">            new_tail = new_tail.next</span><span class="code-line" data-source-key="new-head">        new_head = new_tail.next</span><span class="code-line" data-source-key="cut">        new_tail.next = None</span><span class="code-line" data-source-key="return">        return new_head</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="rl-derive"><h2 id="rl-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the limits", "say": "I get the head of a singly linked list and a non-negative `k`. Rotating right by `k` moves every node `k` places toward the tail, nodes that fall off the end wrap to the front, and I return the new head.", "ask": {"q": "Can `k` be larger than the list, and can the list be empty?", "a": "Both happen: the list has 0 to 500 nodes and `k` goes up to 2·10^9. So I must return `None` for an empty list and treat `k` as going around the list several times."}}, {"phase": "idea", "title": "Straightforward: rotate by one, `k` times", "say": "One right rotation detaches the last node and puts it in front. The simplest correct code repeats that `k` times.", "code": "class Solution:\n    def rotateRight(self, head, k):\n        if not head or not head.next:\n            return head\n        for _ in range(k):\n            prev, tail = None, head\n            while tail.next:\n                prev, tail = tail, tail.next\n            prev.next = None\n            tail.next = head\n            head = tail\n        return head\n", "codeLabel": "Brute force", "points": ["Each rotation walks to the end to find the node before the tail, so one rotation is O(n) and the whole thing is O(n·k)."]}, {"phase": "idea", "title": "Bottleneck: `k` can be 2·10^9", "say": "With 500 nodes and `k = 2·10^9` that is about 10^12 steps, which never finishes. Two observations remove the `k` factor.", "points": ["Rotating by `length` gives back the same list, so only `k % length` rotations matter.", "After `k % length` rotations the last `k` nodes have simply moved, in order, to the front: that is one cut, not `k` separate moves."]}, {"phase": "choose", "title": "How do I make that one cut?", "say": "I need the length anyway for `k % length`, so every option starts with one counting pass. The question is what to do after it.", "choices": [{"option": "Copy the values into a Python list and write them back rotated", "verdict": "no", "reason": "O(n) extra memory, and it rewrites `val` fields instead of moving nodes, which an interviewer usually rules out."}, {"option": "Two pointers with `leader` running `k` nodes ahead (as in #19)", "verdict": "no", "reason": "It still needs the length first for `k % length`, so it saves no pass and adds a second pointer to keep in step."}, {"option": "Count, link the tail to the head, then cut at the new tail", "verdict": "yes", "reason": "The counting pass already leaves `tail` in hand, and the whole rotation is two `.next` writes in O(1) extra space."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and the four moves on the board first, so you can check the structure before I fill it in.", "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        # 1. Count the nodes and keep a reference to the tail\n        # 2. Link the tail back to the head to close a ring\n        # 3. Walk length - k - 1 steps from head to the new tail\n        # 4. The node after it is the new head; cut the ring there\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: count the nodes and keep the tail", "say": "I start `length` at 1 on `head` and move `tail` forward while `tail.next` exists. When the loop stops, `tail` is the last node and `length` is the node count.", "notes": [{"match": "if not head:", "note": "On an empty list `tail.next` would raise `AttributeError`, so `None` goes straight back."}, {"match": "length, tail = 1, head", "note": "Counting from 1 on `head` lets the loop stop on the last node instead of running into `None`."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        if not head:\n            return head\n\n        length, tail = 1, head\n        while tail.next:\n            tail = tail.next\n            length += 1\n\n        # 2. Link the tail back to the head to close a ring\n        # 3. Walk length - k - 1 steps from head to the new tail\n        # 4. The node after it is the new head; cut the ring there\n"}, {"phase": "code", "title": "Step 2: close the ring", "say": "Setting `tail.next = head` turns the list into a circle. Every rotation of the list is this same circle cut in a different place, so what is left is finding the cut.", "notes": [{"match": "tail.next = head", "note": "The first stored link I change: the last node's `.next` goes from `None` to `head`, and no node moves."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        if not head:\n            return head\n\n        length, tail = 1, head\n        while tail.next:\n            tail = tail.next\n            length += 1\n\n        tail.next = head\n        # 3. Walk length - k - 1 steps from head to the new tail\n        # 4. The node after it is the new head; cut the ring there\n"}, {"phase": "code", "title": "Step 3: walk to the new tail", "say": "The last `k` nodes move to the front, so the new head is at index `length - k` and the new tail sits just before it, `length - k - 1` steps from `head`.", "notes": [{"match": "range(length - k - 1)", "note": "For `[1,2,3,4,5]` and `k = 2` that is 2 steps, which lands on node 3."}, {"match": "new_tail = new_tail.next", "note": "Only the variable moves while walking; no `.next` field changes here."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        if not head:\n            return head\n\n        length, tail = 1, head\n        while tail.next:\n            tail = tail.next\n            length += 1\n\n        tail.next = head\n        new_tail = head\n        for _ in range(length - k - 1):\n            new_tail = new_tail.next\n        # 4. The node after it is the new head; cut the ring there\n"}, {"phase": "code", "title": "Step 4: save the new head, then cut", "say": "The node after `new_tail` becomes the head. I save it before cutting, because after `new_tail.next = None` nothing points to it any more.", "notes": [{"match": "new_head = new_tail.next", "note": "Saved first: once the cut runs, this reference would be lost."}, {"match": "new_tail.next = None", "note": "The second and last `.next` write; it breaks the ring so the result ends in `None`."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        if not head:\n            return head\n\n        length, tail = 1, head\n        while tail.next:\n            tail = tail.next\n            length += 1\n\n        tail.next = head\n        new_tail = head\n        for _ in range(length - k - 1):\n            new_tail = new_tail.next\n        new_head = new_tail.next\n        new_tail.next = None\n        return new_head\n"}, {"phase": "test", "title": "Dry run: `[0,1,2]` with `k = 4`", "say": "Counting gives `length = 3` with `tail` on node 2, and the ring links 2 back to 0. Then `range(3 - 4 - 1)` is `range(-2)`, which runs zero times, so `new_tail` stays on 0, the new head is 1, and I return `[1,2,0]`.", "ask": {"q": "The expected answer is `[2,0,1]`. What went wrong?", "a": "I used `k` as given. Whenever `k >= length`, `length - k - 1` is zero or negative and the walk quietly does too little. Four rotations of three nodes are the same as one."}, "focus": ["tail.next = head", "range(length - k - 1)", "new_head = new_tail.next"]}, {"phase": "code", "title": "Fix: reduce `k` modulo the length", "say": "Right after counting I add `k %= length`. Now `k = 4` becomes 1, the walk takes `3 - 1 - 1 = 1` step to node 1, the new head is 2, and the result is `[2,0,1]`.", "notes": [{"match": "k %= length", "note": "Rotating by `length` changes nothing, so only the remainder matters, and it keeps the walk between 0 and `length - 1` steps."}, {"match": "if k == 0:", "note": "A shortcut that skips the ring entirely; it must come before `tail.next = head`, or I would return a list that loops forever."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def rotateRight(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:\n        if not head:\n            return head\n\n        length, tail = 1, head\n        while tail.next:\n            tail = tail.next\n            length += 1\n\n        k %= length\n        if k == 0:\n            return head\n\n        tail.next = head\n        new_tail = head\n        for _ in range(length - k - 1):\n            new_tail = new_tail.next\n        new_head = new_tail.next\n        new_tail.next = None\n        return new_head\n"}, {"phase": "test", "title": "Edge cases", "say": "An empty list returns at the first `if`. A single node gives `length = 1`, so `k % 1 == 0` and it comes back unchanged. When `k` is a multiple of the length, such as `[1,2,3]` with `k = 3`, the remainder is 0 and I return before touching any link.", "focus": ["if not head:", "if k == 0:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): one pass to count, then at most `length - 1` more steps, and after the modulo the size of `k` costs nothing. Space is O(1), because I only rewrite two `.next` fields.", "ask": {"q": "How would you rotate left by `k` instead?", "a": "Rotating left by `k` equals rotating right by `length - k % length`, so only the step count changes: after `k %= length`, the new tail is `k - 1` steps from `head`, and `k == 0` still returns early."}, "points": ["For an array in place (#189) there are no links to cut: reverse the whole array, then reverse the first `k` and the last `n - k` separately, for O(n) time and O(1) space."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="rl-why"><h2 id="rl-why">旋转就是在环上换一个起点</h2><p class="section-intro">把 <code>tail.next</code> 接回 <code>head</code> 之后，所有节点按原来的顺序围成一圈。向右旋转 <code>k</code> 位，原下标 <code>i</code> 的节点去到下标 <code>(i + k) % length</code>；节点之间的相对顺序完全不变，变的只是“从哪里开始读、在哪里结束”。所以原下标 <code>length - k</code> 的节点成为新头，它前一个节点（下标 <code>length - k - 1</code>）成为新尾，在两者之间切一刀即可。</p><div class="card-grid"><article class="paper-card"><strong>示例 1：length = 5，k = 2</strong><p>新头是下标 5 − 2 = 3 的节点 4，新尾是下标 2 的节点 3。环 1 → 2 → 3 → 4 → 5 → 1 在 3 与 4 之间切开，从 4 读起就是 4 → 5 → 1 → 2 → 3 → None。</p></article><article class="paper-card"><strong>示例 2：length = 3，k = 4 → 1</strong><p>取余后 k = 1。新头是下标 3 − 1 = 2 的节点 2，新尾是下标 1 的节点 1。环 0 → 1 → 2 → 0 在 1 与 2 之间切开，得到 2 → 0 → 1 → None。</p></article></div></section>
+      <section class="section" aria-labelledby="rl-tail"><h2 id="rl-tail">等价写法：从 tail 出发走 length − k 步</h2><p class="section-intro">成环以后，<code>tail</code> 就是 <code>head</code> 在环上的前一个节点，相当于下标 −1。所以也可以让 <code>new_tail</code> 从 <code>tail</code> 出发走 <code>length - k</code> 步，落点和从 <code>head</code> 走 <code>length - k - 1</code> 步完全相同。</p><div class="card-grid"><article class="paper-card"><strong>两种起点，同一个新尾</strong><p>示例 1 中从 tail（节点 5）走 5 − 2 = 3 步：5 → 1 → 2 → 3，同样停在节点 3。少了一个 “− 1”，但要先成环才能从 tail 往前走。</p></article><article class="paper-card"><strong>k == 0 时也不会出错</strong><p>从 tail 走 length 步会绕一整圈回到 tail，切断 <code>tail.next</code> 就还原了原链表。本页的写法在成环之前就返回 head，省掉这一圈。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../remove-kth-last-node/">删除倒数第 K 个节点</a><a href="../linked-list-loop/">链表环检测</a><a href="../reverse-linked-list/">反转链表</a><a href="../design-linked-list/">设计链表</a><a href="../?chapter=linked-lists">Linked Lists 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#rotate-list-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        scene.defineMarker('rl-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('rl-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('rl-ref-strong', { fill: INK, markerWidth: 6, markerHeight: 6 });
+
+        // Stable layout: node i always sits in slot i. Labels for head / new_head sit
+        // above the row, tail / new_tail below it; the ring link loops under everything.
+        const W = 520;
+        const GAP = 94;
+        const R = 22;
+        const ROW = 126;
+        const ABOVE = 60;
+        const BELOW = 190;
+        const LOOP_Y = 230;
+        const RESULT_Y = 258;
+
+        const cases = {
+          one: { values: [1, 2, 3, 4, 5], k: 2, expected: [4, 5, 1, 2, 3] },
+          two: { values: [0, 1, 2], k: 4, expected: [2, 0, 1] },
+          lap: { values: [1, 2, 3], k: 3, expected: [1, 2, 3] }
+        };
+        let current;
+
+        const listText = values => `[${values.join(',')}]`;
+        function walkFrom(state, start) {
+          const values = current.values;
+          const seen = new Set();
+          const out = [];
+          let at = start;
+          while (at !== null && at !== undefined && !seen.has(at)) {
+            seen.add(at);
+            out.push(values[at]);
+            at = state.links[at];
+          }
+          return { out, cycle: at !== null && at !== undefined ? values[at] : null };
+        }
+        function chainText(state, start) {
+          const { out, cycle } = walkFrom(state, start);
+          return cycle === null ? `${out.join(' → ')} → None` : `${out.join(' → ')} → ${cycle} → …（成环）`;
+        }
+
+        function buildFrames() {
+          const { values, k: kInput, expected } = current;
+          const n = values.length;
+          const frames = [];
+          const state = {
+            links: values.map((_, i) => (i + 1 < n ? i + 1 : null)),
+            tail: null, newTail: null, newHead: null,
+            length: null, k: kInput, kInput, modded: false,
+            need: null, walked: 0, result: null, early: false,
+            changed: null, ref: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, changed: null, ref: null, ...extra }) });
+          };
+          const v = i => values[i];
+
+          add(['guard'], '检查空链表', 'if not head:  # False',
+            `head 指向节点 ${v(0)}，链表不为空，不会提前返回。`, { ref: 'head' });
+
+          state.length = 1;
+          state.tail = 0;
+          add(['init'], 'length = 1, tail = head', 'length, tail = 1, head',
+            `tail 从 head（节点 ${v(0)}）出发，length = 1：已经数到 1 个节点。`, { ref: 'tail' });
+
+          while (state.links[state.tail] !== null) {
+            state.tail = state.links[state.tail];
+            state.length += 1;
+            add(['count-while', 'count-move', 'count-add'], `tail → ${v(state.tail)} · length = ${state.length}`, `tail = tail.next; length += 1  # ${state.length}`,
+              `tail.next 不是 None，tail 前进到节点 ${v(state.tail)}，length = ${state.length}。只移动变量 tail，节点里存的 .next 都没变。`, { ref: 'tail' });
+          }
+          add(['count-while'], `数完：length = ${state.length}`, 'while tail.next:  # False',
+            `tail.next 是 None：tail 停在最后一个节点 ${v(state.tail)}，链表共有 length = ${state.length} 个节点。`);
+
+          state.k = kInput % state.length;
+          state.modded = true;
+          const why = kInput >= state.length
+            ? (state.k === 0
+              ? `k = ${kInput} 正好是长度 ${state.length} 的倍数：每转 ${state.length} 次就回到原样，${kInput} % ${state.length} = 0。`
+              : `k = ${kInput} 大于长度 ${state.length}：每转 ${state.length} 次回到原样，只有余数 ${kInput} % ${state.length} = ${state.k} 有意义。`)
+            : `k = ${kInput} 小于长度 ${state.length}，取余后不变，仍是 ${state.k}。`;
+          add(['mod'], `取余：k = ${state.k}`, `k %= length  # ${kInput} % ${state.length} = ${state.k}`, why, { ref: 'k' });
+
+          if (state.k === 0) {
+            state.result = walkFrom(state, 0).out;
+            state.early = true;
+            add(['mod-check', 'mod-return'], `返回 ${listText(state.result)}`, 'if k == 0: return head',
+              `k = 0：旋转后与原链表完全相同，直接返回 head：${chainText(state, 0)}。这时还没有成环，没有任何 .next 被修改。与预期输出 ${listText(expected)} 相同。`, { ref: 'head' });
+            return frames;
+          }
+          add(['mod-check'], `k = ${state.k}，需要旋转`, 'if k == 0:  # False',
+            `k = ${state.k} 不为 0，需要真的旋转：最后 ${state.k} 个节点要移到最前面。`);
+
+          const tailValue = v(state.tail);
+          state.links[state.tail] = 0;
+          add(['ring'], `成环：${tailValue}.next → ${v(0)}`, 'tail.next = head',
+            `修改节点里存的 .next：节点 ${tailValue}.next 从 None 改为节点 ${v(0)}（head），首尾相接成环。这是第一次改链接；节点本身没有移动。`, { changed: state.tail });
+
+          state.newTail = 0;
+          state.need = state.length - state.k - 1;
+          state.walked = 0;
+          add(state.need === 0 ? ['walk-init', 'walk-for'] : ['walk-init'], `new_tail = head · 需走 ${state.need} 步`, 'new_tail = head',
+            `new_tail 从 head 出发。新尾是下标 length - k - 1 = ${state.length} - ${state.k} - 1 = ${state.need} 的节点，所以要走 ${state.need} 步。${state.need === 0 ? 'range(0) 为空，循环不执行。' : ''}`, { ref: 'newTail' });
+
+          for (let step = 1; step <= state.need; step += 1) {
+            state.newTail = state.links[state.newTail];
+            state.walked = step;
+            add(['walk-for', 'walk-move'], `new_tail 第 ${step} / ${state.need} 步`, `new_tail = new_tail.next  # 第 ${step} / ${state.need} 步`,
+              `只移动变量 new_tail，来到节点 ${v(state.newTail)}。${step === state.need ? `走满 ${state.need} 步，节点 ${v(state.newTail)} 就是新的尾。` : ''}`, { ref: 'newTail' });
+          }
+
+          const cutAt = state.newTail;
+          state.newHead = state.links[cutAt];
+          add(['new-head'], `new_head = ${v(state.newHead)}`, 'new_head = new_tail.next',
+            `new_head 指向节点 ${v(state.newHead)}，它就是旋转后的头。先存下它：下一行切断后，new_tail.next 就不再指向它了。`, { ref: 'newHead' });
+
+          state.links[cutAt] = null;
+          add(['cut'], `切断 ${v(cutAt)}.next`, 'new_tail.next = None',
+            `修改节点里存的 .next：节点 ${v(cutAt)}.next 从节点 ${v(state.newHead)} 改为 None，环在这里断开，节点 ${v(cutAt)} 成为新的尾。这是第二次、也是最后一次改链接。`, { changed: cutAt });
+
+          state.result = walkFrom(state, state.newHead).out;
+          add(['return'], `返回 ${listText(state.result)}`, 'return new_head',
+            `返回 new_head：${chainText(state, state.newHead)}。与预期输出 ${listText(expected)} 相同。`, { ref: 'newHead' });
+          return frames;
+        }
+
+        const xOf = i => (W - (current.values.length - 1) * GAP) / 2 + i * GAP;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        const LABELS = [
+          { key: 'head', name: 'head', y: ABOVE, up: true },
+          { key: 'newHead', name: 'new_head', y: ABOVE, up: true },
+          { key: 'tail', name: 'tail', y: BELOW, up: false },
+          { key: 'newTail', name: 'new_tail', y: BELOW, up: false }
+        ];
+        const target = (state, key) => (key === 'head' ? 0 : state[key]);
+
+        function positionsOf(state) {
+          const out = {};
+          for (const label of LABELS) {
+            const at = target(state, label.key);
+            out[label.key] = at === null || at === undefined ? null : xOf(at);
+          }
+          return out;
+        }
+
+        function linkPath(from, to) {
+          const a = xOf(from);
+          const b = xOf(to);
+          if (to === from + 1) return `M${a + R} ${ROW} L${b - R - 3} ${ROW}`;
+          // The ring link: out of the tail's right side, under the row, into the head's left side.
+          return `M${a + R} ${ROW} C${a + R + 40} ${ROW}, ${a + R + 40} ${LOOP_Y}, ${a} ${LOOP_Y} L${b} ${LOOP_Y} C${b - R - 40} ${LOOP_Y}, ${b - R - 40} ${ROW}, ${b - R - 3} ${ROW}`;
+        }
+
+        function draw(state, at = positionsOf(state)) {
+          const values = current.values;
+          const n = values.length;
+          scene.update(({ path, text, circle }) => {
+            text('k-text', { x: 12, y: 22, 'font-size': 14, class: 'mono', fill: INK },
+              state.modded && state.k !== state.kInput ? `k = ${state.k}（原 ${state.kInput}）` : `k = ${state.k}`);
+            text('length-text', { x: W - 12, y: 22, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK },
+              state.length === null ? 'length 未计算' : `length = ${state.length}`);
+
+            // Stored .next links: solid dark arrows; None is written right after the arrow.
+            for (let i = 0; i < n; i += 1) {
+              const x = xOf(i);
+              const next = state.links[i];
+              const strong = state.changed === i;
+              const common = { fill: 'none', stroke: LINK, 'stroke-width': strong ? 2.6 : 1.5, 'marker-end': 'url(#rl-link)' };
+              if (next === null) {
+                path(`link-${i}`, { ...common, d: `M${x + R} ${ROW} L${x + R + 16} ${ROW}` });
+                text(`none-${i}`, { x: x + R + 19, y: ROW + 4, 'font-size': 12, class: 'mono', fill: strong ? INK : MUTED, 'font-weight': strong ? 700 : 400 }, 'None');
+              } else {
+                path(`link-${i}`, { ...common, d: linkPath(i, next) });
+                text(`none-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+              }
+            }
+
+            for (let i = 0; i < n; i += 1) {
+              const x = xOf(i);
+              const inResult = state.result && state.result.length && !state.early && i === state.newHead;
+              circle(`node-${i}`, { cx: x, cy: ROW, r: R, fill: inResult ? FOCUS : PAPER, stroke: INK, 'stroke-width': inResult ? 2.2 : 1.6 });
+              text(`value-${i}`, { x, y: ROW + 7, 'text-anchor': 'middle', 'font-size': 20, fill: INK }, String(values[i]));
+            }
+
+            // Variable labels (thin gray references): never stored links.
+            for (const label of LABELS) {
+              const x = at[label.key];
+              if (x === null || x === undefined) {
+                path(`label-${label.key}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`label-text-${label.key}`, { x: 0, y: 0, fill: 'none' }, '');
+                path(`ref-${label.key}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                continue;
+              }
+              const strong = state.ref === label.key;
+              const w = 14 + label.name.length * 7.9;
+              const h = 22;
+              path(`label-${label.key}`, { d: pill(x - w / 2, label.y - h / 2, w, h), fill: PAPER, stroke: strong ? INK : MUTED, 'stroke-width': strong ? 1.6 : 1 });
+              text(`label-text-${label.key}`, { x, y: label.y + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, label.name);
+              const from = label.up ? label.y + h / 2 : label.y - h / 2;
+              const to = label.up ? ROW - R - 4 : ROW + R + 4;
+              path(`ref-${label.key}`, { d: `M${x} ${from} L${x} ${to}`, fill: 'none', stroke: strong ? INK : MUTED, 'stroke-width': strong ? 1.6 : 1, 'marker-end': `url(#${strong ? 'rl-ref-strong' : 'rl-ref'})` });
+            }
+
+            text('result', { x: W / 2, y: RESULT_Y, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: state.result ? INK : 'none' },
+              state.result ? `返回 ${state.early ? 'head' : 'new_head'}：${state.result.join(' → ')} → None` : '');
+          });
+        }
+
+        function mix(from, to, t) {
+          const out = {};
+          for (const key of Object.keys(to)) {
+            const a = from[key];
+            const b = to[key];
+            out[key] = a === null || b === null || a === undefined || b === undefined ? b : a + (b - a) * t;
+          }
+          return out;
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="length"]').textContent = state.length === null ? '—' : String(state.length);
+          $('[data-value="k"]').textContent = state.modded ? `${state.kInput} % ${state.length} = ${state.k}` : String(state.k);
+          $('[data-value="steps"]').textContent = state.need === null ? '—' : `${state.walked} / ${state.need}`;
+          $('[data-value="new-head"]').textContent = state.newHead === null ? '—' : `节点 ${current.values[state.newHead]}`;
+          $('[data-value="chain"]').textContent = chainText(state, 0);
+          $('[data-value="result"]').textContent = state.result ? listText(state.result) : '—';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = positionsOf(beforeState);
+            const to = positionsOf(state);
+            if (Object.keys(to).every(key => from[key] === to[key])) return;
+            draw(state, mix(from, to, 0));
+            motion.tween({ duration: 320, update: t => draw(state, mix(from, to, t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        current = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          current = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

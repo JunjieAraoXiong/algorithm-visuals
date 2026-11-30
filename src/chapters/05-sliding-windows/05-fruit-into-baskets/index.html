@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Fruit Into Baskets 水果成篮：把故事翻译成“最多含 2 种值的最长子数组”，用 counts 字典维护窗口内每种水果的个数，超过 2 种就从左端收缩，计数为 0 时删除该种类。" />
+    <title>Fruit Into Baskets · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="fruit-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Fruit Into Baskets · 水果成篮</h1></div></header>
+      <p class="problem">A row of trees is given as <code>fruits</code>, where <code>fruits[i]</code> is the fruit type of tree <code>i</code>. You have two baskets and each basket holds only one type, in any amount. Start at any tree and move right, picking exactly one fruit from every tree; stop at the first tree whose fruit fits in neither basket. Return the most fruits you can pick.<span lang="zh-CN">示例 1：[1,2,1] 三棵树只有两种水果，全部摘下，返回 3。示例 2：[0,1,2,2] 最多摘 [1,2,2]，返回 3。示例 3：[1,2,3,2,2] 最多摘 [2,3,2,2]，返回 4。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="水果成篮逐步执行">
+          <label class="settings">示例 <select data-case aria-label="水果成篮示例"><option value="one">示例 1：[1,2,1]（答案 3）</option><option value="two">示例 2：[0,1,2,2]（答案 3）</option><option value="three" selected>示例 3：[1,2,3,2,2]（答案 4）</option><option value="four">示例 4：[1,1,2,3,3,2]（答案 4）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="水果成篮执行状态">
+            <svg data-scene viewBox="0 0 520 356" role="img" aria-label="上方是一排树，格中数字是水果种类，方括号是下标；实线框是当前窗口，left 在上、right 在下；下方是 counts 字典、len(counts) 与 max_fruits"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>right, fruit</dt><dd data-value="right"></dd></div>
+              <div><dt>left_fruit</dt><dd data-value="left-fruit"></dd></div>
+              <div><dt>right - left + 1</dt><dd data-value="length"></dd></div>
+            </dl>
+            <div class="calls"><strong>当前窗口</strong><p data-window></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="fruit-code-title">
+          <h2 id="fruit-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import defaultdict</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def totalFruit(self, fruits: List[int]) -&gt; int:</span><span class="code-line" data-source-key="init-counts">        counts = defaultdict(int)</span><span class="code-line" data-source-key="init-left">        left = 0</span><span class="code-line" data-source-key="init-max">        max_fruits = 0</span><span class="code-line" data-source-key="loop">        for right, fruit in enumerate(fruits):</span><span class="code-line" data-source-key="add">            counts[fruit] += 1</span><span class="code-line" data-source-key="while">            while len(counts) &gt; 2:</span><span class="code-line" data-source-key="left-fruit">                left_fruit = fruits[left]</span><span class="code-line" data-source-key="decrement">                counts[left_fruit] -= 1</span><span class="code-line" data-source-key="zero-check">                if counts[left_fruit] == 0:</span><span class="code-line" data-source-key="delete">                    del counts[left_fruit]</span><span class="code-line" data-source-key="left-move">                left += 1</span><span class="code-line" data-source-key="update">            max_fruits = max(max_fruits, right - left + 1)</span><span class="code-line" data-source-key="return">        return max_fruits</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="fb-derive"><h2 id="fb-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Translate the story into an array problem", "say": "I start at any tree, take one fruit from every tree moving right, and each of my two baskets holds a single type. So the trees I pick form a contiguous subarray with at most 2 distinct values, and I return the length of the longest one.", "ask": {"q": "Can I skip a tree whose fruit doesn't fit?", "a": "No, I have to stop there, and that is what makes the picked trees contiguous. If skipping were allowed, the answer would just be the total count of the two most common types."}, "points": ["Limits: up to 10^5 trees and never empty, so the answer is at least 1 and I need better than O(n²)."]}, {"phase": "idea", "title": "Straightforward: try every starting tree", "say": "For each `start` I walk right, collecting types in a set, and stop at the third type. If every tree has the same type, nothing ever stops early, so that is about n²/2 = 5·10^9 steps for 10^5 trees.", "code": "from typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        max_fruits = 0\n        for start in range(len(fruits)):\n            types = set()\n            for end in range(start, len(fruits)):\n                types.add(fruits[end])\n                if len(types) > 2:\n                    break\n                max_fruits = max(max_fruits, end - start + 1)\n        return max_fruits\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "Where the brute force repeats work", "say": "On `[1, 2, 3, 2, 2]`, `start = 1` scans `2, 3, 2, 2`, and then `start = 2` scans `3, 2, 2` again. If trees `start..end` fit in two baskets, any shorter range inside them fits too, so when `start` moves right, `end` never has to move back.", "points": ["So both edges only move right: `right` adds one tree, and `left` drops trees until the window is valid again.", "Each index enters the window once and leaves at most once, which is O(n) instead of O(n²)."]}, {"phase": "choose", "title": "How do I know how many types the window holds?", "say": "Adding a tree is easy with any structure. The hard part is removing `fruits[left]`: I must know whether that type is now gone from the window.", "choices": [{"option": "A `set` of types", "verdict": "no", "reason": "When a tree leaves, a set can't tell whether another copy is still inside: in window `[1, 2, 1]`, dropping index 0 must keep type `1`."}, {"option": "A dict `type → count`", "verdict": "yes", "reason": "Each add or removal is O(1), a type is gone exactly when its count reaches 0, and `len(counts)` is the number of types."}, {"option": "A dict `type → last index`", "verdict": "no", "reason": "It lets `left` jump in one move, but first I must find the type with the smallest last index; I'll keep that for a follow-up."}]}, {"phase": "choose", "title": "Shrink with `while`, or with `if`?", "say": "One new tree adds at most one new type, so I could also drop a single tree with `if` and let the window slide at its best size.", "choices": [{"option": "`while` until 2 types remain", "verdict": "yes", "reason": "The window is valid at the end of every iteration, so `right - left + 1` is always a real basket load and easy to argue."}, {"option": "`if`, so the window never shrinks", "verdict": "no", "reason": "Also O(n) and correct, but between updates the window can hold 3 types, which is harder to explain and to debug."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "This is the standard variable-size window, so I write the signature and five steps as comments; each comment becomes code next.", "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        # 1. State: fruit counts in the window, left edge, best length\n        # 2. Extend the window one tree at a time with right\n        # 3. While the window holds more than 2 types, drop fruits[left]\n        # 4. Record the window length\n        # 5. Return the best length\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: state and the return value", "say": "`counts` maps a fruit type to how many trees of it are in the window, `left` is the window's first tree, and `max_fruits` is the best length so far.", "notes": [{"match": "defaultdict(int)", "note": "A type seen for the first time starts at 0, so `counts[fruit] += 1` needs no membership check."}, {"match": "max_fruits = 0", "note": "The input is never empty, so the first tree raises it to at least 1."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        counts = defaultdict(int)\n        left = 0\n        max_fruits = 0\n        # 2. Extend the window one tree at a time with right\n        # 3. While the window holds more than 2 types, drop fruits[left]\n        # 4. Record the window length\n        return max_fruits\n"}, {"phase": "code", "title": "Steps 2 and 4: extend with right, record the length", "say": "Every tree enters the window once, through `right`. I leave the shrink as a comment and record the length after it, because only then is the window guaranteed valid.", "notes": [{"match": "enumerate(fruits)", "note": "I need the index for the length and the value for the count, and `enumerate` gives both."}, {"match": "right - left + 1", "note": "Both edges are inclusive, so the window covers `right - left + 1` trees."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        counts = defaultdict(int)\n        left = 0\n        max_fruits = 0\n        for right, fruit in enumerate(fruits):\n            counts[fruit] += 1\n            # 3. While the window holds more than 2 types, drop fruits[left]\n            max_fruits = max(max_fruits, right - left + 1)\n        return max_fruits\n"}, {"phase": "code", "title": "Step 3: a first draft of the shrink", "say": "While there are more than two types, I drop the leftmost tree: lower its count and move `left` forward.", "notes": [{"match": "while len(counts) > 2:", "note": "`len(counts)` is my type count, so this loop is only as correct as the keys in `counts`."}, {"match": "counts[left_fruit] -= 1", "note": "The leftmost fruit leaves the window, so its type has one tree fewer."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        counts = defaultdict(int)\n        left = 0\n        max_fruits = 0\n        for right, fruit in enumerate(fruits):\n            counts[fruit] += 1\n            while len(counts) > 2:\n                left_fruit = fruits[left]\n                counts[left_fruit] -= 1\n                left += 1\n            max_fruits = max(max_fruits, right - left + 1)\n        return max_fruits\n"}, {"phase": "test", "title": "Dry run on [1, 2, 3, 2, 2]", "say": "Right 0 and 1 give `counts = {1: 1, 2: 1}` and length 2. At right 2 the `3` makes three types, so I enter the loop: `left_fruit` is `1`, its count drops to 0, and `left` moves to 1.", "ask": {"q": "After the 1 leaves, what is `len(counts)`?", "a": "Still 3, because `counts` is `{1: 0, 2: 1, 3: 1}` and a key with count 0 is still a key. The loop keeps dropping trees, pushes `left` past `right`, and `fruits[5]` raises IndexError."}, "focus": ["while len(counts) > 2:", "counts[left_fruit] -= 1", "left += 1"]}, {"phase": "code", "title": "Fix: delete a type when its count reaches 0", "say": "A type has left the window exactly when its count hits 0, so that is when I delete its key. Then `len(counts)` drops back to 2 and the loop ends with `left = 1` and window `[2, 3]`.", "notes": [{"match": "if counts[left_fruit] == 0:", "note": "Only on 0: in `[1, 1, 2, 3]` the first removal leaves `counts[1] == 1`, and that other `1` is still in the window."}, {"match": "del counts[left_fruit]", "note": "Removing the key is what makes `len(counts)` equal the number of types again."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def totalFruit(self, fruits: List[int]) -> int:\n        counts = defaultdict(int)\n        left = 0\n        max_fruits = 0\n        for right, fruit in enumerate(fruits):\n            counts[fruit] += 1\n            while len(counts) > 2:\n                left_fruit = fruits[left]\n                counts[left_fruit] -= 1\n                if counts[left_fruit] == 0:\n                    del counts[left_fruit]\n                left += 1\n            max_fruits = max(max_fruits, right - left + 1)\n        return max_fruits\n"}, {"phase": "test", "title": "Edge cases", "say": "One tree returns 1. If all trees share one type, or only two types ever appear, the `while` never runs and the answer is `len(fruits)`. In `[1, 1, 2, 3, 3, 2]` the shrink runs twice at the `3`: the first removal only lowers `counts[1]` to 1, the second deletes it, and the window ends as `[2, 3, 3, 2]` of length 4.", "focus": ["if counts[left_fruit] == 0:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): `right` visits each tree once and `left` only moves forward, so the `while` body runs at most n times in total. Space is O(1), because `counts` never holds more than 3 keys.", "ask": {"q": "What if you have k baskets instead of 2?", "a": "Same code with `2` replaced by `k`. Still O(n) time, since each tree still enters and leaves the window once, and O(k) space for `counts`."}, "points": ["Can the shrink be O(1)? Keep each type's last index in an `OrderedDict` and `move_to_end` on every sighting; the first entry is then the type to evict, and one `popitem(last=False)` gives its last index, so `left` jumps to that index + 1.", "That makes each eviction O(1) instead of a loop, but the total stays O(n), because the counting loop was already O(1) per tree amortized."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="fb-invariant"><h2 id="fb-invariant">为什么 left 永远不用后退</h2><p class="section-intro">每轮循环结束时，窗口 <code>[left, right]</code> 是“以 <code>right</code> 结尾、最多两种水果”的最长窗口。<code>right</code> 右移后，新窗口如果超过两种，就只能从左边丢树；任何比当前 <code>left</code> 更靠左的起点都包含同样多甚至更多的种类，也一定不合法。所以 <code>left</code> 只向右走，每棵树最多进窗口一次、出窗口一次。</p><div class="card-grid"><article class="paper-card"><strong>收缩到恰好合法就停</strong><p>示例 3 的 right = 2 时，丢掉下标 0 的 1 之后只剩 {2, 3} 两种，<code>while</code> 立刻结束。再多丢一棵树也合法，但窗口变短，不可能是以 right = 2 结尾的最优解。</p></article><article class="paper-card"><strong>只在收缩之后记录长度</strong><p><code>max_fruits</code> 的更新写在 <code>while</code> 之后，此时 <code>len(counts) ≤ 2</code> 一定成立。如果放在 <code>while</code> 前面，含 3 种水果的窗口也会被记录：输入 <code>[1, 2, 3]</code> 会返回 3，正确答案是 2。</p></article></div></section>
+      <section class="section" aria-labelledby="fb-defaultdict"><h2 id="fb-defaultdict"><code>len(counts)</code> 才是种类数</h2><p class="section-intro">整个算法用 <code>len(counts)</code> 判断窗口里有几种水果，所以 <code>counts</code> 里只能有“个数大于 0”的键。<code>defaultdict(int)</code> 让 <code>counts[fruit] += 1</code> 不用先判断键是否存在，但也有一个副作用：只是读取 <code>counts[x]</code> 就会插入一个值为 0 的键。</p><div class="card-grid"><article class="paper-card"><strong>只用 += 和 -= 访问</strong><p>本题代码只在加入时 <code>+= 1</code>、移除时 <code>-= 1</code>，被访问的键都真实存在于窗口里，不会凭空多出键。调试时如果写 <code>print(counts[7])</code>，就会让 <code>len(counts)</code> 多 1。</p></article><article class="paper-card"><strong>换成普通 dict 也一样</strong><p>用 <code>counts[fruit] = counts.get(fruit, 0) + 1</code> 加入，移除时同样要在计数为 0 后 <code>del</code>。两种写法都是每次 O(1)，<code>counts</code> 最多 3 个键。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../longest-unique-substring/">无重复字符的最长子串（可变窗口 + 哈希）</a><a href="../longest-uniform-substring-after-replacements/">替换后的最长统一子串（计数窗口）</a><a href="../substring-anagrams/">字母异位子串（定长窗口）</a><a href="../?chapter=sliding-windows">Sliding Windows 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#fruit-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('fb-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#f8f6f0';
+        const DASH = '#777';
+        // One shade per fruit type; the type number is always printed too.
+        const SHADES = ['#e9e5d9', '#d8d8d0', '#c4c2b8'];
+
+        const cases = {
+          one: [1, 2, 1],
+          two: [0, 1, 2, 2],
+          three: [1, 2, 3, 2, 2],
+          four: [1, 1, 2, 3, 3, 2]
+        };
+        const WIDTH = 520;
+        const CELL = 62;
+        const PITCH = 74;
+        const CY = 66;
+        const SLOT_X = 20;
+        const SLOT_W = 96;
+        const SLOT_PITCH = 106;
+        const SLOT_Y = 254;
+        const SLOT_H = 52;
+        let fruits;
+        let n;
+        let shadeOf;
+        let x0;
+        let previousState = null;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const dictText = entries => entries.length ? `{${entries.map(([k, c]) => `${k}: ${c}`).join(', ')}}` : '{}';
+        const listText = (a, b) => `[${fruits.slice(a, b + 1).join(', ')}]`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            left: 0, right: null, entries: [], max: 0, best: null,
+            focus: null, changed: null, ghost: null, leftFruit: null, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const entry = key => state.entries.find(([k]) => k === key);
+
+          add(['init-counts', 'init-left', 'init-max'], '初始化', 'counts = defaultdict(int); left = 0; max_fruits = 0',
+            `${n} 棵树。counts 记录窗口里每种水果有几个，现在为空；left = 0 是窗口左端；max_fruits 记录目前最多能摘几个。`);
+
+          for (let right = 0; right < n; right += 1) {
+            const fruit = fruits[right];
+            state.right = right;
+            state.leftFruit = null;
+            const existing = entry(fruit);
+            if (existing) existing[1] += 1;
+            else state.entries.push([fruit, 1]);
+            const count = entry(fruit)[1];
+            add(['loop', 'add'], `right = ${right} · 摘 ${fruit}`, `counts[${fruit}] += 1  # ${dictText(state.entries)}`,
+              existing
+                ? `right 移到 ${right}，这棵树是 ${fruit}。窗口里已有这种水果，counts[${fruit}] 变成 ${count}，种类数不变。`
+                : `right 移到 ${right}，这棵树是 ${fruit}。窗口里还没有这种水果，counts 新增键 ${fruit}，现在有 ${state.entries.length} 种。`,
+              { focus: { kind: 'add', index: right }, changed: fruit });
+
+            let firstCheck = true;
+            while (true) {
+              const types = state.entries.length;
+              if (types <= 2) {
+                add(['while'], `len(counts) = ${types} · 合法`, `while len(counts) > 2:  # ${types} > 2 为假`,
+                  firstCheck
+                    ? `窗口里有 ${types} 种水果，两个篮子装得下，不需要收缩。`
+                    : `删掉一种后只剩 ${types} 种，窗口重新合法，收缩结束。`);
+                break;
+              }
+              add(['while'], `len(counts) = 3 · 收缩`, 'while len(counts) > 2:  # 3 > 2 为真',
+                firstCheck
+                  ? `窗口里有 3 种水果，篮子装不下 ${fruit}。必须从左端丢树，直到某一种完全离开窗口。`
+                  : `仍然是 3 种：刚才丢掉的那种在窗口里还有剩余，继续收缩。`,
+                { overflow: true });
+              firstCheck = false;
+              const leftFruit = fruits[state.left];
+              state.leftFruit = leftFruit;
+              const leaving = entry(leftFruit);
+              leaving[1] -= 1;
+              add(['left-fruit', 'decrement'], `丢掉 [${state.left}] = ${leftFruit}`, `left_fruit = fruits[${state.left}]; counts[${leftFruit}] -= 1  # ${leaving[1]}`,
+                `左端下标 ${state.left} 的水果是 ${leftFruit}，它离开窗口，counts[${leftFruit}] 从 ${leaving[1] + 1} 减到 ${leaving[1]}。`,
+                { focus: { kind: 'leave', index: state.left }, changed: leftFruit, overflow: true });
+              if (leaving[1] === 0) {
+                const index = state.entries.indexOf(leaving);
+                state.entries.splice(index, 1);
+                add(['zero-check', 'delete'], `del counts[${leftFruit}]`, `if counts[${leftFruit}] == 0: del counts[${leftFruit}]  # ${dictText(state.entries)}`,
+                  `counts[${leftFruit}] 变成 0：窗口里已经没有 ${leftFruit} 了，删除这个键，len(counts) 才会降到 ${state.entries.length}。`,
+                  { focus: { kind: 'leave', index: state.left }, ghost: { key: leftFruit, index } });
+              } else {
+                add(['zero-check'], `counts[${leftFruit}] = ${leaving[1]} · 保留`, `if counts[${leftFruit}] == 0:  # ${leaving[1]} == 0 为假`,
+                  `counts[${leftFruit}] 还是 ${leaving[1]}：窗口里还有 ${leaving[1]} 个 ${leftFruit}，这个键必须保留，种类数仍是 3。`,
+                  { focus: { kind: 'leave', index: state.left }, changed: leftFruit, overflow: true });
+              }
+              state.left += 1;
+              add(['left-move'], `left = ${state.left}`, `left += 1  # ${state.left}`,
+                `left 右移到 ${state.left}，窗口变成 ${listText(state.left, right)}。`,
+                { overflow: state.entries.length > 2 });
+            }
+
+            const length = right - state.left + 1;
+            const old = state.max;
+            if (length > state.max) {
+              state.max = length;
+              state.best = [state.left, right];
+            }
+            add(['update'], `max_fruits = ${state.max}`, `max_fruits = max(${old}, ${right} - ${state.left} + 1)  # ${state.max}`,
+              length > old
+                ? `窗口 ${listText(state.left, right)} 合法，能摘 ${length} 个，比之前的 ${old} 多，max_fruits 更新为 ${length}。`
+                : `窗口 ${listText(state.left, right)} 合法，能摘 ${length} 个，没有超过 ${old}，max_fruits 不变。`);
+          }
+          state.leftFruit = null;
+          state.result = state.max;
+          add(['return'], `返回 ${state.max}`, `return max_fruits  # ${state.max}`,
+            `所有树都进过窗口。最长的合法窗口是 ${listText(...state.best)}，最多能摘 ${state.max} 个水果。`);
+          return frames;
+        }
+
+        const cellX = i => x0 + i * PITCH;
+        const centreX = i => cellX(i) + CELL / 2;
+
+        function draw(state, prev, t) {
+          const lerp = (a, b) => (a == null ? b : a + (b - a) * t);
+          scene.update(({ path, text }) => {
+            const hasWindow = state.right != null;
+            const inWindow = i => hasWindow && i >= state.left && i <= state.right;
+
+            // Window band, drawn before the cells so it stays underneath.
+            if (hasWindow) {
+              const a = lerp(prev && prev.right != null ? cellX(prev.left) : null, cellX(state.left)) - 6;
+              const b = lerp(prev && prev.right != null ? cellX(prev.right) : null, cellX(state.right)) + CELL + 6;
+              path('band', { d: box(a, CY - 6, Math.max(0, b - a), CELL + 12), fill: 'none', stroke: state.overflow ? INK : MUTED, 'stroke-width': state.overflow ? 1.6 : 1.2, 'stroke-dasharray': state.overflow ? '6 4' : 'none' });
+            } else {
+              path('band', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+
+            for (let i = 0; i < n; i += 1) {
+              const x = cellX(i);
+              const inside = inWindow(i);
+              const dropped = hasWindow && i < state.left;
+              const ahead = !hasWindow || i > state.right;
+              path(`cell-${i}`, { d: box(x, CY, CELL, CELL), fill: inside ? SHADES[shadeOf[fruits[i]]] : dropped ? WASH : PAPER, stroke: inside ? INK : dropped ? RULE : FAINT, 'stroke-width': 1.2, 'stroke-dasharray': ahead ? '4 3' : 'none' });
+              text(`val-${i}`, { x: x + CELL / 2, y: CY + CELL / 2 + 10, 'text-anchor': 'middle', 'font-size': 24, fill: inside ? INK : FAINT }, String(fruits[i]));
+              text(`idx-${i}`, { x: x + 5, y: CY + 14, 'font-size': 11, class: 'mono', fill: inside ? MUTED : FAINT }, `[${i}]`);
+              const focus = state.focus && state.focus.index === i ? state.focus.kind : null;
+              path(`focus-${i}`, { d: box(x + 2, CY + 2, CELL - 4, CELL - 4), fill: 'none', stroke: focus ? INK : 'none', 'stroke-width': 2.4, 'stroke-dasharray': focus === 'leave' ? '5 3' : 'none' });
+            }
+
+            // left above, right below; each label moves with a short reference.
+            const pointer = (id, label, index, prevIndex, above) => {
+              if (index == null) {
+                path(`${id}-box`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                path(`${id}-ref`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`${id}-text`, { x: 0, y: 0, fill: 'none' }, '');
+                return;
+              }
+              const cx = lerp(prevIndex == null ? null : centreX(prevIndex), centreX(index));
+              const w = 86;
+              const y = above ? 12 : 156;
+              path(`${id}-box`, { d: box(cx - w / 2, y, w, 24), fill: PAPER, stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': above ? 'none' : '4 2' });
+              text(`${id}-text`, { x: cx, y: y + 17, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, `${label} = ${index}`);
+              path(`${id}-ref`, { d: above ? `M${cx} ${y + 24} V${CY - 9}` : `M${cx} ${y} V${CY + CELL + 9}`, fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'marker-end': 'url(#fb-ref)' });
+            };
+            pointer('left', 'left', hasWindow || state.result != null ? state.left : 0, prev ? prev.left : null, true);
+            pointer('right', 'right', state.right, prev ? prev.right : null, false);
+
+            // Best window found so far, as a bracket under the row.
+            if (state.best) {
+              const [a, b] = state.best;
+              const xa = cellX(a) + 4;
+              const xb = cellX(b) + CELL - 4;
+              path('best', { d: `M${xa} 190 V198 H${xb} V190`, fill: 'none', stroke: state.result != null ? INK : MUTED, 'stroke-width': state.result != null ? 2 : 1.2 });
+              text('best-text', { x: (xa + xb) / 2, y: 218, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: state.result != null ? INK : MUTED }, `最佳窗口 ${listText(a, b)} · ${b - a + 1} 个`);
+            } else {
+              path('best', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text('best-text', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // counts: dict entries in insertion order; a deleted key stays one step as a ghost.
+            text('counts-title', { x: SLOT_X, y: SLOT_Y - 10, 'font-size': 13, class: 'mono', fill: MUTED }, state.entries.length || state.ghost ? 'counts = {种类: 个数}' : 'counts = {}（空）');
+            const slots = state.entries.map(([k, c]) => ({ k, c, ghost: false }));
+            if (state.ghost) slots.splice(state.ghost.index, 0, { k: state.ghost.key, c: 0, ghost: true });
+            for (let i = 0; i < 3; i += 1) {
+              const x = SLOT_X + i * SLOT_PITCH;
+              const slot = slots[i];
+              if (!slot) {
+                path(`slot-${i}`, { d: box(x, SLOT_Y, SLOT_W, SLOT_H), fill: 'none', stroke: RULE, 'stroke-width': 1, 'stroke-dasharray': '3 3' });
+                text(`slot-text-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+                path(`slot-strike-${i}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`slot-note-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+                continue;
+              }
+              const changed = !slot.ghost && slot.k === state.changed;
+              const third = i === 2 && !slot.ghost && state.entries.length > 2;
+              path(`slot-${i}`, { d: box(x, SLOT_Y, SLOT_W, SLOT_H), fill: slot.ghost ? 'none' : SHADES[shadeOf[slot.k]], stroke: slot.ghost ? DASH : INK, 'stroke-width': changed ? 2.4 : 1.2, 'stroke-dasharray': slot.ghost || third ? '5 3' : 'none' });
+              text(`slot-text-${i}`, { x: x + SLOT_W / 2, y: SLOT_Y + 33, 'text-anchor': 'middle', 'font-size': 20, class: 'mono', fill: slot.ghost ? FAINT : INK }, `${slot.k}: ${slot.c}`);
+              path(`slot-strike-${i}`, { d: slot.ghost ? `M${x + 18} ${SLOT_Y + 27} H${x + SLOT_W - 18}` : 'M0 0', fill: 'none', stroke: slot.ghost ? INK : 'none', 'stroke-width': 1.4 });
+              const note = slot.ghost ? 'del，已删除' : third ? '第 3 种，超出' : changed ? '刚改动' : '';
+              text(`slot-note-${i}`, { x: x + SLOT_W / 2, y: SLOT_Y + SLOT_H + 18, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: note ? MUTED : 'none' }, note);
+            }
+
+            // len(counts) and max_fruits on the right.
+            const RX = 344;
+            const BX = 446;
+            const types = state.entries.length;
+            text('len-label', { x: RX, y: 275, 'font-size': 13, class: 'mono', fill: MUTED }, 'len(counts)');
+            path('len-box', { d: box(BX, 254, 62, 32), fill: PAPER, stroke: INK, 'stroke-width': types > 2 ? 2.4 : 1.2, 'stroke-dasharray': types > 2 ? '5 3' : 'none' });
+            text('len-value', { x: BX + 31, y: 277, 'text-anchor': 'middle', 'font-size': 20, class: 'mono', fill: INK }, String(types));
+            text('len-note', { x: BX + 31, y: 302, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: types > 2 ? INK : 'none' }, '> 2');
+            text('max-label', { x: RX, y: 333, 'font-size': 13, class: 'mono', fill: MUTED }, state.result != null ? 'return' : 'max_fruits');
+            path('max-box', { d: box(BX, 312, 62, 32), fill: state.result != null ? SHADES[0] : PAPER, stroke: INK, 'stroke-width': state.result != null ? 2.4 : 1.2 });
+            text('max-value', { x: BX + 31, y: 335, 'text-anchor': 'middle', 'font-size': 20, class: 'mono', fill: INK }, String(state.max));
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          motion.cancel();
+          const prev = previousState;
+          previousState = state;
+          const moved = prev && (prev.left !== state.left || prev.right !== state.right);
+          if (moved) motion.tween({ duration: 300, update: t => draw(state, prev, t) });
+          else draw(state, null, 1);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="right"]').textContent = state.right == null ? '—' : `${state.right}, ${fruits[state.right]}`;
+          $('[data-value="left-fruit"]').textContent = state.leftFruit == null ? '—' : String(state.leftFruit);
+          $('[data-value="length"]').textContent = state.right == null ? '—' : String(state.right - state.left + 1);
+          $('[data-window]').textContent = state.result != null
+            ? `totalFruit(${JSON.stringify(fruits).replace(/,/g, ', ')}) → ${state.result}`
+            : state.right == null ? '尚未开始' : `fruits[${state.left}..${state.right}] = ${listText(state.left, state.right)} · ${dictText(state.entries)}`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); previousState = null; trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          fruits = cases[name];
+          n = fruits.length;
+          shadeOf = {};
+          for (const fruit of fruits) if (!(fruit in shadeOf)) shadeOf[fruit] = Object.keys(shadeOf).length % SHADES.length;
+          x0 = (WIDTH - (n * PITCH - (PITCH - CELL))) / 2;
+          previousState = null;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

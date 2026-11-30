@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Count Zero Request Servers 统计没有收到请求的服务器数目：把日志按时间排序、把查询下标按查询时间排序，让时间窗口 [q - x, q] 只向右滑动，用每台服务器的计数和 active 得到 n - active。" />
+    <title>Count Zero Request Servers · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="zero-servers-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Count Zero Request Servers · 统计没有收到请求的服务器数目</h1></div></header>
+      <p class="problem">There are <code>n</code> servers with ids 1 to <code>n</code>, and each log <code>[server_id, time]</code> records one request. For every query <code>q</code>, count the servers that received no request during the inclusive time window <code>[q - x, q]</code>.<span lang="zh-CN">示例 1：n = 3，x = 5，查询 10 的窗口是 [5, 10]，服务器 1（时刻 5）和 2（时刻 6）都有请求，只有服务器 3 空闲，答案 1；查询 11 的窗口 [6, 11] 里只有服务器 2，答案 2，返回 [1, 2]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="统计没有收到请求的服务器数目逐步执行">
+          <label class="settings">示例 <select data-case aria-label="统计空闲服务器示例"><option value="one">示例 1：x = 5，queries = [10, 11]（答案 [1, 2]）</option><option value="two">示例 2：x = 2，queries = [3, 4]（答案 [0, 1]）</option><option value="unsorted">示例 3：查询无序 [9, 5, 12]（答案 [1, 2, 3]）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="统计空闲服务器执行状态">
+            <svg data-scene viewBox="0 0 560 446" role="img" aria-label="上方是按时间排序的日志和 left、right 指针；中间每台服务器一条时间轴，圆点是请求，阴影带是当前窗口 [start, end]，右侧是 request_count；下方是 queries 和 answer"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>start, end</dt><dd data-value="window"></dd></div>
+              <div><dt>left, right</dt><dd data-value="pointers"></dd></div>
+              <div><dt>active</dt><dd data-value="active"></dd></div>
+            </dl>
+            <div class="calls"><strong>当前查询</strong><p data-query></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="zero-servers-code-title">
+          <h2 id="zero-servers-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import defaultdict</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -&gt; List[int]:</span><span class="code-line" data-source-key="sort-logs">        logs_by_time = sorted(logs, key=lambda log: log[1])</span><span class="code-line" data-source-key="sort-queries">        order = sorted(range(len(queries)), key=lambda i: queries[i])</span><span class="code-line" data-source-key="answer-init">        answer = [0] * len(queries)</span><span class="code-line" data-source-key="count-init">        request_count = defaultdict(int)</span><span class="code-line" data-source-key="active-init">        active = 0</span><span class="code-line" data-source-key="pointers">        left = right = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="for">        for i in order:</span><span class="code-line" data-source-key="end">            end = queries[i]</span><span class="code-line" data-source-key="start">            start = end - x</span><span class="code-line" data-source-key="add-while">            while right &lt; len(logs_by_time) and logs_by_time[right][1] &lt;= end:</span><span class="code-line" data-source-key="add-server">                server = logs_by_time[right][0]</span><span class="code-line" data-source-key="add-check">                if request_count[server] == 0:</span><span class="code-line" data-source-key="add-active">                    active += 1</span><span class="code-line" data-source-key="add-inc">                request_count[server] += 1</span><span class="code-line" data-source-key="add-right">                right += 1</span><span class="code-line" data-source-key="remove-while">            while left &lt; right and logs_by_time[left][1] &lt; start:</span><span class="code-line" data-source-key="remove-server">                server = logs_by_time[left][0]</span><span class="code-line" data-source-key="remove-dec">                request_count[server] -= 1</span><span class="code-line" data-source-key="remove-check">                if request_count[server] == 0:</span><span class="code-line" data-source-key="remove-active">                    active -= 1</span><span class="code-line" data-source-key="remove-left">                left += 1</span><span class="code-line" data-source-key="answer-write">            answer[i] = n - active</span><span class="code-line" data-source-key="return">        return answer</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="czs-derive"><h2 id="czs-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and clarify the input", "say": "Servers are numbered 1 to `n`, each log `[server_id, time]` is one request, and for every query `q` I return how many servers got zero requests in the inclusive window `[q - x, q]`.", "ask": {"q": "Do all the queries come up front, or do they stream in?", "a": "All up front in one list. Then I can answer them in any order I like, as long as each answer goes back to its own position."}, "points": ["Many servers may have no logs at all, so I will count the busy servers and return `n` minus that."]}, {"phase": "idea", "title": "Straightforward version: rescan every log per query", "say": "For each query I walk all the logs, collect the servers whose time lies in `[end - x, end]` into a set, and the answer is `n - len(busy)`.", "code": "from typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        answer = []\n        for end in queries:\n            busy = set()\n            for server, time in logs:\n                if end - x <= time <= end:\n                    busy.add(server)\n            answer.append(n - len(busy))\n        return answer\n", "codeLabel": "Brute force", "fresh": true, "notes": [{"match": "end - x <= time <= end", "note": "Both ends inclusive, exactly as the problem states."}, {"match": "busy = set()", "note": "A set because one server with three logs in the window is still one busy server."}]}, {"phase": "idea", "title": "The bottleneck and the observation", "say": "That is O(Q·L): up to 10^5 queries times 10^5 logs is 10^10 checks. Consecutive windows overlap almost entirely, yet I rescan everything each time.", "points": ["With logs sorted by time, one window is a contiguous slice `logs_by_time[left:right]`.", "If I visit the queries by increasing time, both `end` and `start = end - x` only grow, so each log enters once and leaves once."]}, {"phase": "choose", "title": "In what order do I answer the queries?", "say": "The window may only slide forward, so the queries have to be visited by time. The question is how to do that without losing where each answer belongs.", "choices": [{"option": "Input order", "verdict": "no", "reason": "For `queries = [9, 5, 12]` the window would jump back from 9 to 5, so logs re-enter and the cost returns to O(Q·L)."}, {"option": "`sorted(queries)`", "verdict": "no", "reason": "The window moves forward, but the answers come out in sorted order and I no longer know that `5` was at index 1."}, {"option": "Sort the indices by query value", "verdict": "yes", "reason": "`order` gives the time order and keeps `i`, so `answer[i]` lands in the original slot, for O(Q log Q)."}]}, {"phase": "choose", "title": "How do I know how many servers are busy right now?", "say": "When a log leaves the window I have to decide whether its server is still busy, and that depends on how many of its logs remain.", "choices": [{"option": "A `set` of servers in the window", "verdict": "no", "reason": "In Example 1, server 1's log at time 3 leaves while its log at time 5 stays; a set cannot tell whether to remove server 1."}, {"option": "Recount distinct servers per query", "verdict": "no", "reason": "That rescans the whole window each time, which is O(L) per query again."}, {"option": "`request_count` per server plus an `active` integer", "verdict": "yes", "reason": "`active` changes only when a count moves between 0 and 1, so each add or drop is O(1)."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board first, so you can stop me if the structure is wrong. Each comment becomes code next.", "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        # 1. Sort logs by time; sort query indices by query value\n        # 2. Window state: count per server, active servers, two log pointers\n        # 3. For each query in time order, slide the window to [end - x, end]\n        # 4. Return answer\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1, 2 and 4: sort, set up the window, return", "say": "I sort a copy of the logs by time and sort the query positions by query value. The window state is a count per server, the number of active servers, and two pointers into `logs_by_time`.", "notes": [{"match": "order = sorted(range(len(queries))", "note": "I sort positions, not values, so every answer can still go back to `answer[i]`."}, {"match": "logs_by_time = sorted(", "note": "`sorted` returns a new list, so the caller's `logs` keep their order."}, {"match": "active = 0", "note": "Counts servers with a count above zero, which is all `n - active` needs."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        logs_by_time = sorted(logs, key=lambda log: log[1])\n        order = sorted(range(len(queries)), key=lambda i: queries[i])\n        answer = [0] * len(queries)\n        request_count = defaultdict(int)\n        active = 0\n        left = right = 0\n        # 3. For each query in time order, slide the window to [end - x, end]\n        return answer\n"}, {"phase": "code", "title": "Step 3: the query loop and the write-back", "say": "I loop over `order`, compute the window edges for this query, and leave the two window moves as comments for now. The answer is written at `i`, the query's original position.", "notes": [{"match": "start = end - x", "note": "`end` never decreases along `order`, so `start` never decreases either."}, {"match": "answer[i] = n - active", "note": "Indexed by `i`, not by the loop counter; this is what undoes the sorting."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        logs_by_time = sorted(logs, key=lambda log: log[1])\n        order = sorted(range(len(queries)), key=lambda i: queries[i])\n        answer = [0] * len(queries)\n        request_count = defaultdict(int)\n        active = 0\n        left = right = 0\n\n        for i in order:\n            end = queries[i]\n            start = end - x\n            # Add logs with time <= end\n            # Drop logs with time < start\n            answer[i] = n - active\n        return answer\n"}, {"phase": "code", "title": "Move the right edge: add logs up to end", "say": "While the next unseen log has `time <= end`, it enters the window. If its server had count 0, that server just became busy.", "notes": [{"match": "logs_by_time[right][1] <= end", "note": "`<=` because a request at exactly `end` is inside the window."}, {"match": "if request_count[server] == 0:", "note": "Only the first log of a server in the window makes it active; later ones just raise its count."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        logs_by_time = sorted(logs, key=lambda log: log[1])\n        order = sorted(range(len(queries)), key=lambda i: queries[i])\n        answer = [0] * len(queries)\n        request_count = defaultdict(int)\n        active = 0\n        left = right = 0\n\n        for i in order:\n            end = queries[i]\n            start = end - x\n            while right < len(logs_by_time) and logs_by_time[right][1] <= end:\n                server = logs_by_time[right][0]\n                if request_count[server] == 0:\n                    active += 1\n                request_count[server] += 1\n                right += 1\n            # Drop logs with time < start\n            answer[i] = n - active\n        return answer\n"}, {"phase": "code", "title": "Move the left edge: a first draft of the drop loop", "say": "Then I drop old logs from the left: decrement the server's count, and if it reaches 0 the server is idle again.", "notes": [{"match": "while left < right", "note": "Without it, `left` would index past the end once every log has been added and dropped."}, {"match": "active -= 1", "note": "The mirror of the add loop: a server goes idle only when its last log leaves."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        logs_by_time = sorted(logs, key=lambda log: log[1])\n        order = sorted(range(len(queries)), key=lambda i: queries[i])\n        answer = [0] * len(queries)\n        request_count = defaultdict(int)\n        active = 0\n        left = right = 0\n\n        for i in order:\n            end = queries[i]\n            start = end - x\n            while right < len(logs_by_time) and logs_by_time[right][1] <= end:\n                server = logs_by_time[right][0]\n                if request_count[server] == 0:\n                    active += 1\n                request_count[server] += 1\n                right += 1\n            while left < right and logs_by_time[left][1] <= start:\n                server = logs_by_time[left][0]\n                request_count[server] -= 1\n                if request_count[server] == 0:\n                    active -= 1\n                left += 1\n            answer[i] = n - active\n        return answer\n"}, {"phase": "test", "title": "Dry run on Example 1", "say": "`logs_by_time` is `[1, 3], [1, 5], [2, 6]` and the first query is `end = 10`, so `start = 5`. All three logs enter: server 1 has count 2, server 2 has count 1, `active = 2`. Then the drop loop removes time 3 and also time 5, because `5 <= 5`, so server 1 hits 0 and `active` becomes 1.", "ask": {"q": "You return 2 for the first query, but the expected answer is 1. What went wrong?", "a": "Server 1's request at time 5 sits exactly on the left edge of `[5, 10]`, and `<= start` dropped it. Only logs with time strictly less than `start` are outside."}, "focus": ["logs_by_time[left][1] <= start", "active -= 1", "answer[i] = n - active"]}, {"phase": "code", "title": "Fix: drop only logs strictly before start", "say": "I change `<=` to `<`. Now the window is inclusive on both sides, matching the add loop, and the first query keeps server 1: `active = 2`, answer `3 - 2 = 1`.", "notes": [{"match": "logs_by_time[left][1] < start", "note": "A log at exactly `start` belongs to `[start, end]`, so it must stay."}], "code": "from collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def countServers(self, n: int, logs: List[List[int]], x: int, queries: List[int]) -> List[int]:\n        logs_by_time = sorted(logs, key=lambda log: log[1])\n        order = sorted(range(len(queries)), key=lambda i: queries[i])\n        answer = [0] * len(queries)\n        request_count = defaultdict(int)\n        active = 0\n        left = right = 0\n\n        for i in order:\n            end = queries[i]\n            start = end - x\n            while right < len(logs_by_time) and logs_by_time[right][1] <= end:\n                server = logs_by_time[right][0]\n                if request_count[server] == 0:\n                    active += 1\n                request_count[server] += 1\n                right += 1\n            while left < right and logs_by_time[left][1] < start:\n                server = logs_by_time[left][0]\n                request_count[server] -= 1\n                if request_count[server] == 0:\n                    active -= 1\n                left += 1\n            answer[i] = n - active\n        return answer\n"}, {"phase": "test", "title": "Edge cases", "say": "A server with no logs never appears in `request_count` and is still counted as idle by `n - active`. A window with no logs leaves `active = 0` and answers `n`. Two equal queries get the same answer because the second one moves neither pointer.", "points": ["Several logs of one server at the same time only raise its count; `active` still changes once."], "focus": ["answer[i] = n - active"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(L log L + Q log Q): the two sorts dominate, and the loops are O(L + Q) in total because `left` and `right` each move at most L times. Space is O(L + Q) for the sorted copy, `order` and `answer`, plus at most one count per server that appears in the logs.", "ask": {"q": "Now the queries arrive online, one at a time in any order, and each must be answered immediately. What changes?", "a": "I can no longer sort the queries. The simple fix is a sorted list of times per server: server `s` is busy if `bisect_left(times[s], end - x)` points at a time `<= end`, which costs O(n log L) per query. To beat that, I store with each log the time of the same server's previous log: a server is busy exactly when one of its logs is in `[start, end]` with previous time `< start`, so a Fenwick tree over time whose nodes keep sorted previous times counts that in O(log² L)."}, "points": ["If online queries arrive in increasing time, like a live dashboard, the same window works as is: keep `left`, `right` and the counts between calls."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="czs-invariant"><h2 id="czs-invariant">窗口始终等于 logs_by_time[left:right]</h2><p class="section-intro">每处理完一个查询，<code>logs_by_time[left:right]</code> 恰好是时间落在 <code>[start, end]</code> 里的全部日志，<code>request_count[s]</code> 是其中属于服务器 <code>s</code> 的条数，<code>active</code> 是计数大于 0 的服务器个数。查询按时间从小到大处理，<code>end</code> 和 <code>start = end - x</code> 都不会变小，所以 <code>right</code> 和 <code>left</code> 也只会前进：每条日志恰好进入窗口一次、离开一次。</p><div class="card-grid"><article class="paper-card"><strong>先加入，再移除</strong><p>如果先跑移除循环，第一次查询时 <code>right</code> 还是 0，守卫 <code>left &lt; right</code> 让它什么都不做；接着加入循环会把所有 <code>time &lt;= end</code> 的日志都放进来，包括早于 <code>start</code> 的那些，而它们再也不会被移除。先加入保证移除循环看到的是完整的候选区间。</p></article><article class="paper-card"><strong>只在 0 和 1 之间更新 active</strong><p>示例 1 的查询 10：服务器 1 在时刻 3 和 5 各有一条日志。时刻 3 离开窗口时计数从 2 变成 1，服务器 1 仍然忙，<code>active</code> 不变；只有计数真正归零时才减 1。</p></article></div></section>
+      <section class="section" aria-labelledby="czs-idle"><h2 id="czs-idle">数忙的，而不是数闲的</h2><p class="section-intro">空闲的服务器可能一条日志都没有，它永远不会出现在 <code>request_count</code> 里，也就没法被直接“数到”。反过来，窗口里收到过请求的服务器正好是 <code>active</code> 台，所以答案是 <code>n - active</code>。示例 1 的服务器 3 没有任何日志，却在两个查询里都被算作空闲。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../longest-unique-substring/">无重复字符的最长子串（可变窗口）</a><a href="../substring-anagrams/">字母异位子串（窗口计数）</a><a href="../largest-overlap-of-intervals/">区间最大重叠（按时间扫描）</a><a href="../?chapter=sliding-windows">Sliding Windows 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#zero-servers-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const BAND = '#f1eee5';
+        const SHADE = '#e9e5d9';
+        const DASH = '#777';
+
+        const cases = {
+          one: { n: 3, logs: [[1, 3], [2, 6], [1, 5]], x: 5, queries: [10, 11] },
+          two: { n: 3, logs: [[2, 4], [2, 1], [1, 2], [3, 1]], x: 2, queries: [3, 4] },
+          unsorted: { n: 4, logs: [[1, 7], [3, 4], [1, 2], [4, 9], [2, 8]], x: 3, queries: [9, 5, 12] }
+        };
+        let input;
+
+        // Layout: sorted logs on top, one time lane per server, queries and answers below.
+        const CX = 92;
+        const CW = 62;
+        const CY = 44;
+        const CH = 42;
+        const X0 = 92;
+        const X1 = 400;
+        const LY0 = 150;
+        const LH = 34;
+        const QY = 340;
+        const AY = 398;
+        const QW = 56;
+        const QG = 62;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const hidden = { d: 'M0 0', fill: 'none', stroke: 'none' };
+        const list = values => `[${values.join(', ')}]`;
+
+        function buildFrames() {
+          const { n, logs, x, queries } = input;
+          const sorted = logs.map((log, index) => ({ server: log[0], time: log[1], index }))
+            .sort((a, b) => a.time - b.time);
+          const order = queries.map((_, i) => i).sort((a, b) => queries[a] - queries[b]);
+          const frames = [];
+          const state = {
+            sorted, order, ready: 0, left: 0, right: 0, counts: {}, active: 0,
+            i: null, rank: 0, start: null, end: null, answer: queries.map(() => null),
+            focus: null, written: null, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const logText = log => `[${log.server}, ${log.time}]`;
+
+          state.ready = 1;
+          add(['sort-logs'], '按时间排序 logs', `logs_by_time = ${list(sorted.map(logText))}`,
+            `按请求时间排序日志（得到新列表，不改动原 logs）。排好序后，任何时间窗口内的日志都是 logs_by_time 中连续的一段。`);
+          state.ready = 2;
+          add(['sort-queries'], `order = ${list(order)}`, `order = ${list(order)}`,
+            order.every((value, index) => value === index)
+              ? `把查询下标按查询时间排序。这里 queries = ${list(queries)} 本来就递增，order 就是 ${list(order)}；保存的是下标，答案仍写回原位置。`
+              : `queries = ${list(queries)} 不是递增的。按查询时间给下标排序得到 ${list(order)}：先处理 queries[${order[0]}] = ${queries[order[0]]}，但它的答案要写回 answer[${order[0]}]。`);
+          state.ready = 3;
+          add(['answer-init', 'count-init', 'active-init', 'pointers'], '初始化窗口状态', `answer = ${list(queries.map(() => 0))}; active = 0; left = right = 0`,
+            `窗口一开始是空的：没有任何服务器的计数，active = 0，left 和 right 都指向第一条日志。`);
+
+          order.forEach((i, rank) => {
+            const end = queries[i];
+            const start = end - x;
+            Object.assign(state, { i, rank: rank + 1, start, end, focus: null, written: null });
+            add(['for', 'end', 'start'], `queries[${i}] = ${end} · 窗口 [${start}, ${end}]`, `i = ${i}; end = ${end}; start = ${end} - ${x} = ${start}`,
+              `第 ${rank + 1} 个处理的是 queries[${i}] = ${end}。窗口是闭区间 [${start}, ${end}]：时间在 ${start} 到 ${end} 之间（含两端）的请求都算。`);
+
+            while (state.right < sorted.length && sorted[state.right].time <= end) {
+              const log = sorted[state.right];
+              const fresh = !state.counts[log.server];
+              const keys = ['add-while', 'add-server', 'add-check', ...(fresh ? ['add-active'] : []), 'add-inc', 'add-right'];
+              state.counts[log.server] = (state.counts[log.server] || 0) + 1;
+              if (fresh) state.active += 1;
+              const index = state.right;
+              state.right += 1;
+              add(keys, `加入 ${logText(log)}`, `request_count[${log.server}] = ${state.counts[log.server]}; active = ${state.active}; right = ${state.right}`,
+                fresh
+                  ? `logs_by_time[${index}] 的时间 ${log.time} <= ${end}，进入窗口。服务器 ${log.server} 原来计数为 0，现在第一次在窗口里出现，active 加 1 变成 ${state.active}。`
+                  : `logs_by_time[${index}] 的时间 ${log.time} <= ${end}，进入窗口。服务器 ${log.server} 已经在窗口里，计数变成 ${state.counts[log.server]}，active 不变。`,
+                { focus: { index, kind: 'add' } });
+            }
+            if (state.right === sorted.length) {
+              add(['add-while'], '加入循环结束', `right == len(logs_by_time) == ${sorted.length}`,
+                `所有日志都已经进入过窗口，加入循环结束。`);
+            } else {
+              const next = sorted[state.right];
+              add(['add-while'], '加入循环结束', `logs_by_time[${state.right}][1] = ${next.time} > ${end}`,
+                `下一条日志 ${logText(next)} 的时间 ${next.time} 晚于 end = ${end}，它属于以后的窗口，加入循环停在这里。`,
+                { focus: { index: state.right, kind: 'stop' } });
+            }
+
+            while (state.left < state.right && sorted[state.left].time < start) {
+              const log = sorted[state.left];
+              state.counts[log.server] -= 1;
+              const idle = state.counts[log.server] === 0;
+              if (idle) state.active -= 1;
+              const keys = ['remove-while', 'remove-server', 'remove-dec', 'remove-check', ...(idle ? ['remove-active'] : []), 'remove-left'];
+              const index = state.left;
+              state.left += 1;
+              add(keys, `移除 ${logText(log)}`, `request_count[${log.server}] = ${state.counts[log.server]}; active = ${state.active}; left = ${state.left}`,
+                idle
+                  ? `logs_by_time[${index}] 的时间 ${log.time} < start = ${start}，离开窗口。服务器 ${log.server} 的计数归零，窗口里不再有它的请求，active 减 1 变成 ${state.active}。`
+                  : `logs_by_time[${index}] 的时间 ${log.time} < start = ${start}，离开窗口。服务器 ${log.server} 的计数变成 ${state.counts[log.server]}，它在窗口里还有请求，active 不变。`,
+                { focus: { index, kind: 'remove' } });
+            }
+            if (state.left === state.right) {
+              add(['remove-while'], '移除循环结束', `left == right == ${state.left}`,
+                `left 追上了 right，窗口里已经没有日志，移除循环结束。`);
+            } else {
+              const first = sorted[state.left];
+              add(['remove-while'], '移除循环结束', `logs_by_time[${state.left}][1] = ${first.time} >= ${start}`,
+                first.time === start
+                  ? `日志 ${logText(first)} 的时间正好等于 start = ${start}。窗口包含左端点，它留在窗口里，移除循环停止。`
+                  : `日志 ${logText(first)} 的时间 ${first.time} >= start = ${start}，仍在窗口内，移除循环停止。`,
+                { focus: { index: state.left, kind: 'keep' } });
+            }
+
+            state.answer[i] = n - state.active;
+            state.written = i;
+            add(['answer-write'], `answer[${i}] = ${state.answer[i]}`, `answer[${i}] = ${n} - ${state.active} = ${state.answer[i]}`,
+              `窗口 [${start}, ${end}] 里有 ${state.active} 台服务器收到过请求，其余 ${state.answer[i]} 台空闲。答案写到原下标 ${i}，不是处理顺序的第 ${rank + 1} 位。`);
+          });
+
+          Object.assign(state, { i: null, start: null, end: null, focus: null, written: null, result: state.answer.slice() });
+          add(['return'], `返回 ${list(state.answer)}`, `return answer  # ${list(state.answer)}`,
+            `所有查询处理完毕，每条日志最多进入、离开窗口各一次。answer 按 queries 原来的顺序排列，返回 ${list(state.answer)}。`);
+          return frames;
+        }
+
+        function draw(state) {
+          const { n, x, queries } = input;
+          const T = Math.max(...queries) + 1;
+          const unit = (X1 - X0) / T;
+          const tx = t => X0 + t * unit;
+          const laneY = s => LY0 + (s - 1) * LH + LH / 2;
+          const axisY = LY0 + n * LH + 4;
+          const sorted = state.sorted;
+          const focus = state.focus;
+          const inWindow = index => index >= state.left && index < state.right;
+
+          scene.update(({ path, text }) => {
+            // Sorted logs with the two pointers.
+            text('logs-title', { x: 20, y: 18, 'font-size': 13, class: 'mono', fill: MUTED }, state.ready ? 'logs_by_time（按时间排序）' : 'logs_by_time');
+            for (let index = 0; index <= sorted.length; index += 1) {
+              const cx = CX + index * CW;
+              if (index === sorted.length) {
+                path(`cell-${index}`, { d: box(cx, CY, CW - 6, CH), fill: 'none', stroke: RULE, 'stroke-width': 1, 'stroke-dasharray': '3 3' });
+                text(`cell-index-${index}`, { x: cx + 6, y: CY + 13, 'font-size': 11, class: 'mono', fill: FAINT }, String(index));
+                text(`cell-text-${index}`, { x: cx + (CW - 6) / 2, y: CY + 30, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, 'len');
+                continue;
+              }
+              const log = sorted[index];
+              const live = state.ready >= 3 && inWindow(index);
+              const gone = index < state.left;
+              const focused = focus && focus.index === index;
+              path(`cell-${index}`, {
+                d: box(cx, CY, CW - 6, CH), fill: live ? BAND : PAPER,
+                stroke: focused ? INK : gone ? RULE : MUTED,
+                'stroke-width': focused ? 2.2 : 1, 'stroke-dasharray': focused && focus.kind !== 'add' && focus.kind !== 'remove' ? '4 3' : 'none'
+              });
+              text(`cell-index-${index}`, { x: cx + 6, y: CY + 13, 'font-size': 11, class: 'mono', fill: FAINT }, String(index));
+              text(`cell-text-${index}`, { x: cx + (CW - 6) / 2, y: CY + 31, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: gone ? FAINT : INK }, `[${log.server}, ${log.time}]`);
+            }
+            const pointerX = index => CX + index * CW + (CW - 6) / 2;
+            const showPointers = state.ready >= 3;
+            text('right-label', { x: showPointers ? pointerX(state.right) : 0, y: CY - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: showPointers ? INK : 'none' }, 'right ↓');
+            text('left-label', { x: showPointers ? pointerX(state.left) : 0, y: CY + CH + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: showPointers ? INK : 'none' }, '↑ left');
+
+            // The current window [start, end], drawn behind the lanes.
+            const hasWindow = state.end != null;
+            if (hasWindow) {
+              const a = tx(state.start);
+              const b = tx(state.end);
+              path('band', { d: box(a - 9, LY0 - 2, b - a + 18, n * LH + 4), fill: BAND, stroke: 'none' });
+              path('edge-start', { d: `M${a} ${LY0 - 4} V${axisY}`, stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 3', fill: 'none' });
+              path('edge-end', { d: `M${b} ${LY0 - 4} V${axisY}`, stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 3', fill: 'none' });
+              text('start-label', { x: a - 4, y: LY0 - 9, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: INK }, `start=${state.start}`);
+              text('end-label', { x: b + 4, y: LY0 - 9, 'font-size': 12, class: 'mono', fill: INK }, `end=${state.end}`);
+            } else {
+              path('band', hidden);
+              path('edge-start', hidden);
+              path('edge-end', hidden);
+              text('start-label', { x: 0, y: 0, fill: 'none' }, '');
+              text('end-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // One lane per server, with its request_count on the right.
+            text('count-title', { x: 440, y: LY0 - 9, 'font-size': 12, class: 'mono', fill: MUTED }, 'request_count');
+            for (let s = 1; s <= n; s += 1) {
+              const y = laneY(s);
+              const count = state.counts[s] || 0;
+              text(`lane-label-${s}`, { x: 20, y: y + 4, 'font-size': 13, class: 'mono', fill: MUTED }, `server ${s}`);
+              path(`lane-${s}`, { d: `M${X0 - 6} ${y} H${X1 + 6}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+              path(`count-box-${s}`, { d: box(452, y - 13, 44, 26), fill: count ? SHADE : PAPER, stroke: count ? INK : RULE, 'stroke-width': 1 });
+              text(`count-${s}`, { x: 474, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: count ? INK : FAINT }, String(count));
+              text(`count-key-${s}`, { x: 446, y: y + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, `[${s}]`);
+            }
+            text('active-label', { x: 440, y: axisY + 20, 'font-size': 13, class: 'mono', fill: INK }, `active = ${state.active}`);
+
+            // Requests as dots on their server's lane.
+            sorted.forEach((log, index) => {
+              const cx = tx(log.time);
+              const cy = laneY(log.server);
+              const live = state.ready >= 3 && inWindow(index);
+              const gone = index < state.left;
+              path(`dot-${index}`, {
+                d: `M${cx - 6} ${cy} a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0`,
+                fill: live ? INK : PAPER, stroke: gone ? FAINT : INK, 'stroke-width': 1.3,
+                'stroke-dasharray': gone ? '2 2' : 'none'
+              });
+              text(`dot-index-${index}`, { x: cx, y: cy - 10, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: FAINT }, String(index));
+            });
+            if (focus && focus.index < sorted.length) {
+              const log = sorted[focus.index];
+              const cx = tx(log.time);
+              const cy = laneY(log.server);
+              const solid = focus.kind === 'add' || focus.kind === 'remove';
+              path('dot-focus', { d: `M${cx - 11} ${cy} a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0`, fill: 'none', stroke: INK, 'stroke-width': solid ? 2 : 1.3, 'stroke-dasharray': solid ? 'none' : '3 3' });
+            } else {
+              path('dot-focus', hidden);
+            }
+
+            // Time axis.
+            path('axis', { d: `M${X0 - 6} ${axisY} H${X1 + 6}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+            const every = T > 16 ? 2 : 1;
+            for (let t = 0; t <= 16; t += 1) {
+              if (t <= T && t % every === 0) {
+                path(`tick-${t}`, { d: `M${tx(t)} ${axisY} V${axisY + 4}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
+                text(`tick-label-${t}`, { x: tx(t), y: axisY + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(t));
+              } else {
+                path(`tick-${t}`, hidden);
+                text(`tick-label-${t}`, { x: 0, y: 0, fill: 'none' }, '');
+              }
+            }
+            text('axis-label', { x: 20, y: axisY + 16, 'font-size': 12, class: 'mono', fill: FAINT }, 'time');
+
+            // Queries in input order, and the answer slot for each.
+            text('queries-label', { x: 20, y: QY + 22, 'font-size': 13, class: 'mono', fill: MUTED }, 'queries');
+            text('answer-label', { x: 20, y: AY + 22, 'font-size': 13, class: 'mono', fill: MUTED }, 'answer');
+            queries.forEach((value, j) => {
+              const qx = CX + j * QG;
+              const current = state.i === j;
+              const done = state.answer[j] != null;
+              text(`q-index-${j}`, { x: qx + QW / 2, y: QY - 6, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, `[${j}]`);
+              path(`q-box-${j}`, { d: box(qx, QY, QW, 34), fill: done && !current ? SHADE : PAPER, stroke: current ? INK : MUTED, 'stroke-width': current ? 2.2 : 1 });
+              text(`q-text-${j}`, { x: qx + QW / 2, y: QY + 22, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(value));
+              const just = state.written === j;
+              path(`a-box-${j}`, { d: box(qx, AY, QW, 34), fill: just ? SHADE : PAPER, stroke: done ? INK : RULE, 'stroke-width': just ? 2.2 : 1, 'stroke-dasharray': done ? 'none' : '3 3' });
+              text(`a-text-${j}`, { x: qx + QW / 2, y: AY + 22, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: done ? INK : FAINT }, done ? String(state.answer[j]) : state.ready >= 3 ? '0' : '');
+            });
+            const side = CX + queries.length * QG + 18;
+            text('order-text', { x: side, y: QY + 22, 'font-size': 13, class: 'mono', fill: state.ready >= 2 ? INK : 'none' }, `order = ${list(state.order)}`);
+            text('rank-text', { x: side, y: AY + 22, 'font-size': 13, class: 'mono', fill: MUTED },
+              state.result ? `return ${list(state.result)}` : state.i != null ? `i = ${state.i}（第 ${state.rank} / ${queries.length} 个）` : '');
+            text('x-text', { x: side, y: QY + 52, 'font-size': 12, class: 'mono', fill: FAINT }, `n = ${n}, x = ${x}`);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="window"]').textContent = state.end != null ? `${state.start}, ${state.end}` : '—';
+          $('[data-value="pointers"]').textContent = state.ready >= 3 ? `${state.left}, ${state.right}` : '—';
+          $('[data-value="active"]').textContent = state.ready >= 3 ? String(state.active) : '—';
+          $('[data-query]').textContent = state.result
+            ? `countServers(...) → ${list(state.result)}`
+            : state.i != null ? `queries[${state.i}] = ${state.end}，第 ${state.rank} / ${input.queries.length} 个处理` : '尚未开始';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          input = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        input = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

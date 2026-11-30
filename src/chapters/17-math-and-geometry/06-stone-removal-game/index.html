@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Stone Removal Game 移除石头游戏：Alice 先拿 10 颗，之后每人比对手上一手少拿 1 颗，拿不出就输。逐手模拟石子堆变小与轮到谁，循环最多 7 次。" />
+    <title>Stone Removal Game · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; margin: 12px 3px; padding: 10px 12px; border: 1px solid #b7b7b1; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .ranges { margin-top: 12px; border-collapse: collapse; font: 12px/1.4 monospace; }
+      .ranges th, .ranges td { padding: 4px 9px; border: 1px solid #b7b7b1; text-align: center; font-weight: normal; }
+      .ranges th { color: #555; text-align: left; }
+      .ranges td.alice { background: #e9e5d9; }
+      @media (max-width: 900px) {
+        .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stone-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Stone Removal Game · 移除石头游戏</h1></div></header>
+      <p class="problem">Alice and Bob take turns removing stones from a pile of <code>n</code> stones, Alice first. Her first move removes exactly 10 stones; every later move removes exactly one stone fewer than the opponent's previous move. A player who cannot remove the required number loses. Return <code>True</code> if Alice wins.<span lang="zh-CN">示例 1：n = 12，Alice 拿 10 颗剩 2 颗，Bob 拿不出 9 颗，返回 True。示例 2：n = 1，Alice 拿不出 10 颗，返回 False。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="移除石头游戏逐步执行">
+          <label class="settings">示例 <select data-case aria-label="移除石头游戏示例"><option value="12">示例 1：n = 12（返回 True）</option><option value="1">示例 2：n = 1（返回 False）</option><option value="10">n = 10：恰好拿完（返回 True）</option><option value="19">n = 19：Bob 拿完（返回 False）</option><option value="50">n = 50：最多 7 手（返回 True）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="移除石头游戏执行状态">
+            <svg data-scene viewBox="0 0 560 320" role="img" aria-label="上方是 Alice 与 Bob，轮到的人标有“轮到”；左侧是石子堆，每行 10 颗，实心是还在堆里的石子，虚线圈中的 A 或 B 表示被谁拿走；右侧是 n、take 与每一手的记录"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <dl class="metrics">
+            <div><dt>n</dt><dd data-value="n"></dd></div>
+            <div><dt>take</dt><dd data-value="take"></dd></div>
+            <div><dt>alice_turn</dt><dd data-value="turn"></dd></div>
+            <div><dt>已行动</dt><dd data-value="moves"></dd></div>
+          </dl>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stone-code-title">
+          <h2 id="stone-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="class">class Solution:</span><span class="code-line" data-source-key="signature">    def canAliceWin(self, n: int) -&gt; bool:</span><span class="code-line" data-source-key="take-init">        take = 10</span><span class="code-line" data-source-key="turn-init">        alice_turn = True</span><span class="code-line" data-source-key="while">        while n &gt;= take:</span><span class="code-line" data-source-key="remove">            n -= take</span><span class="code-line" data-source-key="decrement">            take -= 1</span><span class="code-line" data-source-key="toggle">            alice_turn = not alice_turn</span><span class="code-line" data-source-key="return">        return not alice_turn</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="stone-derive"><h2 id="stone-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the game and pin down the rules", "say": "Alice moves first and must take exactly 10 stones; after that each move takes exactly one fewer than the opponent's last move, so the amounts go 10, 9, 8 and so on. I return `True` if Alice wins with a pile of `n` stones.", "ask": {"q": "What happens when a player has fewer stones than they must take?", "a": "They cannot move, and they lose. Nobody may take fewer or pass, so with `n = 1` Alice already loses on her first turn."}, "points": ["`n` is between 1 and 50, so the pile is tiny; that will matter when I pick the approach."]}, {"phase": "idea", "title": "Every move is forced, so there is one line of play", "say": "Neither player ever chooses anything: the amount is fixed by the previous move. So there is no game tree to search. I can play the moves in order until someone is stuck, and the stuck player loses.", "points": ["The amounts removed add up to 10, 19, 27, 34, 40, 45, 49, 52, so a pile of at most 50 lasts at most 7 moves."]}, {"phase": "choose", "title": "Simulate, or compute the answer directly?", "say": "There is a closed form: after k moves the pile has lost 10k − k(k − 1)/2 stones, and Alice wins exactly when `n >= 10` and the number of completed moves k is odd, because then she made the last move.", "choices": [{"option": "Closed form from the arithmetic series", "verdict": "no", "reason": "Also O(1), but I would have to solve a quadratic inequality for k on the whiteboard, and an off-by-one there flips the answer for a whole range of `n`."}, {"option": "Simulate the forced moves", "verdict": "yes", "reason": "`take` drops by 1 per move, so the loop runs at most 7 times here (10 for any `n`), which is O(1) too, and each line maps to one rule of the statement."}]}, {"phase": "choose", "title": "How do I know who won when the loop stops?", "choices": [{"option": "Count moves and return `moves % 2 == 1`", "verdict": "no", "reason": "Correct, but I have to re-derive that an odd count means Alice moved last, which is exactly where people flip the winner."}, {"option": "A flag `alice_turn` for the player who moves next", "verdict": "yes", "reason": "When the loop stops, the flag names the stuck player, who is the loser, so the answer is just `not alice_turn`."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the signature and a three-line plan first, so you can stop me early if the structure is wrong. Each comment becomes code next.", "code": "class Solution:\n    def canAliceWin(self, n: int) -> bool:\n        # 1. State: stones the next move must take, and whose move it is\n        # 2. While the player to move can take that many, play the move\n        # 3. The loop stops on the player who cannot move: they lose\n", "codeLabel": "Python"}, {"phase": "code", "title": "Step 1: the state", "say": "`take` is the amount the next move must remove, starting at Alice's 10, and `alice_turn` says whose move it is.", "notes": [{"match": "take = 10", "note": "One variable covers the whole schedule, because each move is the previous amount minus 1."}, {"match": "alice_turn = True", "note": "The flag always names the player who must move next, not the one who just moved."}], "code": "class Solution:\n    def canAliceWin(self, n: int) -> bool:\n        take = 10\n        alice_turn = True\n        # 2. While the player to move can take that many, play the move\n        # 3. The loop stops on the player who cannot move: they lose\n"}, {"phase": "code", "title": "Step 2: play moves while the player can", "say": "While there are more stones than `take`, the player removes `take` stones, the next requirement drops by one, and the turn passes to the opponent.", "notes": [{"match": "while n > take:", "note": "This draft lets a player move only if stones are left over; I'll check that choice on an example."}, {"match": "take -= 1", "note": "The next requirement depends only on the move just played, so it updates right after the removal."}, {"match": "alice_turn = not alice_turn", "note": "Flipping last keeps the flag on the player who faces the next loop check."}], "code": "class Solution:\n    def canAliceWin(self, n: int) -> bool:\n        take = 10\n        alice_turn = True\n        while n > take:\n            n -= take\n            take -= 1\n            alice_turn = not alice_turn\n        # 3. The loop stops on the player who cannot move: they lose\n"}, {"phase": "code", "title": "Step 3: return the winner", "say": "When the loop stops, the player named by `alice_turn` could not move, so that player lost. Alice wins exactly when she is not that player.", "notes": [{"match": "return not alice_turn", "note": "If `n < 10` the loop never runs and `alice_turn` is still `True`, so this returns `False`, as Example 2 expects."}], "code": "class Solution:\n    def canAliceWin(self, n: int) -> bool:\n        take = 10\n        alice_turn = True\n        while n > take:\n            n -= take\n            take -= 1\n            alice_turn = not alice_turn\n        return not alice_turn\n"}, {"phase": "test", "title": "Dry run both examples", "say": "`n = 12`: 12 > 10, so Alice takes 10 and leaves 2; `take` becomes 9 and it is Bob's turn. 2 > 9 is false, the loop stops with `alice_turn = False`, and I return `True`. `n = 1`: the loop never runs and I return `False`. Both match.", "focus": ["while n > take:", "n -= take", "return not alice_turn"]}, {"phase": "test", "title": "Try a pile that is used up exactly", "say": "With `n = 10`, Alice can take all 10 stones and leave 0, and then Bob cannot take 9, so Alice should win.", "ask": {"q": "What does your code return for `n = 10`?", "a": "`False`, which is wrong. The check is 10 > 10, so the loop skips a legal move that takes the last stones and treats Alice as stuck. The same bug breaks 19, 27, 34, 40, 45 and 49: every pile that the moves empty exactly."}, "focus": ["while n > take:"]}, {"phase": "code", "title": "Fix: taking the last stones is a legal move", "say": "A player is stuck only when fewer than `take` stones remain, so the condition must be `n >= take`. Now for `n = 10` Alice moves, Bob faces 0 >= 9, which is false, and I return `True`.", "notes": [{"match": "while n >= take:", "note": "This now reads exactly like the rule: the player can move when at least `take` stones remain."}], "code": "class Solution:\n    def canAliceWin(self, n: int) -> bool:\n        take = 10\n        alice_turn = True\n        while n >= take:\n            n -= take\n            take -= 1\n            alice_turn = not alice_turn\n        return not alice_turn\n"}, {"phase": "test", "title": "Edge cases", "say": "Any `n` from 1 to 9 returns `False` without entering the loop. `n = 19` returns `False`: Alice takes 10, Bob takes the last 9, and Alice is stuck needing 8. `n = 50` plays 7 moves and Alice makes the last one, so `True`.", "points": ["If `n` could reach 55, `take` would hit 0 and `0 >= 0` would loop forever; the limit `n <= 50` rules that out, but for larger inputs I would add `take > 0` to the condition."], "focus": ["while n >= take:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(1): `take` starts at 10 and drops by 1 per pass, so the loop runs at most 7 times for `n <= 50`. Space is O(1): two variables besides `n`.", "ask": {"q": "What if the first move `start` and the decrement `d` were inputs?", "a": "After k moves the pile has lost k·start − d·k(k − 1)/2 stones, an arithmetic series. I find the largest k whose total is at most `n` while the required amount stays positive, by solving the quadratic or binary searching on k, and Alice wins exactly when k is odd. The simulation still works but costs up to start / d moves."}, "points": ["If players could choose how many stones to take, the game is no longer forced: I would run a DP over states (stones left, last amount taken), where a state wins if some legal move leads to a losing state for the opponent."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="stone-turn"><h2 id="stone-turn">循环结束时 alice_turn 指向谁</h2><p class="section-intro">每次进入 <code>while</code> 判断时，<code>alice_turn</code> 都表示“下一个必须行动的人”，<code>take</code> 表示他必须拿的数量。循环体里三行一起维护这件事：拿走石子、把要求减 1、把行动权交给对手。所以条件 <code>n &gt;= take</code> 第一次不成立时，<code>alice_turn</code> 正好指向拿不出石子、输掉的那个人，答案就是 <code>not alice_turn</code>。如果连第一手都拿不出（<code>n &lt; 10</code>），循环一次也不执行，<code>alice_turn</code> 还是 <code>True</code>，返回 False。</p></section>
+      <section class="section" aria-labelledby="stone-ranges"><h2 id="stone-ranges">胜负区间：等差数列</h2><p class="section-intro">每一手拿的数量固定是 10, 9, 8, …，所以前 k 手一共拿走 10k − k(k − 1)/2 颗：10, 19, 27, 34, 40, 45, 49, 52。能完成的手数 k 只取决于 n 落在哪两个累计和之间；k 为奇数时最后一手是 Alice，她赢。n ≤ 50 时 k 最多是 7。</p>
+        <table class="ranges" aria-label="n 的区间、完成的手数和赢家"><tbody>
+          <tr><th scope="row">n</th><td>1–9</td><td class="alice">10–18</td><td>19–26</td><td class="alice">27–33</td><td>34–39</td><td class="alice">40–44</td><td>45–48</td><td class="alice">49–50</td></tr>
+          <tr><th scope="row">完成的手数 k</th><td>0</td><td class="alice">1</td><td>2</td><td class="alice">3</td><td>4</td><td class="alice">5</td><td>6</td><td class="alice">7</td></tr>
+          <tr><th scope="row">赢家</th><td>Bob</td><td class="alice">Alice</td><td>Bob</td><td class="alice">Alice</td><td>Bob</td><td class="alice">Alice</td><td>Bob</td><td class="alice">Alice</td></tr>
+        </tbody></table>
+      </section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../triangle-numbers/">三角形数字（找规律）</a><a href="../the-josephus-problem/">约瑟夫问题（轮流淘汰）</a><a href="../climbing-stairs/">爬楼梯（状态 DP）</a><a href="../?chapter=math-and-geometry">Math and Geometry 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stone-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const STONE = '#c4c2b8';
+        const SHADE = '#e9e5d9';
+        const DASH = '#777';
+
+        const PER_ROW = 10;
+        const GAP = 30;
+        const RADIUS = 11;
+        const PILE_X = 35;
+        const PILE_Y = 124;
+        const RIGHT = 352;
+        const LOG_Y = 156;
+        const LOG_GAP = 20;
+        // Completed moves for a starting pile: fixes the log height for a whole trace.
+        const movesFor = n => { let take = 10, count = 0; while (n >= take) { n -= take; take -= 1; count += 1; } return count; };
+        const NAMES = { A: 'Alice', B: 'Bob' };
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const py = value => (value ? 'True' : 'False');
+        let start = 12;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            initial: start, n: start, take: null, aliceTurn: null, moves: [],
+            removedBy: Array(start).fill(null), ring: [], fresh: [], stuck: null, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const mover = () => (state.aliceTurn ? 'Alice' : 'Bob');
+
+          add(['signature'], `canAliceWin(${start})`, `canAliceWin(n = ${start})`,
+            `石子堆里有 ${start} 颗。规则是固定的：Alice 先手且必须恰好拿 10 颗，之后每人比对手上一手少拿 1 颗，没有任何选择。`);
+          state.take = 10;
+          add(['take-init'], 'take = 10', 'take = 10',
+            'take 是“下一手必须拿的数量”。第一手属于 Alice，固定是 10 颗。');
+          state.aliceTurn = true;
+          add(['turn-init'], 'alice_turn = True', 'alice_turn = True',
+            'alice_turn 表示下一个要行动的人。Alice 先手，所以是 True。');
+
+          while (state.n >= state.take) {
+            const who = mover();
+            const ring = Array.from({ length: state.take }, (_, i) => state.n - state.take + i);
+            add(['while'], `第 ${state.moves.length + 1} 手 · ${state.n} >= ${state.take}`, `while n >= take:  # ${state.n} >= ${state.take} → True`,
+              `堆里还有 ${state.n} 颗，够拿 ${state.take} 颗，${who} 可以行动。虚线圈出的是这一手要拿走的 ${state.take} 颗。`, { ring });
+            const tag = state.aliceTurn ? 'A' : 'B';
+            ring.forEach(index => { state.removedBy[index] = tag; });
+            state.n -= state.take;
+            state.moves.push({ who: tag, take: state.take, left: state.n });
+            add(['remove'], `${who} 拿走 ${state.take} 颗`, `n -= take  # n = ${state.n}`,
+              `${who} 拿走 ${state.take} 颗，堆里剩 ${state.n} 颗。被拿走的石子留下虚线圈，里面的 ${tag} 表示是 ${who} 拿的。`, { fresh: ring });
+            state.take -= 1;
+            add(['decrement'], `take = ${state.take}`, `take -= 1  # take = ${state.take}`,
+              `下一手必须比 ${who} 这一手少拿 1 颗，所以 take 变成 ${state.take}。`);
+            state.aliceTurn = !state.aliceTurn;
+            add(['toggle'], `轮到 ${mover()}`, `alice_turn = not alice_turn  # ${py(state.aliceTurn)}`,
+              `行动权交给对手：alice_turn 变成 ${py(state.aliceTurn)}，下一个要行动的是 ${mover()}。`);
+          }
+
+          const who = mover();
+          state.stuck = state.aliceTurn ? 'A' : 'B';
+          const ring = Array.from({ length: state.n }, (_, i) => i);
+          add(['while'], `${state.n} < ${state.take} · ${who} 无法行动`, `while n >= take:  # ${state.n} >= ${state.take} → False`,
+            state.moves.length
+              ? `堆里只剩 ${state.n} 颗，不够 ${state.take} 颗。轮到的 ${who} 拿不出，循环结束：${who} 输。`
+              : `堆里只有 ${state.n} 颗，不够第一手的 10 颗。循环一次也不执行，Alice 第一手就拿不出。`,
+            { ring });
+          state.result = !state.aliceTurn;
+          add(['return'], `返回 ${py(state.result)}`, `return not alice_turn  # ${py(state.result)}`,
+            `循环停下时 alice_turn = ${py(state.aliceTurn)}，卡住的是 ${who}。共完成 ${state.moves.length} 手，${state.result ? 'Alice 走了最后一手，她赢' : 'Alice 不是走最后一手的人，她输'}，返回 ${py(state.result)}。`);
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(({ path, text, circle }) => {
+            const finished = state.result != null;
+            // Players: the one who must move next carries the "轮到" mark.
+            ['A', 'B'].forEach((tag, i) => {
+              const x = 20 + i * 150;
+              const current = state.aliceTurn != null && state.aliceTurn === (tag === 'A');
+              const taken = state.moves.filter(move => move.who === tag).reduce((sum, move) => sum + move.take, 0);
+              const won = finished && state.stuck !== tag;
+              text(`turn-${tag}`, { x: x + 65, y: 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current && !finished ? INK : 'none' }, '▼ 轮到');
+              path(`card-${tag}`, { d: box(x, 22, 130, 46), fill: won ? SHADE : PAPER, stroke: (current && !finished) || won ? INK : FAINT, 'stroke-width': (current && !finished) || won ? 2 : 1 });
+              text(`name-${tag}`, { x: x + 65, y: 42, 'text-anchor': 'middle', 'font-size': 16, fill: INK }, NAMES[tag]);
+              const status = finished ? (won ? `获胜 · 共拿 ${taken}` : `无法行动 · 共拿 ${taken}`)
+                : state.stuck === tag ? '拿不出 · 无法行动' : `已拿 ${taken} 颗`;
+              text(`status-${tag}`, { x: x + 65, y: 60, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, status);
+            });
+
+            // The pile: rows of ten; remaining stones are solid, removed ones a dashed ring with A or B.
+            text('pile-title', { x: 20, y: 98, 'font-size': 13, class: 'mono', fill: MUTED }, `石子堆 · 剩 ${state.n} / ${state.initial} 颗`);
+            const ring = new Set(state.ring);
+            const fresh = new Set(state.fresh);
+            for (let i = 0; i < state.initial; i += 1) {
+              const cx = PILE_X + (i % PER_ROW) * GAP;
+              const cy = PILE_Y + Math.floor(i / PER_ROW) * GAP;
+              const by = state.removedBy[i];
+              circle(`ring-${i}`, { cx, cy, r: RADIUS + 3.5, fill: 'none', stroke: ring.has(i) ? INK : 'none', 'stroke-width': 1.4, 'stroke-dasharray': '3 2' });
+              circle(`stone-${i}`, {
+                cx, cy, r: RADIUS,
+                fill: by ? PAPER : STONE,
+                stroke: by ? (fresh.has(i) ? INK : FAINT) : MUTED,
+                'stroke-width': by && fresh.has(i) ? 1.5 : 1,
+                'stroke-dasharray': by ? '3 2' : 'none'
+              });
+              text(`tag-${i}`, { x: cx, y: cy + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: by ? (fresh.has(i) ? INK : DASH) : 'none' }, by || '');
+            }
+            const rows = Math.ceil(state.initial / PER_ROW);
+            const below = PILE_Y + (rows - 1) * GAP + RADIUS + 26;
+            const need = state.stuck ? `需要 ${state.take} 颗，只剩 ${state.n} 颗` : '';
+            text('need', { x: 20, y: below, 'font-size': 13, class: 'mono', fill: need ? INK : 'none' }, need);
+
+            // Right column: the two variables and the move log.
+            [['n', state.n, RIGHT], ['take', state.take, RIGHT + 102]].forEach(([name, value, x]) => {
+              text(`var-${name}`, { x, y: 34, 'font-size': 13, class: 'mono', fill: MUTED }, name);
+              path(`box-${name}`, { d: box(x, 40, 88, 42), fill: PAPER, stroke: INK, 'stroke-width': 1.2 });
+              text(`val-${name}`, { x: x + 44, y: 69, 'text-anchor': 'middle', 'font-size': 22, fill: value == null ? FAINT : INK }, value == null ? '—' : String(value));
+            });
+            text('turn-flag', { x: RIGHT, y: 106, 'font-size': 13, class: 'mono', fill: state.aliceTurn == null ? FAINT : INK }, `alice_turn = ${state.aliceTurn == null ? '—' : py(state.aliceTurn)}`);
+            text('log-title', { x: RIGHT, y: 134, 'font-size': 13, class: 'mono', fill: MUTED }, state.moves.length ? '每一手' : '每一手：还没有');
+            for (let i = 0; i < 7; i += 1) {
+              const move = state.moves[i];
+              const last = i === state.moves.length - 1 && state.fresh.length;
+              text(`log-${i}`, { x: RIGHT, y: LOG_Y + i * LOG_GAP, 'font-size': 13, class: 'mono', fill: move ? (last ? INK : MUTED) : 'none' },
+                move ? `${i + 1}. ${NAMES[move.who].padEnd(5)} −${move.take} → 剩 ${move.left}` : '');
+            }
+            const resultY = LOG_Y + (Math.max(movesFor(state.initial), 1) - 1) * LOG_GAP + 16;
+            path('result-box', { d: finished ? box(RIGHT, resultY, 200, 30) : 'M0 0', fill: finished ? SHADE : 'none', stroke: finished ? INK : 'none', 'stroke-width': 1.6 });
+            text('result', { x: RIGHT + 100, y: resultY + 20, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: finished ? INK : 'none' }, finished ? `canAliceWin(${state.initial}) → ${py(state.result)}` : '');
+          });
+          const rows = Math.ceil(state.initial / PER_ROW);
+          const pileBottom = PILE_Y + (rows - 1) * GAP + RADIUS + 38;
+          const logBottom = LOG_Y + (Math.max(movesFor(state.initial), 1) - 1) * LOG_GAP + 56;
+          svg.setAttribute('viewBox', `0 0 560 ${Math.max(pileBottom, logBottom)}`);
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="n"]').textContent = String(state.n);
+          $('[data-value="take"]').textContent = state.take == null ? '—' : String(state.take);
+          $('[data-value="turn"]').textContent = state.aliceTurn == null ? '—' : py(state.aliceTurn);
+          $('[data-value="moves"]').textContent = `${state.moves.length} 手`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !state.fresh.length || state.n >= beforeState.n) return;
+            state.fresh.forEach(i => svg.querySelectorAll(`[data-visual-element="stone-${i}"], [data-visual-element="tag-${i}"]`)
+              .forEach(element => element.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })));
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && [...select.options].some(option => option.value === saved)) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          start = Number(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        start = Number(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

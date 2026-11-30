@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Employee Free Time 员工空闲时间：把每名员工已排序的区间做 k 路归并，用小顶堆按 start 弹出区间，记录目前最晚的结束时间 latest_end；start 超过 latest_end 时，中间就是所有人共同的空闲。" />
+    <title>Employee Free Time · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; height: auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-card pre { margin: 8px 0 0; padding: 8px; overflow-x: auto; border: 1px solid #e5e3dc; font: 12px/1.5 monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main id="eft-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Employee Free Time · 员工空闲时间</h1></div></header>
+      <p class="problem">Each employee has a list of working intervals <code>[start, end]</code>, sorted by start and not overlapping within that list. Return every finite interval of positive length during which no employee is working, sorted by start.<span lang="zh-CN">示例 1：schedule = [[[1,2],[5,6]], [[1,3]], [[4,10]]]，三人都空闲的只有 [3, 4]。示例 2：schedule = [[[1,3],[6,7]], [[2,4]], [[2,5],[9,12]]]，返回 [[5, 6], [7, 9]]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="员工空闲时间逐步执行">
+          <label class="settings">示例 <select data-case aria-label="员工空闲时间示例"><option value="one">示例 1：答案 [[3, 4]]</option><option value="two">示例 2：答案 [[5, 6], [7, 9]]</option><option value="nested">示例 3：嵌套与相接（答案 [[12, 14]]）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="员工空闲时间执行状态">
+            <svg data-scene role="img" aria-label="上方每行是一名员工的工作区间，虚线框表示该区间正在堆中等待；下方是所有人忙碌时间的并集、已找到的 free_time，以及堆中的元组 (start, employee, index)"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>start, employee, index</dt><dd data-value="entry"></dd></div>
+              <div><dt>end</dt><dd data-value="end"></dd></div>
+              <div><dt>latest_end</dt><dd data-value="latest"></dd></div>
+              <div><dt>start &gt; latest_end</dt><dd data-value="check"></dd></div>
+            </dl>
+            <div class="calls"><strong>free_time</strong><p data-value="free"></p><strong style="margin-top: 8px">len(heap)</strong><p data-value="heap"></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="eft-code-title">
+          <h2 id="eft-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line" data-source-key="func">def employee_free_time(schedule: List[List[List[int]]]) -&gt; List[List[int]]:</span><span class="code-line" data-source-key="heap-init">    heap = []</span><span class="code-line" data-source-key="build-loop">    for employee, intervals in enumerate(schedule):</span><span class="code-line" data-source-key="build-append">        heap.append((intervals[0][0], employee, 0))</span><span class="code-line" data-source-key="heapify">    heapq.heapify(heap)</span><span class="code-line"> </span><span class="code-line" data-source-key="free-init">    free_time = []</span><span class="code-line" data-source-key="latest-init">    latest_end = heap[0][0]</span><span class="code-line" data-source-key="while">    while heap:</span><span class="code-line" data-source-key="pop">        start, employee, index = heapq.heappop(heap)</span><span class="code-line" data-source-key="end">        end = schedule[employee][index][1]</span><span class="code-line" data-source-key="check">        if start &gt; latest_end:</span><span class="code-line" data-source-key="append-gap">            free_time.append([latest_end, start])</span><span class="code-line" data-source-key="update">        latest_end = max(latest_end, end)</span><span class="code-line" data-source-key="has-next">        if index + 1 &lt; len(schedule[employee]):</span><span class="code-line" data-source-key="next-start">            next_start = schedule[employee][index + 1][0]</span><span class="code-line" data-source-key="push">            heapq.heappush(heap, (next_start, employee, index + 1))</span><span class="code-line" data-source-key="return">    return free_time</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="eft-derive"><h2 id="eft-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the output", "say": "Each employee gives me working intervals, already sorted by start and not overlapping within their own list. I return every interval where nobody at all is working.", "ask": {"q": "What about the time before the first meeting or after the last one?", "a": "Those stretches are infinite, so I leave them out. I only return gaps between busy time, and only gaps of positive length, so `[3, 3]` never appears."}, "points": ["LeetCode wraps each pair in an `Interval` class with `.start` and `.end`. I'll write plain `[start, end]` lists; switching back only changes how I read and build a pair.", "The constraints give every employee at least one interval, so the heap I build will never start empty."]}, {"phase": "idea", "title": "Reframe: it does not matter who is busy", "say": "A moment is free only if no employee works then, so I can pour all intervals into one pile. The answer is exactly the gaps in the union of that pile.", "points": ["That is Merge Intervals (#56) plus one extra step: merge the pile into busy blocks, then read the space between neighbouring blocks."]}, {"phase": "idea", "title": "Brute force: flatten, sort, merge, read the gaps", "say": "I flatten all N intervals, sort them by start, merge them into `busy`, and return the space between consecutive blocks. The sort makes it O(N log N) time, with O(N) extra space for the flattened copy.", "code": "from typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    all_intervals = sorted(interval for employee in schedule\n                           for interval in employee)\n    busy = [list(all_intervals[0])]\n    for start, end in all_intervals[1:]:\n        if start <= busy[-1][1]:\n            busy[-1][1] = max(busy[-1][1], end)\n        else:\n            busy.append([start, end])\n    return [[busy[i][1], busy[i + 1][0]] for i in range(len(busy) - 1)]\n", "codeLabel": "Brute force", "notes": [{"match": "busy = [list(all_intervals[0])]", "note": "A copy, so extending `busy[-1][1]` never edits the caller's schedule."}, {"match": "if start <= busy[-1][1]:", "note": "`<=` merges touching intervals, so every gap read at the end has positive length."}, {"match": "return [[busy[i][1], busy[i + 1][0]]", "note": "Merged blocks never touch, so the space between two neighbours is free for everyone."}]}, {"phase": "idea", "title": "Bottleneck: the sort ignores order I was given", "say": "Every employee's list is already sorted, and the sort throws that away. With k employees, the next interval in global start order is always the head of one of k lists, so each pick only has to compare k candidates.", "points": ["I also never look back past the last busy block, so `busy` can shrink to a single number: the latest end seen so far."]}, {"phase": "choose", "title": "How do I pick the next interval out of k sorted lists?", "say": "N is the total number of intervals and k the number of employees. All three options produce the same global order; they differ in the cost of each pick.", "choices": [{"option": "Flatten and sort", "verdict": "no", "reason": "O(N log N) time and O(N) extra space, re-sorting lists that are already sorted."}, {"option": "Scan the k list heads each time", "verdict": "no", "reason": "O(k) per pick makes it O(N·k), worse than sorting once k grows past log N."}, {"option": "Min-heap of the k list heads", "verdict": "yes", "reason": "Each pop and push costs O(log k), so O(N log k) time with only O(k) entries stored."}]}, {"phase": "choose", "title": "What goes into one heap entry?", "say": "After popping an interval I have to push the same employee's next one, so the entry must say whose interval it was and where it sits in their list.", "choices": [{"option": "`(start, end)`", "verdict": "no", "reason": "After the pop I can't tell which employee it came from, so I can't push their next interval."}, {"option": "`(start, interval)` with `Interval` objects", "verdict": "no", "reason": "On a tie in `start`, Python compares the second items, and two `Interval` objects raise `TypeError`."}, {"option": "`(start, employee, index)`", "verdict": "yes", "reason": "All ints, so ties compare safely, and `schedule[employee][index + 1]` is the interval to push next."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan down first so you can stop me if the structure is wrong. Each comment becomes code next.", "code": "import heapq\nfrom typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    # 1. Heap of each employee's first interval: (start, employee, index)\n    # 2. Pop in start order; a start past latest_end opens a free gap\n    # 3. Push the popped employee's next interval\n    # 4. Return the gaps\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: seed the heap, return the gaps", "say": "I put each employee's first interval in as `(start, employee, 0)` and heapify once. The gaps collect in `free_time`, which I return at the end.", "notes": [{"match": "heap.append((intervals[0][0], employee, 0))", "note": "One entry per employee, so the heap never holds more than k items."}, {"match": "heapq.heapify(heap)", "note": "Heapify is O(k), cheaper than k separate pushes at O(k log k)."}], "code": "import heapq\nfrom typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    heap = []\n    for employee, intervals in enumerate(schedule):\n        heap.append((intervals[0][0], employee, 0))\n    heapq.heapify(heap)\n\n    free_time = []\n    # 2. Pop in start order; a start past latest_end opens a free gap\n    # 3. Push the popped employee's next interval\n    return free_time\n"}, {"phase": "code", "title": "Step 2: pop in start order and spot the gaps", "say": "I pop the smallest start and look up its end. If it starts after everything popped so far has ended, the stretch from `latest_end` to `start` is free. Then I record where this interval ends.", "notes": [{"match": "latest_end = heap[0][0]", "note": "Starting at the earliest start means the first pop has `start == latest_end` and can never emit a gap."}, {"match": "if start > latest_end:", "note": "Strict `>`: when `start == latest_end` two busy stretches touch and the free time has zero length."}, {"match": "latest_end = end", "note": "This draft assumes the interval just popped ends last; the dry run will test that."}], "code": "import heapq\nfrom typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    heap = []\n    for employee, intervals in enumerate(schedule):\n        heap.append((intervals[0][0], employee, 0))\n    heapq.heapify(heap)\n\n    free_time = []\n    latest_end = heap[0][0]\n    while heap:\n        start, employee, index = heapq.heappop(heap)\n        end = schedule[employee][index][1]\n        if start > latest_end:\n            free_time.append([latest_end, start])\n        latest_end = end\n        # 3. Push the popped employee's next interval\n    return free_time\n"}, {"phase": "code", "title": "Step 3: refill the heap from the same employee", "say": "If this employee has another interval, I push it with `index + 1`. That keeps one candidate per employee in the heap, which is what keeps the pops in global start order.", "notes": [{"match": "if index + 1 < len(schedule[employee]):", "note": "An employee whose list is used up simply drops out, and the heap shrinks."}, {"match": "heapq.heappush(heap, (next_start, employee, index + 1))", "note": "Their next start is never earlier than the start just popped, so no later pop can go back in time."}], "code": "import heapq\nfrom typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    heap = []\n    for employee, intervals in enumerate(schedule):\n        heap.append((intervals[0][0], employee, 0))\n    heapq.heapify(heap)\n\n    free_time = []\n    latest_end = heap[0][0]\n    while heap:\n        start, employee, index = heapq.heappop(heap)\n        end = schedule[employee][index][1]\n        if start > latest_end:\n            free_time.append([latest_end, start])\n        latest_end = end\n        if index + 1 < len(schedule[employee]):\n            next_start = schedule[employee][index + 1][0]\n            heapq.heappush(heap, (next_start, employee, index + 1))\n    return free_time\n"}, {"phase": "test", "title": "Dry run: one long shift covers two short ones", "say": "Take `[[[1, 10]], [[2, 3], [5, 6]]]`. Pop `(1, 0, 0)`: no gap, `latest_end = 10`. Pop `(2, 1, 0)`: no gap, but now `latest_end = 3`. Pop `(5, 1, 1)`: `5 > 3`, so I append `[3, 5]`.", "ask": {"q": "Is anyone actually free from 3 to 5?", "a": "No, employee 0 works until 10. `latest_end = end` moved backwards when a short interval sat inside a longer one, and that invented a gap."}, "focus": ["latest_end = end", "free_time.append([latest_end, start])"]}, {"phase": "code", "title": "Fix: latest_end only moves forward", "say": "`latest_end` is a running maximum, the same `max` the brute force used when merging; I dropped it when `busy` shrank to one number. Now the third pop compares `5 > 10`, which is false, and the answer is `[]`.", "notes": [{"match": "latest_end = max(latest_end, end)", "note": "A nested interval ends before the block around it, so it must not pull `latest_end` back."}], "code": "import heapq\nfrom typing import List\n\n\ndef employee_free_time(schedule: List[List[List[int]]]) -> List[List[int]]:\n    heap = []\n    for employee, intervals in enumerate(schedule):\n        heap.append((intervals[0][0], employee, 0))\n    heapq.heapify(heap)\n\n    free_time = []\n    latest_end = heap[0][0]\n    while heap:\n        start, employee, index = heapq.heappop(heap)\n        end = schedule[employee][index][1]\n        if start > latest_end:\n            free_time.append([latest_end, start])\n        latest_end = max(latest_end, end)\n        if index + 1 < len(schedule[employee]):\n            next_start = schedule[employee][index + 1][0]\n            heapq.heappush(heap, (next_start, employee, index + 1))\n    return free_time\n"}, {"phase": "test", "title": "Edge cases", "say": "Touching shifts like `[1, 3]` and `[3, 5]` give `start == latest_end`, so the strict `>` adds nothing. A single employee gets the gaps between their own intervals. If all the work forms one block, the answer is `[]`.", "focus": ["if start > latest_end:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Each of the N intervals is pushed and popped once, and the heap never holds more than k entries, so time is O(N log k). Extra space is O(k) for the heap, not counting the output.", "ask": {"q": "Now find the earliest slot of at least `duration` when everyone is free, for a meeting.", "a": "Same sweep, but at the first gap with `start - latest_end >= duration` I return `[latest_end, latest_end + duration]` and stop. If no gap is long enough I return `[]`."}, "points": ["Meeting Scheduler (#1229) gives two people's free slots instead of busy ones: sort both, intersect the current pair as `[max(s1, s2), min(e1, e2)]`, and advance whichever slot ends first."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="eft-why"><h2 id="eft-why">为什么堆顶就是全局下一个区间</h2><p class="section-intro">堆里始终放着每名员工“还没处理的第一个区间”。每个人的列表本身按 start 排好，所以所有未处理区间中 start 最小的那个，一定是某个人列表的队首，也就一定在堆里。每次弹出堆顶，就等于按 start 从小到大依次访问全部 N 个区间，效果与把所有区间合并后排序相同，只是比较对象从 N 个降到最多 k 个。</p><div class="card-grid"><article class="paper-card"><strong>latest_end 是当前忙碌块的右端</strong><p>它等于已弹出区间的最大 end。示例 1 中弹出 [5, 6] 时，[4, 10] 早已把 latest_end 推到 10，所以 latest_end 保持 10；图中“忙碌并集”最后一块的右端始终就是它。</p></article><article class="paper-card"><strong>start &gt; latest_end 一定是空闲</strong><p>已弹出的区间都在 latest_end 之前结束；还没弹出的区间都不早于当前 start 开始。两头都没人在 (latest_end, start) 内工作，所以这段对所有人都空闲，而且不会被后面的区间再“填上”。</p></article></div></section>
+      <section class="section" aria-labelledby="eft-ties"><h2 id="eft-ties">细节：同一时刻开始，和 Interval 类</h2><div class="card-grid"><article class="paper-card"><strong>start 相同时谁先弹出都一样</strong><p>示例 2 中 (2, 1, 0) 和 (2, 2, 0) 的 start 都是 2，元组接着比较 employee，于是员工 1 先出。换成员工 2 先出，答案也不变：第一个弹出后 latest_end ≥ 2，第二个的条件 2 &gt; latest_end 必然为 False，两者只会合进同一个忙碌块。</p></article><article class="paper-card"><strong>LeetCode 的 Interval 版本</strong><p>LeetCode 传入的是带 <code>.start</code>、<code>.end</code> 的 <code>Interval</code> 对象。堆里仍然只放整数元组，所以不需要给类定义比较；只需把下标访问改成属性：</p><pre>end = schedule[employee][index].end
+free_time.append(Interval(latest_end, start))</pre></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../merge-overlapping-intervals/">合并重叠区间（排序后同样的合并）</a><a href="../combine-sorted-linked-lists/">合并 K 个有序链表（k 路归并）</a><a href="../largest-overlap-of-intervals/">区间最大重叠数</a><a href="../?chapter=intervals">Intervals 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#eft-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const GRID = '#eaeae5';
+        const BUSY = '#c4c2b8';
+        const SOFT = '#e9e5d9';
+        const DIM = '#8a8a84';
+        const HIDDEN_PATH = { d: 'M0 0', fill: 'none', stroke: 'none' };
+        const HIDDEN_TEXT = { x: 0, y: 0, fill: 'none' };
+
+        const cases = {
+          one: { schedule: [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]], expected: [[3, 4]] },
+          two: { schedule: [[[1, 3], [6, 7]], [[2, 4]], [[2, 5], [9, 12]]], expected: [[5, 6], [7, 9]] },
+          nested: { schedule: [[[1, 10]], [[2, 3], [5, 6]], [[10, 12], [14, 15]]], expected: [[12, 14]] }
+        };
+
+        const fmt = iv => `[${iv[0]}, ${iv[1]}]`;
+        const fmtList = list => `[${list.map(fmt).join(', ')}]`;
+        const tup = t => `(${t.join(', ')})`;
+        const byTuple = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+        const rect = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const bar = (x0, x1, y, cap) => `M${x0} ${y} H${x1} M${x0} ${y - cap} V${y + cap} M${x1} ${y - cap} V${y + cap}`;
+
+        let schedule;
+        let expected;
+        let lo;
+        let hi;
+        let maxBusy;
+        let maxGaps;
+        let geom = {};
+        let transitionFrom = null;
+
+        function buildFrames() {
+          const k = schedule.length;
+          const total = schedule.reduce((sum, list) => sum + list.length, 0);
+          const frames = [];
+          const st = { heap: [], heapified: false, latest: null, free: [], busy: [], cur: null, entry: null, end: null, done: [], result: null };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...st, ...extra }) });
+          };
+
+          add(['func'], `${k} 名员工，共 ${total} 个区间`, 'def employee_free_time(schedule):',
+            `共有 ${k} 名员工、${total} 个工作区间。每人的区间已按开始时间排好且互不重叠；要找的是所有人都不在工作的有限时间段。`);
+          add(['heap-init'], 'heap = []', 'heap = []',
+            '准备一个列表，用来放每名员工“下一个要处理的区间”。');
+          schedule.forEach((intervals, employee) => {
+            const item = [intervals[0][0], employee, 0];
+            st.heap.push(item);
+            add(['build-loop', 'build-append'], `员工 ${employee} 的首个区间入列`, `heap.append(${tup(item)})  # schedule[${employee}][0] = ${fmt(intervals[0])}`,
+              `员工 ${employee} 的第一个区间是 ${fmt(intervals[0])}，放入元组 (start, employee, index) = ${tup(item)}。start 决定弹出顺序，employee 和 index 用来查它的 end 和下一个区间。`,
+              { pushed: item });
+          });
+          st.heapified = true;
+          const first = st.heap.slice().sort(byTuple)[0];
+          add(['heapify'], 'heapify(heap)', `heapq.heapify(heap)  # heap[0] = ${tup(first)}`,
+            `heapify 把列表整理成小顶堆，heap[0] 是 start 最小的条目 ${tup(first)}。每名员工只占一个条目，堆里最多 ${k} 个。`);
+          st.latest = first[0];
+          add(['free-init', 'latest-init'], `latest_end = ${st.latest}`, `free_time = []; latest_end = heap[0][0]  # ${st.latest}`,
+            `free_time 先为空。latest_end 从最早的开始时间 ${st.latest} 起步，所以第一个弹出的区间不会被当成空闲之后的开始。`);
+
+          let pops = 0;
+          while (st.heap.length) {
+            st.heap.sort(byTuple);
+            const entry = st.heap.shift();
+            const [start, employee, index] = entry;
+            const end = schedule[employee][index][1];
+            if (st.cur) st.done.push(st.cur);
+            st.cur = [employee, index];
+            st.entry = entry;
+            st.end = end;
+            add(['while', 'pop', 'end'], `弹出 ${tup(entry)}`, `start, employee, index = heapq.heappop(heap)  # ${tup(entry)}; end = ${end}`,
+              `堆非空。弹出 start 最小的条目 ${tup(entry)}：员工 ${employee} 的第 ${index} 个区间 ${fmt(schedule[employee][index])}，所以 end = ${end}。`);
+
+            const old = st.latest;
+            const gap = start > old;
+            const kind = gap ? 'gap' : pops === 0 ? 'first' : start === old ? 'touch' : 'cover';
+            const verdict = {
+              gap: `start = ${start} 大于 latest_end = ${old}：已弹出的区间都在 ${old} 前结束，剩下的都不早于 ${start} 开始，所以 ${old} 到 ${start} 之间没有任何人在工作。`,
+              first: `这是第一个区间：latest_end 初始化为 ${old}，start 等于它，条件为 False，最早的工作之前不输出任何东西。`,
+              touch: `start = ${start} 等于 latest_end = ${old}：两段忙碌首尾相接，中间长度为 0，不算空闲。用 > 而不是 >=，就不会输出 [${start}, ${start}]。`,
+              cover: `start = ${start} 小于 latest_end = ${old}：有人从更早一直忙到 ${old}，这个区间开始时还没人空下来，没有空隙。`
+            }[kind];
+            const check = { kind, start, latest: old };
+            add(['check'], `${start} > ${old}？${gap ? '是，出现空闲' : '否'}`, `if start > latest_end:  # ${start} > ${old} → ${gap ? 'True' : 'False'}`, verdict, { check });
+            if (gap) {
+              st.free.push([old, start]);
+              add(['append-gap'], `free_time 加入 ${fmt([old, start])}`, `free_time.append([latest_end, start])  # ${fmt([old, start])}`,
+                `把 ${fmt([old, start])} 加入 free_time，现在 free_time = ${fmtList(st.free)}。新的忙碌块从 ${start} 开始。`,
+                { check, newGap: true });
+            }
+
+            st.latest = Math.max(old, end);
+            if (!st.busy.length || gap) st.busy.push([start, st.latest]);
+            else st.busy[st.busy.length - 1][1] = st.latest;
+            const updateText = end > old
+              ? `latest_end = max(${old}, ${end}) = ${st.latest}：当前忙碌块的右端推进到 ${st.latest}。`
+              : end === old
+                ? `end = ${end} 与 latest_end 相同，max 之后仍是 ${old}。`
+                : `end = ${end} 比 latest_end = ${old} 早：这个区间整个落在更早开始的忙碌块里。max 让 latest_end 保持 ${old}；若写成 latest_end = end，它会倒退到 ${end}，之后会算出假的空闲。`;
+            add(['update'], `latest_end = ${st.latest}`, `latest_end = max(latest_end, end)  # max(${old}, ${end}) = ${st.latest}`, updateText, { oldLatest: old });
+
+            if (index + 1 < schedule[employee].length) {
+              const next = [schedule[employee][index + 1][0], employee, index + 1];
+              st.heap.push(next);
+              add(['has-next', 'next-start', 'push'], `员工 ${employee} 的下一个区间入堆`, `heapq.heappush(heap, ${tup(next)})  # schedule[${employee}][${index + 1}] = ${fmt(schedule[employee][index + 1])}`,
+                `员工 ${employee} 还有第 ${index + 1} 个区间 ${fmt(schedule[employee][index + 1])}，把 ${tup(next)} 推入堆。它的 start 不早于刚弹出的 ${start}，所以弹出顺序仍按 start 递增。`,
+                { pushed: next });
+            } else {
+              add(['has-next'], `员工 ${employee} 已无区间`, `if index + 1 < len(schedule[employee]):  # ${index + 1} < ${schedule[employee].length} → False`,
+                `员工 ${employee} 的区间已全部处理，不再入堆；堆里还剩 ${st.heap.length} 个条目。`);
+            }
+            pops += 1;
+          }
+          if (st.cur) st.done.push(st.cur);
+          st.cur = null;
+          st.entry = null;
+          st.end = null;
+          add(['while'], '堆为空，循环结束', 'while heap:  # 堆为空 → 结束',
+            `全部 ${total} 个区间都按 start 顺序弹出过一次，循环结束。忙碌并集共 ${st.busy.length} 块，相邻两块之间就是空闲。`);
+          st.result = st.free.slice();
+          add(['return'], `返回 ${fmtList(st.free)}`, `return free_time  # ${fmtList(st.free)}`,
+            st.free.length
+              ? `返回 free_time = ${fmtList(st.free)}：这些时间段里 ${k} 名员工都不在工作，且长度都大于 0。`
+              : `返回 []：所有人的工作连成了一整块，没有共同空闲。`);
+          return frames;
+        }
+
+        function layout() {
+          const width = Math.max(300, stage.clientWidth);
+          const compact = width < 500;
+          const labelW = compact ? 82 : 112;
+          const X0 = labelW + 12;
+          const X1 = width - (compact ? 14 : 22);
+          const unit = (X1 - X0) / (hi - lo);
+          const x = v => X0 + (v - lo) * unit;
+          const fs = compact ? 10.5 : 12;
+          const rowY = e => 86 + e * 38;
+          const lastRow = rowY(schedule.length - 1);
+          const busyY = lastRow + 50;
+          const freeY = busyY + 40;
+          const heapY = freeY + 54;
+          const height = heapY + 50;
+          geom = { width, compact, labelW, X0, X1, unit, x, fs, rowY, busyY, freeY, heapY, height };
+          svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        }
+
+        const textWidth = (value, size) => [...value].reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? size : size * 0.6), 0);
+
+        function draw(state, t = 1, from = null) {
+          if (!geom.x || !state) return;
+          const g = geom;
+          const k = schedule.length;
+          const mono = { class: 'mono' };
+          const done = new Set(state.done.map(([e, i]) => `${e}-${i}`));
+          const inHeap = new Set(state.heap.map(([, e, i]) => `${e}-${i}`));
+          const cur = state.cur ? `${state.cur[0]}-${state.cur[1]}` : null;
+          const pushedKey = state.pushed ? `${state.pushed[1]}-${state.pushed[2]}` : null;
+          const gridTop = 52;
+          const gridBottom = g.freeY + 12;
+
+          scene.update(({ path, text }) => {
+            // Integer grid and tick labels.
+            for (let v = lo; v <= hi; v += 1) {
+              path(`grid-${v}`, { d: `M${g.x(v)} ${gridTop} V${gridBottom}`, stroke: GRID, 'stroke-width': 1, fill: 'none' });
+              text(`tick-${v}`, { ...mono, x: g.x(v), y: 44, 'text-anchor': 'middle', 'font-size': g.compact ? 9.5 : 10.5, fill: MUTED }, String(v));
+            }
+            path('axis', { d: `M${g.X0 - 6} ${gridTop} H${g.X1 + 6}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' });
+
+            // One timeline row per employee. Interval labels are drawn after the
+            // latest_end marker so the dashed line never strikes through them.
+            const labels = [];
+            schedule.forEach((intervals, e) => {
+              const y = g.rowY(e);
+              text(`row-${e}`, { ...mono, x: 6, y: y + 4, 'font-size': g.fs, fill: MUTED }, `schedule[${e}]`);
+              intervals.forEach(([s, en], i) => {
+                const id = `${e}-${i}`;
+                const x0 = g.x(s);
+                const x1 = g.x(en);
+                const label = `[${s},${en}]`;
+                const lw = textWidth(label, g.fs) + 8;
+                const boxW = Math.max(x1 - x0, lw) + 8;
+                const cx = (x0 + x1) / 2;
+                const status = id === cur ? 'current' : done.has(id) ? 'done' : 'pending';
+                const waiting = inHeap.has(id);
+                const fresh = id === pushedKey;
+                path(`wait-${id}`, waiting
+                  ? { d: rect(cx - boxW / 2, y - 23, boxW, 32), fill: fresh ? SOFT : 'none', stroke: INK, 'stroke-width': fresh ? 1.6 : 1.1, 'stroke-dasharray': '4 3' }
+                  : status === 'current'
+                    ? { d: rect(cx - boxW / 2, y - 23, boxW, 32), fill: SOFT, stroke: INK, 'stroke-width': 1.8 }
+                    : HIDDEN_PATH);
+                const style = status === 'current' ? { stroke: INK, w: 3.4, cap: 5, ink: INK }
+                  : status === 'done' ? { stroke: RULE, w: 1.6, cap: 3.5, ink: DIM }
+                    : { stroke: MUTED, w: 2, cap: 4, ink: MUTED };
+                path(`bar-${id}`, { d: bar(x0, x1, y, style.cap), stroke: style.stroke, 'stroke-width': style.w, fill: 'none', 'stroke-dasharray': status === 'done' ? '4 3' : 'none' });
+                labels.push([`lab-${id}`, { ...mono, x: cx, y: y - 9, 'text-anchor': 'middle', 'font-size': g.compact ? 10 : 11, fill: style.ink, stroke: status === 'current' ? SOFT : PAPER, 'stroke-width': 3, 'paint-order': 'stroke' }, label]);
+              });
+            });
+
+            // Union of everything popped so far.
+            text('busy-label', { x: 6, y: g.busyY + 4, 'font-size': g.fs, fill: MUTED }, '忙碌并集');
+            for (let b = 0; b < maxBusy; b += 1) {
+              const block = state.busy[b];
+              if (!block) { path(`busy-${b}`, HIDDEN_PATH); continue; }
+              let right = g.x(block[1]);
+              const isLast = b === state.busy.length - 1;
+              if (from && isLast && from.busy.length === state.busy.length && from.busy[b] && from.busy[b][1] !== block[1]) {
+                right = g.x(from.busy[b][1]) + (right - g.x(from.busy[b][1])) * t;
+              }
+              path(`busy-${b}`, { d: rect(g.x(block[0]), g.busyY - 7, Math.max(2, right - g.x(block[0])), 14), fill: BUSY, stroke: MUTED, 'stroke-width': 1 });
+            }
+            if (!state.busy.length) text('busy-empty', { ...mono, x: g.X0, y: g.busyY + 4, 'font-size': g.fs, fill: DIM }, '（还没有弹出区间）');
+            else text('busy-empty', HIDDEN_TEXT, '');
+
+            // The comparison of this frame: where start lands relative to latest_end.
+            const check = state.check;
+            if (check && state.cur) {
+              const xs = g.x(check.start);
+              const xl = g.x(check.latest);
+              const fromY = g.rowY(state.cur[0]) + 6;
+              path('check-guide', { d: `M${xs} ${fromY} V${g.busyY + 9}`, stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '2 3', fill: 'none' });
+              path('check-gap', check.kind === 'gap'
+                ? { d: rect(xl, g.busyY - 7, xs - xl, 14), fill: 'none', stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }
+                : HIDDEN_PATH);
+              const word = { gap: '空隙', first: '第一个区间', touch: '相接，无空隙', cover: '被覆盖，无空隙' }[check.kind];
+              const size = g.compact ? 10.5 : 11.5;
+              const half = textWidth(word, size) / 2;
+              const centre = check.kind === 'gap' ? (xs + xl) / 2 : xs;
+              const clamped = Math.min(g.width - half - 4, Math.max(g.X0 + half - 6, centre));
+              text('check-word', { x: clamped, y: g.busyY + 24, 'text-anchor': 'middle', 'font-size': size, fill: INK }, word);
+            } else {
+              path('check-guide', HIDDEN_PATH);
+              path('check-gap', HIDDEN_PATH);
+              text('check-word', HIDDEN_TEXT, '');
+            }
+
+            // latest_end: a dashed vertical marker; it slides when max() moves it.
+            if (state.latest !== null) {
+              let xv = g.x(state.latest);
+              if (from && from.latest !== null && from.latest !== state.latest) xv = g.x(from.latest) + (xv - g.x(from.latest)) * t;
+              path('latest-old', state.oldLatest !== undefined && state.oldLatest !== state.latest
+                ? { d: `M${g.x(state.oldLatest)} ${gridTop} V${g.busyY + 9}`, stroke: FAINT, 'stroke-width': 1, 'stroke-dasharray': '1 3', fill: 'none' }
+                : HIDDEN_PATH);
+              path('latest-line', { d: `M${xv} 24 V33 M${xv} ${gridTop} V${g.busyY + 9}`, stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '6 4', fill: 'none' });
+              const label = `latest_end = ${state.latest}`;
+              const half = textWidth(label, g.fs) / 2;
+              text('latest-label', { ...mono, x: Math.min(g.width - half - 4, Math.max(half + 4, xv)), y: 18, 'text-anchor': 'middle', 'font-size': g.fs, fill: INK }, label);
+            } else {
+              path('latest-old', HIDDEN_PATH);
+              path('latest-line', HIDDEN_PATH);
+              text('latest-label', HIDDEN_TEXT, '');
+            }
+
+            labels.forEach(([id, attrs, value]) => text(id, attrs, value));
+
+            // free_time: dashed boxes, with the value written underneath.
+            text('free-label', { ...mono, x: 6, y: g.freeY + 4, 'font-size': g.fs, fill: MUTED }, 'free_time');
+            for (let f = 0; f < maxGaps; f += 1) {
+              const gapIv = state.free[f];
+              if (!gapIv) { path(`free-${f}`, HIDDEN_PATH); text(`free-val-${f}`, HIDDEN_TEXT, ''); continue; }
+              const isNew = state.newGap && f === state.free.length - 1;
+              const x0 = g.x(gapIv[0]);
+              const x1 = g.x(gapIv[1]);
+              path(`free-${f}`, { d: rect(x0, g.freeY - 8, x1 - x0, 16), fill: isNew ? SOFT : PAPER, stroke: INK, 'stroke-width': isNew || state.result ? 2 : 1.2, 'stroke-dasharray': isNew || state.result ? 'none' : '4 3' });
+              const value = fmt(gapIv);
+              const half = textWidth(value, g.compact ? 10 : 11) / 2;
+              text(`free-val-${f}`, { ...mono, x: Math.min(g.width - half - 4, Math.max(g.X0 + half - 6, (x0 + x1) / 2)), y: g.freeY + 24, 'text-anchor': 'middle', 'font-size': g.compact ? 10 : 11, fill: INK }, value);
+            }
+            text('free-empty', state.free.length ? HIDDEN_TEXT : { ...mono, x: g.X0, y: g.freeY + 4, 'font-size': g.fs, fill: DIM }, state.free.length ? '' : '[]');
+            path('answer', state.result
+              ? { d: rect(2, g.freeY - 16, g.width - 4, 48), fill: 'none', stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': '6 3' }
+              : HIDDEN_PATH);
+
+            // The heap, smallest tuple first (heap[0] on the left).
+            const entries = state.heap.slice().sort(byTuple);
+            text('heap-label', { ...mono, x: 6, y: g.heapY + 18, 'font-size': g.fs, fill: MUTED }, 'heap');
+            text('heap-kind', { x: 6, y: g.heapY + 34, 'font-size': g.compact ? 9.5 : 10.5, fill: DIM }, state.heapified ? '小顶堆，按元组排' : '普通列表');
+            const gapX = g.compact ? 6 : 10;
+            const slotW = Math.min(150, (g.X1 - g.X0 - gapX * (k - 1)) / k);
+            for (let s = 0; s < k; s += 1) {
+              const item = entries[s];
+              const sx = g.X0 + s * (slotW + gapX);
+              const isTop = item && s === 0 && state.heapified;
+              const isNew = item && state.pushed && item.join() === state.pushed.join();
+              path(`slot-${s}`, { d: rect(sx, g.heapY, slotW, 40), fill: isNew ? SOFT : PAPER, stroke: item ? INK : RULE, 'stroke-width': isTop ? 2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+              text(`slot-tuple-${s}`, { ...mono, x: sx + slotW / 2, y: g.heapY + 17, 'text-anchor': 'middle', 'font-size': g.compact ? 11 : 13, fill: INK }, item ? tup(item) : '');
+              text(`slot-iv-${s}`, { ...mono, x: sx + slotW / 2, y: g.heapY + 33, 'text-anchor': 'middle', 'font-size': g.compact ? 9.5 : 10.5, fill: MUTED }, item ? `员工${item[1]} ${fmt(schedule[item[1]][item[2]])}` : '');
+            }
+            text('heap-top', entries.length && state.heapified ? { ...mono, x: g.X0, y: g.heapY - 6, 'font-size': g.compact ? 9.5 : 10.5, fill: MUTED } : HIDDEN_TEXT, entries.length && state.heapified ? 'heap[0]：下一个弹出' : '');
+            text('heap-empty', entries.length ? HIDDEN_TEXT : { ...mono, x: g.X0 + 8, y: g.heapY + 25, 'font-size': g.fs, fill: DIM }, entries.length ? '' : (state.latest === null && !state.heapified ? '[]' : '空'));
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="entry"]').textContent = state.entry ? tup(state.entry) : '—';
+          $('[data-value="end"]').textContent = state.end === null ? '—' : String(state.end);
+          $('[data-value="latest"]').textContent = state.latest === null ? '—' : String(state.latest);
+          $('[data-value="check"]').textContent = state.check ? `${state.check.start} > ${state.check.latest} → ${state.check.kind === 'gap' ? 'True' : 'False'}` : '—';
+          $('[data-value="free"]').textContent = state.result ? `${fmtList(state.result)}  ← return` : fmtList(state.free);
+          $('[data-value="heap"]').textContent = String(state.heap.length);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: ({ beforeState }) => { motion.cancel(); transitionFrom = beforeState; },
+          onTransition: ({ state }) => {
+            const from = transitionFrom;
+            transitionFrom = null;
+            if (!from || motion.reduced || from.latest === state.latest || from.latest === null) { draw(state); return; }
+            motion.tween({ duration: 380, update: eased => draw(state, eased, from), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ schedule, expected } = cases[name]);
+          const all = schedule.flat();
+          lo = Math.min(...all.map(iv => iv[0]));
+          hi = Math.max(...all.map(iv => iv[1]));
+          const frames = buildFrames();
+          const last = frames.at(-1).state;
+          maxBusy = Math.max(...frames.map(f => f.state.busy.length));
+          maxGaps = last.free.length;
+          if (JSON.stringify(last.result) !== JSON.stringify(expected)) throw new Error(`employee-free-time: ${name} returned ${JSON.stringify(last.result)}`);
+          scene.clear();
+          layout();
+          return frames;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          motion.cancel();
+          trace.setFrames(useCase(select.value), { initialStep: 0 });
+        });
+        new ResizeObserver(() => { motion.cancel(); layout(); draw(trace.state); }).observe(stage);
+        trace.setFrames(useCase(select.value));
+      })();
+    </script>
+  </body>
+</html>

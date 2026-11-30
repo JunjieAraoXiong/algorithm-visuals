@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Time Based Key-Value Store 基于时间的键值存储：每个 key 一条按时间升序追加的 (timestamp, value) 列表，get 用二分找最后一个 time ≤ timestamp 的记录。" />
+    <title>Time Based Key-Value Store · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 22px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; overflow-wrap: anywhere; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .calls p { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #e9e5d9; font: 12px/1.5 monospace; overflow-wrap: anywhere; }
+      .calls p span { color: #555; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      @media (max-width: 700px) {
+        .card-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="timemap-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Time Based Key-Value Store · 基于时间的键值存储</h1></div></header>
+      <p class="problem">Design a store that keeps every version of a key. <code>set(key, value, timestamp)</code> records that <code>key</code> held <code>value</code> from that moment on, and timestamps of <code>set</code> only grow. <code>get(key, timestamp)</code> returns the value written at the largest stored time that is still ≤ <code>timestamp</code>, or <code>""</code> if there is none.<span lang="zh-CN">示例：set("foo", "bar", 1)、get("foo", 1) → "bar"、get("foo", 3) → "bar"、set("foo", "bar2", 4)、get("foo", 4) → "bar2"、get("foo", 5) → "bar2"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="基于时间的键值存储逐步执行">
+          <label class="settings">示例 <select data-case aria-label="键值存储示例"><option value="book1">示例 1：foo 的两个版本</option><option value="book2">示例 2：love，含第一次写入之前的读</option><option value="multi">多个 key：落在两次写入之间、恰好相等、不存在的 key</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="键值存储执行状态">
+            <svg data-scene viewBox="0 0 500 188" role="img" aria-label="self.store 的每个 key 一行，右侧是按时间升序排列的 (timestamp, value) 格子；get 时格子下方标出 lo、mid、hi"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>key</dt><dd data-value="key"></dd></div>
+              <div><dt>timestamp</dt><dd data-value="ts"></dd></div>
+              <div><dt>lo, hi</dt><dd data-value="bounds"></dd></div>
+              <div><dt>mid</dt><dd data-value="mid"></dd></div>
+              <div><dt>pairs[mid]</dt><dd data-value="pair"></dd></div>
+              <div><dt>result</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol><p><span>输出 </span><span data-output></span></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="timemap-code-title">
+          <h2 id="timemap-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import defaultdict</span><span class="code-line"> </span><span class="code-line">class TimeMap:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init">        self.store = defaultdict(list)</span><span class="code-line"> </span><span class="code-line">    def set(self, key: str, value: str, timestamp: int) -&gt; None:</span><span class="code-line" data-source-key="set-append">        self.store[key].append((timestamp, value))</span><span class="code-line"> </span><span class="code-line">    def get(self, key: str, timestamp: int) -&gt; str:</span><span class="code-line" data-source-key="get-pairs">        pairs = self.store.get(key, [])</span><span class="code-line" data-source-key="get-bounds">        lo, hi = 0, len(pairs) - 1</span><span class="code-line" data-source-key="get-result">        result = ""</span><span class="code-line" data-source-key="get-while">        while lo &lt;= hi:</span><span class="code-line" data-source-key="get-mid">            mid = (lo + hi) // 2</span><span class="code-line" data-source-key="get-if">            if pairs[mid][0] &lt;= timestamp:</span><span class="code-line" data-source-key="get-keep">                result = pairs[mid][1]</span><span class="code-line" data-source-key="get-lo">                lo = mid + 1</span><span class="code-line" data-source-key="get-else">            else:</span><span class="code-line" data-source-key="get-hi">                hi = mid - 1</span><span class="code-line" data-source-key="get-return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="tm-derive"><h2 id="tm-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the rules", "say": "Each key keeps every value it was ever set to, tagged with a timestamp. `get(key, t)` returns the value from the latest `set` at or before `t`, and `\"\"` if the key has nothing that old.", "ask": {"q": "Do the `set` timestamps arrive in increasing order?", "a": "The problem guarantees they are strictly increasing. That matters a lot, so I will lean on it and come back to the unsorted case at the end."}, "points": ["Up to 2 * 10^5 calls in total, so one key can collect around 10^5 versions; a linear scan per `get` would be too slow in the worst case.", "Values are non-empty strings, so returning `\"\"` for \"no value\" cannot be confused with a real value."]}, {"phase": "idea", "title": "Straightforward version: scan backwards", "say": "The simplest design is a dict from key to a list of `(timestamp, value)` pairs. `set` appends, and `get` walks the list from the newest entry back until it finds a time `<= timestamp`.", "points": ["`set` is O(1). `get` is O(n) for a key with n versions, because a query older than every write walks the whole list."], "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        self.store = defaultdict(list)\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        self.store[key].append((timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        for time, value in reversed(self.store.get(key, [])):\n            if time <= timestamp:\n                return value\n        return \"\"\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The list is already sorted, so search it", "say": "Because timestamps only grow, each key's list is sorted by time just from appending. Along that list, `time <= timestamp` is True for a prefix and False after it, and I want the last True: that is a binary search, O(log n) per `get`.", "points": ["Example: times `[1, 3, 6, 9, 12]` and query 7 give True, True, True, False, False; the answer is index 2, the value written at time 6."]}, {"phase": "choose", "title": "What to store under each key", "choices": [{"option": "`{timestamp: value}` dict per key", "verdict": "no", "reason": "It only answers exact timestamps; `get(\"foo\", 3)` after a write at 1 needs the floor, which a dict cannot find without scanning."}, {"option": "`SortedDict` from `sortedcontainers`", "verdict": "no", "reason": "It handles floor lookups, but it is not in the standard library and buys nothing while writes already arrive in order."}, {"option": "`defaultdict(list)` of `(timestamp, value)` tuples", "verdict": "yes", "reason": "`append` is O(1) and keeps time order for free, and a plain list supports binary search by index."}]}, {"phase": "choose", "title": "How to do the binary search", "choices": [{"option": "`bisect_right(pairs, (timestamp, ...))` on the tuples", "verdict": "no", "reason": "Tuples compare the value on a timestamp tie, so I would need a sentinel string larger than any value to land after an equal timestamp."}, {"option": "`bisect_right` with `key=lambda p: p[0]`", "verdict": "no", "reason": "Clean, but `key=` needs Python 3.10+, and the interviewer usually wants to see the boundary logic rather than a library call."}, {"option": "Hand-written loop over `lo` and `hi`", "verdict": "yes", "reason": "About eight lines, works on any Python version, and makes the `<=` boundary explicit."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the class skeleton with one comment per piece, then replace each comment with code in this order.", "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        # 1. one list of (timestamp, value) per key, oldest first\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        # 2. timestamps only grow, so appending keeps the list sorted\n\n    def get(self, key: str, timestamp: int) -> str:\n        # 3. fetch this key's list (empty if the key was never set)\n        # 4. binary search for the last entry with time <= timestamp\n        # 5. return its value, or \"\" if no entry is that old\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 2: the store and `set`", "say": "The constructor makes the dict of lists, and `set` is a single append.", "notes": [{"match": "defaultdict(list)", "note": "The first `set` of a new key creates its empty list automatically, so `set` needs no existence check."}, {"match": ".append((timestamp, value))", "note": "Timestamp goes first in the tuple because the search reads `pairs[mid][0]`; the increasing timestamps keep the list sorted."}], "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        self.store = defaultdict(list)\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        self.store[key].append((timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        # 3. fetch this key's list (empty if the key was never set)\n        # 4. binary search for the last entry with time <= timestamp\n        # 5. return its value, or \"\" if no entry is that old\n"}, {"phase": "code", "title": "Step 3: fetch the list without mutating the store", "say": "In `get` I read the list with `.get(key, [])` instead of indexing.", "notes": [{"match": "self.store.get(key, [])", "note": "`self.store[key]` on a `defaultdict` would insert an empty list for every key that is only ever read."}], "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        self.store = defaultdict(list)\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        self.store[key].append((timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        pairs = self.store.get(key, [])\n        # 4. binary search for the last entry with time <= timestamp\n        # 5. return its value, or \"\" if no entry is that old\n"}, {"phase": "code", "title": "Step 4: first draft of the search", "say": "Standard binary search on `[lo, hi]`. If `pairs[mid]` is old enough I move right to look for a later one, otherwise I move left. When the loop ends, `hi` sits on the last entry that passed, so I return `pairs[hi][1]`.", "notes": [{"match": "if pairs[mid][0] <= timestamp:", "note": "`<=`, not `<`: a write at exactly `timestamp` is visible, as in `get(\"foo\", 4)` returning \"bar2\"."}, {"match": "lo = mid + 1", "note": "`mid` passed, but a later entry may also pass, so the search continues to its right."}, {"match": "return pairs[hi][1]", "note": "When the loop exits, `hi` should be the last index that passed; the dry run checks the case where none did."}], "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        self.store = defaultdict(list)\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        self.store[key].append((timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        pairs = self.store.get(key, [])\n        lo, hi = 0, len(pairs) - 1\n        while lo <= hi:\n            mid = (lo + hi) // 2\n            if pairs[mid][0] <= timestamp:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n        return pairs[hi][1]\n"}, {"phase": "test", "title": "Dry run: `foo` = [(1, bar), (4, bar2)]", "say": "`get(\"foo\", 3)`: lo=0, hi=1, mid=0, 1 <= 3 so lo=1; mid=1, 4 > 3 so hi=0; the loop ends and `pairs[0][1]` is \"bar\". Correct. Now `get(\"foo\", 0)`: mid=0, 1 > 0 so hi=-1, and the loop ends.", "ask": {"q": "What does `pairs[-1][1]` return there?", "a": "\"bar2\", the newest value, because Python reads index -1 as the last element. It should be `\"\"`, and for a key that was never set, `pairs[-1]` on an empty list raises `IndexError`."}, "focus": ["hi = mid - 1", "return pairs[hi][1]"]}, {"phase": "code", "title": "Fix: remember the answer instead of reading `hi`", "say": "I keep a `result` that starts as `\"\"` and is overwritten every time `pairs[mid]` passes. If nothing passes, it stays `\"\"`, so the read before the first write and the missing key both come out right without a special case.", "notes": [{"match": "result = \"\"", "note": "Covers both the empty list and a query older than every write."}, {"match": "result = pairs[mid][1]", "note": "Each later pass is at a larger index, so the last assignment is the latest visible write."}], "code": "from collections import defaultdict\n\nclass TimeMap:\n    def __init__(self):\n        self.store = defaultdict(list)\n\n    def set(self, key: str, value: str, timestamp: int) -> None:\n        self.store[key].append((timestamp, value))\n\n    def get(self, key: str, timestamp: int) -> str:\n        pairs = self.store.get(key, [])\n        lo, hi = 0, len(pairs) - 1\n        result = \"\"\n        while lo <= hi:\n            mid = (lo + hi) // 2\n            if pairs[mid][0] <= timestamp:\n                result = pairs[mid][1]\n                lo = mid + 1\n            else:\n                hi = mid - 1\n        return result\n"}, {"phase": "test", "title": "Edge cases", "say": "Key never set: `pairs` is empty, the loop never runs, `\"\"`. Query between two writes, like 15 with writes at 10 and 20: returns the value from 10. Query after the last write: returns the newest value.", "points": ["The code now matches the full code panel above."], "focus": ["result = \"\"", "return result"]}, {"phase": "wrap", "title": "Complexity and read semantics", "say": "`set` is O(1) amortized for the append. `get` is O(log n) where n is the number of versions of that key, because each loop iteration halves `[lo, hi]`. Space is O(total `set` calls), one tuple each.", "ask": {"q": "How should a read behave before the first timestamp, or between two writes?", "a": "Between writes it returns the earlier write: the value as of time t, like a snapshot read. Before the first write there is no value, so I return `\"\"` here because values are non-empty; in a real API I would return `None` or raise `KeyError` so callers can tell \"absent\" from an empty string."}}, {"phase": "wrap", "title": "Follow-up: writes arrive out of order", "ask": {"q": "What changes if `set` timestamps can arrive in any order?", "a": "Appending no longer keeps the list sorted. `bisect.insort(pairs, (timestamp, value))` finds the slot in O(log n) but shifts the tail in O(n), so `set` becomes O(n). With many late writes I would use `SortedDict` from `sortedcontainers`: about O(log n) inserts, and `bisect_right(t) - 1` is the index of the floor entry."}, "points": ["Keep a fast path: if the new timestamp is larger than the last one, still just append, so mostly ordered traffic stays O(1).", "A repeated timestamp should overwrite: find it with `bisect_left` and replace that tuple instead of inserting a second one."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="tm-invariant"><h2 id="tm-invariant">二分的不变量：result 与 [lo, hi]</h2><p class="section-intro">同一个 key 的列表按时间升序，所以条件 <code>time ≤ timestamp</code> 在列表上是一段 True 接一段 False，答案就是最后一个 True。循环里始终成立两件事：<code>result</code> 是目前已确认可见的最晚记录的值；还没判断的候选全在 <code>[lo, hi]</code> 里。每次比较都把 mid 归到其中一边，区间至少缩小一半，空了就停。</p><div class="card-grid"><article class="paper-card"><strong>True：记下 mid，再往右找</strong><p>mid 可见，但它右边可能还有更晚、仍然 ≤ timestamp 的记录。先把 <code>pairs[mid][1]</code> 存进 result，再令 <code>lo = mid + 1</code>：mid 本身已经记下，不需要留在区间里。</p></article><article class="paper-card"><strong>False：mid 和它右边全部排除</strong><p>mid 写在查询时刻之后；它右边的时间更大，同样看不到。<code>hi = mid - 1</code> 一次丢掉这整段，result 不变。</p></article></div></section>
+      <section class="section" aria-labelledby="tm-keys"><h2 id="tm-keys">每个 key 一条独立的时间线</h2><div class="card-grid"><article class="paper-card"><strong>只需要同一个 key 内递增</strong><p>二分只在 <code>self.store[key]</code> 这一条列表里进行，别的 key 写了什么、写在什么时刻都无关。所以 append 能保持有序，靠的是“同一个 key 的 set 时间递增”；不同 key 之间的时间戳谁先谁后都可以。</p></article><article class="paper-card"><strong>读不会改变存储</strong><p>多个 key 的示例里 <code>get("rain", 5)</code> 之后，store 仍然只有 temp 和 wind 两个键。<code>defaultdict</code> 只在 set 时建列表；get 用 <code>.get(key, [])</code>，查询一个从未写过的 key 不会留下空列表。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../find-the-insertion-index/">搜索插入位置</a><a href="../first-and-last-occurrences-of-a-number/">数字的首尾出现位置</a><a href="../design-hashmap/">设计哈希映射</a><a href="../lru-cache/">LRU 缓存</a><a href="../?chapter=binary-search">Binary Search 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#timemap-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#f8f6f0';
+        const MARK = '#e9e5d9';
+        scene.defineMarker('tm-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('tm-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const cases = {
+          book1: [['set', 'foo', 'bar', 1], ['get', 'foo', 1], ['get', 'foo', 3], ['set', 'foo', 'bar2', 4], ['get', 'foo', 4], ['get', 'foo', 5]],
+          book2: [['set', 'love', 'high', 10], ['set', 'love', 'low', 20], ['get', 'love', 5], ['get', 'love', 10], ['get', 'love', 15], ['get', 'love', 20], ['get', 'love', 25]],
+          multi: [['set', 'temp', 'cold', 1], ['set', 'wind', 'calm', 2], ['set', 'temp', 'cool', 3], ['set', 'temp', 'mild', 6], ['set', 'temp', 'warm', 9], ['set', 'temp', 'hot', 12], ['get', 'temp', 7], ['get', 'temp', 12], ['get', 'wind', 1], ['get', 'rain', 5]]
+        };
+        let calls;
+        let rowKeys;
+        let rowTops;
+
+        // Geometry: one row per key; cells are list slots, pointers sit below the cells.
+        const ROW_TOP = 78;
+        const ROW_PITCH = 104;
+        const KEY_X = 10;
+        const KEY_W = 76;
+        const CELL_X = 108;
+        const CELL_W = 56;
+        const CELL_H = 40;
+        const PITCH = 64;
+        const GHOST_PITCH = 52;
+        const rowTop = row => rowTops[row];
+        const cellTop = row => rowTop(row) + 16;
+        const cellLeft = index => CELL_X + index * PITCH;
+        const cellMid = index => cellLeft(index) + CELL_W / 2;
+        const box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+
+        const quote = text => `"${text}"`;
+        const callText = ([method, key, a, b]) => method === 'set' ? `set(${quote(key)}, ${quote(a)}, ${b})` : `get(${quote(key)}, ${a})`;
+        const showValue = value => value == null ? 'null' : quote(value);
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            store: {}, callIndex: -1, key: null, ts: null, lo: null, hi: null, mid: null,
+            result: null, resultIndex: null, appended: null, ghost: null, searching: false, pointers: false,
+            compare: null, detail: 'self.store = {}', ret: undefined, outputs: []
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          state.outputs.push(null);
+          add(['init'], 'TimeMap()', 'self.store = defaultdict(list)',
+            'store 是一个空字典。defaultdict(list) 让第一次 set 某个 key 时自动建一个空列表。');
+
+          calls.forEach(([method, key, a, b], callIndex) => {
+            const call = callText([method, key, a, b]);
+            Object.assign(state, { callIndex, key, lo: null, hi: null, mid: null, result: null, resultIndex: null, appended: null, ghost: null, searching: false, pointers: false, compare: null, ret: undefined });
+            if (method === 'set') {
+              const value = a, ts = b;
+              const isNew = !(key in state.store);
+              const list = state.store[key] || (state.store[key] = []);
+              const last = list.length ? list[list.length - 1][0] : null;
+              list.push([ts, value]);
+              Object.assign(state, { ts, appended: { key, index: list.length - 1 }, ret: null, detail: `self.store[${quote(key)}].append((${ts}, ${quote(value)}))` });
+              state.outputs.push(null);
+              add(['set-append'], `${call} · 追加`, `self.store[${quote(key)}].append((${ts}, ${quote(value)}))`,
+                isNew
+                  ? `${quote(key)} 第一次出现：defaultdict 先建一个空列表，再把 (${ts}, ${quote(value)}) 放进去，成为下标 0。`
+                  : `时间戳 ${ts} 比 ${quote(key)} 列表里最后的 ${last} 大，直接追加到末尾（下标 ${list.length - 1}），列表仍按时间升序，不需要排序。`);
+              return;
+            }
+
+            const ts = a;
+            const pairs = state.store[key] || [];
+            const n = pairs.length;
+            Object.assign(state, { ts, ghost: key in state.store ? null : key, detail: `len(pairs) = ${n}` });
+            add(['get-pairs'], `${call} · 取列表`, `pairs = self.store.get(${quote(key)}, [])`,
+              n
+                ? `取出 ${quote(key)} 的列表，${n} 条记录按时间升序。要找的是最后一条 time ≤ ${ts} 的记录。`
+                : `store 里没有 ${quote(key)}，.get(key, []) 返回空列表；store 本身不变，不会像 self.store[key] 那样插入一个空键。`);
+
+            let lo = 0, hi = n - 1, result = '';
+            Object.assign(state, { lo, hi, result, searching: true, pointers: true, detail: `lo = 0, hi = ${hi}, result = ""` });
+            add(['get-bounds', 'get-result'], `${call} · lo = 0, hi = ${hi}`, `lo, hi = 0, ${hi}; result = ""`,
+              n
+                ? `候选是下标 [0, ${hi}] 的全部记录。result 先设为 ""：如果一条可见的记录都没有，返回的就是它。`
+                : `列表为空，hi = -1 < lo = 0，区间一开始就是空的。result = "" 就是最终答案。`);
+
+            while (lo <= hi) {
+              const mid = Math.floor((lo + hi) / 2);
+              const [time, value] = pairs[mid];
+              Object.assign(state, { mid, compare: null, detail: `mid = (${lo} + ${hi}) // 2 = ${mid}` });
+              add(['get-while', 'get-mid'], `${call} · mid = ${mid}`, `while ${lo} <= ${hi}: mid = (${lo} + ${hi}) // 2  # ${mid}`,
+                `lo = ${lo} ≤ hi = ${hi}，还有候选。取中间的下标 ${mid}，这条记录是 (${time}, ${quote(value)})。`);
+              const visible = time <= ts;
+              state.compare = visible;
+              if (visible) {
+                result = value;
+                lo = mid + 1;
+                Object.assign(state, { result, resultIndex: mid, lo, detail: `pairs[${mid}][0] = ${time} <= ${ts} → True` });
+                add(['get-if', 'get-keep', 'get-lo'], `${call} · ${time} ≤ ${ts}`, `${time} <= ${ts} → result = ${quote(value)}; lo = ${lo}`,
+                  `${time} ${time === ts ? '==' : '<'} ${ts}：这条记录${time === ts ? '恰好在查询时刻' : '在查询时刻之前'}写入，可见，先把 ${quote(value)} 存进 result。更晚但仍可见的记录只可能在右边，所以 lo = ${lo}。`);
+              } else {
+                hi = mid - 1;
+                Object.assign(state, { hi, detail: `pairs[${mid}][0] = ${time} <= ${ts} → False` });
+                add(['get-if', 'get-else', 'get-hi'], `${call} · ${time} > ${ts}`, `${time} <= ${ts} → False; hi = ${hi}`,
+                  `${time} > ${ts}：这条记录写在查询时刻之后，看不到；它右边的时间更大，也都看不到，所以 hi = ${hi}。result 不变。`);
+              }
+            }
+
+            let why;
+            if (!n) why = `${quote(key)} 从未写入，循环一次也没执行，返回 ""。`;
+            else if (state.resultIndex == null) why = `lo = ${lo} > hi = ${hi}，循环结束。所有记录都晚于 ${ts}：在第一次写入之前读，result 仍是 ""。`;
+            else {
+              const [time, value] = pairs[state.resultIndex];
+              const next = pairs[state.resultIndex + 1];
+              why = `lo = ${lo} > hi = ${hi}，循环结束。最后一条可见的是 pairs[${state.resultIndex}] = (${time}, ${quote(value)})，返回 ${quote(value)}。`;
+              if (time === ts) why += ` 时刻正好相等，读到的就是这次写入。`;
+              else if (next) why += ` ${ts} 落在 ${time} 和 ${next[0]} 两次写入之间，读到较早那次的值。`;
+              else why += ` ${ts} 晚于最后一次写入，读到最新的值。`;
+            }
+            Object.assign(state, { searching: false, compare: null, ret: result, detail: `return ${quote(result)}` });
+            state.outputs.push(result);
+            add(['get-while', 'get-return'], `${call} → ${quote(result)}`, `while ${lo} <= ${hi} 不成立; return ${quote(result)}`, why);
+          });
+          return frames;
+        }
+
+        function pointersAt(state) {
+          return state.pointers ? { lo: state.lo, hi: state.hi, mid: state.searching ? state.mid : null } : null;
+        }
+
+        function drawPointer({ path, text }, name, row, index, depth) {
+          const x = cellMid(index) + (name === 'lo' ? -18 : name === 'hi' ? 18 : 0);
+          const bottom = cellTop(row) + CELL_H;
+          const labelY = bottom + (depth ? 42 : 26);
+          path(`ptr-ref-${name}`, { d: `M${x} ${labelY - 11} L${x} ${bottom + 4}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#tm-ref)' });
+          text(`ptr-${name}`, { x, y: labelY, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, name);
+        }
+        function draw(state, pointers = pointersAt(state)) {
+          scene.update(helpers => {
+            const { path, text } = helpers;
+            if (state.callIndex < 0) {
+              text('call', { x: 12, y: 22, 'font-size': 14, class: 'mono', fill: INK }, 'TimeMap()');
+            } else {
+              const call = calls[state.callIndex];
+              const done = state.ret !== undefined && call[0] === 'get';
+              text('call', { x: 12, y: 22, 'font-size': 14, class: 'mono', fill: INK }, done ? `${callText(call)} → ${quote(state.ret)}` : callText(call));
+            }
+            text('detail', { x: 12, y: 44, 'font-size': 12, class: 'mono', fill: MUTED }, state.detail);
+            text('store-title', { x: KEY_X, y: 68, 'font-size': 12, class: 'mono', fill: MUTED }, 'self.store');
+            text('list-title', { x: CELL_X, y: 68, 'font-size': 11, fill: DASH }, '每格上方 = timestamp，下方 = value');
+
+            rowKeys.forEach((key, row) => {
+              const list = state.store[key];
+              const active = state.key === key && state.callIndex >= 0;
+              const top = cellTop(row);
+              const mid = top + CELL_H / 2;
+              if (!list) {
+                if (state.ghost !== key) return;
+                path(`key-${row}`, { d: box(KEY_X, top + 6, KEY_W, CELL_H - 12, 3), fill: 'none', stroke: FAINT, 'stroke-dasharray': '4 3' });
+                text(`key-text-${row}`, { x: KEY_X + KEY_W / 2, y: mid + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, quote(key));
+                text(`ghost-${row}`, { x: CELL_X, y: mid + 4, 'font-size': 12, fill: MUTED }, '不在 store 中 → pairs = []');
+                return;
+              }
+              const searching = active && state.searching;
+              path(`key-${row}`, { d: box(KEY_X, top + 6, KEY_W, CELL_H - 12, 3), fill: active ? WASH : PAPER, stroke: active ? INK : FAINT, 'stroke-width': active ? 1.8 : 1.2 });
+              text(`key-text-${row}`, { x: KEY_X + KEY_W / 2, y: mid + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, quote(key));
+              path(`key-link-${row}`, { d: `M${KEY_X + KEY_W + 2} ${mid} L${CELL_X - 4} ${mid}`, stroke: LINK, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#tm-link)' });
+              list.forEach(([time, value], index) => {
+                const x = cellLeft(index);
+                const isMid = searching && state.mid === index && state.mid != null;
+                const isResult = active && state.resultIndex === index;
+                const isNew = state.appended && state.appended.key === key && state.appended.index === index;
+                const outside = searching && (index < state.lo || index > state.hi);
+                // Highlight boxes first so they stay behind the cell text.
+                path(`focus-${row}-${index}`, { d: box(x - 4, top - 4, CELL_W + 8, CELL_H + 8), fill: 'none', stroke: isMid ? DASH : 'none', 'stroke-dasharray': '4 3' });
+                path(`bg-${row}-${index}`, { d: box(x + 1, top + 1, CELL_W - 2, CELL_H - 2, 1), fill: isMid ? WASH : PAPER, stroke: 'none' });
+                path(`val-bg-${row}-${index}`, { d: box(x + 1, top + CELL_H / 2, CELL_W - 2, CELL_H / 2 - 1, 1), fill: isResult ? MARK : 'none', stroke: 'none' });
+                path(`cell-${row}-${index}`, { d: box(x, top, CELL_W, CELL_H), fill: 'none', stroke: outside ? RULE : INK, 'stroke-width': isNew || isResult ? 2.4 : 1.3 });
+                path(`split-${row}-${index}`, { d: `M${x} ${top + CELL_H / 2} H${x + CELL_W}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+                text(`t-${row}-${index}`, { x: x + CELL_W / 2, y: top + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: outside ? FAINT : MUTED }, String(time));
+                text(`v-${row}-${index}`, { x: x + CELL_W / 2, y: top + 35, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: outside ? FAINT : INK }, value);
+                const tag = isNew ? '新追加' : active && (state.pointers || state.resultIndex != null) ? (isResult ? `${index} result` : String(index)) : '';
+                if (tag) text(`tag-${row}-${index}`, { x: x + CELL_W / 2, y: top - 7, 'text-anchor': 'middle', 'font-size': 11, class: isNew ? '' : 'mono', fill: isResult || isNew ? INK : FAINT }, tag);
+              });
+              if (active && pointers) {
+                if (pointers.mid != null) drawPointer(helpers, 'mid', row, pointers.mid, 0);
+                drawPointer(helpers, 'lo', row, pointers.lo, 1);
+                drawPointer(helpers, 'hi', row, pointers.hi, 1);
+              }
+            });
+            if (!Object.keys(state.store).length && !state.ghost) {
+              text('empty-store', { x: CELL_X, y: cellTop(0) + 24, 'font-size': 12, class: 'mono', fill: FAINT }, '{}（还没有任何 key）');
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const pairs = state.key && state.store[state.key];
+          const pair = pairs && state.mid != null && state.searching ? pairs[state.mid] : null;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="key"]').textContent = state.key == null ? '—' : quote(state.key);
+          $('[data-value="ts"]').textContent = state.ts == null ? '—' : String(state.ts);
+          $('[data-value="bounds"]').textContent = state.lo == null ? '—' : `${state.lo}, ${state.hi}`;
+          $('[data-value="mid"]').textContent = state.mid == null || !state.searching ? '—' : String(state.mid);
+          $('[data-value="pair"]').textContent = pair ? `(${pair[0]}, ${quote(pair[1])})` : '—';
+          $('[data-value="result"]').textContent = state.result == null ? '—' : quote(state.result);
+          const list = [null, ...calls];
+          $('[data-calls]').replaceChildren(...list.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.outputs.length;
+            const label = index === 0 ? 'TimeMap()' : callText(call);
+            item.textContent = done ? `${label} → ${showValue(state.outputs[index])}` : label;
+            const current = index === state.callIndex + 1;
+            item.className = current ? 'is-current' : done ? '' : 'is-pending';
+            if (current) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-output]').textContent = `[${state.outputs.map(showValue).join(', ')}]`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            const from = pointersAt(beforeState);
+            const to = pointersAt(state);
+            if (!to || !from || motion.reduced || beforeState.callIndex !== state.callIndex) return;
+            if (from.lo === to.lo && from.hi === to.hi && from.mid === to.mid) return;
+            const start = { ...from, mid: from.mid ?? to.mid };
+            const lerp = (a, b, t) => a + (b - a) * t;
+            draw(state, start);
+            motion.tween({
+              duration: 260,
+              update: t => draw(state, { lo: lerp(start.lo, to.lo, t), hi: lerp(start.hi, to.hi, t), mid: to.mid == null ? null : lerp(start.mid, to.mid, t) }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        function useCase(name) {
+          calls = cases[name];
+          // Keys that are only ever read get a short row: they never hold cells or pointers.
+          const written = new Set(calls.filter(call => call[0] === 'set').map(call => call[1]));
+          rowKeys = [...new Set(calls.map(call => call[1]))].sort((a, b) => written.has(b) - written.has(a));
+          let y = ROW_TOP;
+          rowTops = rowKeys.map(key => { const top = y; y += written.has(key) ? ROW_PITCH : GHOST_PITCH; return top; });
+          // Width fits the longest list plus one slot, where lo can land after the last cell.
+          const longest = Math.max(...[...written].map(key => calls.filter(call => call[0] === 'set' && call[1] === key).length));
+          const width = Math.max(320, CELL_X + (longest + 1) * PITCH + 10);
+          svg.setAttribute('viewBox', `0 0 ${width} ${y}`);
+          svg.style.maxWidth = `${Math.round(width * 1.1)}px`;
+        }
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        useCase(select.value);
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

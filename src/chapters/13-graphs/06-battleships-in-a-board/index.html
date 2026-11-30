@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Battleships in a Board 甲板上的战舰：一次扫描、O(1) 额外空间。只有上方和左边都不是 X 的 X 才是一艘船的舰首，每艘船恰好一个舰首，数舰首就是数船。" />
+    <title>Battleships in a Board · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .mini-board { display: block; width: max-content; margin: 8px 0 0; padding: 4px 8px; border: 1px dashed #999; font: 13px/1.5 monospace; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <main id="battleships-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Battleships in a Board · 甲板上的战舰</h1></div></header>
+      <p class="problem">Each cell of an m × n board is either "X" (part of a battleship) or "." (empty). Return how many battleships are on the board. Every ship is a straight line of cells, 1 × k or k × 1, and two ships never touch: at least one empty cell separates them horizontally and vertically.<span lang="zh-CN">示例 1：左上角一艘单格船，右侧一艘竖着的三格船，返回 2。示例 2：[["."]] 没有船，返回 0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="甲板上的战舰逐步执行">
+          <label class="settings">示例 <select data-case aria-label="甲板上的战舰示例"><option value="example1">示例 1：单格船 + 竖船（答案 2）</option><option value="example2">示例 2：[["."]]（答案 0）</option><option value="fleet">补充：横船、竖船、单格船（答案 4）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="甲板上的战舰执行状态">
+            <svg data-scene viewBox="0 0 492 382" role="img" aria-label="左上是甲板网格，舰首格标着“首”和序号；右侧是 ship_count 与已找到的舰首；下方是当前格的三项检查：是不是 X、上方、左边"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>row, col</dt><dd data-value="current"></dd></div>
+              <div><dt>board[row][col]</dt><dd data-value="cell"></dd></div>
+              <div><dt>ship_count</dt><dd data-value="count"></dd></div>
+            </dl>
+            <div class="calls"><strong>外层扫描</strong><p data-outer></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="battleships-code-title">
+          <h2 id="battleships-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def countBattleships(self, board: List[List[str]]) -&gt; int:</span><span class="code-line" data-source-key="init">        rows, cols = len(board), len(board[0])</span><span class="code-line" data-source-key="init-count">        ship_count = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="scan-row">        for row in range(rows):</span><span class="code-line" data-source-key="scan-col">            for col in range(cols):</span><span class="code-line" data-source-key="check-x">                if board[row][col] != "X":</span><span class="code-line" data-source-key="skip-x">                    continue</span><span class="code-line" data-source-key="check-up">                if row &gt; 0 and board[row - 1][col] == "X":</span><span class="code-line" data-source-key="skip-up">                    continue</span><span class="code-line" data-source-key="check-left">                if col &gt; 0 and board[row][col - 1] == "X":</span><span class="code-line" data-source-key="skip-left">                    continue</span><span class="code-line" data-source-key="count">                ship_count += 1</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return ship_count</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="bs-derive"><h2 id="bs-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the guarantees", "say": "The board holds `\"X\"` for a ship cell and `\".\"` for empty, and I return how many ships there are. Each ship is a straight line, one row tall or one column wide.", "ask": {"q": "Can two ships touch, or can a ship bend?", "a": "No: ships are 1×k or k×1 and there is always an empty cell between two ships. My solution will depend on both facts, so I want them confirmed first."}, "points": ["The board is at least 1×1 (up to 200×200), so `board[0]` always exists and I need no empty-input check."]}, {"phase": "idea", "title": "Straightforward approach: it is Number of Islands", "say": "A ship is a connected group of `\"X\"` cells, so I can reuse Number of Islands: scan the board, and every `\"X\"` not yet in `visited` starts a new ship that a flood fill marks completely.", "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        rows, cols = len(board), len(board[0])\n        visited = set()\n        ship_count = 0\n        for row in range(rows):\n            for col in range(cols):\n                if board[row][col] == \"X\" and (row, col) not in visited:\n                    ship_count += 1\n                    stack = [(row, col)]\n                    visited.add((row, col))\n                    while stack:\n                        r, c = stack.pop()\n                        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                            nr, nc = r + dr, c + dc\n                            if (0 <= nr < rows and 0 <= nc < cols\n                                    and board[nr][nc] == \"X\"\n                                    and (nr, nc) not in visited):\n                                visited.add((nr, nc))\n                                stack.append((nr, nc))\n        return ship_count\n", "codeLabel": "Brute force", "points": ["Time is O(m·n) because each cell is pushed onto the stack at most once, but `visited` can hold every cell: O(m·n) extra space."]}, {"phase": "idea", "title": "The bottleneck: the follow-up removes the memory", "ask": {"q": "Can you do it in one pass, with O(1) extra memory, and without modifying `board`?", "a": "Then both ways of remembering a counted ship are gone: `visited` costs O(m·n), and sinking ships by writing `\".\"` modifies the board."}, "say": "The flood fill exists only to stop me counting one ship once per cell. If I can pick a single cell per ship by looking at its neighbors, I don't need to remember anything."}, {"phase": "idea", "title": "Observation: every ship has exactly one head", "say": "Call a ship's top-left cell its head. In a horizontal ship every cell after the head has an `\"X\"` on its left, and in a vertical ship every cell below the head has an `\"X\"` above. The head has neither, because an `\"X\"` there would be a second ship touching this one.", "points": ["So the number of `\"X\"` cells with no `\"X\"` above and no `\"X\"` to the left equals the number of ships.", "Both guarantees are used: straight ships give one head each, and no touching keeps another ship's cell from sitting next to a head."]}, {"phase": "choose", "title": "How do I count ships without remembering them?", "choices": [{"option": "Flood fill with `visited`", "verdict": "no", "reason": "Correct, but `visited` grows to O(m·n), which is exactly what the follow-up forbids."}, {"option": "Sink each ship by overwriting `\"X\"` with `\".\"`", "verdict": "no", "reason": "O(1) extra memory, but it destroys the caller's board, and the follow-up says not to modify it."}, {"option": "Count heads only", "verdict": "yes", "reason": "Each cell reads at most two neighbors, the only state is one integer, and `board` is never written."}]}, {"phase": "choose", "title": "Which cell stands for the ship?", "say": "The top-left head and the bottom-right tail are both unique per ship, so either one gives the right count.", "choices": [{"option": "The tail: no `\"X\"` below or to the right", "verdict": "no", "reason": "Also correct, but it reads cells the scan has not reached yet and needs the clumsier guards `row < rows - 1` and `col < cols - 1`."}, {"option": "The head: no `\"X\"` above or to the left", "verdict": "yes", "reason": "A row-by-row scan has already passed both cells, and the guards are just `row > 0` and `col > 0`."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board first. Each comment becomes a few lines of code.", "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        # 1. State: board size and the ship count\n        # 2. Scan every cell, row by row\n        # 3. Count only heads: \"X\" with no \"X\" above or to the left\n        # 4. Return the count\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: state and the return value", "say": "The only state is the board's size and one counter, and the function ends by returning that counter.", "notes": [{"match": "rows, cols", "note": "The loop bounds come from here; the problem guarantees at least one row and one column."}, {"match": "ship_count = 0", "note": "This single integer is the whole O(1) extra memory."}], "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        rows, cols = len(board), len(board[0])\n        ship_count = 0\n        # 2. Scan every cell, row by row\n        # 3. Count only heads: \"X\" with no \"X\" above or to the left\n\n        return ship_count\n"}, {"phase": "code", "title": "Step 2: the scan, skipping empty cells first", "say": "I loop over rows, then columns. A `\".\"` can never be a head, so I `continue` past it immediately and keep the remaining checks unindented.", "notes": [{"match": "for row in range(rows):", "note": "Row-major order is what guarantees the cell above and the cell to the left were already scanned."}, {"match": "!= \"X\":", "note": "Guard clauses with `continue` let each head condition sit on its own flat line."}], "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        rows, cols = len(board), len(board[0])\n        ship_count = 0\n\n        for row in range(rows):\n            for col in range(cols):\n                if board[row][col] != \"X\":\n                    continue\n                # 3. Skip if there is an \"X\" above or to the left\n\n        return ship_count\n"}, {"phase": "code", "title": "Step 3: a first draft of the head check", "say": "An `\"X\"` above means this cell continues a vertical ship; an `\"X\"` on the left means it continues a horizontal one. Either way that ship was counted at its head, so I skip. A cell that survives both checks is a head.", "notes": [{"match": "board[row - 1][col]", "note": "This reads only a cell the scan has finished, so one pass is enough."}, {"match": "ship_count += 1", "note": "Reached only by a head, and each ship has exactly one."}], "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        rows, cols = len(board), len(board[0])\n        ship_count = 0\n\n        for row in range(rows):\n            for col in range(cols):\n                if board[row][col] != \"X\":\n                    continue\n                if board[row - 1][col] == \"X\":\n                    continue\n                if board[row][col - 1] == \"X\":\n                    continue\n                ship_count += 1\n\n        return ship_count\n"}, {"phase": "test", "title": "Dry run on Example 1", "say": "Example 1 has a one-cell ship at (0, 0) and a vertical ship from (0, 3) down to (2, 3), so I expect 2. At (0, 0), `board[-1][0]` is `\".\"`, but `board[0][-1]` is (0, 3), an `\"X\"`, so (0, 0) is skipped. At (0, 3), `board[-1][3]` is (2, 3), also `\"X\"`, so it is skipped too.", "ask": {"q": "So what does this draft return?", "a": "0 instead of 2. Python doesn't raise `IndexError` for index `-1`; it wraps to the last row or column, so every cell in row 0 or column 0 reads a neighbor from the opposite edge."}, "focus": ["board[row - 1][col]", "board[row][col - 1]"]}, {"phase": "code", "title": "Fix: guard row 0 and column 0", "say": "Row 0 has nothing above it and column 0 has nothing to its left, so I test the index before reading the neighbor. Because `and` short-circuits, `board[-1]` is never read.", "notes": [{"match": "row > 0 and", "note": "On row 0 the condition is false immediately, so the top edge behaves like an empty cell."}, {"match": "col > 0 and", "note": "Without this, (0, 0) would read (0, 3) and miss the ship in Example 1."}], "code": "from typing import List\n\nclass Solution:\n    def countBattleships(self, board: List[List[str]]) -> int:\n        rows, cols = len(board), len(board[0])\n        ship_count = 0\n\n        for row in range(rows):\n            for col in range(cols):\n                if board[row][col] != \"X\":\n                    continue\n                if row > 0 and board[row - 1][col] == \"X\":\n                    continue\n                if col > 0 and board[row][col - 1] == \"X\":\n                    continue\n                ship_count += 1\n\n        return ship_count\n"}, {"phase": "test", "title": "Edge cases", "say": "`[[\".\"]]` returns 0 because the only cell hits the first `continue`. `[[\"X\"]]` returns 1 because both guards are false on (0, 0). A 200×1 ship is counted once, at row 0, and every cell below it is skipped by the `\"X\"` above.", "focus": ["row > 0 and", "col > 0 and"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(m·n) because each cell is visited once and does at most three constant-time reads. Extra space is O(1): only `ship_count` and the loop indices, and `board` is never written.", "ask": {"q": "What if ships could bend, or touch each other?", "a": "A bent ship can have two heads: in `[\".X\", \"XX\"]` both (0, 1) and (1, 0) pass the check. If ships bend but never touch, each ship is still one connected group, so I go back to the flood fill at O(m·n) space. If they may touch, the board alone can't show where one ship ends, so I'd ask for ship ids or the fleet list."}, "points": ["To validate a board in the same pass, reject any `\"X\"` that has both a horizontal and a vertical `\"X\"` neighbor: a group with no such cell is a straight line."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="bs-why"><h2 id="bs-why">为什么每艘船恰好数一次</h2><p class="section-intro">扫描按行从左到右进行，所以检查 (row, col) 时，它的上方和左边都已经扫描过。判断只读这两个格子，不写任何东西，也不需要记住之前数过哪些船。</p><div class="card-grid"><article class="paper-card"><strong>船身格一定被挡住</strong><p>横船除了最左一格，每格左边都是同一艘船的 X；竖船除了最上一格，每格上方都是同一艘船的 X。所以船身格总会碰到一个 <code>continue</code>，不会被计数。</p></article><article class="paper-card"><strong>舰首一定不被挡住</strong><p>舰首上方和左边如果是 X，那个 X 只能属于另一艘船，而题目保证两艘船不相邻。所以舰首的上方和左边要么是 "."，要么在网格外，它一定会走到 <code>ship_count += 1</code>。</p></article></div></section>
+      <section class="section" aria-labelledby="bs-limits"><h2 id="bs-limits">去掉保证，规则就失效</h2><p class="section-intro">“数舰首”成立依赖两个保证：船是直的，且互不相邻。任何一个不成立，舰首数就不再等于船数。</p><div class="card-grid"><article class="paper-card"><strong>船可以拐弯：多数</strong><span class="mini-board">. X
+X X</span><p>如果这是一艘 L 形的船，(0, 1) 和 (1, 0) 上方、左边都没有 X，都会被当成舰首，结果是 2 而不是 1。这时要退回洪水填充，按连通块计数。</p></article><article class="paper-card"><strong>船可以相邻：少数</strong><span class="mini-board">X X
+X X</span><p>如果这是两艘并排的竖船，只有 (0, 0) 是舰首，结果是 1 而不是 2。连通块也分不开它们，单看网格无法判断船在哪里结束。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-islands/">岛屿数量（BFS 洪水填充）</a><a href="../largest-square-in-a-matrix/">最大正方形（只看上方和左边）</a><a href="../word-search/">单词搜索（网格 DFS）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#battleships-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('bs-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WATER = '#f8f6f0';
+        const DASH = '#777';
+        const HEAD = '#d8d8d0';
+        const BODY = '#eeece2';
+
+        const cases = {
+          example1: [
+            ['X', '.', '.', 'X'],
+            ['.', '.', '.', 'X'],
+            ['.', '.', '.', 'X']
+          ],
+          example2: [
+            ['.']
+          ],
+          fleet: [
+            ['X', 'X', '.', '.', 'X'],
+            ['.', '.', '.', '.', 'X'],
+            ['X', '.', '.', '.', 'X'],
+            ['X', '.', 'X', '.', '.']
+          ]
+        };
+        const CELL = 56;
+        const GX = 44;
+        const GY = 48;
+        const RX = 352;
+        const ROW_H = 28;
+        let PY;
+        let headSlots;
+        let board;
+        let rows;
+        let cols;
+
+        const key = (r, c) => `${r},${c}`;
+        const pair = (r, c) => `(${r}, ${c})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            count: 0, heads: [], verdict: {}, current: null, probe: null,
+            panel: { title: '检查：尚未开始', rows: [], active: -1 },
+            skipped: [], scanned: 0, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          add(['init', 'init-count'], `rows, cols = ${rows}, ${cols}`, `rows, cols = ${rows}, ${cols}; ship_count = 0`,
+            `甲板 ${rows} 行 ${cols} 列，共 ${rows * cols} 格。唯一的状态是计数器 ship_count = 0，不需要 visited。`);
+
+          let pending = [];
+          const flushWater = () => {
+            if (!pending.length) return;
+            const first = pending[0];
+            const last = pending.at(-1);
+            const range = pending.length === 1 ? pair(...first) : `${pair(...first)} … ${pair(...last)}`;
+            state.scanned += pending.length;
+            state.current = null;
+            state.probe = null;
+            state.panel = {
+              title: `扫描 ${range}`,
+              rows: [{ label: 'board[row][col] != "X"', result: `"." → continue（${pending.length} 个空格）` }],
+              active: 0
+            };
+            add(['scan-row', 'scan-col', 'check-x', 'skip-x'], `扫描 ${range} · 空格跳过`, `if board[row][col] != "X":  # True → continue`,
+              `${range} 共 ${pending.length} 个格子都是 "."，不可能是舰首，第一项检查就 continue。`, { skipped: pending.map(([r, c]) => key(r, c)) });
+            pending = [];
+          };
+
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              if (board[r][c] !== 'X') {
+                pending.push([r, c]);
+                continue;
+              }
+              flushWater();
+              const here = pair(r, c);
+              state.scanned += 1;
+              state.current = [r, c];
+              state.probe = null;
+              const panelRows = [{ label: `board[${r}][${c}] != "X"`, result: '"X" → 继续检查' }];
+              state.panel = { title: `检查 ${here}`, rows: panelRows, active: 0 };
+              add(['scan-row', 'scan-col', 'check-x'], `扫描 ${here} · 是 X`, `if board[${r}][${c}] != "X":  # False`,
+                `${here} 是 "X"，不跳过。接下来判断它是不是舰首：上方和左边都不能是 "X"。`);
+
+              // Above.
+              const upLabel = `上方 ${pair(r - 1, c)}`;
+              if (r === 0) {
+                panelRows.push({ label: upLabel, result: 'row = 0，不读 → 不挡' });
+                state.panel.active = 1;
+                state.probe = { dir: 'up', kind: 'edge' };
+                add(['check-up'], `${here} 上方 · 第 0 行`, `if row > 0 and ...:  # row = 0 → False`,
+                  `row = 0，上面没有格子。row > 0 为假，and 短路，不会去读 board[-1][${c}]（那会绕到最后一行）。上方不挡。`);
+              } else if (board[r - 1][c] === 'X') {
+                panelRows.push({ label: upLabel, result: '"X" → continue（船身）' });
+                state.panel.active = 1;
+                state.probe = { dir: 'up', kind: 'ship' };
+                state.verdict[key(r, c)] = 'up';
+                add(['check-up', 'skip-up'], `${here} 上方是 X · 跳过`, `if row > 0 and board[${r - 1}][${c}] == "X":  # True → continue`,
+                  `上方 ${pair(r - 1, c)} 是 "X"：${here} 是一艘竖船的船身，这艘船在扫描到它的舰首时已经数过了，continue。`);
+                continue;
+              } else {
+                panelRows.push({ label: upLabel, result: '"." → 不挡' });
+                state.panel.active = 1;
+                state.probe = { dir: 'up', kind: 'water' };
+                add(['check-up'], `${here} 上方是 "."`, `if row > 0 and board[${r - 1}][${c}] == "X":  # False`,
+                  `上方 ${pair(r - 1, c)} 是 "."，${here} 不是竖船的后续格子。上方不挡。`);
+              }
+
+              // Left.
+              const leftLabel = `左边 ${pair(r, c - 1)}`;
+              if (c === 0) {
+                panelRows.push({ label: leftLabel, result: 'col = 0，不读 → 不挡' });
+                state.panel.active = 2;
+                state.probe = { dir: 'left', kind: 'edge' };
+                add(['check-left'], `${here} 左边 · 第 0 列`, `if col > 0 and ...:  # col = 0 → False`,
+                  `col = 0，左边没有格子。col > 0 为假，不会去读 board[${r}][-1]（那会绕到这一行的最后一格）。左边不挡。`);
+              } else if (board[r][c - 1] === 'X') {
+                panelRows.push({ label: leftLabel, result: '"X" → continue（船身）' });
+                state.panel.active = 2;
+                state.probe = { dir: 'left', kind: 'ship' };
+                state.verdict[key(r, c)] = 'left';
+                add(['check-left', 'skip-left'], `${here} 左边是 X · 跳过`, `if col > 0 and board[${r}][${c - 1}] == "X":  # True → continue`,
+                  `左边 ${pair(r, c - 1)} 是 "X"：${here} 是一艘横船的船身，这艘船已在它的舰首处数过，continue。`);
+                continue;
+              } else {
+                panelRows.push({ label: leftLabel, result: '"." → 不挡' });
+                state.panel.active = 2;
+                state.probe = { dir: 'left', kind: 'water' };
+                add(['check-left'], `${here} 左边是 "."`, `if col > 0 and board[${r}][${c - 1}] == "X":  # False`,
+                  `左边 ${pair(r, c - 1)} 是 "."，${here} 也不是横船的后续格子。左边不挡。`);
+              }
+
+              // Head found.
+              state.count += 1;
+              state.heads.push([r, c]);
+              state.verdict[key(r, c)] = 'head';
+              state.probe = null;
+              panelRows.push({ label: '结论', result: `舰首 → ship_count = ${state.count}` });
+              state.panel.active = 3;
+              add(['count'], `ship_count = ${state.count}`, `ship_count += 1  # ${state.count}`,
+                `${here} 上方和左边都不是 "X"，它是一艘船的舰首。每艘船恰好有一个舰首，所以 ship_count 加 1，变为 ${state.count}。`);
+            }
+          }
+          flushWater();
+          state.current = null;
+          state.probe = null;
+          state.panel = { title: `${rows * cols} 格全部扫描完毕`, rows: [], active: -1 };
+          state.result = state.count;
+          add(['return'], `返回 ${state.count}`, `return ship_count  # ${state.count}`,
+            `一次扫描结束，找到 ${state.count} 个舰首，所以甲板上有 ${state.count} 艘船。整个过程只用了 ship_count 一个变量，也没有修改 board。`);
+          return frames;
+        }
+
+        const centre = (r, c) => ({ x: GX + c * CELL + CELL / 2, y: GY + r * CELL + CELL / 2 });
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const skipped = new Set(state.skipped);
+            const probe = state.probe;
+            const cur = state.current;
+            const edgeUp = probe && probe.kind === 'edge' && probe.dir === 'up' ? cur[1] : null;
+            const edgeLeft = probe && probe.kind === 'edge' && probe.dir === 'left' ? cur[0] : null;
+            for (let c = 0; c < cols; c += 1) {
+              const isEdge = edgeUp === c;
+              text(`col-${c}`, { x: GX + c * CELL + CELL / 2, y: GY - 9, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: isEdge ? INK : FAINT }, isEdge ? '边界' : `c=${c}`);
+            }
+            for (let r = 0; r < rows; r += 1) {
+              const isEdge = edgeLeft === r;
+              text(`row-${r}`, { x: GX - 8, y: GY + r * CELL + CELL / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: isEdge ? INK : FAINT }, isEdge ? '边界' : `r=${r}`);
+            }
+
+            const headNumber = {};
+            state.heads.forEach(([r, c], i) => { headNumber[key(r, c)] = i + 1; });
+            for (let r = 0; r < rows; r += 1) {
+              for (let c = 0; c < cols; c += 1) {
+                const x = GX + c * CELL;
+                const y = GY + r * CELL;
+                const id = key(r, c);
+                const ship = board[r][c] === 'X';
+                const verdict = state.verdict[id];
+                const fill = verdict === 'head' ? HEAD : verdict ? BODY : ship ? PAPER : WATER;
+                path(`cell-${r}-${c}`, { d: box(x, y, CELL, CELL), fill, stroke: ship ? MUTED : RULE, 'stroke-width': 1 });
+                text(`val-${r}-${c}`, { x: x + CELL / 2, y: y + CELL / 2 + 7, 'text-anchor': 'middle', 'font-size': 19, fill: ship ? INK : FAINT }, board[r][c]);
+                const isCurrent = cur && cur[0] === r && cur[1] === c;
+                // The current cell's verdict is shown by the probe; the tag appears once the scan moves on.
+                const tag = isCurrent ? '' : verdict === 'head' ? `首${headNumber[id]}` : verdict === 'up' ? '↑' : verdict === 'left' ? '←' : '';
+                text(`tag-${r}-${c}`, { x: x + 5, y: y + 16, 'font-size': 12, class: 'mono', fill: tag ? (verdict === 'head' ? INK : MUTED) : 'none' }, tag);
+                path(`skip-${r}-${c}`, { d: box(x + 3, y + 3, CELL - 6, CELL - 6), fill: 'none', stroke: skipped.has(id) ? DASH : 'none', 'stroke-width': 1, 'stroke-dasharray': '2 3' });
+                path(`focus-${r}-${c}`, { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: isCurrent ? INK : 'none', 'stroke-width': 2.6 });
+              }
+            }
+
+            // The neighbour being checked: a short reference from the current cell, or the grid edge.
+            if (probe && cur && probe.kind !== 'edge') {
+              const [r0, c0] = cur;
+              const [r, c] = probe.dir === 'up' ? [r0 - 1, c0] : [r0, c0 - 1];
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              const from = centre(r0, c0);
+              const to = centre(r, c);
+              const dx = Math.sign(to.x - from.x);
+              const dy = Math.sign(to.y - from.y);
+              path('probe-ref', { d: `M${from.x + dx * 16} ${from.y + dy * 16} L${to.x - dx * 20} ${to.y - dy * 20}`, stroke: MUTED, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#bs-ref)' });
+              path('probe', { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: probe.kind === 'ship' ? INK : DASH, 'stroke-width': probe.kind === 'ship' ? 2 : 1.4, 'stroke-dasharray': '5 4' });
+              text('probe-mark', { x: x + CELL / 2, y: y + CELL - 5, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: probe.kind === 'ship' ? INK : MUTED }, probe.kind === 'ship' ? '是 X' : '不是 X');
+            } else if (probe && cur) {
+              const [r0, c0] = cur;
+              const x = GX + c0 * CELL;
+              const y = GY + r0 * CELL;
+              const d = probe.dir === 'up' ? `M${x + 6} ${GY - 3} H${x + CELL - 6}` : `M${GX - 3} ${y + 6} V${y + CELL - 6}`;
+              path('probe-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              path('probe', { d, fill: 'none', stroke: INK, 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+              text('probe-mark', { x: 0, y: 0, fill: 'none' }, '');
+            } else {
+              path('probe-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              path('probe', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('probe-mark', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // Right column: ship_count and the heads found so far.
+            text('count-label', { x: RX, y: 56, 'font-size': 12, class: 'mono', fill: MUTED }, 'ship_count');
+            path('count-box', { d: box(RX, 64, 76, 50), fill: state.result != null ? HEAD : PAPER, stroke: INK, 'stroke-width': state.result != null ? 2 : 1.2 });
+            text('count-value', { x: RX + 38, y: 99, 'text-anchor': 'middle', 'font-size': 28, fill: INK }, String(state.count));
+            text('count-note', { x: RX + 88, y: 94, 'font-size': 12, class: 'mono', fill: MUTED }, state.result != null ? '← 返回' : '');
+            text('heads-title', { x: RX, y: 142, 'font-size': 12, class: 'mono', fill: MUTED }, state.heads.length ? '已找到的舰首' : '已找到的舰首：无');
+            for (let i = 0; i < headSlots; i += 1) {
+              const y = 152 + i * 28;
+              if (i < state.heads.length) {
+                path(`head-${i}`, { d: box(RX, y, 22, 22), fill: HEAD, stroke: MUTED, 'stroke-width': 1 });
+                text(`head-text-${i}`, { x: RX + 32, y: y + 16, 'font-size': 13, class: 'mono', fill: INK }, `首${i + 1} · ${pair(...state.heads[i])}`);
+              } else {
+                path(`head-${i}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`head-text-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+              }
+            }
+            text('key-a', { x: RX, y: 166 + headSlots * 28, 'font-size': 12, fill: MUTED }, '↑ / ←：船身，跳过');
+
+            // Check panel: the three conditions for the current cell, plus the verdict.
+            text('panel-title', { x: GX - 22, y: PY - 9, 'font-size': 13, class: 'mono', fill: MUTED }, state.panel.title);
+            for (let i = 0; i < 4; i += 1) {
+              const y = PY + i * ROW_H;
+              const item = state.panel.rows[i];
+              const active = item && i === state.panel.active;
+              path(`check-box-${i}`, { d: box(GX - 22, y, 448, ROW_H - 4), fill: active ? WATER : 'none', stroke: active ? DASH : 'none', 'stroke-width': 1, 'stroke-dasharray': '4 3' });
+              text(`check-label-${i}`, { x: GX - 12, y: y + 17, 'font-size': 13, class: 'mono', fill: item ? (active ? INK : MUTED) : 'none' }, item ? item.label : '');
+              text(`check-result-${i}`, { x: GX + 170, y: y + 17, 'font-size': 13, class: 'mono', fill: item ? (active ? INK : MUTED) : 'none' }, item ? item.result : '');
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = state.current ? pair(...state.current) : '—';
+          $('[data-value="cell"]').textContent = state.current ? `"${board[state.current[0]][state.current[1]]}"` : '—';
+          $('[data-value="count"]').textContent = String(state.count);
+          $('[data-outer]').textContent = state.result != null
+            ? `countBattleships(board) → ${state.result}`
+            : state.scanned ? `已扫描 ${state.scanned} / ${rows * cols} 格` : '尚未开始';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          board = cases[name];
+          rows = board.length;
+          cols = board[0].length;
+          // Stable per example: one list slot per ship, and the check panel just below the taller column.
+          headSlots = board.flat().filter((v, i) => v === 'X'
+            && !(i >= cols && board[Math.floor(i / cols) - 1][i % cols] === 'X')
+            && !(i % cols > 0 && board[Math.floor(i / cols)][i % cols - 1] === 'X')).length;
+          PY = Math.max(GY + rows * CELL, 170 + headSlots * 28) + 40;
+          svg.setAttribute('viewBox', `0 0 492 ${PY + 4 * ROW_H + 4}`);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Find the Duplicate Number 寻找重复数：把每个下标 i 看成指向 nums[i] 的箭头，从下标 0 出发的路径一定进入一个环，环入口就是重复数；用 Floyd 快慢指针先相遇、再从 0 重新出发找到入口，O(n) 时间、O(1) 额外空间、不修改数组。" />
+    <title>Find the Duplicate Number · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; white-space: pre-line; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="duplicate-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Find the Duplicate Number · 寻找重复数</h1></div></header>
+      <p class="problem">An array <code>nums</code> holds n + 1 integers, each between 1 and n, so at least one value repeats. Exactly one value is repeated (it may appear more than twice). Return it without modifying <code>nums</code> and using only O(1) extra space.<span lang="zh-CN">示例 1：nums = [1,3,4,2,2]，返回 2。示例 2：nums = [3,1,3,4,2]，返回 3。示例 3：nums = [3,3,3,3,3]，返回 3。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="寻找重复数逐步执行">
+          <label class="settings">示例 <select data-case aria-label="寻找重复数示例"><option value="one">示例 1：[1,3,4,2,2]（答案 2）</option><option value="two">示例 2：[3,1,3,4,2]（答案 3）</option><option value="three">示例 3：[3,3,3,3,3]（答案 3）</option><option value="long">补充：长环 [2,5,9,6,9,3,8,9,7,1]（答案 9）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="寻找重复数执行状态">
+            <svg data-scene viewBox="0 0 530 400" role="img" aria-label="上方是数组 nums 与下标；下方是由下标 i 指向 nums[i] 的图：从 0 出发的尾巴连到环上，环入口就是重复数；slow 与 fast 标签指向各自所在的下标"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>阶段</dt><dd data-value="phase"></dd></div>
+              <div><dt>slow, fast</dt><dd data-value="pointers"></dd></div>
+              <div><dt>本阶段步数</dt><dd data-value="steps"></dd></div>
+            </dl>
+            <div class="calls"><strong>图的形状</strong><p data-shape></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="duplicate-code-title">
+          <h2 id="duplicate-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def findDuplicate(self, nums: List[int]) -&gt; int:</span><span class="code-line" data-source-key="init">        slow = fast = 0</span><span class="code-line" data-source-key="loop">        while True:</span><span class="code-line" data-source-key="slow-step">            slow = nums[slow]</span><span class="code-line" data-source-key="fast-step">            fast = nums[nums[fast]]</span><span class="code-line" data-source-key="meet-check">            if slow == fast:</span><span class="code-line" data-source-key="break">                break</span><span class="code-line"> </span><span class="code-line" data-source-key="reset">        slow = 0</span><span class="code-line" data-source-key="find-check">        while slow != fast:</span><span class="code-line" data-source-key="find-slow">            slow = nums[slow]</span><span class="code-line" data-source-key="find-fast">            fast = nums[fast]</span><span class="code-line" data-source-key="return">        return slow</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="fd-derive"><h2 id="fd-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the constraints", "say": "`nums` has n + 1 integers, each in `1..n`, so some value must repeat, and exactly one value does. I return it without changing `nums` and with O(1) extra memory.", "ask": {"q": "Can the duplicate appear more than twice?", "a": "Yes, `[3,3,3,3,3]` is valid. So the other values are not simply `1..n` minus one, which rules out a sum or XOR trick."}, "points": ["n goes up to 10^5, so I'm aiming for better than O(n²)."]}, {"phase": "idea", "title": "Brute force: compare every pair", "say": "The direct version already obeys both rules: for each position, look for the same value later in the array. It only reads `nums` and stores nothing.", "code": "from typing import List\n\nclass Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        for i in range(len(nums)):\n            for j in range(i + 1, len(nums)):\n                if nums[i] == nums[j]:\n                    return nums[i]\n", "codeLabel": "Brute force", "points": ["It is O(n²) time: for n = 10^5 that is about 5·10^9 comparisons."]}, {"phase": "choose", "title": "The bottleneck, and why the usual fixes are banned", "say": "The waste is rescanning: every value is compared with everything after it. The standard cures either remember what I've seen or put equal values next to each other, and the constraints rule out both.", "choices": [{"option": "`seen = set()`, return the first repeat", "verdict": "no", "reason": "One O(n) pass, but the set can grow to n values, which breaks the O(1) extra-space rule."}, {"option": "Sort, then compare neighbors", "verdict": "no", "reason": "`nums.sort()` modifies the input, which is forbidden, and `sorted(nums)` makes an O(n) copy."}, {"option": "Use the value range `1..n` itself", "verdict": "yes", "reason": "It is the only structure in the input that costs no memory to exploit, so the answer has to come from it."}]}, {"phase": "idea", "title": "Observation: every value is also a valid index", "say": "Values are in `1..n` and indices run from 0 to n, so I can read `nums[i]` as an arrow from index `i` to index `nums[i]`. For `[1,3,4,2,2]` the arrows from 0 go 0 → 1 → 3 → 2 → 4 → 2, and the walk falls into a loop.", "points": ["The loop's entrance has two arrows into it, here from 3 and from 4, so `nums[3] == nums[4] == 2`: the entrance index is the duplicate value.", "I start at 0 because no value is 0: nothing points back to it, so 0 is never on the cycle and the entrance always gets one arrow from the tail and one from the cycle."]}, {"phase": "choose", "title": "Binary search on the values, or cycle detection?", "say": "The value range gives two O(1)-space ideas: count values, or follow the arrows.", "choices": [{"option": "Binary search on the value range `1..n`", "verdict": "no", "reason": "If more than `mid` values are `<= mid`, the duplicate is in `low..mid`; that is O(1) space, but each of the log n rounds rescans all n values, so O(n log n)."}, {"option": "Floyd's cycle detection on `i → nums[i]`", "verdict": "yes", "reason": "O(n) time with two integers of state; the price is proving why phase 2 lands on the entrance, which I'll do."}], "points": ["If I couldn't reconstruct that proof, binary search is a safe fallback that still meets both constraints."]}, {"phase": "code", "title": "Write the plan as comments first", "say": "This is Linked List Cycle II with `nums` playing the role of `.next`. I write the two phases as comments, then fill them in.", "code": "from typing import List\n\nclass Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        # 1. Phase 1: slow takes 1 step, fast takes 2, until they meet in the cycle\n        # 2. Phase 2: restart slow at index 0, step both until they meet again\n        # 3. Return the meeting index: the cycle entrance is the duplicate\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Phase 1: slow follows one arrow, fast follows two", "say": "Both start at index 0. One step is `nums[i]`, so two steps is `nums[nums[i]]`. I stop when they sit on the same index, which can only happen inside the cycle.", "notes": [{"match": "while True:", "note": "Both start at 0, so `while slow != fast` would exit before the first move; I move first, then compare."}, {"match": "fast = nums[nums[fast]]", "note": "No bounds check needed: every value is in `1..n`, a valid index, so the walk never leaves the array."}], "code": "from typing import List\n\nclass Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        slow = fast = 0\n        while True:\n            slow = nums[slow]\n            fast = nums[nums[fast]]\n            if slow == fast:\n                break\n        # 2. Phase 2: restart slow at index 0, step both until they meet again\n        # 3. Return the meeting index: the cycle entrance is the duplicate\n"}, {"phase": "code", "title": "Phase 2: restart slow at index 0", "say": "The meeting point is on the cycle but usually not its entrance. I put `slow` back at 0, loop until the pointers meet again, and return where they meet.", "notes": [{"match": "slow = 0", "note": "Only one pointer restarts; `fast` stays at the meeting point, which is what the distance argument relies on."}, {"match": "return slow", "note": "`slow` holds an index, and at the entrance that index is the repeated value."}], "code": "from typing import List\n\nclass Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        slow = fast = 0\n        while True:\n            slow = nums[slow]\n            fast = nums[nums[fast]]\n            if slow == fast:\n                break\n\n        slow = 0\n        while slow != fast:\n            slow = nums[slow]\n            fast = nums[nums[fast]]\n        return slow\n"}, {"phase": "test", "title": "Dry run on [1,3,4,2,2]", "say": "Phase 1: slow visits 0, 1, 3, 2, 4 and fast visits 0, 3, 4, 4, 4, so they meet at 4 after four rounds. Phase 2: slow walks 0, 1, 3, 2, 4 while fast jumps 4 → 2 → 4 and is back on 4 every round, so they meet at 4 and I return 4.", "ask": {"q": "The answer for `[1,3,4,2,2]` is 2. Why did you get 4?", "a": "I copied phase 1's `nums[nums[fast]]`. Phase 2 only works if both pointers walk the same number of arrows: F steps from index 0 and F steps from the meeting point both end on the entrance. At double speed fast keeps circling, here landing on 4 every round, and slow catches it inside the cycle instead of at the entrance."}, "focus": ["while slow != fast:", {"match": "fast = nums[nums[fast]]", "nth": 2}]}, {"phase": "code", "title": "Fix: both pointers take one step in phase 2", "say": "In phase 2 `fast` advances with `nums[fast]`, one arrow, like `slow`. Re-running: slow goes 0 → 1 → 3 → 2 and fast goes 4 → 2 → 4 → 2, so they meet at 2 after three steps, and 2 is the answer.", "notes": [{"match": "fast = nums[fast]", "note": "Equal speeds keep the two step counts equal, so both reach the entrance after exactly F steps."}], "code": "from typing import List\n\nclass Solution:\n    def findDuplicate(self, nums: List[int]) -> int:\n        slow = fast = 0\n        while True:\n            slow = nums[slow]\n            fast = nums[nums[fast]]\n            if slow == fast:\n                break\n\n        slow = 0\n        while slow != fast:\n            slow = nums[slow]\n            fast = nums[fast]\n        return slow\n"}, {"phase": "test", "title": "Edge cases", "say": "For `[1,1]`, phase 1 meets at 1 in the first round and phase 2 takes one step from 0 to 1. For `[3,3,3,3,3]`, index 3 points to itself, a cycle of length 1, and the same two phases return 3. In `[3,1,3,4,2]`, index 1 points to itself too, but the walk from 0 never reaches it, so it cannot be mistaken for the answer.", "focus": ["if slow == fast:", "while slow != fast:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): once slow enters the cycle, fast closes the gap by one index per round, so phase 1 ends within F + C steps, and phase 2 takes F more. Extra space is O(1): two integers, and `nums` is never written.", "ask": {"q": "Prove that phase 2 stops exactly at the entrance.", "a": "Let F be the tail length and C the cycle length. When they meet, slow has taken s steps and fast 2s; the extra s steps are whole laps, so s is a multiple of C. Slow is then s − F steps past the entrance, and F more steps put it s steps past it, a whole number of laps, so on the entrance. The pointer restarted at 0 also needs exactly F steps to get there and is still on the tail before that, so their first meeting is the entrance."}, "points": ["If I may modify `nums`, index marking is simpler: for each value `v`, negate `nums[v]`, and the first `v` whose slot is already negative is the duplicate. Still O(n) time and O(1) space, and I can restore the signs afterwards."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="fd-entrance"><h2 id="fd-entrance">为什么环入口就是重复数</h2><p class="section-intro">把 <code>nums[i]</code> 读成一条箭头 <code>i → nums[i]</code>。每个下标恰好发出一条箭头，所以从 0 出发只能沿唯一的路线走；下标只有 n + 1 个，最多走 n + 1 步就会回到走过的下标，路线变成“尾巴 + 环”。环入口有两条射入的箭头：一条来自尾巴的最后一格，一条来自环上的最后一格。两条箭头指向同一个下标，意味着两个不同位置存了同一个值，而数组里只有一个值重复，所以入口的下标就是答案。</p><div class="card-grid"><article class="paper-card"><strong>为什么从下标 0 出发</strong><p>所有值都在 1..n，没有任何箭头指向 0。环上的每个下标都有来自环内的箭头，所以 0 不可能在环上，尾巴至少有一格，入口一定同时有“尾巴”和“环”两个前驱。若从 1..n 中某个下标出发，它可能本身就在环上，入口就没有第二条箭头可言。</p></article><article class="paper-card"><strong>不在路线上的下标不影响答案</strong><p>示例 2 中 <code>nums[1] = 1</code>，下标 1 自己指向自己，看起来像一个环，但从 0 出发永远走不到它，它也不是重复值。补充例中值 9 出现 3 次，其中下标 4 不在路线上；路线只需要两条指向 9 的箭头就能把它定为入口。</p></article></div></section>
+      <section class="section" aria-labelledby="fd-lap"><h2 id="fd-lap">相遇点不是入口，快指针可能绕好几圈</h2><p class="section-intro">第一阶段只保证两者在环里某处相遇，相遇点通常不是入口。设尾巴长 F、环长 C、慢指针走了 s 步：快指针多走的 s 步一定是整圈数，所以 s 是 C 的倍数，慢指针停在入口之后 s − F 步的位置；再走 F 步，总共在环里走了 s 步，正好是整圈，回到入口。</p><div class="card-grid"><article class="paper-card"><strong>示例 1：F = 3，C = 2</strong><p>两者在第 4 步于下标 4 相遇，s = 4 = 2C。尾巴比环长，所以第二阶段的 3 步里 fast 在 4 → 2 → 4 → 2 上绕了一圈半，仍和从 0 出发的 slow 同时到达 2。</p></article><article class="paper-card"><strong>补充例：F = 2，C = 7</strong><p>两者在第 7 步于下标 8 相遇，s = 7 = C，相遇点在入口 9 之后 5 步。再走 F = 2 步：slow 走 0 → 2 → 9，fast 走 8 → 7 → 9，同时到达入口 9。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../linked-list-loop/">链表环检测（Floyd 第一阶段）</a><a href="../happy-number/">快乐数（隐式链表上的快慢指针）</a><a href="../linked-list-midpoint/">链表中点</a><a href="../?chapter=fast-and-slow-pointers">Fast and Slow Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#duplicate-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('fd-edge', { fill: '#333' });
+        scene.defineMarker('fd-edge-bold', { fill: '#333', markerWidth: 4.6, markerHeight: 4.6 });
+        scene.defineMarker('fd-ref', { fill: '#666', markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('fd-faint', { fill: '#999', markerWidth: 7, markerHeight: 7 });
+
+        const INK = '#272727';
+        const EDGE = '#333';
+        const MUTED = '#555';
+        const REF = '#666';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SHADE = '#e9e5d9';
+
+        const cases = {
+          one: [1, 3, 4, 2, 2],
+          two: [3, 1, 3, 4, 2],
+          three: [3, 3, 3, 3, 3],
+          long: [2, 5, 9, 6, 9, 3, 8, 9, 7, 1]
+        };
+        const W = 530;
+        const NODE_R = 19;
+        const CELL_W = 46;
+        const CELL_H = 38;
+        const CELL_Y = 34;
+        let nums;
+        let graph;
+        let pos;
+        let height;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const line = (a, b) => `M${a.x} ${a.y} L${b.x} ${b.y}`;
+        const empty = 'M0 0';
+
+        // Follow i → nums[i] from index 0 and split the walk into tail and cycle.
+        function shape(values) {
+          const order = [];
+          const seenAt = new Map();
+          let index = 0;
+          while (!seenAt.has(index)) {
+            seenAt.set(index, order.length);
+            order.push(index);
+            index = values[index];
+          }
+          const F = seenAt.get(index);
+          const onPath = new Set(order);
+          return {
+            tail: order.slice(0, F), cycle: order.slice(F), entrance: index, F, C: order.length - F,
+            off: values.map((_, i) => i).filter(i => !onPath.has(i))
+          };
+        }
+
+        function computeLayout() {
+          graph = shape(nums);
+          const R = graph.C === 1 ? 0 : graph.C <= 3 ? 64 : 30 + graph.C * 10;
+          const SPACING = graph.F === 1 ? 120 : 84;
+          const loopRoom = graph.C === 1 ? 70 : 0;
+          const span = graph.F * SPACING + 2 * R + loopRoom;
+          const x0 = Math.round((W - span) / 2);
+          let cy = 0;
+          pos = {};
+          graph.tail.forEach((node, k) => { pos[node] = { x: x0 + k * SPACING, y: cy, kind: 'tail' }; });
+          const ex = x0 + graph.F * SPACING;
+          const cx = ex + R;
+          graph.cycle.forEach((node, k) => {
+            const angle = Math.PI + (k * 2 * Math.PI) / graph.C;
+            pos[node] = { x: Math.round(cx + R * Math.cos(angle)), y: Math.round(cy + R * Math.sin(angle)), kind: 'cycle', angle };
+          });
+          // Shift the path down so its highest node, arc or pointer label clears the caption.
+          const onPath = [...graph.tail, ...graph.cycle];
+          const extent = onPath.flatMap(node => [pos[node].y - NODE_R, pos[node].y + NODE_R, labelPoint('slow', node).y - 10, labelPoint('fast', node).y + 10, labelPoint('slow', node).y + 10, labelPoint('fast', node).y - 10]);
+          const shift = 138 - Math.min(...extent, -R);
+          onPath.forEach(node => { pos[node].y += shift; });
+          cy += shift;
+          const bottom = Math.max(...extent, R) + shift;
+          pos.center = { x: cx, y: cy, R };
+          // Off-path indices sit in a row below, each under the node it points to when possible.
+          const rowY = bottom + 62;
+          const wanted = graph.off
+            .map(node => ({ node, x: pos[nums[node]] ? pos[nums[node]].x : cx }))
+            .sort((a, b) => a.x - b.x || a.node - b.node);
+          const gap = 70;
+          const offSpan = (wanted.length - 1) * gap;
+          const centre = wanted.length ? wanted.reduce((sum, item) => sum + item.x, 0) / wanted.length : cx;
+          let x = Math.max(150, Math.min(W - 40 - offSpan, centre - offSpan / 2));
+          wanted.forEach(({ node }) => { pos[node] = { x: Math.round(x), y: rowY, kind: 'off' }; x += gap; });
+          height = graph.off.length ? rowY + 34 : bottom + 22;
+          svg.setAttribute('viewBox', `0 0 ${W} ${height}`);
+        }
+
+        // Where a pointer label sits relative to its node: tail nodes above/below,
+        // cycle nodes pushed outward and split ±35° so slow and fast never overlap.
+        function labelPoint(name, node) {
+          const p = pos[node];
+          if (p.kind !== 'cycle') return { x: p.x, y: p.y + (name === 'slow' ? -48 : 48) };
+          const out = p.angle;
+          const turn = name === 'slow' ? 0.9 : -0.9;
+          const angle = out + (Math.cos(out) < 0 ? turn : -turn);
+          return { x: Math.round(p.x + 54 * Math.cos(angle)), y: Math.round(p.y + 54 * Math.sin(angle)) };
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = { phase: 1, slow: 0, fast: 0, steps: 0, read: [], meet: null, result: null, move: null };
+          const add = (keys, label, code, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line: code, text, state: clone({ ...state, ...extra }), move: extra.move || null });
+          };
+          const entrance = graph.entrance;
+
+          add(['init'], '两个指针从下标 0 出发', 'slow = fast = 0',
+            `slow 和 fast 都从下标 0 出发。所有值都在 1..${nums.length - 1}，没有箭头指向 0，所以 0 在“尾巴”上，不在环里。`);
+
+          let round = 0;
+          while (true) {
+            round += 1;
+            state.steps = round;
+            const from = state.slow;
+            state.slow = nums[from];
+            add(['loop', 'slow-step'], `第 ${round} 轮 · slow 走一步`, `slow = nums[slow]  # nums[${from}] = ${state.slow}`,
+              `第 ${round} 轮。slow 读 nums[${from}] = ${state.slow}，沿箭头 ${from} → ${state.slow} 走一步。`,
+              { read: [from], move: { name: 'slow', from, to: state.slow } });
+            const f0 = state.fast;
+            const f1 = nums[f0];
+            state.fast = f1;
+            add(['fast-step'], `第 ${round} 轮 · fast 第 1 跳`, `fast = nums[nums[fast]]  # 第 1 跳：nums[${f0}] = ${f1}`,
+              `fast 先读内层的 nums[${f0}] = ${f1}，走到下标 ${f1}。这只是两跳中的第一跳，赋值还没完成。`,
+              { read: [f0], move: { name: 'fast', from: f0, to: f1 } });
+            const f2 = nums[f1];
+            state.fast = f2;
+            add(['fast-step'], `第 ${round} 轮 · fast 第 2 跳`, `fast = nums[nums[fast]]  # 第 2 跳：nums[${f1}] = ${f2}`,
+              `再读外层的 nums[${f1}] = ${f2}，fast 到达下标 ${f2}。fast 已走 ${2 * round} 步，slow 走了 ${round} 步。`,
+              { read: [f1], move: { name: 'fast', from: f1, to: f2 } });
+            const equal = state.slow === state.fast;
+            add(['meet-check'], equal ? `第 ${round} 轮 · 相遇` : `第 ${round} 轮 · 未相遇`, `if slow == fast:  # ${state.slow} == ${state.fast} → ${equal ? 'True' : 'False'}`,
+              equal
+                ? `slow 和 fast 都在下标 ${state.slow}。快指针每轮多走一步，两者进环后差距每轮缩小 1，终会在环里重合。`
+                : `slow 在 ${state.slow}，fast 在 ${state.fast}，还没重合，继续下一轮。`,
+              { meet: equal ? state.slow : null });
+            if (equal) {
+              state.meet = state.slow;
+              add(['break'], `第一阶段结束：相遇于 ${state.slow}`, `break  # 相遇点 = ${state.slow}`,
+                state.slow === entrance
+                  ? `第一阶段结束，相遇点是下标 ${state.slow}。这一次它恰好就是入口，但我们还不知道这一点，第二阶段会确认。`
+                  : `第一阶段结束，相遇点是下标 ${state.slow}。它在环上，但不是入口 ${entrance}：相遇点本身不是答案。`);
+              break;
+            }
+          }
+
+          state.phase = 2;
+          state.steps = 0;
+          const meetAt = state.slow;
+          state.slow = 0;
+          add(['reset'], '第二阶段：slow 回到 0', 'slow = 0',
+            `slow 回到起点 0，fast 留在相遇点 ${meetAt}。从现在起两者每次都只走一步：从 0 走 F 步和从相遇点走 F 步，会同时落在入口上。`);
+          while (true) {
+            const equal = state.slow === state.fast;
+            add(['find-check'], equal ? '找到入口' : `第二阶段 · 检查 ${state.slow} != ${state.fast}`, `while slow != fast:  # ${state.slow} != ${state.fast} → ${equal ? 'False' : 'True'}`,
+              equal
+                ? `slow 和 fast 都到了下标 ${state.slow}，循环结束。slow 从 0 走了 ${state.steps} 步，正好是尾巴长 F = ${graph.F}。`
+                : `slow 在 ${state.slow}，fast 在 ${state.fast}，还不同，两者各走一步。`,
+              { meet: equal ? state.slow : null });
+            if (equal) break;
+            state.steps += 1;
+            const s0 = state.slow;
+            state.slow = nums[s0];
+            add(['find-slow'], `第二阶段 · slow 第 ${state.steps} 步`, `slow = nums[slow]  # nums[${s0}] = ${state.slow}`,
+              `slow 沿箭头 ${s0} → ${state.slow} 走一步（从 0 起已走 ${state.steps} 步，F = ${graph.F}）。`,
+              { read: [s0], move: { name: 'slow', from: s0, to: state.slow } });
+            const t0 = state.fast;
+            state.fast = nums[t0];
+            add(['find-fast'], `第二阶段 · fast 第 ${state.steps} 步`, `fast = nums[fast]  # nums[${t0}] = ${state.fast}`,
+              `fast 也只走一步：${t0} → ${state.fast}。两者速度相同，距离入口的步数也相同。`,
+              { read: [t0], move: { name: 'fast', from: t0, to: state.fast } });
+          }
+          const sources = nums.map((value, i) => i).filter(i => nums[i] === state.slow);
+          state.result = state.slow;
+          state.meet = state.slow;
+          add(['return'], `返回 ${state.slow}`, `return slow  # ${state.slow}`,
+            `下标 ${state.slow} 是环入口：nums[${sources.join('] = nums[')}] = ${state.slow}，${sources.length} 个位置的箭头都指向它。所以重复数是 ${state.slow}。`,
+            { read: sources });
+          return frames;
+        }
+
+        function trimmed(a, b, startGap, endGap) {
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const length = Math.hypot(dx, dy) || 1;
+          return { x1: a.x + dx / length * startGap, y1: a.y + dy / length * startGap, x2: b.x - dx / length * endGap, y2: b.y - dy / length * endGap };
+        }
+
+        function edgePath(from) {
+          const to = nums[from];
+          const a = pos[from];
+          const b = pos[to];
+          if (from === to) {
+            const s = { x: a.x + NODE_R * Math.cos(-0.7), y: a.y + NODE_R * Math.sin(-0.7) };
+            const e = { x: a.x + (NODE_R + 3) * Math.cos(0.7), y: a.y + (NODE_R + 3) * Math.sin(0.7) };
+            return `M${s.x} ${s.y} C${a.x + 62} ${a.y - 44} ${a.x + 62} ${a.y + 44} ${e.x} ${e.y}`;
+          }
+          if (a.kind === 'cycle' && b.kind === 'cycle') {
+            const { x: cx, y: cy, R } = pos.center;
+            const gap = 2 * Math.asin((NODE_R + 2) / (2 * R));
+            const endGap = 2 * Math.asin((NODE_R + 6) / (2 * R));
+            const step = (2 * Math.PI) / graph.C;
+            const t1 = a.angle + gap;
+            const t2 = a.angle + step - endGap;
+            return `M${cx + R * Math.cos(t1)} ${cy + R * Math.sin(t1)} A${R} ${R} 0 0 1 ${cx + R * Math.cos(t2)} ${cy + R * Math.sin(t2)}`;
+          }
+          const t = trimmed(a, b, NODE_R + 2, NODE_R + 6);
+          return `M${t.x1} ${t.y1} L${t.x2} ${t.y2}`;
+        }
+
+        function draw(state, override = null) {
+          const cells = nums.length;
+          const ax = Math.round(56 + (W - 56 - cells * CELL_W) / 2);
+          const read = new Set(state.read);
+          const duplicateCells = state.result != null ? new Set(nums.map((v, i) => i).filter(i => nums[i] === state.result)) : new Set();
+          scene.update(({ path, text }) => {
+            // Array row: index above, value inside.
+            text('array-index-label', { x: ax - 10, y: CELL_Y - 8, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
+            text('array-label', { x: ax - 10, y: CELL_Y + CELL_H / 2 + 5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'nums');
+            for (let i = 0; i < cells; i += 1) {
+              const x = ax + i * CELL_W;
+              path(`cell-${i}`, { d: box(x, CELL_Y, CELL_W, CELL_H), fill: duplicateCells.has(i) ? SHADE : PAPER, stroke: MUTED, 'stroke-width': 1 });
+              path(`cell-read-${i}`, { d: box(x + 3, CELL_Y + 3, CELL_W - 6, CELL_H - 6), fill: 'none', stroke: read.has(i) ? INK : 'none', 'stroke-width': 1.6, 'stroke-dasharray': state.result != null ? 'none' : '4 3' });
+              text(`cell-index-${i}`, { x: x + CELL_W / 2, y: CELL_Y - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: read.has(i) ? INK : FAINT }, String(i));
+              text(`cell-value-${i}`, { x: x + CELL_W / 2, y: CELL_Y + CELL_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(nums[i]));
+            }
+            text('graph-caption', { x: 18, y: 112, 'font-size': 12, fill: MUTED }, '图：每个下标 i 画一条箭头 i → nums[i]；从 0 出发的路线 = 尾巴 + 环');
+
+            // Off-path label.
+            if (graph.off.length) {
+              const first = pos[graph.off[0]];
+              text('off-label', { x: first.x - NODE_R - 10, y: first.y + 4, 'text-anchor': 'end', 'font-size': 11, fill: FAINT }, '不在路线上');
+            }
+
+            // Arrows i → nums[i]; the arrows into the answer are drawn heavier at the end.
+            for (let i = 0; i < cells; i += 1) {
+              const off = pos[i].kind === 'off';
+              const into = state.result != null && nums[i] === state.result;
+              const moving = state.move && override && state.move.from === i && override.name === state.move.name;
+              path(`edge-halo-${i}`, { d: moving ? edgePath(i) : empty, fill: 'none', stroke: moving ? DASH : 'none', 'stroke-width': 7, opacity: '.18' });
+              path(`edge-${i}`, {
+                d: edgePath(i), fill: 'none', stroke: off ? (into ? DASH : FAINT) : EDGE,
+                'stroke-width': off ? 1.1 : into ? 2.8 : 1.6, 'stroke-dasharray': off ? '4 4' : 'none',
+                'marker-end': off ? 'url(#fd-faint)' : into ? 'url(#fd-edge-bold)' : 'url(#fd-edge)'
+              });
+            }
+
+            // Cycle text and entrance tag.
+            const e = pos[graph.entrance];
+            // The entrance tag sits inside the ring, right beside the entrance node.
+            const tagFill = state.result != null ? INK : MUTED;
+            if (graph.C > 1) {
+              text('cycle-label', { x: pos.center.x, y: pos.center.y + 30, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, `环 C = ${graph.C}`);
+              text('entrance-tag', { x: e.x + 25, y: e.y + 4, 'font-size': 12, fill: tagFill }, '← 环入口');
+            } else {
+              text('entrance-tag', { x: e.x + 68, y: e.y + 4, 'font-size': 12, fill: tagFill }, '← 环入口（自环）');
+            }
+
+            // Nodes.
+            for (let i = 0; i < cells; i += 1) {
+              const p = pos[i];
+              const off = p.kind === 'off';
+              const ring = state.meet === i;
+              path(`ring-${i}`, { d: ring ? circlePath(p.x, p.y, NODE_R + 5) : empty, fill: 'none', stroke: ring ? INK : 'none', 'stroke-width': 1.4 });
+              path(`node-${i}`, { d: circlePath(p.x, p.y, NODE_R), fill: state.result === i ? SHADE : PAPER, stroke: off ? FAINT : INK, 'stroke-width': off ? 1.1 : 1.6, 'stroke-dasharray': off ? '3 3' : 'none' });
+              text(`node-text-${i}`, { x: p.x, y: p.y + 5, 'text-anchor': 'middle', 'font-size': 15, fill: off ? FAINT : INK }, String(i));
+            }
+
+            // Pointer labels with short references to their nodes.
+            for (const name of ['slow', 'fast']) {
+              let anchor = labelPoint(name, state[name]);
+              let target = pos[state[name]];
+              if (override && override.name === name) { anchor = override.anchor; target = override.target; }
+              const w = 40;
+              const h = 18;
+              path(`ptr-box-${name}`, { d: box(anchor.x - w / 2, anchor.y - h / 2, w, h), fill: PAPER, stroke: '#595959', 'stroke-width': 1.3, 'stroke-dasharray': name === 'fast' ? '4 2' : 'none' });
+              text(`ptr-text-${name}`, { x: anchor.x, y: anchor.y + 4, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }, name);
+              const dx = target.x - anchor.x;
+              const dy = target.y - anchor.y;
+              const length = Math.hypot(dx, dy) || 1;
+              const startGap = Math.min(Math.abs((h / 2 + 1) * length / (dy || 1e-6)), Math.abs((w / 2 + 1) * length / (dx || 1e-6)));
+              const ref = trimmed(anchor, target, startGap, NODE_R + 3);
+              path(`ptr-ref-${name}`, { d: length > startGap + NODE_R + 6 ? `M${ref.x1} ${ref.y1} L${ref.x2} ${ref.y2}` : empty, fill: 'none', stroke: REF, 'stroke-width': 1.2, 'stroke-dasharray': name === 'fast' ? '4 3' : 'none', 'marker-end': 'url(#fd-ref)' });
+            }
+          });
+        }
+
+        function circlePath(x, y, r) {
+          return `M${x - r} ${y} A${r} ${r} 0 1 0 ${x + r} ${y} A${r} ${r} 0 1 0 ${x - r} ${y} Z`;
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="phase"]').textContent = state.result != null ? '完成' : state.phase === 1 ? '1 · 找相遇点' : '2 · 找入口';
+          $('[data-value="pointers"]').textContent = `${state.slow}, ${state.fast}`;
+          $('[data-value="steps"]').textContent = state.phase === 1
+            ? (state.steps ? `slow ${state.steps} · fast ${2 * state.steps}` : '0')
+            : `各 ${state.steps} 步（F = ${graph.F}）`;
+          const tail = [...graph.tail, graph.entrance].join(' → ');
+          const ring = [...graph.cycle, graph.entrance].join(' → ');
+          $('[data-shape]').textContent = `尾巴 ${tail}：F = ${graph.F} 步到入口\n环 ${ring}：C = ${graph.C}`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        // Slide a pointer label along the arrow it just followed.
+        function animate({ frame, state }) {
+          const move = frame.move;
+          if (!move) return;
+          const fromAnchor = labelPoint(move.name, move.from);
+          const toAnchor = labelPoint(move.name, move.to);
+          const a = pos[move.from];
+          const b = pos[move.to];
+          motion.tween({
+            duration: 360,
+            update: t => {
+              const lerp = (p, q) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+              draw(state, { name: move.name, anchor: lerp(fromAnchor, toAnchor), target: lerp(a, b) });
+            },
+            complete: () => draw(state)
+          });
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onTransition: context => { if (context.step === context.previousStep + 1) animate(context); },
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          nums = cases[name];
+          scene.clear();
+          computeLayout();
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          motion.cancel();
+          useCase(select.value);
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

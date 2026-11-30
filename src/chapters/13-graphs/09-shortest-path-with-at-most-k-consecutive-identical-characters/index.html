@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Shortest Path With At Most K Consecutive Identical Characters 最多 K 个连续相同字符的最短路径：把状态从“节点”扩展为 (node, run)，在扩展后的状态上跑 Dijkstra；第一次弹出终点时的 cost 就是答案。" />
+    <title>Shortest Path With At Most K Consecutive Identical Characters · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; }
+      .metrics dd { margin: 0; text-align: right; white-space: nowrap; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="kcs-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Shortest Path With At Most K Consecutive Identical Characters · 最多 K 个连续相同字符的最短路径</h1></div></header>
+      <p class="problem">A directed graph has <code>n</code> nodes and weighted edges <code>[u, v, w]</code>; node <code>i</code> carries the letter <code>labels[i]</code>. Return the minimum total weight of a path from node 0 to node <code>n - 1</code> whose string of node letters never has more than <code>k</code> identical letters in a row, or -1 if no such path exists. Nodes and edges may be revisited.<span lang="zh-CN">示例 1："aab"、k = 1 时走 0→1 会出现 "aa"，只能直接走 0→2，答案 3。示例 2：k = 2 时 0→1→2 合法，答案 2。示例 3："aaa"、k = 2 无合法路径，返回 -1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最多 K 个连续相同字符的最短路径逐步执行">
+          <label class="settings">示例 <select data-case aria-label="示例"><option value="ex1">示例 1："aab"，k = 1（答案 3）</option><option value="ex2">示例 2："aab"，k = 2（答案 2）</option><option value="ex3">示例 3："aaa"，k = 2（答案 -1）</option><option value="revisit">补充："aaabc"，k = 2，需要回头（答案 9）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最短路径执行状态">
+            <svg data-scene viewBox="0 0 560 430" role="img" aria-label="左侧是有向图，圆内上方是节点编号、下方是它的字母，边旁的数字是权重；右侧是 dist 表，行是节点，列是 run；下方是 heap，左端先弹出"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>cost, node, run</dt><dd data-value="current"></dd></div>
+              <div><dt>next_run</dt><dd data-value="next-run"></dd></div>
+              <div><dt>next_cost</dt><dd data-value="next-cost"></dd></div>
+              <div><dt>len(heap)</dt><dd data-value="heap"></dd></div>
+            </dl>
+            <div class="calls"><strong>当前状态的路径</strong><p data-path></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="kcs-code-title">
+          <h2 id="kcs-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from collections import defaultdict</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -&gt; int:</span><span class="code-line" data-source-key="graph">        graph = defaultdict(list)</span><span class="code-line" data-source-key="graph-loop">        for u, v, w in edges:</span><span class="code-line" data-source-key="graph-add">            graph[u].append((v, w))</span><span class="code-line"> </span><span class="code-line" data-source-key="dist-init">        dist = {(0, 1): 0}  # (node, run) -&gt; cheapest cost</span><span class="code-line" data-source-key="heap-init">        heap = [(0, 0, 1)]  # (cost, node, run)</span><span class="code-line" data-source-key="while">        while heap:</span><span class="code-line" data-source-key="pop">            cost, node, run = heapq.heappop(heap)</span><span class="code-line" data-source-key="stale">            if cost &gt; dist[(node, run)]:</span><span class="code-line" data-source-key="stale-skip">                continue</span><span class="code-line" data-source-key="target">            if node == n - 1:</span><span class="code-line" data-source-key="return-cost">                return cost</span><span class="code-line" data-source-key="edge">            for nxt, weight in graph[node]:</span><span class="code-line" data-source-key="next-run">                next_run = run + 1 if labels[nxt] == labels[node] else 1</span><span class="code-line" data-source-key="check-k">                if next_run &gt; k:</span><span class="code-line" data-source-key="skip-k">                    continue</span><span class="code-line" data-source-key="next-cost">                next_cost = cost + weight</span><span class="code-line" data-source-key="check-better">                if next_cost &lt; dist.get((nxt, next_run), float("inf")):</span><span class="code-line" data-source-key="set-dist">                    dist[(nxt, next_run)] = next_cost</span><span class="code-line" data-source-key="push">                    heapq.heappush(heap, (next_cost, nxt, next_run))</span><span class="code-line" data-source-key="return-none">        return -1</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="kcs-derive"><h2 id="kcs-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and clarify", "say": "The graph is directed with positive weights, and every node carries a letter. I need the cheapest path from node `0` to node `n - 1` whose string of node letters never has more than `k` equal letters in a row, or `-1` if there is none.", "ask": {"q": "Does node 0's own letter count, and may the path revisit nodes?", "a": "Yes to both: the string covers every node on the path, so it starts with a run of 1. Revisits matter, because a detour through a node with a different letter resets the run."}, "points": ["`n` and `e` go up to 5·10^4 and `k` only up to 50, so any extra state I add should cost a factor of `k`, nothing more."]}, {"phase": "idea", "title": "First attempt: Dijkstra on nodes", "say": "The obvious move is ordinary Dijkstra with one `dist` per node. Each node also remembers the run of the path that set its distance, and an edge that would push the run past `k` is refused. That is O((n + e) log n).", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        graph = defaultdict(list)\n        for u, v, w in edges:\n            graph[u].append((v, w))\n\n        dist = {0: 0}\n        run_at = {0: 1}  # run of the path that set dist[node]\n        heap = [(0, 0)]  # (cost, node)\n        while heap:\n            cost, node = heapq.heappop(heap)\n            if cost > dist[node]:\n                continue\n            if node == n - 1:\n                return cost\n            for nxt, weight in graph[node]:\n                next_run = run_at[node] + 1 if labels[nxt] == labels[node] else 1\n                if next_run > k:\n                    continue\n                if cost + weight < dist.get(nxt, float(\"inf\")):\n                    dist[nxt] = cost + weight\n                    run_at[nxt] = next_run\n                    heapq.heappush(heap, (cost + weight, nxt))\n        return -1\n", "codeLabel": "First attempt", "notes": [{"match": "run_at = {0: 1}", "note": "Each node keeps the run of one path only: the cheapest one."}, {"match": "if next_run > k:", "note": "An edge that would create `k + 1` equal letters in a row is never taken."}]}, {"phase": "idea", "title": "Why one distance per node is wrong", "say": "Take `labels = \"aaabc\"`, `k = 2`. Dijkstra settles node `1` at cost 1 via `0 → 1`, but that arrival is already `\"aa\"`, so the edge to node `2` (also `'a'`) is refused. The only legal way on is to come back to node `1` through node `3` (`'b'`) at cost 6 with run 1, and this code throws that away because 6 > 1. It returns `-1`; the answer is 9 via `0 → 1 → 3 → 1 → 2 → 4`.", "focus": ["if cost + weight < dist.get(nxt"], "points": ["The cheapest arrival is not always the most useful: a pricier arrival with a shorter run can take edges the cheap one cannot."]}, {"phase": "choose", "title": "What does a state need to hold?", "say": "Two paths that end at the same node with the same run length can continue in exactly the same ways, so the run length is the missing piece of state.", "choices": [{"option": "`node` only", "verdict": "no", "reason": "The `aaabc` graph: the cheap arrival at node 1 is stuck at run 2, and the useful run-1 arrival is discarded."}, {"option": "`(node, last_char, run)`", "verdict": "no", "reason": "`last_char` is always `labels[node]`, so it only makes the key bigger."}, {"option": "`(node, run)` with `1 <= run <= k`", "verdict": "yes", "reason": "At most `n·k` = 2.5·10^6 states, and equal states have identical futures, so the cheaper one is all I keep."}]}, {"phase": "choose", "title": "BFS or Dijkstra on the new states?", "say": "Each original edge becomes an edge between states with the same weight, so I pick the search by looking at the weights.", "choices": [{"option": "BFS by number of edges", "verdict": "no", "reason": "In Example 2 the one-edge path `0 → 2` costs 3 while the two-edge path costs 2, so fewest edges is not cheapest."}, {"option": "0-1 BFS with a deque", "verdict": "no", "reason": "It needs weights of only 0 and 1; here they run from 1 to 10^4."}, {"option": "Dijkstra with `heapq` on `(cost, node, run)`", "verdict": "yes", "reason": "Every weight is positive, so a state's cost is final the first time it is popped."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a five-line plan on the board first, so you can redirect me before there is any logic to undo.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        # 1. Adjacency list: node -> [(next node, weight)]\n        # 2. dist keyed by (node, run); heap of (cost, node, run) seeded at node 0, run 1\n        # 3. Pop the cheapest state; skip it if dist already has a cheaper cost\n        # 4. For each edge: next_run, drop it if next_run > k, push it if cheaper\n        # 5. Heap is empty: no valid path\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: adjacency list and the `-1` fallback", "say": "I store each edge only as `u → v`. If the heap runs dry without reaching `n - 1`, there is no valid path and I return `-1`.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        graph = defaultdict(list)\n        for u, v, w in edges:\n            graph[u].append((v, w))\n        # 2. dist keyed by (node, run); heap of (cost, node, run) seeded at node 0, run 1\n        # 3. Pop the cheapest state; skip it if dist already has a cheaper cost\n        # 4. For each edge: next_run, drop it if next_run > k, push it if cheaper\n        return -1\n", "notes": [{"match": "graph[u].append((v, w))", "note": "Only the forward direction, because the statement says the edges are directed."}, {"match": "return -1", "note": "Reached only after every state with `run <= k` reachable from node 0 has been explored."}]}, {"phase": "code", "title": "Steps 2 and 3: state, heap and the stale check", "say": "`dist` is keyed by `(node, run)`, starting at node `0` with run 1 and cost 0. In the loop I pop the cheapest state and skip it if `dist` already holds something cheaper.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        graph = defaultdict(list)\n        for u, v, w in edges:\n            graph[u].append((v, w))\n\n        dist = {(0, 1): 0}  # (node, run) -> cheapest cost\n        heap = [(0, 0, 1)]  # (cost, node, run)\n        while heap:\n            cost, node, run = heapq.heappop(heap)\n            if cost > dist[(node, run)]:\n                continue\n            # 4. For each edge: next_run, drop it if next_run > k, push it if cheaper\n        return -1\n", "notes": [{"match": "dist = {(0, 1): 0}", "note": "Run 1, because node 0's letter is already the first character of the string."}, {"match": "if cost > dist[(node, run)]:", "note": "`heapq` has no decrease-key, so an improved state is pushed again and the older copy is skipped here."}]}, {"phase": "code", "title": "Step 4: relax each edge (first draft)", "say": "The run grows by one when the next letter matches this node's letter and resets to 1 otherwise; runs above `k` are dropped. As in BFS, I stop as soon as an edge reaches `n - 1`.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        graph = defaultdict(list)\n        for u, v, w in edges:\n            graph[u].append((v, w))\n\n        dist = {(0, 1): 0}  # (node, run) -> cheapest cost\n        heap = [(0, 0, 1)]  # (cost, node, run)\n        while heap:\n            cost, node, run = heapq.heappop(heap)\n            if cost > dist[(node, run)]:\n                continue\n            for nxt, weight in graph[node]:\n                next_run = run + 1 if labels[nxt] == labels[node] else 1\n                if next_run > k:\n                    continue\n                next_cost = cost + weight\n                if nxt == n - 1:\n                    return next_cost\n                if next_cost < dist.get((nxt, next_run), float(\"inf\")):\n                    dist[(nxt, next_run)] = next_cost\n                    heapq.heappush(heap, (next_cost, nxt, next_run))\n        return -1\n", "notes": [{"match": "next_run = run + 1", "note": "The previous letter is always `labels[node]`, which is why the state never stores a character."}, {"match": "if nxt == n - 1:", "note": "This draft returns when the target is discovered; I'll test that choice next."}, {"match": "heapq.heappush", "note": "The state is pushed only when it got cheaper, which keeps the heap at O(e·k) entries."}]}, {"phase": "test", "title": "Dry run Example 2", "say": "`labels = \"aab\"`, `k = 2`. Pop `(0, 0, 1)`. Edge `0 → 1` gives run 2 at cost 1, pushed. Edge `0 → 2` reaches `n - 1` at cost 3, so the draft returns 3.", "ask": {"q": "The expected answer is 2. What went wrong?", "a": "`(1, 1, 2)` was still in the heap at cost 1, and its edge to node 2 adds only 1, for a total of 2. With weights, the first path to reach the target is not the cheapest; the first one popped is, because pops come out in cost order."}, "focus": ["cost, node, run = heapq.heappop(heap)", "return next_cost"]}, {"phase": "code", "title": "Fix: check the target when it is popped", "say": "I delete the check from the edge loop and test `node == n - 1` right after the stale check. Pops come out in cost order, so the first target state popped is the cheapest across all its run values.", "code": "import heapq\nfrom collections import defaultdict\nfrom typing import List\n\nclass Solution:\n    def shortestPath(self, n: int, edges: List[List[int]], labels: str, k: int) -> int:\n        graph = defaultdict(list)\n        for u, v, w in edges:\n            graph[u].append((v, w))\n\n        dist = {(0, 1): 0}  # (node, run) -> cheapest cost\n        heap = [(0, 0, 1)]  # (cost, node, run)\n        while heap:\n            cost, node, run = heapq.heappop(heap)\n            if cost > dist[(node, run)]:\n                continue\n            if node == n - 1:\n                return cost\n            for nxt, weight in graph[node]:\n                next_run = run + 1 if labels[nxt] == labels[node] else 1\n                if next_run > k:\n                    continue\n                next_cost = cost + weight\n                if next_cost < dist.get((nxt, next_run), float(\"inf\")):\n                    dist[(nxt, next_run)] = next_cost\n                    heapq.heappush(heap, (next_cost, nxt, next_run))\n        return -1\n", "notes": [{"match": "if node == n - 1:", "note": "Any run value is fine at the target, so the first popped `(n - 1, run)` is the answer."}, {"match": "return cost", "note": "This also handles `n == 1`: the start state is the target and the first pop returns 0."}]}, {"phase": "test", "title": "Dry run the `aaabc` graph", "say": "From `(1, 1, 2)` the edge to node 2 is dropped at run 3, but state `(3, 1)` improves from 4 to 2, leaving `(4, 3, 1)` stale in the heap. Node 1 comes back as `(6, 1, 1)`, which reaches `(8, 2, 2)`, and the pop of `(9, 4, 1)` returns 9.", "focus": ["if next_run > k:", "if cost > dist[(node, run)]:", "return cost"], "points": ["Node 1 is processed twice, as run 2 and as run 1, which is the revisit a per-node `visited` set would have forbidden."]}, {"phase": "test", "title": "Edge cases", "say": "Example 3 (`\"aaa\"`, `k = 2`): `1 → 2` would make run 3, so the heap empties and I return -1. If node 0 has no outgoing edges and `n > 1`, the loop ends after one pop and also returns -1. A cycle cannot loop forever, because each of the `n·k` states is pushed only when its cost drops.", "focus": ["return -1", "if node == n - 1:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Each edge is relaxed once per settled run value, so there are O(e·k) pushes and pops at O(log(e·k)) each: time O((n + e)·k·log(e·k)). Space is O(n·k) for `dist` plus O(e·k) heap entries.", "ask": {"q": "Can you return the path itself, not just its cost?", "a": "Yes: when I push a state I record `parent[(nxt, next_run)] = (node, run)`. When `n - 1` is popped I follow parents back to `(0, 1)` and reverse. Same complexity, and the path may repeat nodes, like `0 → 1 → 3 → 1 → 2 → 4`."}, "points": ["If `(v, r)` is settled at cost `c`, any `(v, r2)` with `r2 > r` and cost at least `c` can be skipped, since a shorter run allows every move a longer one does; it saves work but not the worst case."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="kcs-state"><h2 id="kcs-state">为什么 (node, run) 就够了</h2><p class="section-intro">把每个 <code>(node, run)</code> 看成一个新图里的节点：原图的边 <code>u → v</code> 在新图里连接 <code>(u, r)</code> 和 <code>(v, r + 1)</code>（字母相同）或 <code>(v, 1)</code>（字母不同），权重不变，<code>run &gt; k</code> 的状态根本不存在。两条到达同一个 <code>(node, run)</code> 的路径，之后能走的边完全一样：下一个 run 只取决于当前 run 和 <code>labels[node]</code>，与更早走过哪些节点无关。所以每个状态只需保留最便宜的一条，这正是 Dijkstra 在新图上做的事。字母不必放进状态，因为最后一个字母永远是 <code>labels[node]</code>。</p></section>
+      <section class="section" aria-labelledby="kcs-revisit"><h2 id="kcs-revisit">回头路为什么不会死循环</h2><div class="card-grid"><article class="paper-card"><strong>回头是为了重置 run</strong><p>补充示例的答案 0 → 1 → 3 → 1 → 2 → 4 两次经过节点 1：第一次是 <code>(1, 2)</code>，字母串 "aa" 已到上限；绕经 'b' 的节点 3 回来后是 <code>(1, 1)</code>，才能继续走到 'a' 的节点 2。所以不能像普通图搜索那样按节点记 visited。</p></article><article class="paper-card"><strong>状态有限，每个只确定一次</strong><p>状态最多 n · k 个，权重都是正数，一个状态第一次以最小 cost 弹出后就不会再被改进；之后再弹出的同一状态只是过时副本，被 <code>cost &gt; dist[(node, run)]</code> 跳过。环会让 cost 变大，永远不会被反复入堆。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../shortest-path/">最短路径（Dijkstra 模板）</a><a href="../number-of-islands/">岛屿数量（deque BFS）</a><a href="../connect-the-dots/">连接所有点</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#kcs-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('kcs-arrow', { fill: '#999', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('kcs-arrow-ink', { fill: '#272727', markerWidth: 7, markerHeight: 7 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SETTLED = '#e9e5d9';
+        const WRITTEN = '#d8d8d0';
+        const DASH = '#777';
+
+        const triangle = [[70, 200], [185, 80], [300, 200]];
+        const cases = {
+          ex1: { n: 3, edges: [[0, 1, 1], [1, 2, 1], [0, 2, 3]], labels: 'aab', k: 1, pos: triangle },
+          ex2: { n: 3, edges: [[0, 1, 1], [1, 2, 1], [0, 2, 3]], labels: 'aab', k: 2, pos: triangle },
+          ex3: { n: 3, edges: [[0, 1, 1], [1, 2, 1]], labels: 'aaa', k: 2, pos: triangle },
+          revisit: {
+            n: 5, edges: [[0, 1, 1], [0, 3, 4], [1, 2, 2], [1, 3, 1], [2, 4, 1], [3, 1, 4]], labels: 'aaabc', k: 2,
+            pos: [[55, 165], [170, 70], [300, 70], [170, 260], [300, 260]]
+          }
+        };
+        const R = 25;
+        const TX = 372;
+        const TY = 58;
+        const NODE_W = 58;
+        const ROW_H = 32;
+        const QX = 24;
+        const QY = 368;
+        const QW = 74;
+        const SHOWN_HEAP = 7;
+        let data;
+
+        const key = (node, run) => `${node},${run}`;
+        const tup = ([cost, node, run]) => `(${cost}, ${node}, ${run})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const less = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+        function buildFrames() {
+          const { n, edges, labels, k } = data;
+          const graph = Array.from({ length: n }, () => []);
+          edges.forEach(([u, v, w], index) => graph[u].push([v, w, index]));
+          const frames = [];
+          const state = {
+            dist: {}, settled: {}, parent: {}, heap: [], current: null, probe: null,
+            written: null, stale: null, note: '', result: null, path: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const pathOf = id => {
+            const nodes = [];
+            for (let cur = id; cur; cur = state.parent[cur]) nodes.push(Number(cur.split(',')[0]));
+            return nodes.reverse();
+          };
+
+          const adjacency = graph.map((list, u) => list.length ? `${u} → ${list.map(([v, w]) => `${v}（w=${w}）`).join('、')}` : '').filter(Boolean).join('；');
+          add(['graph', 'graph-loop', 'graph-add'], '建邻接表', `graph[u].append((v, w))  # ${edges.length} 条有向边`,
+            `边是有向的，只按 u → v 存：${adjacency || '没有边'}。`);
+
+          state.dist[key(0, 1)] = 0;
+          state.parent[key(0, 1)] = null;
+          state.heap.push([0, 0, 1]);
+          add(['dist-init', 'heap-init'], '起点状态 (0, run=1)', 'dist = {(0, 1): 0}; heap = [(0, 0, 1)]',
+            `节点 0 的字母 '${labels[0]}' 是标签串的第一个字符，所以起点状态是 (node=0, run=1)，cost 为 0，放进 heap。`);
+
+          while (state.heap.length) {
+            state.heap.sort(less);
+            const popped = state.heap.shift();
+            const [cost, node, run] = popped;
+            const id = key(node, run);
+            Object.assign(state, { current: popped, probe: null, written: null, stale: null, note: '' });
+            add(['while', 'pop'], `pop ${tup(popped)}`, `cost, node, run = heapq.heappop(heap)  # ${tup(popped)}`,
+              `heap 非空，弹出 cost 最小的条目：节点 ${node}（'${labels[node]}'），run = ${run}，cost = ${cost}。`);
+
+            if (cost > state.dist[id]) {
+              add(['stale', 'stale-skip'], `${tup(popped)} · 过时，跳过`, `${cost} > dist[(${node}, ${run})] = ${state.dist[id]}  # continue`,
+                `这是旧副本：状态 (${node}, ${run}) 后来被改进到 ${state.dist[id]}，更便宜的那份已经弹出处理过，直接跳过。`,
+                { stale: id, note: `${tup(popped)} 过时：dist[(${node}, ${run})] 已是 ${state.dist[id]}` });
+              continue;
+            }
+            state.settled[id] = true;
+
+            if (node === n - 1) {
+              const path = pathOf(id);
+              const word = path.map(v => labels[v]).join('');
+              state.result = cost;
+              state.path = path;
+              add(['stale', 'target', 'return-cost'], `到达终点 · 返回 ${cost}`, `return cost  # ${cost}`,
+                `节点 ${node} 就是 n - 1。heap 按 cost 从小到大弹出，所以第一次弹出终点时的 cost 就是最小值 ${cost}。路径 ${path.join(' → ')}，标签串 "${word}"，没有超过 ${k} 个连续相同字母。`,
+                { note: `return ${cost} · ${path.join('→')} · "${word}"` });
+              return frames;
+            }
+
+            add(['stale', 'target'], `${tup(popped)} · 有效，检查出边`, `${cost} == dist[(${node}, ${run})]; ${node} != n - 1`,
+              `cost 与 dist 记录一致，不是过时条目；节点 ${node} 也不是终点 ${n - 1}。接下来逐条检查它的 ${graph[node].length} 条出边。`);
+            if (!graph[node].length) {
+              add(['edge'], `节点 ${node} 没有出边`, `for nxt, weight in graph[${node}]:  # 空`, `节点 ${node} 没有出边，这个状态走不下去。`);
+            }
+
+            for (const [nxt, weight, edgeIndex] of graph[node]) {
+              const same = labels[nxt] === labels[node];
+              const nextRun = same ? run + 1 : 1;
+              const letters = `'${labels[node]}' → '${labels[nxt]}'`;
+              const runText = same ? `字母相同，run ${run} + 1 = ${nextRun}` : '字母不同，run 重置为 1';
+              const probe = { from: node, to: nxt, edge: edgeIndex, nextRun, nextCost: null, verdict: 'block' };
+              if (nextRun > k) {
+                add(['edge', 'next-run', 'check-k', 'skip-k'], `边 ${node}→${nxt} · run ${nextRun} > k`, `next_run = ${nextRun} > k = ${k}  # continue`,
+                  `${letters}：${runText}，超过 k = ${k}，标签串会出现 ${nextRun} 个连续的 '${labels[nxt]}'。当前状态不能走这条边。`,
+                  { probe, note: `${node}→${nxt}：run ${run} + 1 = ${nextRun} > k = ${k} ✗` });
+                continue;
+              }
+              const nextCost = cost + weight;
+              const target = key(nxt, nextRun);
+              const old = state.dist[target];
+              probe.nextCost = nextCost;
+              const runNote = same ? `run ${run} + 1 = ${nextRun}` : 'run → 1';
+              if (old === undefined || nextCost < old) {
+                probe.verdict = 'push';
+                state.dist[target] = nextCost;
+                state.parent[target] = id;
+                state.heap.push([nextCost, nxt, nextRun]);
+                state.heap.sort(less);
+                add(['edge', 'next-run', 'check-k', 'next-cost', 'check-better', 'set-dist', 'push'], `边 ${node}→${nxt} · 入堆 ${tup([nextCost, nxt, nextRun])}`,
+                  `dist[(${nxt}, ${nextRun})] = ${nextCost}; heapq.heappush(heap, ${tup([nextCost, nxt, nextRun])})`,
+                  `${letters}：${runText}。next_cost = ${cost} + ${weight} = ${nextCost}，比原来的 ${old === undefined ? '∞' : old} 小，写入 dist[(${nxt}, ${nextRun})] 并入堆。${old === undefined ? '' : `旧条目 (${old}, ${nxt}, ${nextRun}) 还留在 heap 里，已经过时。`}`,
+                  { probe, written: target, note: `${node}→${nxt}：${runNote}，cost ${cost} + ${weight} = ${nextCost} < ${old === undefined ? '∞' : old} ✓` });
+              } else {
+                probe.verdict = 'worse';
+                add(['edge', 'next-run', 'check-k', 'next-cost', 'check-better'], `边 ${node}→${nxt} · 不更便宜`, `${nextCost} >= dist[(${nxt}, ${nextRun})] = ${old}`,
+                  `${letters}：${runText}。next_cost = ${cost} + ${weight} = ${nextCost}，不比 dist[(${nxt}, ${nextRun})] = ${old} 小，不入堆。`,
+                  { probe, note: `${node}→${nxt}：${runNote}，cost ${nextCost} ≥ ${old} ✗` });
+              }
+            }
+          }
+
+          Object.assign(state, { current: null, probe: null, written: null, result: -1, note: 'return -1 · heap 已空' });
+          add(['while', 'return-none'], '堆已空 · 返回 -1', 'return -1',
+            `heap 空了：所有 run ≤ k 的可达状态都处理完，没有一个落在节点 ${n - 1}，不存在合法路径，返回 -1。`);
+          return frames;
+        }
+
+        function edgeGeometry(u, v) {
+          const [x1, y1] = data.pos[u];
+          const [x2, y2] = data.pos[v];
+          const length = Math.hypot(x2 - x1, y2 - y1);
+          const dx = (x2 - x1) / length;
+          const dy = (y2 - y1) / length;
+          // A reverse edge exists: shift both copies apart so the arrows do not overlap.
+          const paired = data.edges.some(([a, b]) => a === v && b === u);
+          const shift = paired ? 7 : 0;
+          const px = -dy;
+          const py = dx;
+          const sx = x1 + dx * (R + 2) + px * shift;
+          const sy = y1 + dy * (R + 2) + py * shift;
+          const ex = x2 - dx * (R + 4) + px * shift;
+          const ey = y2 - dy * (R + 4) + py * shift;
+          const mx = (x1 + x2) / 2 + px * (shift + 13);
+          const my = (y1 + y2) / 2 + py * (shift + 13);
+          return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}`, mx, my };
+        }
+
+        function draw(state) {
+          const { n, edges, labels, k, pos } = data;
+          const pathEdges = new Set();
+          if (state.path) {
+            for (let i = 0; i + 1 < state.path.length; i += 1) {
+              const index = edges.findIndex(([u, v]) => u === state.path[i] && v === state.path[i + 1]);
+              pathEdges.add(index);
+            }
+          }
+          scene.update(({ path, text, circle }) => {
+            // Edges first, so node circles sit on top of the arrow ends.
+            edges.forEach(([u, v, w], index) => {
+              const { d, mx, my } = edgeGeometry(u, v);
+              const active = state.probe && state.probe.edge === index;
+              const onPath = pathEdges.has(index);
+              const strong = active || onPath;
+              path(`edge-${index}`, {
+                d, fill: 'none', stroke: strong ? INK : FAINT, 'stroke-width': strong ? 2.2 : 1.2,
+                'stroke-dasharray': active && state.probe.verdict === 'block' ? '5 4' : 'none',
+                'marker-end': strong ? 'url(#kcs-arrow-ink)' : 'url(#kcs-arrow)'
+              });
+              text(`weight-${index}`, { x: mx.toFixed(1), y: (my + 5).toFixed(1), 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: strong ? INK : MUTED }, String(w));
+            });
+
+            for (let v = 0; v < n; v += 1) {
+              const [x, y] = pos[v];
+              const current = state.current && state.current[1] === v;
+              const probed = state.probe && state.probe.to === v;
+              circle(`node-${v}`, { cx: x, cy: y, r: R, fill: state.result != null && v === n - 1 && state.result >= 0 ? SETTLED : PAPER, stroke: INK, 'stroke-width': current ? 2.6 : 1.2 });
+              circle(`ring-${v}`, { cx: x, cy: y, r: R + 5, fill: 'none', stroke: probed ? DASH : 'none', 'stroke-width': 1.3, 'stroke-dasharray': '4 3' });
+              text(`id-${v}`, { x, y: y - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(v));
+              text(`letter-${v}`, { x, y: y + 14, 'text-anchor': 'middle', 'font-size': 19, fill: INK }, labels[v]);
+              const mark = probed ? { push: '✓', worse: '✗', block: '✗' }[state.probe.verdict] : '';
+              text(`mark-${v}`, { x: x + R + 9, y: y - R + 4, 'font-size': 15, fill: mark === '✓' ? INK : MUTED }, mark);
+            }
+            text('start-tag', { x: pos[0][0], y: pos[0][1] + R + 18, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'start');
+            text('end-tag', { x: pos[n - 1][0], y: pos[n - 1][1] + R + 18, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'n - 1');
+
+            // dist table: one row per node, one column per run value 1..k.
+            const runW = Math.min(64, (548 - TX - NODE_W) / k);
+            text('table-title', { x: TX, y: TY - 14, 'font-size': 13, class: 'mono', fill: MUTED }, `dist · k = ${k}`);
+            path('table-head', { d: box(TX, TY, NODE_W + runW * k, 24), fill: PAPER, stroke: RULE, 'stroke-width': 1 });
+            text('head-node', { x: TX + NODE_W / 2, y: TY + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, 'node');
+            for (let run = 1; run <= k; run += 1) {
+              text(`head-run-${run}`, { x: TX + NODE_W + runW * (run - 0.5), y: TY + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, `run=${run}`);
+            }
+            const currentId = state.current ? key(state.current[1], state.current[2]) : null;
+            for (let v = 0; v < n; v += 1) {
+              const y = TY + 24 + v * ROW_H;
+              path(`row-${v}`, { d: box(TX, y, NODE_W, ROW_H), fill: PAPER, stroke: RULE, 'stroke-width': 1 });
+              text(`row-label-${v}`, { x: TX + NODE_W / 2, y: y + 21, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, `${v} '${labels[v]}'`);
+              for (let run = 1; run <= k; run += 1) {
+                const id = key(v, run);
+                const x = TX + NODE_W + runW * (run - 1);
+                const value = state.dist[id];
+                const settled = state.settled[id];
+                const written = state.written === id;
+                path(`cell-${id}`, { d: box(x, y, runW, ROW_H), fill: written ? WRITTEN : settled ? SETTLED : PAPER, stroke: RULE, 'stroke-width': 1 });
+                text(`cell-text-${id}`, { x: x + runW / 2, y: y + 22, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: value === undefined ? FAINT : INK }, value === undefined ? '∞' : String(value));
+                text(`cell-tick-${id}`, { x: x + 4, y: y + 12, 'font-size': 11, fill: settled ? MUTED : 'none' }, '✓');
+                path(`cell-focus-${id}`, {
+                  d: box(x + 1.5, y + 1.5, runW - 3, ROW_H - 3), fill: 'none',
+                  stroke: currentId === id ? INK : written ? INK : 'none',
+                  'stroke-width': currentId === id ? 2.4 : 1.3,
+                  'stroke-dasharray': currentId === id && state.stale !== id ? 'none' : '4 3'
+                });
+              }
+            }
+            const keyY = TY + 24 + n * ROW_H + 22;
+            text('key-a', { x: TX, y: keyY, 'font-size': 12, fill: MUTED }, '✓ 浅灰底：已弹出，cost 确定');
+            text('key-b', { x: TX, y: keyY + 19, 'font-size': 12, fill: MUTED }, '深灰底虚线框：本步写入');
+            text('key-c', { x: TX, y: keyY + 38, 'font-size': 12, fill: MUTED }, '粗框：当前弹出的状态');
+
+            // One-line summary of the edge being relaxed, or the result.
+            text('note', { x: QX - 4, y: 328, 'font-size': 14, class: 'mono', fill: state.result != null ? INK : MUTED }, state.note || '');
+
+            // heap shown in pop order: the left end is popped next.
+            const heap = state.heap.slice().sort(less);
+            text('heap-title', { x: QX - 4, y: QY - 10, 'font-size': 13, class: 'mono', fill: MUTED }, heap.length ? 'heap (cost, node, run) · 左端先弹出' : 'heap：空');
+            for (let i = 0; i < SHOWN_HEAP; i += 1) {
+              const x = QX + i * QW;
+              const item = heap[i];
+              const stale = item && item[0] > state.dist[key(item[1], item[2])];
+              path(`slot-${i}`, { d: box(x, QY, QW, 32), fill: PAPER, stroke: item ? (stale ? DASH : INK) : RULE, 'stroke-width': item ? 1.2 : 1, 'stroke-dasharray': item && !stale ? 'none' : '3 3' });
+              text(`slot-text-${i}`, { x: x + QW / 2, y: QY + 21, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: stale ? FAINT : INK }, item ? tup(item).replace(/ /g, '') : '');
+              text(`slot-stale-${i}`, { x: x + QW / 2, y: QY + 50, 'text-anchor': 'middle', 'font-size': 12, fill: stale ? MUTED : 'none' }, stale ? '过时' : '');
+            }
+            text('heap-more', { x: QX + SHOWN_HEAP * QW + 4, y: QY + 21, 'font-size': 12, class: 'mono', fill: MUTED }, heap.length > SHOWN_HEAP ? `+${heap.length - SHOWN_HEAP}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const { labels } = data;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = state.current ? tup(state.current) : '—';
+          $('[data-value="next-run"]').textContent = state.probe ? String(state.probe.nextRun) : '—';
+          $('[data-value="next-cost"]').textContent = state.probe && state.probe.nextCost != null ? String(state.probe.nextCost) : '—';
+          $('[data-value="heap"]').textContent = String(state.heap.length);
+          let pathText = '尚未弹出任何状态';
+          if (state.result === -1) pathText = 'shortestPath(...) → -1';
+          else if (state.current) {
+            const nodes = [];
+            for (let cur = key(state.current[1], state.current[2]); cur; cur = state.parent[cur]) nodes.push(Number(cur.split(',')[0]));
+            nodes.reverse();
+            pathText = `${nodes.join(' → ')} · "${nodes.map(v => labels[v]).join('')}"${state.result != null ? ` → 返回 ${state.result}` : ''}`;
+          }
+          $('[data-path]').textContent = pathText;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          data = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        data = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

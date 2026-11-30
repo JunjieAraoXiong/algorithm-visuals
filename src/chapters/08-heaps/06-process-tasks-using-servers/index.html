@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Process Tasks Using Servers 使用服务器处理任务：free 堆按 (weight, index) 取最轻的空闲服务器，busy 堆按完成时间释放服务器；没有空闲服务器时，时钟直接跳到最早的完成时刻。" />
+    <title>Process Tasks Using Servers · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="servers-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Process Tasks Using Servers · 使用服务器处理任务</h1></div></header>
+      <p class="problem">Server <code>i</code> has weight <code>servers[i]</code>. Task <code>j</code> becomes available at second <code>j</code> and needs <code>tasks[j]</code> seconds. Whenever a server is free and a task is waiting, the earliest waiting task goes to the free server with the smallest weight, breaking ties by the smallest index. If no server is free, tasks wait and are handed out in order as servers finish. Return <code>ans</code>, where <code>ans[j]</code> is the server that ran task <code>j</code>.<span lang="zh-CN">示例 1：servers = [3,3,2]，tasks = [1,2,3,2,1,2]，返回 [2,2,0,2,1,2]。示例 2：servers = [5,1,4,3,2]，tasks = [2,1,2,4,5,2,1]，返回 [1,4,1,4,1,3,2]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="使用服务器处理任务逐步执行">
+          <label class="settings">示例 <select data-case aria-label="使用服务器处理任务示例"><option value="one">示例 1：servers=[3,3,2]（答案 [2,2,0,2,1,2]）</option><option value="two">示例 2：servers=[5,1,4,3,2]（答案 [1,4,1,4,1,3,2]）</option><option value="wait">全部忙碌：servers=[2,1]，tasks=[5,5,1,1,1]（答案 [1,0,1,1,0]）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="使用服务器处理任务执行状态">
+            <svg data-scene viewBox="0 0 560 450" role="img" aria-label="上方是任务行，框内是耗时，框下是分配到的服务器；中间是每台服务器的时间线，竖虚线是当前 time；下方是 free 与 busy 两个堆，按出堆顺序排列，最左是堆顶"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>time</dt><dd data-value="time"></dd></div>
+              <div><dt>task_index</dt><dd data-value="task"></dd></div>
+              <div><dt>duration</dt><dd data-value="duration"></dd></div>
+              <div><dt>free[0]</dt><dd data-value="free-top"></dd></div>
+              <div><dt>busy[0]</dt><dd data-value="busy-top"></dd></div>
+            </dl>
+            <div class="calls"><strong>result</strong><p data-result></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="servers-code-title">
+          <h2 id="servers-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def assignTasks(self, servers: List[int], tasks: List[int]) -&gt; List[int]:</span><span class="code-line" data-source-key="init-free">        free = [(weight, index) for index, weight in enumerate(servers)]</span><span class="code-line" data-source-key="heapify">        heapq.heapify(free)</span><span class="code-line" data-source-key="init-busy">        busy = []  # (free_time, weight, index)</span><span class="code-line" data-source-key="init-result">        result = []</span><span class="code-line" data-source-key="init-time">        time = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        for task_index, duration in enumerate(tasks):</span><span class="code-line" data-source-key="clock">            time = max(time, task_index)</span><span class="code-line" data-source-key="check-free">            if not free:</span><span class="code-line" data-source-key="jump">                time = max(time, busy[0][0])</span><span class="code-line" data-source-key="release-while">            while busy and busy[0][0] &lt;= time:</span><span class="code-line" data-source-key="release-pop">                _, weight, index = heapq.heappop(busy)</span><span class="code-line" data-source-key="release-push">                heapq.heappush(free, (weight, index))</span><span class="code-line" data-source-key="assign-pop">            weight, index = heapq.heappop(free)</span><span class="code-line" data-source-key="assign-push">            heapq.heappush(busy, (time + duration, weight, index))</span><span class="code-line" data-source-key="append">            result.append(index)</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="pt-derive"><h2 id="pt-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin the tie-breaks", "say": "Server `i` has weight `servers[i]`; task `j` arrives at second `j` and runs for `tasks[j]` seconds. I hand each task to a free server and return `ans`, where `ans[j]` is the server that ran task `j`.", "ask": {"q": "If several servers are free, which one gets the task?", "a": "The smallest weight, and among equal weights the smallest index. In example 1, servers 0 and 1 both weigh 3, so the task at second 2 goes to server 0."}, "points": ["If no server is free, tasks queue and leave in arrival order as servers finish; several of them can start in the same second if several servers free then.", "Up to 2·10^5 servers and tasks, each task up to 2·10^5 seconds long, so finish times reach about 4·10^10."]}, {"phase": "idea", "title": "Straightforward: simulate and scan every server", "say": "I keep `free_at[i]`, the second server `i` finishes. For each task I move the clock to `max(time, task_index, min(free_at))`, then scan all servers for the lightest one that is free at `time`.", "code": "from typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free_at = [0] * len(servers)\n        result = []\n        time = 0\n        for task_index, duration in enumerate(tasks):\n            time = max(time, task_index, min(free_at))\n            best = -1\n            for index, weight in enumerate(servers):\n                if free_at[index] <= time and (best == -1 or weight < servers[best]):\n                    best = index\n            free_at[best] = time + duration\n            result.append(best)\n        return result\n", "codeLabel": "Brute force", "notes": [{"match": "min(free_at)", "note": "If nobody is free at `time`, this moves the clock to the first finish, so the scan below always finds someone."}, {"match": "weight < servers[best]", "note": "Strict `<` keeps the smaller index on equal weights, because indices are scanned in increasing order."}], "points": ["Each task scans all n servers, so this is O(n·m): 4·10^10 steps at the limits."]}, {"phase": "idea", "title": "Where the time goes", "say": "Each scan answers two questions: which free server is lightest, and when does the next busy server finish. Both are minimums over a set that changes by one server at a time, which a heap maintains in O(log n) per change.", "points": ["Free servers are ordered by `(weight, index)` and busy servers by finish time. Two different orders, so two heaps."]}, {"phase": "choose", "title": "How do I get the lightest free server?", "say": "The free set gains or loses one server per release or assignment, and I only ever need its minimum.", "choices": [{"option": "A sorted list with `bisect.insort`", "verdict": "no", "reason": "Finding the slot is O(log n), but inserting shifts up to n elements, so every release costs O(n)."}, {"option": "`SortedList` from `sortedcontainers`", "verdict": "no", "reason": "Also O(log n), but it is not in the standard library, so I would need the interviewer to allow it."}, {"option": "A heap of `(weight, index)` tuples", "verdict": "yes", "reason": "Push and pop are O(log n), and Python compares tuples left to right, so equal weights fall back to the smaller index with no extra code."}]}, {"phase": "choose", "title": "How do I know when a busy server comes back?", "choices": [{"option": "Check a `free_at` array on every task", "verdict": "no", "reason": "That is the O(n) scan per task I am trying to remove."}, {"option": "A heap of `(free_time, weight, index)`", "verdict": "yes", "reason": "`busy[0]` is always the next server to finish, and carrying `weight` and `index` lets a popped entry go straight back into `free` without a lookup."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put down the signature and a five-line plan, so you can stop me if the order is wrong. Each comment turns into a few lines next.", "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        # 1. Two heaps: free by (weight, index), busy by finish time\n        # 2. For each task, the clock is at least its arrival second\n        # 3. Move every busy server with free_time <= time back to free\n        # 4. Pop the best free server, push it to busy, record its index\n        # 5. Return the assignments\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: the heaps and the return value", "say": "Every server starts free, so `free` holds all of them; `busy` starts empty and the clock starts at 0.", "notes": [{"match": "heapq.heapify(free)", "note": "Heapifying the whole list is O(n), cheaper than n separate pushes at O(n log n)."}, {"match": "time = 0", "note": "One clock for the whole run, because a waiting task can only start once the task ahead of it has started."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free = [(weight, index) for index, weight in enumerate(servers)]\n        heapq.heapify(free)\n        busy = []  # (free_time, weight, index)\n        result = []\n        time = 0\n        # 2. For each task, the clock is at least its arrival second\n        # 3. Move every busy server with free_time <= time back to free\n        # 4. Pop the best free server, push it to busy, record its index\n        return result\n"}, {"phase": "code", "title": "Steps 2 and 4: the loop, the clock, the assignment", "say": "For each task the clock moves to at least its arrival second. Then I pop the best free server, push it to `busy` with its finish time `time + duration`, and record its index.", "notes": [{"match": "time = max(time, task_index)", "note": "If earlier tasks had to wait, the clock is already past this arrival, and setting it back would start this task before the one queued ahead of it."}, {"match": "heapq.heappush(busy", "note": "The finish time goes first in the tuple, so `busy[0]` is the server that frees earliest."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free = [(weight, index) for index, weight in enumerate(servers)]\n        heapq.heapify(free)\n        busy = []  # (free_time, weight, index)\n        result = []\n        time = 0\n\n        for task_index, duration in enumerate(tasks):\n            time = max(time, task_index)\n            # 3. Move every busy server with free_time <= time back to free\n            weight, index = heapq.heappop(free)\n            heapq.heappush(busy, (time + duration, weight, index))\n            result.append(index)\n        return result\n"}, {"phase": "code", "title": "Step 3: release every server that is done", "say": "Before choosing, every busy server whose `free_time` is at most `time` goes back to `free`. At most, because a server that finishes at second 1 can take the task that arrives at second 1, as server 2 does in example 1.", "notes": [{"match": "while busy and busy[0][0] <= time:", "note": "`while`, not `if`: several servers can finish by the same second, and all of them must compete for this task."}, {"match": "heapq.heappush(free, (weight, index))", "note": "Dropping `free_time` is safe: once the clock has passed it, a free server's finish time no longer matters."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free = [(weight, index) for index, weight in enumerate(servers)]\n        heapq.heapify(free)\n        busy = []  # (free_time, weight, index)\n        result = []\n        time = 0\n\n        for task_index, duration in enumerate(tasks):\n            time = max(time, task_index)\n            while busy and busy[0][0] <= time:\n                _, weight, index = heapq.heappop(busy)\n                heapq.heappush(free, (weight, index))\n            weight, index = heapq.heappop(free)\n            heapq.heappush(busy, (time + duration, weight, index))\n            result.append(index)\n        return result\n"}, {"phase": "code", "title": "What if every server is busy?", "say": "If all servers are busy, `free` is empty and `heappop(free)` raises `IndexError`. My first instinct is to wait: tick the clock one second at a time until the earliest server finishes.", "notes": [{"match": "while not free and", "note": "When `free` is empty every server is in `busy`, so reading `busy[0]` is safe."}, {"match": "time += 1", "note": "Each tick brings the clock one second closer to `busy[0][0]`; I want to check how many ticks that takes."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free = [(weight, index) for index, weight in enumerate(servers)]\n        heapq.heapify(free)\n        busy = []  # (free_time, weight, index)\n        result = []\n        time = 0\n\n        for task_index, duration in enumerate(tasks):\n            time = max(time, task_index)\n            while not free and busy[0][0] > time:\n                time += 1  # wait one second\n            while busy and busy[0][0] <= time:\n                _, weight, index = heapq.heappop(busy)\n                heapq.heappush(free, (weight, index))\n            weight, index = heapq.heappop(free)\n            heapq.heappush(busy, (time + duration, weight, index))\n            result.append(index)\n        return result\n"}, {"phase": "test", "title": "Dry run: servers = [2, 1], tasks = [5, 5, 1, 1, 1]", "say": "Task 0 goes to server 1, the lighter one, until second 5; task 1 goes to server 0 until second 6. Task 2 arrives at 2 with `free` empty, so the loop ticks through 3, 4 and 5 before server 1 is released.", "ask": {"q": "How many times can that wait loop run?", "a": "Once per idle second. With one server and 2·10^5 tasks of 2·10^5 seconds each, the clock reaches about 4·10^10, and nothing changes between ticks except `time`."}, "focus": ["while not free and busy[0][0] > time:", "time += 1"]}, {"phase": "code", "title": "Fix: jump straight to the next finish", "say": "Between ticks nothing can happen, so I set the clock to `busy[0][0]`, the earliest second any server frees. The release loop then frees every server that finishes at that second.", "notes": [{"match": "time = max(time, busy[0][0])", "note": "`max` because `busy[0]` may already be done by `time`, and the clock must never move backwards."}, {"match": "if not free:", "note": "At most one jump per task, so waiting costs O(1) instead of one iteration per idle second."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def assignTasks(self, servers: List[int], tasks: List[int]) -> List[int]:\n        free = [(weight, index) for index, weight in enumerate(servers)]\n        heapq.heapify(free)\n        busy = []  # (free_time, weight, index)\n        result = []\n        time = 0\n\n        for task_index, duration in enumerate(tasks):\n            time = max(time, task_index)\n            if not free:\n                time = max(time, busy[0][0])\n            while busy and busy[0][0] <= time:\n                _, weight, index = heapq.heappop(busy)\n                heapq.heappush(free, (weight, index))\n            weight, index = heapq.heappop(free)\n            heapq.heappush(busy, (time + duration, weight, index))\n            result.append(index)\n        return result\n"}, {"phase": "test", "title": "Finish the dry run, then edge cases", "say": "Task 2 jumps to 5 and takes server 1 until 6. Task 3 arrived at 3, but the clock is already 5 and `free` is empty, so it jumps to 6, where both servers are released and weight 1 beats index 0. Task 4 starts at 6 too, on server 0, so the answer is `[1, 0, 1, 1, 0]`.", "points": ["One server: every task waits for it, and each wait is a single jump.", "Finish times up to about 4·10^10 are fine because Python integers do not overflow."], "focus": ["time = max(time, busy[0][0])", "while busy and busy[0][0] <= time:", "weight, index = heapq.heappop(free)"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O((n + m) log n): `heapify` is O(n), each task pops and pushes once on each heap, and every release pops an entry that an earlier assignment pushed, so there are at most m releases. Space is O(n + m) for the two heaps and `result`.", "ask": {"q": "Meeting Rooms III (#2402): n rooms, meetings with distinct start times; a meeting takes the lowest-numbered free room, or is delayed with its original duration until a room frees. Which room hosts the most meetings?", "a": "The same two heaps: sort meetings by start, keep free room numbers and busy `(end_time, room)`. Release rooms with `end_time <= start`; if none is free, pop `busy[0]` and run the meeting from that end time for its original duration. Count meetings per room and return the busiest, smallest number on ties."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="pt-invariant"><h2 id="pt-invariant">为什么每次取 free[0] 就是对的</h2><p class="section-intro">释放循环结束后，<code>free</code> 恰好是 <code>time</code> 这一刻空闲的全部服务器，<code>busy</code> 里每台的 <code>free_time</code> 都大于 <code>time</code>。题目的规则正是“在这一刻的空闲服务器里取最轻、再取下标最小”，而 <code>free</code> 的堆顶就是这个最小元组，所以弹出 <code>free[0]</code> 不需要再看其他服务器。</p><div class="card-grid"><article class="paper-card"><strong>time 只增不减</strong><p>每个任务的开始时刻是 <code>max(上一个任务的开始时刻, 到达时刻 j, 必要时最早的完成时刻)</code>。这三项都不会让时钟倒退，所以一台服务器一旦被放回 <code>free</code>，在被分配之前一直是空闲的，不变量不会被后面的任务打破。</p></article><article class="paper-card"><strong>busy 是“按时间排序的待办”</strong><p>只看 <code>busy[0]</code> 就够了：如果最早完成的服务器还没完成，堆里其余服务器只会更晚。释放循环因此在第一个 <code>free_time &gt; time</code> 处停下，不会扫描整个堆。</p></article></div></section>
+      <section class="section" aria-labelledby="pt-same-second"><h2 id="pt-same-second">同一秒可以开始多个任务</h2><p class="section-intro">第三个例子里，第 6 秒两台服务器同时完成。任务 3 先拿走更轻的服务器 1；任务 4 虽然在第 4 秒就到了，但必须排在任务 3 后面，<code>time = max(6, 4)</code> 仍是 6，而此时 <code>free</code> 里还剩服务器 0，于是任务 4 也在第 6 秒开始。排队的任务不会因为“已经等了很久”插到前面，也不会被推迟到下一秒。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../median-of-an-integer-stream/">整数流的中位数（双堆）</a><a href="../combine-sorted-linked-lists/">合并 K 个有序链表（堆顶取最小）</a><a href="../largest-overlap-of-intervals/">区间最大重叠（按时间扫描）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#servers-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SOFT = '#f8f6f0';
+        const DONE = '#e9e5d9';
+        const ACTIVE = '#d8d8d0';
+
+        const cases = {
+          one: { servers: [3, 3, 2], tasks: [1, 2, 3, 2, 1, 2], expected: [2, 2, 0, 2, 1, 2] },
+          two: { servers: [5, 1, 4, 3, 2], tasks: [2, 1, 2, 4, 5, 2, 1], expected: [1, 4, 1, 4, 1, 3, 2] },
+          wait: { servers: [2, 1], tasks: [5, 5, 1, 1, 1], expected: [1, 0, 1, 1, 0] }
+        };
+
+        // Layout. Rows depend on the case's server count but stay fixed while stepping.
+        const TX = 76;
+        const TW = 56;
+        const TSTEP = 64;
+        const TY = 40;
+        const TH = 36;
+        const AX0 = 104;
+        const AX1 = 536;
+        const GY = 150;
+        const RH = 30;
+        const SX = 120;
+        const SW = 78;
+        const SSTEP = 84;
+        const SH = 30;
+        let servers;
+        let tasks;
+        let horizon;
+        let heapTop;
+
+        const less = (a, b) => {
+          for (let k = 0; k < a.length; k += 1) if (a[k] !== b[k]) return a[k] < b[k];
+          return false;
+        };
+        // Heaps are drawn in pop order, so a sorted array stands in for each one.
+        const push = (heap, item) => {
+          let at = heap.length;
+          while (at > 0 && less(item, heap[at - 1])) at -= 1;
+          heap.splice(at, 0, item);
+        };
+        const tuple = item => `(${item.join(', ')})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const list = values => `[${values.join(', ')}]`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { time: 0, current: null, duration: null, result: [], bars: [], free: [], busy: [], mark: null, jumpFrom: null, done: false };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          servers.forEach((weight, index) => push(state.free, [weight, index]));
+          add(['init-free', 'heapify', 'init-busy', 'init-result', 'init-time'], '初始化两个堆',
+            `free = heapify(${state.free.map(tuple).join(', ')}); busy = []; time = 0`,
+            `${servers.length} 台服务器一开始都空闲，全部进入 free，按 (weight, index) 建堆：堆顶 free[0] = ${tuple(state.free[0])} 是最轻的服务器。busy 为空，time = 0。`);
+
+          tasks.forEach((duration, taskIndex) => {
+            const before = state.time;
+            state.time = Math.max(state.time, taskIndex);
+            state.current = taskIndex;
+            state.duration = duration;
+            state.mark = null;
+            let text = state.time > taskIndex
+              ? `任务 ${taskIndex} 在第 ${taskIndex} 秒就到了，但前一个任务在第 ${before} 秒才开始；任务按顺序排队，所以 time 保持 ${state.time}。`
+              : `任务 ${taskIndex} 在第 ${taskIndex} 秒到达，耗时 ${duration} 秒，time 推进到 ${state.time}。`;
+            const keys = ['loop', 'clock'];
+            if (state.free.length) {
+              keys.push('check-free');
+              text += ` free 里还有 ${state.free.length} 台空闲服务器，不用等待。`;
+            }
+            add(keys, `任务 ${taskIndex} · time = ${state.time}`, `task_index, duration = ${taskIndex}, ${duration}; time = max(${before}, ${taskIndex}) = ${state.time}`, text);
+
+            if (!state.free.length) {
+              const top = state.busy[0];
+              const from = state.time;
+              state.time = Math.max(state.time, top[0]);
+              add(['check-free', 'jump'], `free 为空 · time → ${state.time}`, `time = max(${from}, busy[0][0]) = max(${from}, ${top[0]}) = ${state.time}`,
+                top[0] > from
+                  ? `free 为空，所有服务器都在忙。最早完成的是 busy[0] = ${tuple(top)}，在第 ${top[0]} 秒空闲，所以 time 直接从 ${from} 跳到 ${top[0]}：中间这些秒不会有任何服务器空出来。`
+                  : `free 为空，但 busy[0] = ${tuple(top)} 在第 ${top[0]} 秒就已完成，max 让 time 保持 ${from}，下面的 while 会把它放回 free。`,
+                { jumpFrom: from, mark: { row: 'busy', server: top[2] } });
+            }
+
+            let released = 0;
+            while (state.busy.length && state.busy[0][0] <= state.time) {
+              const [freeTime, weight, index] = state.busy.shift();
+              push(state.free, [weight, index]);
+              released += 1;
+              add(['release-while', 'release-pop', 'release-push'], `释放服务器 ${index}`,
+                `heappop(busy) → (${freeTime}, ${weight}, ${index}); heappush(free, (${weight}, ${index}))`,
+                `busy[0] = (${freeTime}, ${weight}, ${index})，${freeTime} ≤ time = ${state.time}：服务器 ${index} 已完成上一个任务，放回 free。${released > 1 ? '同一时刻完成的服务器要一起放回，它们都参与这次挑选。' : ''}${state.busy.length && state.busy[0][0] > state.time ? `下一个 busy[0] 在第 ${state.busy[0][0]} 秒才完成，循环结束。` : ''}`,
+                { mark: { row: 'free', server: index } });
+            }
+            if (!released) {
+              add(['release-while'], '没有要释放的服务器', state.busy.length ? `busy[0][0] = ${state.busy[0][0]} > time = ${state.time}` : 'busy 为空',
+                state.busy.length
+                  ? `busy[0] = ${tuple(state.busy[0])}：最早完成的服务器也要到第 ${state.busy[0][0]} 秒，堆里其余的只会更晚，这一轮不释放。`
+                  : 'busy 为空，没有正在工作的服务器，不需要释放。');
+            }
+
+            const [weight, index] = state.free.shift();
+            const rival = state.free[0];
+            const reason = !rival ? '它是唯一空闲的服务器'
+              : rival[0] === weight ? `与 ${tuple(rival)} 重量相同，下标 ${index} 更小`
+              : `重量 ${weight} 是空闲服务器中最小的`;
+            push(state.busy, [state.time + duration, weight, index]);
+            state.result.push(index);
+            state.bars.push({ task: taskIndex, server: index, start: state.time, end: state.time + duration });
+            add(['assign-pop', 'assign-push', 'append'], `任务 ${taskIndex} → 服务器 ${index}`,
+              `heappop(free) → (${weight}, ${index}); heappush(busy, (${state.time} + ${duration}, ${weight}, ${index})); result.append(${index})`,
+              `弹出 free[0] = (${weight}, ${index})：${reason}。服务器 ${index} 从第 ${state.time} 秒开始处理任务 ${taskIndex}，第 ${state.time + duration} 秒才空闲，以 (${state.time + duration}, ${weight}, ${index}) 进入 busy。`,
+              { mark: { row: 'busy', server: index } });
+          });
+
+          state.current = null;
+          state.duration = null;
+          state.mark = null;
+          state.done = true;
+          add(['return'], `返回 ${list(state.result)}`, `return result  # ${list(state.result)}`,
+            `${tasks.length} 个任务都已分配。result[j] 是处理任务 j 的服务器，返回 ${list(state.result)}。`);
+          return frames;
+        }
+
+        const timeX = t => AX0 + (t / horizon) * (AX1 - AX0);
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const n = servers.length;
+            // Task row: j above, duration inside, assigned server below.
+            text('tasks-label', { x: 12, y: TY + TH / 2 + 4, 'font-size': 12, class: 'mono', fill: MUTED }, 'tasks[j]');
+            text('result-label', { x: 12, y: TY + TH + 20, 'font-size': 12, class: 'mono', fill: MUTED }, 'result[j]');
+            tasks.forEach((duration, j) => {
+              const x = TX + j * TSTEP;
+              const assigned = j < state.result.length;
+              const current = state.current === j;
+              const arrived = j <= state.time;
+              const waiting = !assigned && !current && arrived && !state.done && state.current !== null;
+              path(`task-box-${j}`, {
+                d: box(x, TY, TW, TH),
+                fill: current ? ACTIVE : assigned ? DONE : PAPER,
+                stroke: current ? INK : assigned ? MUTED : waiting ? MUTED : RULE,
+                'stroke-width': current ? 2.4 : 1,
+                'stroke-dasharray': waiting ? '4 3' : 'none'
+              });
+              text(`task-j-${j}`, { x: x + TW / 2, y: TY - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current ? INK : FAINT }, `j=${j}`);
+              text(`task-d-${j}`, { x: x + TW / 2, y: TY + TH / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: arrived || assigned ? INK : FAINT }, String(duration));
+              const below = assigned ? `→ ${state.result[j]}` : current ? '当前' : waiting ? '排队' : '';
+              text(`task-r-${j}`, { x: x + TW / 2, y: TY + TH + 20, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: assigned ? INK : MUTED }, below);
+            });
+
+            // Timeline: one row per server, one bar per task it ran.
+            text('timeline-title', { x: 12, y: GY - 18, 'font-size': 12, fill: MUTED }, '服务器时间线（横轴是时间，条形是任务 j 的运行区间）');
+            for (let i = 0; i < n; i += 1) {
+              const y = GY + i * RH;
+              text(`row-label-${i}`, { x: 12, y: y + RH / 2 + 5, 'font-size': 13, class: 'mono', fill: INK }, `s${i} w=${servers[i]}`);
+              path(`row-line-${i}`, { d: `M${AX0} ${y + RH} H${AX1}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            }
+            path('axis-top', { d: `M${AX0} ${GY} H${AX1}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            const axisY = GY + n * RH;
+            for (let t = 0; t <= horizon; t += 1) {
+              const x = timeX(t);
+              path(`tick-${t}`, { d: `M${x} ${axisY} V${axisY + 4}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' });
+              text(`tick-label-${t}`, { x, y: axisY + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(t));
+            }
+            const jumping = state.jumpFrom !== null && state.jumpFrom < state.time;
+            const latest = state.bars.length - 1;
+            state.bars.forEach((bar, k) => {
+              const x = timeX(bar.start);
+              const w = timeX(bar.end) - x;
+              const y = GY + bar.server * RH + 5;
+              const fresh = k === latest && state.mark && state.mark.row === 'busy' && state.mark.server === bar.server && state.current === bar.task;
+              path(`bar-${bar.task}`, { d: box(x + 1, y, w - 2, RH - 10), fill: fresh ? ACTIVE : DONE, stroke: fresh ? INK : MUTED, 'stroke-width': fresh ? 2 : 1 });
+              text(`bar-label-${bar.task}`, { x: x + w / 2, y: y + (RH - 10) / 2 + 4, 'text-anchor': 'middle', 'font-size': 12.5, class: 'mono', fill: INK }, `j=${bar.task}`);
+            });
+            path('jump', jumping
+              ? { d: `M${timeX(state.jumpFrom)} ${GY - 7} H${timeX(state.time) - 3}`, stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '5 3', fill: 'none', 'marker-end': 'url(#pt-ref)' }
+              : { d: 'M0 0', stroke: 'none', fill: 'none' });
+            text('jump-label', jumping
+              ? { x: AX0, y: axisY + 50, 'font-size': 12, fill: MUTED }
+              : { x: 0, y: 0, fill: 'none' }, jumping ? `虚线箭头：time 从 ${state.jumpFrom} 直接跳到 ${state.time}：这段时间所有服务器都在忙` : '');
+            const cursorX = timeX(state.time);
+            path('cursor', { d: `M${cursorX} ${GY - 2} V${axisY + 2}`, stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '5 3', fill: 'none' });
+            const labelX = Math.min(Math.max(cursorX, AX0 + 30), AX1 - 30);
+            text('cursor-label', { x: labelX, y: axisY + 33, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, `time = ${state.time}`);
+
+            // Heaps, drawn in pop order: the leftmost slot is the top [0].
+            const HY = heapTop;
+            text('heaps-title', { x: 12, y: HY - 14, 'font-size': 12, fill: MUTED }, '两个堆（按出堆顺序排列，最左是堆顶 [0]）');
+            const rows = [
+              { name: 'free', y: HY, items: state.free, sub: '(weight, index)', serverAt: item => item[1] },
+              { name: 'busy', y: HY + SH + 30, items: state.busy, sub: '(free_time, w, i)', serverAt: item => item[2] }
+            ];
+            rows.forEach(row => {
+              text(`${row.name}-label`, { x: 12, y: row.y + 14, 'font-size': 14, class: 'mono', fill: INK }, row.name);
+              text(`${row.name}-sub`, { x: 12, y: row.y + 28, 'font-size': 9.5, class: 'mono', fill: FAINT }, row.sub);
+              for (let s = 0; s < n; s += 1) {
+                const x = SX + s * SSTEP;
+                const item = row.items[s];
+                const marked = item && state.mark && state.mark.row === row.name && state.mark.server === row.serverAt(item);
+                path(`${row.name}-slot-${s}`, {
+                  d: box(x, row.y, SW, SH),
+                  fill: marked ? ACTIVE : item ? (s === 0 ? DONE : PAPER) : SOFT,
+                  stroke: marked ? INK : item ? MUTED : RULE,
+                  'stroke-width': marked ? 2.2 : 1,
+                  'stroke-dasharray': item ? 'none' : '3 3'
+                });
+                const empty = !row.items.length && s === 0;
+                text(`${row.name}-text-${s}`, { x: x + SW / 2, y: row.y + SH / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: item ? 'mono' : '', fill: item ? INK : empty ? MUTED : 'none' }, item ? tuple(item) : empty ? '空' : '');
+              }
+              text(`${row.name}-top`, { x: SX + SW / 2, y: row.y + SH + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: row.items.length ? MUTED : 'none' }, `${row.name}[0]`);
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="time"]').textContent = String(state.time);
+          $('[data-value="task"]').textContent = state.current === null ? '—' : String(state.current);
+          $('[data-value="duration"]').textContent = state.current === null ? '—' : String(state.duration);
+          $('[data-value="free-top"]').textContent = state.free.length ? tuple(state.free[0]) : '空';
+          $('[data-value="busy-top"]').textContent = state.busy.length ? tuple(state.busy[0]) : '空';
+          $('[data-result]').textContent = state.done ? `assignTasks(...) → ${list(state.result)}` : list(state.result);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        scene.defineMarker('pt-ref', { fill: '#272727', markerWidth: 6, markerHeight: 6 });
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ servers, tasks } = cases[name]);
+          // Horizon: the last finish time of the correct schedule.
+          let end = 0;
+          const expected = cases[name].expected;
+          const free = [];
+          servers.forEach((w, i) => push(free, [w, i]));
+          const busy = [];
+          let time = 0;
+          tasks.forEach((d, j) => {
+            time = Math.max(time, j);
+            if (!free.length) time = Math.max(time, busy[0][0]);
+            while (busy.length && busy[0][0] <= time) { const [, w, i] = busy.shift(); push(free, [w, i]); }
+            const [w, i] = free.shift();
+            if (i !== expected[j]) throw new Error(`unexpected schedule for ${name}`);
+            push(busy, [time + d, w, i]);
+            end = Math.max(end, time + d);
+          });
+          horizon = end;
+          heapTop = GY + servers.length * RH + 86;
+          const height = heapTop + 2 * SH + 30 + 22;
+          svg.setAttribute('viewBox', `0 0 560 ${height}`);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          scene.clear();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

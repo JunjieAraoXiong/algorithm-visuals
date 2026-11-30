@@ -27,6 +27,12 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Shift Zeros to the End / 移动零到末尾](https://junjiearaoxiong.github.io/algorithm-visuals/shift-zeros-to-the-end/)
 - [Next Lexicographical Sequence / 下一字典序](https://junjiearaoxiong.github.io/algorithm-visuals/next-lexicographical-sequence/)
 - [Container With Most Water / 盛最多水的容器](https://junjiearaoxiong.github.io/algorithm-visuals/container-with-most-water/)
+- [3Sum / 三数之和](https://junjiearaoxiong.github.io/algorithm-visuals/3sum/)
+- [Merge Sorted Array / 合并两个有序数组](https://junjiearaoxiong.github.io/algorithm-visuals/merge-sorted-array/)
+- [Trapping Rain Water / 接雨水](https://junjiearaoxiong.github.io/algorithm-visuals/trapping-rain-water/)
+- [Longest Palindromic Substring / 最长回文子串](https://junjiearaoxiong.github.io/algorithm-visuals/longest-palindromic-substring/)
+- [Find the Index of the First Occurrence in a String / 找出字符串中第一个匹配项的下标](https://junjiearaoxiong.github.io/algorithm-visuals/find-the-index-of-the-first-occurrence-in-a-string/)
+- [Longest Common Prefix / 最长公共前缀](https://junjiearaoxiong.github.io/algorithm-visuals/longest-common-prefix/)
 
 ### 02 · Hash Maps and Sets / 哈希表与集合
 
@@ -35,6 +41,8 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Design HashMap / 设计哈希映射](https://junjiearaoxiong.github.io/algorithm-visuals/design-hashmap/)
 - [Insert Delete GetRandom O(1) / O(1) 时间插入、删除和获取随机元素](https://junjiearaoxiong.github.io/algorithm-visuals/insert-delete-getrandom-o1/)
 - [Insert Delete GetRandom O(1) - Duplicates allowed / O(1) 时间插入、删除和获取随机元素（允许重复）](https://junjiearaoxiong.github.io/algorithm-visuals/insert-delete-getrandom-o1-duplicates-allowed/)
+- [Two Sum / 两数之和](https://junjiearaoxiong.github.io/algorithm-visuals/two-sum/)
+- [Valid Anagram / 有效的字母异位词](https://junjiearaoxiong.github.io/algorithm-visuals/valid-anagram/)
 
 ### 03 · Linked Lists / 链表
 
@@ -46,18 +54,25 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Palindromic Linked List / 回文链表](https://junjiearaoxiong.github.io/algorithm-visuals/palindromic-linked-list/)
 - [Flatten a Multi-Level Linked List / 展平多层链表](https://junjiearaoxiong.github.io/algorithm-visuals/flatten-multilevel-linked-list/)
 - [Design Linked List / 设计链表](https://junjiearaoxiong.github.io/algorithm-visuals/design-linked-list/)
+- [Rotate List / 旋转链表](https://junjiearaoxiong.github.io/algorithm-visuals/rotate-list/)
+- [Add Two Numbers / 两数相加](https://junjiearaoxiong.github.io/algorithm-visuals/add-two-numbers/)
 
 ### 04 · Fast and Slow Pointers / 快慢指针
 
 - [Linked List Loop / 链表环检测](https://junjiearaoxiong.github.io/algorithm-visuals/linked-list-loop/)
 - [Linked List Midpoint / 链表中点](https://junjiearaoxiong.github.io/algorithm-visuals/linked-list-midpoint/)
 - [Happy Number / 快乐数](https://junjiearaoxiong.github.io/algorithm-visuals/happy-number/)
+- [Find the Duplicate Number / 寻找重复数](https://junjiearaoxiong.github.io/algorithm-visuals/find-the-duplicate-number/)
 
 ### 05 · Sliding Windows / 滑动窗口
 
 - [Substring Anagrams / 字母异位子串](https://junjiearaoxiong.github.io/algorithm-visuals/substring-anagrams/)
 - [Longest Substring With Unique Characters / 无重复字符的最长子串](https://junjiearaoxiong.github.io/algorithm-visuals/longest-unique-substring/)
 - [Longest Uniform Substring After Replacements / 替换后的最长统一子串](https://junjiearaoxiong.github.io/algorithm-visuals/longest-uniform-substring-after-replacements/)
+- [Best Time to Buy and Sell Stock / 买卖股票的最佳时机](https://junjiearaoxiong.github.io/algorithm-visuals/best-time-to-buy-and-sell-stock/)
+- [Fruit Into Baskets / 水果成篮](https://junjiearaoxiong.github.io/algorithm-visuals/fruit-into-baskets/)
+- [Contains Duplicate II / 存在重复元素 II](https://junjiearaoxiong.github.io/algorithm-visuals/contains-duplicate-ii/)
+- [Count Zero Request Servers / 统计没有收到请求的服务器数目](https://junjiearaoxiong.github.io/algorithm-visuals/count-zero-request-servers/)
 
 ### 06 · Binary Search / 二分查找
 
@@ -70,6 +85,9 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Local Maxima in Array / 寻找局部极大值](https://junjiearaoxiong.github.io/algorithm-visuals/local-maxima-in-array/)
 - [Weighted Random Selection / 按权重随机选择](https://junjiearaoxiong.github.io/algorithm-visuals/weighted-random-selection/)
 - [Koko Eating Bananas / 爱吃香蕉的珂珂](https://junjiearaoxiong.github.io/algorithm-visuals/koko-eating-bananas/)
+- [Time Based Key-Value Store / 基于时间的键值存储](https://junjiearaoxiong.github.io/algorithm-visuals/time-based-key-value-store/)
+- [Snapshot Array / 快照数组](https://junjiearaoxiong.github.io/algorithm-visuals/snapshot-array/)
+- [Sqrt(x) / x 的平方根](https://junjiearaoxiong.github.io/algorithm-visuals/sqrtx/)
 
 ### 07 · Stacks / 栈
 
@@ -81,6 +99,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Maximums of Sliding Window / 滑动窗口最大值](https://junjiearaoxiong.github.io/algorithm-visuals/maximums-of-sliding-window/)
 - [Decode String / 字符串解码](https://junjiearaoxiong.github.io/algorithm-visuals/decode-string/)
 - [Daily Temperatures / 每日温度](https://junjiearaoxiong.github.io/algorithm-visuals/daily-temperatures/)
+- [Remove K Digits / 移掉 K 位数字](https://junjiearaoxiong.github.io/algorithm-visuals/remove-k-digits/)
 
 ### 08 · Heaps / 堆
 
@@ -88,18 +107,24 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Sort a K-Sorted Array / K 有序数组排序](https://junjiearaoxiong.github.io/algorithm-visuals/sort-a-k-sorted-array/)
 - [K Most Frequent Strings / 前 K 个高频字符串](https://junjiearaoxiong.github.io/algorithm-visuals/k-most-frequent-strings/)
 - [Median of an Integer Stream / 整数流的中位数](https://junjiearaoxiong.github.io/algorithm-visuals/median-of-an-integer-stream/)
+- [Task Scheduler / 任务调度器](https://junjiearaoxiong.github.io/algorithm-visuals/task-scheduler/)
+- [Process Tasks Using Servers / 使用服务器处理任务](https://junjiearaoxiong.github.io/algorithm-visuals/process-tasks-using-servers/)
 
 ### 09 · Intervals / 区间
 
 - [Merge Overlapping Intervals / 合并重叠区间](https://junjiearaoxiong.github.io/algorithm-visuals/merge-overlapping-intervals/)
 - [Identify All Interval Overlaps / 找出所有区间重叠](https://junjiearaoxiong.github.io/algorithm-visuals/identify-all-interval-overlaps/)
 - [Largest Overlap of Intervals / 区间最大重叠数](https://junjiearaoxiong.github.io/algorithm-visuals/largest-overlap-of-intervals/)
+- [My Calendar I / 我的日程安排表 I](https://junjiearaoxiong.github.io/algorithm-visuals/my-calendar-i/)
+- [Meeting Rooms II / 会议室 II](https://junjiearaoxiong.github.io/algorithm-visuals/meeting-rooms-ii/)
+- [Employee Free Time / 员工空闲时间](https://junjiearaoxiong.github.io/algorithm-visuals/employee-free-time/)
 
 ### 10 · Prefix Sums / 前缀和
 
 - [Sum Between Range / 区间求和](https://junjiearaoxiong.github.io/algorithm-visuals/sum-between-range/)
 - [K-Sum Subarrays / 和为 K 的子数组](https://junjiearaoxiong.github.io/algorithm-visuals/k-sum-subarrays/)
 - [Product Array Without Current Element / 除自身以外数组的乘积](https://junjiearaoxiong.github.io/algorithm-visuals/product-array-without-current-element/)
+- [Maximum Good Subarray Sum / 最大好子数组和](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-good-subarray-sum/)
 
 ### 11 · Trees / 树
 
@@ -137,6 +162,12 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Shortest Path / 最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path/)
 - [Connect the Dots / 连接所有点](https://junjiearaoxiong.github.io/algorithm-visuals/connect-the-dots/)
 - [Number of Islands / 岛屿数量](https://junjiearaoxiong.github.io/algorithm-visuals/number-of-islands/)
+- [Number of Enclaves / 飞地的数量](https://junjiearaoxiong.github.io/algorithm-visuals/number-of-enclaves/)
+- [Number of Provinces / 省份数量](https://junjiearaoxiong.github.io/algorithm-visuals/number-of-provinces/)
+- [Battleships in a Board / 甲板上的战舰](https://junjiearaoxiong.github.io/algorithm-visuals/battleships-in-a-board/)
+- [Path with Maximum Probability / 概率最大的路径](https://junjiearaoxiong.github.io/algorithm-visuals/path-with-maximum-probability/)
+- [Critical Connections in a Network / 查找集群内的关键连接](https://junjiearaoxiong.github.io/algorithm-visuals/critical-connections-in-a-network/)
+- [Shortest Path With At Most K Consecutive Identical Characters / 最多 K 个连续相同字符的最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path-with-at-most-k-consecutive-identical-characters/)
 
 ### 14 · Backtracking / 回溯
 
@@ -147,15 +178,22 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 - [Largest Square in a Matrix / 矩阵中的最大正方形](https://junjiearaoxiong.github.io/algorithm-visuals/largest-square-in-a-matrix/)
 - [Climbing Stairs / 爬楼梯](https://junjiearaoxiong.github.io/algorithm-visuals/climbing-stairs/)
+- [Russian Doll Envelopes / 俄罗斯套娃信封问题](https://junjiearaoxiong.github.io/algorithm-visuals/russian-doll-envelopes/)
 
 ### 16 · Sort and Search / 排序与搜索
 
 - [Dutch National Flag / 荷兰国旗问题](https://junjiearaoxiong.github.io/algorithm-visuals/dutch-national-flag/)
+- [Sort an Array / 排序数组](https://junjiearaoxiong.github.io/algorithm-visuals/sort-an-array/)
+- [Minimum Moves to Equal Array Elements II / 最小操作次数使数组元素相等 II](https://junjiearaoxiong.github.io/algorithm-visuals/minimum-moves-to-equal-array-elements-ii/)
 
 ### 17 · Math and Geometry / 数学与几何
 
 - [The Josephus Problem / 约瑟夫问题](https://junjiearaoxiong.github.io/algorithm-visuals/the-josephus-problem/)
 - [Triangle Numbers / 三角形数字](https://junjiearaoxiong.github.io/algorithm-visuals/triangle-numbers/)
+- [Missing Number / 丢失的数字](https://junjiearaoxiong.github.io/algorithm-visuals/missing-number/)
+- [Power of Two / 2 的幂](https://junjiearaoxiong.github.io/algorithm-visuals/power-of-two/)
+- [Count Primes / 计数质数](https://junjiearaoxiong.github.io/algorithm-visuals/count-primes/)
+- [Stone Removal Game / 移除石头游戏](https://junjiearaoxiong.github.io/algorithm-visuals/stone-removal-game/)
 
 ## System Design
 

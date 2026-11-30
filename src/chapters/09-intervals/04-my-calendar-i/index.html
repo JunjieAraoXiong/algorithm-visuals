@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="My Calendar I 我的日程安排表 I：把互不重叠的预订按 start 排序保存，book 用 bisect_left 找到插入位置，只和前驱、后继各比较一次；半开区间 [start, end) 允许端点相接。" />
+    <title>My Calendar I · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .calls p { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #e9e5d9; font: 12px/1.5 monospace; overflow-wrap: anywhere; }
+      .calls p span { color: #555; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="calendar-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>My Calendar I · 我的日程安排表 I</h1></div></header>
+      <p class="problem">Design a calendar that never double-books. <code>book(start, end)</code> asks for the half-open time range <code>[start, end)</code>: if it shares any moment with an event already on the calendar, return <code>False</code> and leave the calendar unchanged; otherwise add the event and return <code>True</code>.<span lang="zh-CN">示例：book(10, 20) → True；book(15, 25) → False（15 到 20 与 [10, 20) 重叠）；book(20, 30) → True（20 是 [10, 20) 的开区间端点，两者只是相接）。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="日程安排逐步执行">
+          <label class="settings">示例 <select data-case aria-label="日程安排示例"><option value="book">题目示例</option><option value="neighbors">前驱、后继与相接区间</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="日程安排执行状态">
+            <svg data-scene viewBox="0 0 520 362" role="img" aria-label="上方是 0 到 50 的时间轴：第一行是本次请求 [start, end)，第二行是已接受的预订；下方是按 start 排序的 self.bookings 列表，竖虚线和 index 标签表示 bisect_left 找到的插入位置"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>start, end</dt><dd data-value="request"></dd></div>
+              <div><dt>index</dt><dd data-value="index"></dd></div>
+              <div><dt>len(self.bookings)</dt><dd data-value="length"></dd></div>
+              <div><dt>比较</dt><dd data-value="compare"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol><p><span>输出 </span><span data-output></span></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="calendar-code-title">
+          <h2 id="calendar-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from bisect import bisect_left</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class MyCalendar:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init">        self.bookings = []</span><span class="code-line"> </span><span class="code-line">    def book(self, start: int, end: int) -&gt; bool:</span><span class="code-line" data-source-key="bisect">        index = bisect_left(self.bookings, (start, end))</span><span class="code-line" data-source-key="prev-check">        if index &gt; 0 and self.bookings[index - 1][1] &gt; start:</span><span class="code-line" data-source-key="prev-reject">            return False</span><span class="code-line" data-source-key="next-check">        if index &lt; len(self.bookings) and self.bookings[index][0] &lt; end:</span><span class="code-line" data-source-key="next-reject">            return False</span><span class="code-line" data-source-key="insert">        self.bookings.insert(index, (start, end))</span><span class="code-line" data-source-key="accept">        return True</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mc-derive"><h2 id="mc-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the limits", "say": "Each `book(start, end)` asks for the half-open range `[start, end)`. If it shares any moment with a booking I already accepted, I return `False` and store nothing; otherwise I store it and return `True`.", "ask": {"q": "How many calls, and how large can the times get?", "a": "At most 1,000 calls with `0 <= start < end <= 10^9`. Times that large rule out an array with one slot per time unit, so I store the intervals themselves."}, "points": ["A rejected request is never stored, so the stored bookings never overlap each other. I will lean on that later."]}, {"phase": "idea", "title": "Brute force: compare against every booking", "say": "Two half-open ranges overlap exactly when each one starts before the other ends: `start < booked_end and booked_start < end`. The simplest design keeps a plain list and tests the request against all of it.", "notes": [{"match": "start < booked_end and booked_start < end", "note": "Strict `<` on both sides is what lets `[10, 20)` and `[20, 30)` coexist: at 20 the first one is already over."}, {"match": "self.bookings.append", "note": "Reached only when nothing conflicts, so the list stays overlap-free."}], "code": "class MyCalendar:\n    def __init__(self):\n        self.bookings = []\n\n    def book(self, start: int, end: int) -> bool:\n        for booked_start, booked_end in self.bookings:\n            if start < booked_end and booked_start < end:\n                return False\n        self.bookings.append((start, end))\n        return True\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: most comparisons are pointless", "say": "Every call scans all n stored bookings, so `book` is O(n) and 1,000 calls cost about 500,000 comparisons. That passes, but almost all of those bookings sit far away on the timeline and could never touch the request.", "ask": {"q": "Can you avoid looking at all of them?", "a": "If I keep the bookings sorted by start, the request has one position in that order, and only the booking just before it and the one just after it can overlap it."}, "points": ["Because stored bookings never overlap, sorting by start also sorts them by end. Anything left of the predecessor ends even earlier; anything right of the successor starts even later."]}, {"phase": "choose", "title": "How do I keep the bookings sorted?", "say": "I need two operations: find where the request belongs, and insert it there.", "choices": [{"option": "Python list + `bisect_left` + `list.insert`", "verdict": "yes", "reason": "The search is O(log n); `insert` shifts up to n items in O(n), but it is one memmove in C, which is fast for 1,000 bookings, and it is all standard library."}, {"option": "`SortedList` from `sortedcontainers`", "verdict": "no", "reason": "Inserts in about O(log n), but it is a third-party package, so I mention it as the upgrade instead of depending on it."}, {"option": "Hand-written balanced BST", "verdict": "no", "reason": "Python has no built-in TreeMap, and a red-black tree is a lot of code just to find two neighbors."}]}, {"phase": "choose", "title": "What exactly do I store and bisect on?", "say": "The list holds `(start, end)` tuples, and I bisect with the request's own tuple.", "choices": [{"option": "One list of `(start, end)` tuples", "verdict": "yes", "reason": "Tuples compare by `start` first, so the list sorts by start with no `key=`; a tie on `start` is always a conflict, and either neighbor check catches it."}, {"option": "Parallel `starts` and `ends` lists", "verdict": "no", "reason": "Two lists to keep in sync on every insert, for no speedup."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the class skeleton and a five-line plan on the board so you can stop me if the structure is wrong. Each comment becomes code next.", "code": "from bisect import bisect_left\n\n\nclass MyCalendar:\n    def __init__(self):\n        # 1. State: bookings kept sorted by start\n\n    def book(self, start: int, end: int) -> bool:\n        # 2. Find index, the slot where (start, end) belongs\n        # 3. Predecessor bookings[index - 1] must end by start\n        # 4. Successor bookings[index] must start at or after end\n        # 5. Insert at index and return True\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 2: the list and the insertion slot", "say": "The constructor makes an empty list. In `book`, `bisect_left` gives `index`, the position where `(start, end)` would go to keep the list sorted.", "notes": [{"match": "self.bookings = []", "note": "Sorted by start and overlap-free at all times, which is what makes the two-neighbor check valid."}, {"match": "bisect_left(", "note": "After it returns, everything before `index` is smaller than the request and everything from `index` on is not, so the neighbors are `index - 1` and `index`."}], "code": "from bisect import bisect_left\n\n\nclass MyCalendar:\n    def __init__(self):\n        self.bookings = []\n\n    def book(self, start: int, end: int) -> bool:\n        index = bisect_left(self.bookings, (start, end))\n        # 3. Predecessor bookings[index - 1] must end by start\n        # 4. Successor bookings[index] must start at or after end\n        # 5. Insert at index and return True\n"}, {"phase": "code", "title": "Step 3: check the predecessor", "say": "The booking just before the slot conflicts if it is still running at `start`, that is, if its end is greater than `start`.", "notes": [{"match": "self.bookings[index - 1][1] > start", "note": "`>` and not `>=`: a predecessor ending exactly at `start` only touches the request."}, {"match": "if self.bookings and", "note": "This guard stops the empty-list crash; I'll check with a dry run that it covers every case."}], "code": "from bisect import bisect_left\n\n\nclass MyCalendar:\n    def __init__(self):\n        self.bookings = []\n\n    def book(self, start: int, end: int) -> bool:\n        index = bisect_left(self.bookings, (start, end))\n        if self.bookings and self.bookings[index - 1][1] > start:\n            return False\n        # 4. Successor bookings[index] must start at or after end\n        # 5. Insert at index and return True\n"}, {"phase": "code", "title": "Steps 4 and 5: the successor, then insert", "say": "The booking at `index` conflicts if it starts before the request ends. If neither neighbor conflicts, I insert at `index`, which keeps the list sorted, and return `True`.", "notes": [{"match": "index < len(self.bookings)", "note": "When the request belongs at the end there is no successor, and `self.bookings[index]` would raise IndexError."}, {"match": "self.bookings.insert(index, (start, end))", "note": "Inserting at the bisect position is what keeps the list sorted for the next call."}], "code": "from bisect import bisect_left\n\n\nclass MyCalendar:\n    def __init__(self):\n        self.bookings = []\n\n    def book(self, start: int, end: int) -> bool:\n        index = bisect_left(self.bookings, (start, end))\n        if self.bookings and self.bookings[index - 1][1] > start:\n            return False\n        if index < len(self.bookings) and self.bookings[index][0] < end:\n            return False\n        self.bookings.insert(index, (start, end))\n        return True\n"}, {"phase": "test", "title": "Dry run: book(10, 20), then book(5, 10)", "say": "First call: the list is empty, the guard is false, `index` is 0, and `(10, 20)` is inserted. Second call: `bisect_left` returns 0 because `(5, 10)` sorts first. The list is not empty, so I read `self.bookings[index - 1]`, which is `self.bookings[-1]`.", "ask": {"q": "What is `self.bookings[-1]` here, and what does `book(5, 10)` return?", "a": "It is the last booking, `(10, 20)`, so `20 > 5` returns `False`. That is wrong: `[5, 10)` ends exactly when `[10, 20)` starts. Python's negative index hid the bug instead of raising an error."}, "focus": ["index = bisect_left(", "if self.bookings and self.bookings[index - 1][1] > start:"]}, {"phase": "code", "title": "Fix: guard on index, not on the list", "say": "The real question is whether a predecessor exists, and that is `index > 0`. With that guard, `and` short-circuits at `index == 0` and never reads `self.bookings[-1]`.", "notes": [{"match": "if index > 0 and", "note": "Now `book(5, 10)` skips the predecessor check, passes the successor check (`10 < 10` is false) and is accepted."}], "code": "from bisect import bisect_left\n\n\nclass MyCalendar:\n    def __init__(self):\n        self.bookings = []\n\n    def book(self, start: int, end: int) -> bool:\n        index = bisect_left(self.bookings, (start, end))\n        if index > 0 and self.bookings[index - 1][1] > start:\n            return False\n        if index < len(self.bookings) and self.bookings[index][0] < end:\n            return False\n        self.bookings.insert(index, (start, end))\n        return True\n"}, {"phase": "test", "title": "Re-run the LeetCode example", "say": "`book(10, 20)` goes into the empty list: `True`. `book(15, 25)` gets `index` 1; the predecessor ends at 20 and `20 > 15`, so `False`. `book(20, 30)` also gets `index` 1; `20 > 20` is false, and `index == len(self.bookings)`, so no successor: inserted, `True`. Output `[null, true, false, true]`.", "focus": ["if index > 0 and self.bookings[index - 1][1] > start:", "if index < len(self.bookings) and self.bookings[index][0] < end:"]}, {"phase": "test", "title": "Edge cases", "say": "Same start: with `(10, 20)` stored, `(10, 15)` sorts before it and fails the successor check (`10 < 15`), while `(10, 25)` sorts after it and fails the predecessor check (`20 > 10`). A request that swallows a booking, like `(5, 40)` over `(10, 20)`, fails the successor check because the swallowed booking is the successor.", "focus": ["index = bisect_left(self.bookings, (start, end))"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "`bisect_left` is O(log n) and the checks are O(1), but `list.insert` shifts up to n tuples, so a call is O(n) worst case and O(n²) over n calls, with only two comparisons per call instead of n. With `SortedList` or a balanced BST each call is O(log n). Space is O(n) for the stored bookings.", "ask": {"q": "Should `[10, 20)` and `[20, 30)` both be accepted, and which existing bookings must you inspect?", "a": "Both are accepted: the first is over at 20, the moment the second begins, and both of my checks use strict comparisons, so an end of 20 never blocks a start of 20. I inspect only the predecessor `self.bookings[index - 1]` and the successor `self.bookings[index]`; every other booking is separated from the request by one of them on a sorted, non-overlapping timeline."}, "points": ["My Calendar II allows double but not triple booking: keep a second list of already double-booked segments and reject a request that hits one, O(n) per call. My Calendar III returns the maximum overlap: a sweep line of +1 at each start and -1 at each end, or a segment tree."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="mc-why"><h2 id="mc-why">为什么只看两个邻居就够了</h2><p class="section-intro">被拒绝的请求从不进入 <code>self.bookings</code>，所以列表里的预订两两不重叠。按 <code>start</code> 排好序后，它们在时间轴上从左到右一个接一个排开：前一个结束不晚于后一个开始，于是 <code>end</code> 也是递增的。新请求插在 <code>index</code> 处，它和更远的预订之间总隔着一个邻居。</p><div class="card-grid"><article class="paper-card"><strong>左边：只有 bookings[index - 1] 可能越过 start</strong><p>左侧更早的预订都在前驱开始之前就结束了，它们的结束时间 ≤ 前驱的开始 ≤ <code>start</code>。只要前驱的结束时间不超过 <code>start</code>，整个左侧都安全。</p></article><article class="paper-card"><strong>右边：只有 bookings[index] 可能早于 end 开始</strong><p>右侧更晚的预订都在后继结束之后才开始，它们的开始时间 ≥ 后继的开始。只要后继的开始时间不早于 <code>end</code>，整个右侧都安全。一个“吞掉”已有预订的大请求（如 [5, 40) 盖住 [10, 20)）也会被这一条拦下，因为被盖住的那个就是后继。</p></article></div></section>
+      <section class="section" aria-labelledby="mc-variants"><h2 id="mc-variants">My Calendar II 与 III</h2><div class="card-grid"><article class="paper-card"><strong>II · 允许两层，禁止三层</strong><p>不能只看邻居了，因为允许重叠后列表不再是一条不相交的时间线。常见做法是再维护一个 <code>overlaps</code> 列表，记录已经被订了两次的时间段：新请求碰到任意一段就拒绝；否则把它与每个已有预订的交集加进 <code>overlaps</code>。每次 O(n)。</p></article><article class="paper-card"><strong>III · 返回当前最大重叠数</strong><p>扫描线：在 <code>start</code> 处 +1、在 <code>end</code> 处 −1，按时间顺序累加，前缀和的最大值就是答案（与 <a href="../largest-overlap-of-intervals/">区间最大重叠数</a> 同一思路）。调用很多时可换成带懒标记的线段树，每次 O(log C)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../merge-overlapping-intervals/">合并重叠区间</a><a href="../identify-all-interval-overlaps/">找出所有区间重叠</a><a href="../largest-overlap-of-intervals/">区间最大重叠数</a><a href="../find-the-insertion-index/">查找插入位置（bisect_left）</a><a href="../?chapter=intervals">Intervals 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#calendar-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#f8f6f0';
+        const MARK = '#e9e5d9';
+        scene.defineMarker('mc-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const cases = {
+          book: [[10, 20], [15, 25], [20, 30]],
+          neighbors: [[10, 20], [30, 40], [25, 35], [15, 25], [20, 30], [5, 10]]
+        };
+        let calls;
+
+        // Geometry: a 0..50 timeline on top, the sorted list of tuples below.
+        const AXIS_MAX = 50;
+        const tx = value => 30 + value * 9.4;
+        const REQ_TOP = 66;
+        const BOOK_TOP = 128;
+        const BAR_H = 26;
+        const AXIS_Y = 182;
+        const CELL_TOP = 276;
+        const CELL_H = 30;
+        const CELL_W = 80;
+        const CELL_GAP = 10;
+        const cellX = slot => 30 + slot * (CELL_W + CELL_GAP);
+        const gapX = slot => cellX(slot) - CELL_GAP / 2;
+        const box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+
+        const pairText = ([s, e]) => `(${s}, ${e})`;
+        const rangeText = ([s, e]) => `[${s}, ${e})`;
+        const barText = ([s, e]) => `[${s},${e})`;
+        const barFont = ([s, e]) => e - s >= 7 ? 14 : 12;
+        const callText = ([s, e]) => `book(${s}, ${e})`;
+        const showValue = value => value == null ? 'null' : value ? 'true' : 'false';
+        const py = value => value ? 'True' : 'False';
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            bookings: [], callIndex: -1, request: null, index: null,
+            neighbor: null, compare: null, status: null, inserted: null, ret: undefined, outputs: [null]
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          add(['init'], 'MyCalendar()', 'self.bookings = []',
+            '日历一开始是空列表。之后只存被接受的预订，每个预订是一个 (start, end) 元组，并始终按 start 从小到大排列。');
+
+          calls.forEach(([start, end], callIndex) => {
+            const call = callText([start, end]);
+            const bookings = state.bookings;
+            let index = 0;
+            while (index < bookings.length && (bookings[index][0] < start || (bookings[index][0] === start && bookings[index][1] < end))) index += 1;
+            Object.assign(state, { callIndex, request: [start, end], index, neighbor: null, compare: null, status: 'pending', inserted: null, ret: undefined });
+            const left = bookings[index - 1];
+            const right = bookings[index];
+            add(['bisect'], `${call} · index = ${index}`, `index = bisect_left(self.bookings, (${start}, ${end}))  # ${index}`,
+              !bookings.length
+                ? '列表是空的，二分直接返回 0：新预订会成为第一个元素。'
+                : index === 0
+                  ? `(${start}, ${end}) 比 ${pairText(right)} 小，应插在最前面，index = 0。它只有右边一个邻居。`
+                  : index === bookings.length
+                    ? `(${start}, ${end}) 比所有已存预订都大，应插在末尾，index = ${index}。它只有左边一个邻居。`
+                    : `(${start}, ${end}) 应插在 ${pairText(left)} 和 ${pairText(right)} 之间，index = ${index}。只有这两个邻居可能和它重叠。`);
+
+            // Predecessor test.
+            if (index === 0) {
+              Object.assign(state, { neighbor: null, compare: { side: 'prev', none: true } });
+              add(['prev-check'], `${call} · 没有前驱`, 'index > 0  # False，短路',
+                'index 为 0，左边没有预订。and 在这里短路，不会去读 self.bookings[-1]（那会拿到列表最后一个元素）。');
+            } else {
+              const prevEnd = left[1];
+              const hit = prevEnd > start;
+              Object.assign(state, { neighbor: { side: 'prev', slot: index - 1 }, compare: { side: 'prev', a: prevEnd, b: start, hit } });
+              add(['prev-check'], `${call} · 前驱 ${rangeText(left)}`, `self.bookings[${index - 1}][1] > start  # ${prevEnd} > ${start} → ${py(hit)}`,
+                hit
+                  ? `前驱 ${rangeText(left)} 在 ${prevEnd} 才结束，而请求从 ${start} 开始：${start} 到 ${prevEnd} 这段两边都占用了。`
+                  : prevEnd === start
+                    ? `前驱在 ${prevEnd} 结束，请求恰好从 ${start} 开始。end 是开区间，${prevEnd} 这个时刻不属于前驱，两者只是相接，不算重叠。`
+                    : `前驱在 ${prevEnd} 就结束了，早于请求的开始 ${start}，左边没有冲突。`);
+              if (hit) {
+                state.status = 'rejected';
+                state.ret = false;
+                state.outputs.push(false);
+                add(['prev-reject'], `${call} 返回 False`, 'return False',
+                  `与前驱冲突，直接返回 False。self.bookings 不变，后继不用再看。`);
+                return;
+              }
+            }
+
+            // Successor test.
+            if (index === bookings.length) {
+              Object.assign(state, { neighbor: null, compare: { side: 'next', none: true } });
+              add(['next-check'], `${call} · 没有后继`, `index < len(self.bookings)  # ${index} < ${bookings.length} → False`,
+                bookings.length ? 'index 等于列表长度，右边没有预订，不用比较。' : '列表是空的，右边也没有预订，不用比较。');
+            } else {
+              const nextStart = right[0];
+              const hit = nextStart < end;
+              Object.assign(state, { neighbor: { side: 'next', slot: index }, compare: { side: 'next', a: nextStart, b: end, hit } });
+              add(['next-check'], `${call} · 后继 ${rangeText(right)}`, `self.bookings[${index}][0] < end  # ${nextStart} < ${end} → ${py(hit)}`,
+                hit
+                  ? `后继 ${rangeText(right)} 从 ${nextStart} 开始，而请求要到 ${end} 才结束：${nextStart} 到 ${end} 这段冲突。`
+                  : nextStart === end
+                    ? `请求在 ${end} 结束，后继恰好从 ${nextStart} 开始。${end} 不属于请求，两者只是相接，右边没有冲突。`
+                    : `后继从 ${nextStart} 才开始，晚于请求的结束 ${end}，右边没有冲突。`);
+              if (hit) {
+                state.status = 'rejected';
+                state.ret = false;
+                state.outputs.push(false);
+                add(['next-reject'], `${call} 返回 False`, 'return False',
+                  `与后继冲突，返回 False。self.bookings 不变。`);
+                return;
+              }
+            }
+
+            bookings.splice(index, 0, [start, end]);
+            Object.assign(state, { neighbor: null, compare: null, status: 'accepted', inserted: index, ret: true });
+            state.outputs.push(true);
+            add(['insert', 'accept'], `${call} 返回 True`, `self.bookings.insert(${index}, (${start}, ${end})); return True`,
+              bookings.length === 1
+                ? `两边都没有冲突，插入下标 ${index}，返回 True。`
+                : `两个邻居都不冲突，插入下标 ${index}${index < bookings.length - 1 ? '，后面的元素右移一格' : ''}。列表仍按 start 有序、互不重叠，返回 True。`);
+          });
+          return frames;
+        }
+
+        function pointerAt(state) {
+          return state.index == null || state.status === 'accepted' ? null : { x: gapX(state.index) };
+        }
+
+        function draw(state, pointer = pointerAt(state)) {
+          scene.update(({ text, path, circle }) => {
+            const request = state.request;
+            const neighborSlot = state.neighbor ? state.neighbor.slot : null;
+            const compare = state.compare;
+
+            // Top line: the current call and its result.
+            const head = state.callIndex < 0 ? 'MyCalendar()' : state.ret === undefined ? callText(request) : `${callText(request)} → ${py(state.ret)}`;
+            text('call', { x: 12, y: 26, 'font-size': 16, class: 'mono', fill: INK }, head);
+
+            // Overlap or touch guide goes first so it stays behind the bars.
+            const overlap = compare && !compare.none && compare.hit;
+            const lo = overlap ? Math.min(compare.a, compare.b) : 0;
+            const hi = overlap ? Math.max(compare.a, compare.b) : 0;
+            path('overlap', { d: box(tx(lo), REQ_TOP - 4, Math.max(0, tx(hi) - tx(lo)), BOOK_TOP + BAR_H - REQ_TOP + 8, 1), fill: overlap ? MARK : 'none', stroke: overlap ? DASH : 'none', 'stroke-dasharray': '4 3' });
+            text('overlap-label', { x: (tx(lo) + tx(hi)) / 2, y: REQ_TOP + BAR_H + 23, 'text-anchor': 'middle', 'font-size': 13, fill: overlap ? INK : 'none' }, '重叠');
+            const touch = compare && !compare.none && !compare.hit && compare.a === compare.b;
+            path('touch', { d: `M${tx(touch ? compare.a : 0)} ${REQ_TOP - 6} V${BOOK_TOP + BAR_H + 6}`, stroke: touch ? DASH : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3', fill: 'none' });
+            text('touch-label', { x: tx(touch ? compare.a : 0) + 5, y: REQ_TOP + BAR_H + 23, 'font-size': 13, fill: touch ? INK : 'none' }, '相接');
+
+            // Row 1: the request.
+            text('req-title', { x: 12, y: REQ_TOP - 10, 'font-size': 14, fill: MUTED }, '本次请求 [start, end)');
+            if (request && state.status !== 'accepted') {
+              const [s, e] = request;
+              const rejected = state.status === 'rejected';
+              path('req-bar', { d: box(tx(s), REQ_TOP, tx(e) - tx(s), BAR_H), fill: PAPER, stroke: rejected ? FAINT : INK, 'stroke-width': 1.6, 'stroke-dasharray': '5 3' });
+              text('req-text', { x: (tx(s) + tx(e)) / 2, y: REQ_TOP + 18, 'text-anchor': 'middle', 'font-size': barFont(request), class: 'mono', fill: rejected ? FAINT : INK }, barText(request));
+              if (rejected) {
+                path('req-strike', { d: `M${tx(s) + 6} ${REQ_TOP + BAR_H / 2} H${tx(e) - 6}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' });
+                text('req-note', { x: tx(e) + 8, y: REQ_TOP + 18, 'font-size': 13, fill: MUTED }, '拒绝，不存入');
+              }
+            }
+
+            // Row 2: accepted bookings on the timeline.
+            text('book-title', { x: 12, y: BOOK_TOP - 10, 'font-size': 14, fill: MUTED }, '已接受的预订');
+            state.bookings.forEach((pair, slot) => {
+              const [s, e] = pair;
+              const id = `${s}-${e}`;
+              const role = slot === neighborSlot;
+              const fresh = slot === state.inserted;
+              path(`bar-${id}`, { d: box(tx(s), BOOK_TOP, tx(e) - tx(s), BAR_H), fill: role ? MARK : PAPER, stroke: INK, 'stroke-width': role || fresh ? 2.2 : 1.2 });
+              text(`bar-text-${id}`, { x: (tx(s) + tx(e)) / 2, y: BOOK_TOP + 18, 'text-anchor': 'middle', 'font-size': barFont(pair), class: 'mono', fill: INK }, barText(pair));
+            });
+
+            // Axis.
+            path('axis', { d: `M${tx(0)} ${AXIS_Y} H${tx(AXIS_MAX)}`, stroke: LINK, 'stroke-width': 1.2, fill: 'none' });
+            for (let v = 0; v <= AXIS_MAX; v += 5) {
+              path(`tick-${v}`, { d: `M${tx(v)} ${AXIS_Y - 4} V${AXIS_Y + 4}`, stroke: LINK, 'stroke-width': 1, fill: 'none' });
+              text(`tick-label-${v}`, { x: tx(v), y: AXIS_Y + 19, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(v));
+            }
+
+            // The comparison in words, under the axis.
+            let line = '';
+            if (compare && compare.none) line = compare.side === 'prev' ? 'index == 0：左边没有前驱' : 'index == len：右边没有后继';
+            else if (compare && compare.side === 'prev') line = `前驱.end ${compare.a} > start ${compare.b} → ${py(compare.hit)}`;
+            else if (compare) line = `后继.start ${compare.a} < end ${compare.b} → ${py(compare.hit)}`;
+            text('compare', { x: 260, y: 228, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: INK }, line);
+
+            // The sorted list.
+            text('list-title', { x: 12, y: 250, 'font-size': 14, class: 'mono', fill: MUTED }, 'self.bookings（按 start 排序）');
+            if (!state.bookings.length) {
+              text('list-empty', { x: 30, y: CELL_TOP + 20, 'font-size': 14, class: 'mono', fill: FAINT }, '[]');
+            }
+            state.bookings.forEach((pair, slot) => {
+              const id = `${pair[0]}-${pair[1]}`;
+              const x = cellX(slot);
+              const role = slot === neighborSlot;
+              const fresh = slot === state.inserted;
+              path(`cell-${id}`, { d: box(x, CELL_TOP, CELL_W, CELL_H), fill: role || fresh ? MARK : PAPER, stroke: INK, 'stroke-width': role || fresh ? 2.2 : 1.2 });
+              text(`cell-text-${id}`, { x: x + CELL_W / 2, y: CELL_TOP + 20, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, pairText(pair));
+              text(`cell-index-${id}`, { x: x + CELL_W / 2, y: CELL_TOP + CELL_H + 16, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, String(slot));
+              const tag = role ? (state.neighbor.side === 'prev' ? '前驱 index - 1' : '后继 index') : fresh ? '新插入' : '';
+              if (tag) text(`cell-tag-${id}`, { x: x + CELL_W / 2, y: CELL_TOP - 8, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, tag);
+            });
+
+            // The index variable: a dashed slot marker plus a label below it.
+            if (pointer) {
+              path('index-slot', { d: `M${pointer.x} ${CELL_TOP - 4} V${CELL_TOP + CELL_H + 4}`, stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '4 3', fill: 'none' });
+              path('index-ref', { d: `M${pointer.x} ${CELL_TOP + CELL_H + 30} V${CELL_TOP + CELL_H + 8}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#mc-ref)' });
+              const labelX = Math.min(Math.max(pointer.x, 48), 472);
+              path('index-label', { d: box(labelX - 44, CELL_TOP + CELL_H + 30, 88, 24, 4), fill: WASH, stroke: MUTED, 'stroke-width': 1 });
+              text('index-label-text', { x: labelX, y: CELL_TOP + CELL_H + 47, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, `index = ${state.index}`);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const compare = state.compare;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="request"]').textContent = state.request ? state.request.join(', ') : '—';
+          $('[data-value="index"]').textContent = state.index == null ? '—' : String(state.index);
+          $('[data-value="length"]').textContent = String(state.bookings.length);
+          $('[data-value="compare"]').textContent = !compare ? '—'
+            : compare.none ? (compare.side === 'prev' ? '无前驱' : '无后继')
+            : compare.side === 'prev' ? `${compare.a} > ${compare.b} → ${py(compare.hit)}` : `${compare.a} < ${compare.b} → ${py(compare.hit)}`;
+          const list = [null, ...calls];
+          $('[data-calls]').replaceChildren(...list.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.outputs.length;
+            const label = index === 0 ? 'MyCalendar()' : callText(call);
+            item.textContent = done ? `${label} → ${showValue(state.outputs[index])}` : label;
+            const current = index === state.callIndex + 1;
+            item.className = current ? 'is-current' : done ? '' : 'is-pending';
+            if (current) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-output]').textContent = `[${state.outputs.map(showValue).join(', ')}]`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            const from = pointerAt(beforeState);
+            const to = pointerAt(state);
+            if (!to) return;
+            if (!from || beforeState.callIndex !== state.callIndex) {
+              svg.querySelectorAll('[data-visual-element^="index-"]').forEach(element => {
+                if (!motion.reduced) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+              });
+              return;
+            }
+            if (from.x === to.x || motion.reduced) return;
+            draw(state, from);
+            motion.tween({
+              duration: 280,
+              update: t => draw(state, { x: from.x + (to.x - from.x) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        calls = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          calls = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

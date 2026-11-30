@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Find the Index of the First Occurrence in a String 找出字符串中第一个匹配项的下标：先为 needle 建 lps（最长相同前后缀）表，再用 KMP 扫描 haystack；失配时 j 退到 lps[j − 1]，i 从不后退，O(n + m)。" />
+    <title>Find the Index of the First Occurrence in a String · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .lps-table { width: 100%; max-width: 620px; margin-top: 12px; border-collapse: collapse; font: 13px/1.5 monospace; }
+      .lps-table th, .lps-table td { padding: 4px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; }
+      .lps-table th { color: #555; font-weight: 400; }
+    </style>
+  </head>
+  <body>
+    <main id="strstr-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Find the Index of the First Occurrence in a String · 找出字符串中第一个匹配项的下标</h1></div></header>
+      <p class="problem">Given two strings <code>haystack</code> and <code>needle</code>, return the smallest index at which <code>needle</code> appears in <code>haystack</code> as a contiguous block of characters, or -1 if it never appears.<span lang="zh-CN">示例 1：haystack = "sadbutsad"，needle = "sad"，下标 0 和 6 都出现，返回第一个 0。示例 2：haystack = "leetcode"，needle = "leeto"，从未出现，返回 -1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="KMP 字符串匹配逐步执行">
+          <label class="settings">示例 <select data-case aria-label="字符串匹配示例"><option value="sad">示例 1："sadbutsad" 找 "sad"（答案 0）</option><option value="leeto">示例 2："leetcode" 找 "leeto"（答案 -1）</option><option value="border">示例 3："aabaaabaaac" 找 "aabaaac"（需要回退，答案 4）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="KMP 执行状态">
+            <svg data-scene viewBox="0 0 560 356" role="img" aria-label="上方一行是 haystack，下方是 needle 和它的 lps 表；箭头是指针 i、j、length；浅色格子是已经对上的字符；底部括号标出相同的前缀和后缀"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>函数</dt><dd data-value="fn"></dd></div>
+              <div><dt>i</dt><dd data-value="i"></dd></div>
+              <div><dt>length</dt><dd data-value="length"></dd></div>
+              <div><dt>j</dt><dd data-value="j"></dd></div>
+              <div><dt>lps</dt><dd data-value="lps"></dd></div>
+              <div><dt>返回值</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>最近用到的 lps</strong><p data-lps-note></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="strstr-code-title">
+          <h2 id="strstr-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def strStr(self, haystack: str, needle: str) -&gt; int:</span><span class="code-line" data-source-key="call-lps">        lps = self.build_lps(needle)</span><span class="code-line" data-source-key="j-init">        j = 0</span><span class="code-line" data-source-key="for">        for i in range(len(haystack)):</span><span class="code-line" data-source-key="while">            while j &gt; 0 and haystack[i] != needle[j]:</span><span class="code-line" data-source-key="fallback">                j = lps[j - 1]</span><span class="code-line" data-source-key="if">            if haystack[i] == needle[j]:</span><span class="code-line" data-source-key="inc">                j += 1</span><span class="code-line" data-source-key="found">            if j == len(needle):</span><span class="code-line" data-source-key="return-found">                return i - len(needle) + 1</span><span class="code-line" data-source-key="return-none">        return -1</span><span class="code-line"> </span><span class="code-line" data-source-key="lps-def">    def build_lps(self, needle: str) -&gt; list[int]:</span><span class="code-line" data-source-key="lps-init">        lps = [0] * len(needle)</span><span class="code-line" data-source-key="length-init">        length = 0</span><span class="code-line" data-source-key="lps-for">        for i in range(1, len(needle)):</span><span class="code-line" data-source-key="lps-while">            while length &gt; 0 and needle[i] != needle[length]:</span><span class="code-line" data-source-key="lps-fallback">                length = lps[length - 1]</span><span class="code-line" data-source-key="lps-if">            if needle[i] == needle[length]:</span><span class="code-line" data-source-key="lps-inc">                length += 1</span><span class="code-line" data-source-key="lps-set">            lps[i] = length</span><span class="code-line" data-source-key="lps-return">        return lps</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="ss-derive"><h2 id="ss-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the inputs", "say": "I return the first index where `needle` appears as a contiguous block inside `haystack`, or `-1` if it never does. For `\"sadbutsad\"` and `\"sad\"` the answer is 0, even though `\"sad\"` appears again at 6.", "ask": {"q": "What if `needle` is empty?", "a": "The constraints say both lengths are at least 1, so I won't special-case it. If it could be empty I'd return 0, which is what Python's `str.find` returns."}}, {"phase": "idea", "title": "Start with the straightforward slide", "say": "Try every start from 0 to `n - m` and compare `needle` character by character until one differs. That is O((n − m + 1)·m) time and O(1) space, and for an Easy with lengths up to 10^4 it is often the answer the interviewer accepts, so I write it first.", "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        n, m = len(haystack), len(needle)\n        for start in range(n - m + 1):\n            j = 0\n            while j < m and haystack[start + j] == needle[j]:\n                j += 1\n            if j == m:\n                return start\n        return -1\n", "codeLabel": "Brute force", "notes": [{"match": "range(n - m + 1)", "note": "`n - m` is the last start that still leaves room for all `m` characters."}, {"match": "while j < m", "note": "Testing `j < m` first stops the loop before `needle[j]` runs off the end on a full match."}], "points": ["The worst case is at m ≈ n/2: about 5,000 starts × 5,000 comparisons = 2.5·10^7, still fine in Python for one call."]}, {"phase": "idea", "title": "The bottleneck: comparisons it throws away", "ask": {"q": "That works. Can you make it linear in the worst case?", "a": "The bad input is `haystack = \"aaaa…a\"` and `needle = \"aa…ab\"`: every start matches `m - 1` characters, fails on `b`, and the next start re-reads those same characters."}, "say": "After `needle[:j]` matches and the next character fails, I already know the last `j` characters of the text exactly: they are `needle[:j]`. Shifting the start by one ignores that, so the goal is to never move the text index `i` backward."}, {"phase": "idea", "title": "What `lps[k]` stores", "say": "I precompute `lps[k]`: the length of the longest proper prefix of `needle[:k+1]` that is also a suffix of it. For `\"aabaaac\"` that is `[0, 1, 0, 1, 2, 2, 0]`; `lps[5] = 2` because `\"aabaaa\"` starts and ends with `\"aa\"`.", "points": ["Proper means shorter than the string itself; otherwise every `lps[k]` would trivially be `k + 1`.", "After a mismatch with `j` characters matched, the text still ends with `needle[:lps[j - 1]]`, so I continue from `j = lps[j - 1]` without moving `i`."]}, {"phase": "choose", "title": "Which linear-time method?", "say": "Three options are realistic here; I want a bound that holds on every input.", "choices": [{"option": "`haystack.find(needle)`", "verdict": "no", "reason": "It's what I'd ship, but it hides exactly the algorithm the interviewer is asking me to write."}, {"option": "Rabin-Karp rolling hash", "verdict": "no", "reason": "Expected O(n + m), but every hash hit needs a character check, and many collisions push it back to O(n·m)."}, {"option": "KMP with an `lps` table", "verdict": "yes", "reason": "O(n + m) on every input with O(m) extra space, and no hashing or collision handling."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put down the signature and the plan. The table comes from a helper `build_lps`; I'll write the scan first because that is where the fallback idea is easiest to see, then the helper.", "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        # 1. lps = fallback table for needle (helper below)\n        # 2. Scan haystack once with i; j = needle characters matched so far\n        # 3. On a mismatch, fall back with j = lps[j - 1]; i never moves back\n        # 4. When j == len(needle), the match starts at i - len(needle) + 1\n        # 5. No match anywhere: return -1\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: the table, the counter, the miss", "say": "I get the table, start `j` at 0, and return `-1` if the loop ever finishes without a full match.", "notes": [{"match": "self.build_lps(needle)", "note": "Calling the helper before writing it fixes its contract: `needle` in, a list of `len(needle)` ints out."}, {"match": "j = 0", "note": "`j` lives outside the loop because a partial match carries over from one `i` to the next."}], "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        lps = self.build_lps(needle)\n        j = 0\n        # 2. Scan haystack once with i; j = needle characters matched so far\n        # 3. On a mismatch, fall back with j = lps[j - 1]; i never moves back\n        # 4. When j == len(needle), the match starts at i - len(needle) + 1\n        return -1\n"}, {"phase": "code", "title": "Steps 2 and 4: extend the match, detect a full one", "say": "Each `haystack[i]` that equals `needle[j]` extends the match by one. When `j` reaches `len(needle)`, the whole needle ends at `i`.", "notes": [{"match": "if haystack[i] == needle[j]", "note": "`j` grows by at most one per `i`, which is what later bounds the total fallback work."}, {"match": "return i - len(needle) + 1", "note": "`i` is the last matched character, so the match began `len(needle) - 1` positions earlier."}], "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        lps = self.build_lps(needle)\n        j = 0\n        for i in range(len(haystack)):\n            # 3. On a mismatch, fall back with j = lps[j - 1]; i never moves back\n            if haystack[i] == needle[j]:\n                j += 1\n            if j == len(needle):\n                return i - len(needle) + 1\n        return -1\n"}, {"phase": "code", "title": "Step 3: fall back instead of restarting", "say": "On a mismatch I don't reset `j` to 0. I drop to the longest prefix of `needle` that still ends at `i - 1`, which is `lps[j - 1]`, and retry the same `haystack[i]`. It is a `while`, because the shorter prefix can fail too.", "notes": [{"match": "while j > 0", "note": "With `j == 0` there is no shorter prefix left, so `i` simply moves on."}, {"match": "j = lps[j - 1]", "note": "The text ends with `needle[:j]`, so its longest border `lps[j - 1]` is the longest prefix still lined up."}], "ask": {"q": "Why can't jumping straight to `lps[j - 1]` skip a match?", "a": "A match starting inside the skipped range would make a suffix of `needle[:j]` equal a prefix of `needle` longer than `lps[j - 1]`, which contradicts it being the longest."}, "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        lps = self.build_lps(needle)\n        j = 0\n        for i in range(len(haystack)):\n            while j > 0 and haystack[i] != needle[j]:\n                j = lps[j - 1]\n            if haystack[i] == needle[j]:\n                j += 1\n            if j == len(needle):\n                return i - len(needle) + 1\n        return -1\n"}, {"phase": "code", "title": "The helper: a first draft of `build_lps`", "say": "`lps[i]` grows from `lps[i - 1]`: if `needle[i]` continues the current prefix, `length` goes up by one. In this first draft, when it doesn't, I reset `length` to 0.", "notes": [{"match": "for i in range(1, len(needle))", "note": "`lps[0]` stays 0 because a single character has no proper prefix."}, {"match": "                length = 0", "note": "This assumes a mismatch leaves no border at all; I'll check that on a needle with repeats."}], "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        lps = self.build_lps(needle)\n        j = 0\n        for i in range(len(haystack)):\n            while j > 0 and haystack[i] != needle[j]:\n                j = lps[j - 1]\n            if haystack[i] == needle[j]:\n                j += 1\n            if j == len(needle):\n                return i - len(needle) + 1\n        return -1\n\n    def build_lps(self, needle: str) -> list[int]:\n        lps = [0] * len(needle)\n        length = 0\n        for i in range(1, len(needle)):\n            if needle[i] == needle[length]:\n                length += 1\n            else:\n                length = 0\n            lps[i] = length\n        return lps\n"}, {"phase": "test", "title": "Dry run `build_lps(\"aabaaac\")`", "say": "`i = 1` to `4` give `1, 0, 1, 2`, which is right. At `i = 5`, `length = 2`, `needle[5]` is `'a'` but `needle[2]` is `'b'`, so the draft writes `lps[5] = 0`.", "ask": {"q": "Is `lps[5] = 0` correct?", "a": "No. `\"aabaaa\"` ends with `\"aa\"`, so it should be 2. With 0, `strStr(\"aabaaabaaac\", \"aabaaac\")` mismatches at `i = 6`, falls back to `j = 0`, and returns -1 instead of 4."}, "focus": ["if needle[i] == needle[length]", {"match": "length = 0", "nth": 2}, "lps[i] = length"]}, {"phase": "code", "title": "Fix: fall back inside the table too", "say": "When `needle[i]` can't extend the prefix of length `length`, a shorter border may still extend, and the next one to try is `lps[length - 1]`. It is the same fallback as the scan, because building the table is `needle` matched against itself.", "notes": [{"match": "while length > 0", "note": "At `i = 5` this moves `length` from 2 to `lps[1] = 1`, then `needle[5] == needle[1]` gives `lps[5] = 2`."}, {"match": "length = lps[length - 1]", "note": "It only reads entries before `i`, and those are already final."}], "code": "class Solution:\n    def strStr(self, haystack: str, needle: str) -> int:\n        lps = self.build_lps(needle)\n        j = 0\n        for i in range(len(haystack)):\n            while j > 0 and haystack[i] != needle[j]:\n                j = lps[j - 1]\n            if haystack[i] == needle[j]:\n                j += 1\n            if j == len(needle):\n                return i - len(needle) + 1\n        return -1\n\n    def build_lps(self, needle: str) -> list[int]:\n        lps = [0] * len(needle)\n        length = 0\n        for i in range(1, len(needle)):\n            while length > 0 and needle[i] != needle[length]:\n                length = lps[length - 1]\n            if needle[i] == needle[length]:\n                length += 1\n            lps[i] = length\n        return lps\n"}, {"phase": "test", "title": "Re-run the failing input, then the edges", "say": "With the fixed table, `i = 6` mismatches at `j = 6` and falls back to `j = lps[5] = 2`; `haystack[6]` is `'b'`, which matches `needle[2]`, and `j` reaches 7 at `i = 10`, so it returns `10 - 7 + 1 = 4`.", "points": ["`needle` longer than `haystack`: `j` can never reach `len(needle)`, so the loop ends and returns -1.", "`needle == haystack`: `j` reaches `len(needle)` at the last index and the formula gives 0."], "focus": ["j = lps[j - 1]", "return i - len(needle) + 1"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n + m). In the scan `j` rises at most once per `i` and every fallback lowers it, so there are at most `n` fallbacks in total; the same argument makes `build_lps` O(m). Space is O(m) for `lps`.", "ask": {"q": "How would you return every occurrence? And how would Rabin-Karp handle collisions?", "a": "For all occurrences, on a full match I record `i - len(needle) + 1` and set `j = lps[j - 1]` instead of returning, which keeps overlaps like `\"aa\"` in `\"aaaa\"` at 0, 1, 2. Rabin-Karp rolls a window hash in O(1) per shift; equal hashes can be collisions, so I compare the window character by character before reporting it."}, "points": ["Rabin-Karp stays correct thanks to that check; a large prime modulus (or two hashes) keeps collisions rare, so it is expected O(n + m)."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="ss-why"><h2 id="ss-why">失配时为什么退到 lps[j − 1]</h2><p class="section-intro">扫描时始终保持一个不变量：<code>haystack[i - j : i] == needle[:j]</code>，也就是 haystack 刚读过的 j 个字符正好是 needle 的开头。每次 <code>j += 1</code> 都是因为 <code>haystack[i] == needle[j]</code>；每次回退都换成 <code>needle[:j]</code> 的一个后缀，它同样是 haystack 已读部分的后缀，所以不变量一直成立，i 永远不必后退。</p><div class="card-grid"><article class="paper-card"><strong>不会跳过任何起点</strong><p>示例 3 在 i = 6 失配时，j = 6，候选起点是 0。假设某个起点 s（1 ≤ s ≤ 3）能匹配，那么 haystack[s:6] 必须等于 needle 的前缀；而 haystack[s:6] 是 "aabaaa" 的后缀，长度 6 − s ≥ 3。这就得到一个长度至少 3 的相同前后缀，和 lps[5] = 2 是“最长”矛盾。所以下一个可能的起点正是 6 − 2 = 4。</p></article><article class="paper-card"><strong>建表就是 needle 自己匹配自己</strong><p>build_lps 里的 length 相当于扫描时的 j，needle[i] 相当于 haystack[i]：length 记录 needle[:i] 的后缀与 needle 前缀对上了多少。所以两段循环一模一样，失配时都退到“已对上部分”的最长相同前后缀，回退时只读 lps 里已经写好的格子。</p></article></div></section>
+      <section class="section" aria-labelledby="ss-table"><h2 id="ss-table">读懂 lps 表：needle = "aabaaac"</h2><p class="section-intro">“真前缀”不包括字符串本身，否则每个前缀都和自己相同，表就没有意义了。相同前后缀可以重叠，例如 "aa" 的前缀 "a" 和后缀 "a" 共用不同的字符。</p><table class="lps-table"><thead><tr><th>k</th><th>needle[:k+1]</th><th>最长相同前后缀</th><th>lps[k]</th></tr></thead><tbody><tr><td>0</td><td>a</td><td>无</td><td>0</td></tr><tr><td>1</td><td>aa</td><td>a</td><td>1</td></tr><tr><td>2</td><td>aab</td><td>无</td><td>0</td></tr><tr><td>3</td><td>aaba</td><td>a</td><td>1</td></tr><tr><td>4</td><td>aabaa</td><td>aa</td><td>2</td></tr><tr><td>5</td><td>aabaaa</td><td>aa</td><td>2</td></tr><tr><td>6</td><td>aabaaac</td><td>无</td><td>0</td></tr></tbody></table></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../substring-anagrams/">字母异位子串（定长窗口滑过字符串）</a><a href="../longest-unique-substring/">无重复字符的最长子串</a><a href="../replace-words/">单词替换（前缀匹配）</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#strstr-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ss-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DIM = '#f8f6f0';
+        const DASH = '#777';
+        const MATCH = '#e9e5d9';
+        const FOUND = '#d8d8d0';
+
+        const cases = {
+          sad: { haystack: 'sadbutsad', needle: 'sad' },
+          leeto: { haystack: 'leetcode', needle: 'leeto' },
+          border: { haystack: 'aabaaabaaac', needle: 'aabaaac' }
+        };
+        const CELL = 40;
+        const X0 = 100;
+        const HY = 54;
+        const NY = 198;
+        const LY = 238;
+        let haystack;
+        let needle;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const cx = k => X0 + k * CELL + CELL / 2;
+        const q = ch => `'${ch}'`;
+        const quote = text => `"${text}"`;
+        const inside = (range, k) => Boolean(range) && k >= range[0] && k < range[1];
+
+        function buildFrames() {
+          const n = haystack.length;
+          const m = needle.length;
+          const frames = [];
+          const state = {
+            phase: 'build', i: null, length: null, j: null,
+            lps: Array(m).fill(0), written: Array(m).fill(false),
+            compare: null, read: null, wrote: null,
+            pre: null, suf: null, hay: null, start: null, result: null, note: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          // Build phase: needle[:len] (prefix) matches needle[end - len:end] (suffix).
+          const border = (len, end) => {
+            state.pre = len > 0 ? [0, len] : null;
+            state.suf = len > 0 ? [end - len, end] : null;
+          };
+          const lpsNote = k => {
+            const len = state.lps[k];
+            return `lps[${k}] = ${len}：${quote(needle.slice(0, k + 1))} ${len ? `开头和结尾都是 ${quote(needle.slice(0, len))}` : '没有相同的真前缀和后缀'}`;
+          };
+
+          add(['call-lps', 'lps-def'], 'build_lps(needle)', `lps = self.build_lps(${quote(needle)})`,
+            `先为 needle ${quote(needle)} 建 lps 表。lps[k] 是 needle[:k+1] 里既是真前缀、又是后缀的最长长度；扫描 haystack 失配时，j 就靠它决定退到哪里。`);
+          state.written[0] = true;
+          state.length = 0;
+          state.note = lpsNote(0);
+          add(['lps-init', 'length-init'], 'lps = [0] * m; length = 0', `lps = [0] * ${m}; length = 0`,
+            'lps 先全部填 0；lps[0] 恒为 0，因为单个字符没有真前缀。length 记录 needle[:i] 当前对上的最长相同前后缀长度，从 0 开始。');
+
+          if (m === 1) {
+            add(['lps-for'], 'range(1, 1) 为空', 'for i in range(1, 1):  # 不执行', 'needle 只有一个字符，循环一次也不执行，lps = [0]。');
+          }
+          for (let i = 1; i < m; i += 1) {
+            state.i = i;
+            let first = true;
+            const keys = list => { const out = first ? ['lps-for', ...list] : list; first = false; return out; };
+            while (state.length > 0 && needle[i] !== needle[state.length]) {
+              const len = state.length;
+              border(len, i);
+              add(keys(['lps-while']), `i=${i} · ${q(needle[i])} ≠ ${q(needle[len])} · 回退`, `needle[${i}] != needle[${len}]  # ${q(needle[i])} != ${q(needle[len])}`,
+                `needle[${i}] ${q(needle[i])} ≠ needle[${len}] ${q(needle[len])}：前缀 needle[:${len}] ${quote(needle.slice(0, len))} 不能再延长一位。length > 0，还有更短的前缀可以试，进入回退。`,
+                { compare: { a: ['n', i], b: ['n', len], equal: false } });
+              const next = state.lps[len - 1];
+              state.length = next;
+              border(next, i);
+              state.note = lpsNote(len - 1);
+              add(['lps-fallback'], `length = lps[${len - 1}] = ${next}`, `length = lps[${len - 1}]  # ${next}`,
+                next
+                  ? `length = lps[${len - 1}] = ${next}：${quote(needle.slice(0, len))} 的最长相同前后缀是 ${quote(needle.slice(0, next))}，所以 needle[:${i}] 的结尾仍然对着 needle 开头 ${next} 个字符。下一步试着延长这个更短的前缀。`
+                  : `length = lps[${len - 1}] = 0：${quote(needle.slice(0, len))} 没有相同前后缀，只能拿 needle[${i}] 和 needle[0] 比较。`,
+                { read: len - 1 });
+            }
+            const len = state.length;
+            border(len, i);
+            if (needle[i] === needle[len]) {
+              state.length = len + 1;
+              border(len + 1, i + 1);
+              add(keys(['lps-while', 'lps-if', 'lps-inc']), `i=${i} · ${q(needle[i])} = ${q(needle[len])} · length = ${len + 1}`, `needle[${i}] == needle[${len}]  # length = ${len + 1}`,
+                `needle[${i}] ${q(needle[i])} = needle[${len}] ${q(needle[len])}：前缀延长一位，length = ${len + 1}。needle[:${i + 1}] ${quote(needle.slice(0, i + 1))} 以 ${quote(needle.slice(0, len + 1))} 开头，也以它结尾。`,
+                { compare: { a: ['n', i], b: ['n', len], equal: true } });
+            } else {
+              add(keys(['lps-while', 'lps-if']), `i=${i} · ${q(needle[i])} ≠ ${q(needle[0])} · length 仍为 0`, `needle[${i}] != needle[0]  # length 保持 0`,
+                `needle[${i}] ${q(needle[i])} ≠ needle[0] ${q(needle[0])}，而 length 已经是 0，没有更短的前缀可退：needle[:${i + 1}] ${quote(needle.slice(0, i + 1))} 没有相同前后缀。`,
+                { compare: { a: ['n', i], b: ['n', 0], equal: false } });
+            }
+            state.lps[i] = state.length;
+            state.written[i] = true;
+            state.note = lpsNote(i);
+            add(['lps-set'], `lps[${i}] = ${state.length}`, `lps[${i}] = length  # ${state.length}`,
+              `把 length 写进 lps[${i}]：${state.length ? `needle[:${i + 1}] ${quote(needle.slice(0, i + 1))} 的最长相同前后缀是 ${quote(needle.slice(0, state.length))}，长度 ${state.length}。` : `needle[:${i + 1}] ${quote(needle.slice(0, i + 1))} 没有相同前后缀，记 0。`}`,
+              { wrote: i });
+          }
+          state.i = null;
+          state.length = null;
+          state.pre = null;
+          state.suf = null;
+          state.note = null;
+          add(['lps-return'], 'return lps', `return lps  # [${state.lps.join(', ')}]`,
+            `lps = [${state.lps.join(', ')}] 建好了。回到 strStr，开始扫描 haystack。`);
+
+          state.phase = 'match';
+          state.j = 0;
+          add(['j-init'], 'j = 0', 'j = 0',
+            'j 表示 needle 已经连续对上了几个字符，现在是 0。接下来 i 从左到右扫描 haystack，只前进、不后退。');
+          for (let i = 0; i < n; i += 1) {
+            state.i = i;
+            let first = true;
+            const keys = list => { const out = first ? ['for', ...list] : list; first = false; return out; };
+            while (state.j > 0 && haystack[i] !== needle[state.j]) {
+              const j = state.j;
+              state.start = i - j;
+              state.hay = [i - j, i];
+              add(keys(['while']), `i=${i} · ${q(haystack[i])} ≠ ${q(needle[j])} · 回退`, `haystack[${i}] != needle[${j}]  # ${q(haystack[i])} != ${q(needle[j])}`,
+                `haystack[${i}] ${q(haystack[i])} ≠ needle[${j}] ${q(needle[j])}。已经对上的 ${quote(needle.slice(0, j))} 无法再延长。j > 0，所以回退的是 j，i 留在原地。`,
+                { compare: { a: ['h', i], b: ['n', j], equal: false } });
+              const next = state.lps[j - 1];
+              state.j = next;
+              state.start = i - next;
+              state.hay = next ? [i - next, i] : null;
+              state.note = lpsNote(j - 1);
+              add(['fallback'], `j = lps[${j - 1}] = ${next} · 起点跳到 ${i - next}`, `j = lps[${j - 1}]  # ${next}`,
+                next
+                  ? `j = lps[${j - 1}] = ${next}：${quote(needle.slice(0, j))} 的结尾 ${next} 个字符等于 needle 开头 ${quote(needle.slice(0, next))}，所以 haystack[${i - next}:${i}] 已经和 needle[:${next}] 对齐，候选起点直接跳到 ${i - next}。中间的起点都不可能匹配。`
+                  : `j = lps[${j - 1}] = 0：${quote(needle.slice(0, j))} 没有相同前后缀，已对上的字符帮不上忙。起点跳到 ${i}，用 needle[0] 重新比较 haystack[${i}]。`,
+                { read: j - 1, pre: next ? [0, next] : null, suf: next ? [j - next, j] : null });
+            }
+            const j = state.j;
+            state.start = i - j;
+            state.hay = j ? [i - j, i] : null;
+            if (haystack[i] === needle[j]) {
+              state.j = j + 1;
+              state.hay = [i - j, i + 1];
+              add(keys(['while', 'if', 'inc']), `i=${i} · ${q(haystack[i])} = ${q(needle[j])} · j = ${j + 1}`, `haystack[${i}] == needle[${j}]  # j = ${j + 1}`,
+                `haystack[${i}] ${q(haystack[i])} = needle[${j}] ${q(needle[j])}：多对上一个字符，j = ${j + 1}。haystack[${i - j}:${i + 1}] 和 needle[:${j + 1}] ${quote(needle.slice(0, j + 1))} 相同。`,
+                { compare: { a: ['h', i], b: ['n', j], equal: true } });
+            } else {
+              add(keys(['while', 'if']), `i=${i} · ${q(haystack[i])} ≠ ${q(needle[0])} · i 前进`, `haystack[${i}] != needle[0]  # j 保持 0`,
+                `haystack[${i}] ${q(haystack[i])} ≠ needle[0] ${q(needle[0])}，j 已经是 0，没有可退的地方。以 ${i} 为起点不可能匹配，i 前进到下一个字符。`,
+                { compare: { a: ['h', i], b: ['n', 0], equal: false } });
+            }
+            if (state.j === m) {
+              state.result = i - m + 1;
+              state.phase = 'done';
+              state.note = null;
+              add(['found', 'return-found'], `return ${state.result}`, `return ${i} - ${m} + 1  # ${state.result}`,
+                `j == len(needle) == ${m}：needle 完整匹配。最后一个对上的字符在 i = ${i}，所以起点是 ${i} − ${m} + 1 = ${state.result}，直接返回，不再看后面的字符。`);
+              return frames;
+            }
+          }
+          state.i = null;
+          state.start = null;
+          state.hay = null;
+          state.note = null;
+          state.result = -1;
+          state.phase = 'done';
+          add(['return-none'], 'return -1', 'return -1',
+            `haystack 的 ${n} 个字符都扫描完了，j 最多到 ${Math.max(...frames.map(f => f.state.j || 0))}，从未达到 ${m}，所以 needle 不在 haystack 中，返回 -1。`);
+          return frames;
+        }
+
+        function pointer(path, text, id, x, label, labelY, show) {
+          text(`${id}-label`, { x, y: labelY, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: show ? INK : 'none' }, label);
+          path(`${id}-ref`, { d: show ? `M${x} ${labelY + 5} V${labelY + 25}` : 'M0 0', stroke: show ? MUTED : 'none', 'stroke-width': 1.3, fill: 'none', 'marker-end': show ? 'url(#ss-ref)' : 'none' });
+        }
+
+        function bracket(path, text, id, range, y, label, show) {
+          if (!show) {
+            path(id, { d: 'M0 0', stroke: 'none', fill: 'none' });
+            text(`${id}-text`, { x: 0, y: 0, fill: 'none' }, '');
+            return;
+          }
+          const x1 = X0 + range[0] * CELL + 4;
+          const x2 = X0 + range[1] * CELL - 4;
+          path(id, { d: `M${x1} ${y - 5} V${y} H${x2} V${y - 5}`, stroke: INK, 'stroke-width': 1.3, fill: 'none' });
+          text(`${id}-text`, { x: (x1 + x2) / 2, y: y + 14, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, label);
+        }
+
+        function draw(state, pos = {}) {
+          const n = haystack.length;
+          const m = needle.length;
+          const build = state.phase === 'build';
+          const done = state.phase === 'done';
+          const found = done && state.result >= 0 ? [state.result, state.result + m] : null;
+          const isCompared = (row, k) => state.compare && ((state.compare.a[0] === row && state.compare.a[1] === k) || (state.compare.b[0] === row && state.compare.b[1] === k));
+          scene.update(({ path, text }) => {
+            text('phase', { x: 12, y: 22, 'font-size': 12, fill: MUTED }, build ? '阶段 1：建 lps' : '阶段 2：扫描');
+            text('label-h', { x: 12, y: HY + 25, 'font-size': 12, class: 'mono', fill: build ? FAINT : MUTED }, 'haystack');
+            text('label-n', { x: 12, y: NY + 25, 'font-size': 12, class: 'mono', fill: MUTED }, 'needle');
+            text('label-l', { x: 12, y: LY + 25, 'font-size': 12, class: 'mono', fill: MUTED }, 'lps');
+
+            // haystack row
+            for (let k = 0; k < n; k += 1) {
+              const x = X0 + k * CELL;
+              const fill = inside(found, k) ? FOUND : inside(state.hay, k) ? MATCH : build ? DIM : PAPER;
+              path(`h-${k}`, { d: box(x, HY, CELL, CELL), fill, stroke: build ? RULE : MUTED, 'stroke-width': 1 });
+              const hit = isCompared('h', k);
+              path(`h-cmp-${k}`, {
+                d: box(x + 2, HY + 2, CELL - 4, CELL - 4), fill: 'none',
+                stroke: hit ? (state.compare.equal ? INK : DASH) : inside(found, k) ? INK : 'none',
+                'stroke-width': hit ? 2.4 : 1.4, 'stroke-dasharray': hit && !state.compare.equal ? '5 3' : 'none'
+              });
+              text(`h-val-${k}`, { x: cx(k), y: HY + 26, 'text-anchor': 'middle', 'font-size': 18, class: 'mono', fill: build ? FAINT : INK }, haystack[k]);
+              text(`h-idx-${k}`, { x: cx(k), y: HY + CELL + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(k));
+            }
+
+            // Candidate alignment: needle would start at `start`.
+            if (!build && state.start != null) {
+              const end = Math.min(state.start + m, n);
+              const x1 = X0 + state.start * CELL + 3;
+              const x2 = X0 + end * CELL - 3;
+              const y = HY + CELL + 26;
+              path('window', { d: `M${x1} ${y - 5} V${y} H${x2} V${y - 5}`, stroke: found ? INK : MUTED, 'stroke-width': 1.2, fill: 'none', 'stroke-dasharray': found ? 'none' : '4 3' });
+              const label = found ? `start = ${state.start}` : `start = i − j = ${state.start}`;
+              const right = state.start > n / 2;
+              text('window-text', { x: right ? x2 : x1, y: y + 15, 'text-anchor': right ? 'end' : 'start', 'font-size': 12, class: 'mono', fill: MUTED }, label);
+            } else {
+              path('window', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('window-text', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // needle row and lps row (a fixed table)
+            for (let k = 0; k < m; k += 1) {
+              const x = X0 + k * CELL;
+              const shaded = done && found ? true : build ? inside(state.pre, k) || inside(state.suf, k) : state.j != null && k < state.j;
+              path(`n-${k}`, { d: box(x, NY, CELL, CELL), fill: shaded ? (found ? FOUND : MATCH) : PAPER, stroke: MUTED, 'stroke-width': 1 });
+              const hit = isCompared('n', k);
+              path(`n-cmp-${k}`, {
+                d: box(x + 2, NY + 2, CELL - 4, CELL - 4), fill: 'none',
+                stroke: hit ? (state.compare.equal ? INK : DASH) : 'none',
+                'stroke-width': 2.4, 'stroke-dasharray': hit && !state.compare.equal ? '5 3' : 'none'
+              });
+              text(`n-val-${k}`, { x: cx(k), y: NY + 26, 'text-anchor': 'middle', 'font-size': 18, class: 'mono', fill: INK }, needle[k]);
+
+              const marked = state.read === k || state.wrote === k;
+              path(`l-${k}`, { d: box(x, LY, CELL, CELL), fill: PAPER, stroke: RULE, 'stroke-width': 1 });
+              path(`l-mark-${k}`, { d: box(x + 2, LY + 2, CELL - 4, CELL - 4), fill: 'none', stroke: marked ? INK : 'none', 'stroke-width': 2.2 });
+              text(`l-val-${k}`, { x: cx(k), y: LY + 26, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: state.written[k] ? INK : FAINT }, String(state.lps[k]));
+              text(`l-idx-${k}`, { x: cx(k), y: LY + CELL + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(k));
+            }
+
+            // Pointers: i on haystack while scanning; i and length (build) or j (scan) on needle.
+            const hi = pos.hi ?? state.i;
+            pointer(path, text, 'ptr-h', cx(hi ?? 0), 'i', 24, !build && hi != null);
+            const ni = pos.ni ?? state.i;
+            pointer(path, text, 'ptr-ni', cx(ni ?? 0), 'i', NY - 30, build && ni != null);
+            const len = pos.length ?? state.length;
+            pointer(path, text, 'ptr-len', cx(len ?? 0), 'length', NY - 30, build && len != null);
+            const j = pos.j ?? state.j;
+            pointer(path, text, 'ptr-j', cx(j ?? 0), 'j', NY - 30, !build && j != null);
+
+            // Left column: the comparison being made, or the return value.
+            const cmp = state.compare;
+            const cmpText = cmp
+              ? `${q((cmp.a[0] === 'h' ? haystack : needle)[cmp.a[1]])} ${cmp.equal ? '=' : '≠'} ${q(needle[cmp.b[1]])}`
+              : '';
+            text('cmp-title', { x: 12, y: 140, 'font-size': 12, fill: cmp ? MUTED : 'none' }, '比较');
+            text('cmp', { x: 12, y: 158, 'font-size': 14, class: 'mono', fill: cmp ? INK : 'none' }, cmpText);
+            text('result', { x: 12, y: 158, 'font-size': 14, class: 'mono', fill: done ? INK : 'none' }, done ? `return ${state.result}` : '');
+
+            // Equal prefix and suffix of the part already matched.
+            const both = Boolean(state.pre && state.suf);
+            text('border-title', { x: 12, y: 316, 'font-size': 12, fill: both ? MUTED : 'none' }, '相同前后缀');
+            bracket(path, text, 'pre', state.pre, 304, state.pre ? `前缀 [:${state.pre[1]}]` : '', both);
+            bracket(path, text, 'suf', state.suf, 334, state.suf ? `后缀 [${state.suf[0]}:${state.suf[1]}]` : '', both);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const build = state.phase === 'build';
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="fn"]').textContent = build ? 'build_lps' : 'strStr';
+          $('[data-value="i"]').textContent = state.i == null ? '—' : String(state.i);
+          $('[data-value="length"]').textContent = state.length == null ? '—' : String(state.length);
+          $('[data-value="j"]').textContent = state.j == null ? '—' : String(state.j);
+          $('[data-value="lps"]').textContent = `[${state.lps.map((v, k) => (state.written[k] ? v : '·')).join(', ')}]`;
+          $('[data-value="result"]').textContent = state.result == null ? '—' : String(state.result);
+          $('[data-lps-note]').textContent = state.note || (state.result != null ? `strStr(${quote(haystack)}, ${quote(needle)}) → ${state.result}` : '—');
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const pointersOf = state => ({
+          hi: state.phase === 'build' ? null : state.i,
+          ni: state.phase === 'build' ? state.i : null,
+          length: state.length,
+          j: state.j
+        });
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !beforeState || beforeState.phase !== state.phase) return;
+            const from = pointersOf(beforeState);
+            const to = pointersOf(state);
+            const keys = Object.keys(to).filter(k => from[k] != null && to[k] != null && from[k] !== to[k]);
+            if (!keys.length) return;
+            const at = t => Object.fromEntries(keys.map(k => [k, from[k] + (to[k] - from[k]) * t]));
+            draw(state, at(0));
+            motion.tween({ duration: 280, update: t => draw(state, at(t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ haystack, needle } = cases[name]);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Number of Provinces 省份数量：把邻接矩阵看成城市图，用并查集（按大小合并 + 路径减半）扫描上三角，每成功合并一次省份数减 1。" />
+    <title>Number of Provinces · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="provinces-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Number of Provinces · 省份数量</h1></div></header>
+      <p class="problem">There are n cities. isConnected is an n × n matrix where isConnected[i][j] = 1 means city i and city j are directly connected. A province is a group of cities connected directly or through other cities; return how many provinces there are.<span lang="zh-CN">示例 1：城市 0 和 1 相连，城市 2 独立，返回 2。示例 2：三座城市互不相连，返回 3。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="省份数量逐步执行">
+          <label class="settings">示例 <select data-case aria-label="省份数量示例"><option value="two">示例 1：0 与 1 相连（答案 2）</option><option value="three">示例 2：互不相连（答案 3）</option><option value="merge">示例 3：6 座城市，交换、减半、多余连接（答案 1）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="省份数量执行状态">
+            <svg data-scene viewBox="0 0 560 412" role="img" aria-label="左上是邻接矩阵 isConnected，只扫描对角线右上方的格子；右上是城市图，细灰线是矩阵里的 1，黑色箭头是 parent 指针，双圈表示根；下方是 parent 与 size 数组和 provinces 计数"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i, j</dt><dd data-value="cell"></dd></div>
+              <div><dt>root_a, root_b</dt><dd data-value="roots"></dd></div>
+              <div><dt>provinces</dt><dd data-value="provinces"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用栈</strong><p data-calls></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="provinces-code-title">
+          <h2 id="provinces-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def findCircleNum(self, isConnected: List[List[int]]) -&gt; int:</span><span class="code-line" data-source-key="n">        n = len(isConnected)</span><span class="code-line" data-source-key="parent-init">        parent = list(range(n))</span><span class="code-line" data-source-key="size-init">        size = [1] * n</span><span class="code-line" data-source-key="provinces-init">        provinces = n</span><span class="code-line"> </span><span class="code-line" data-source-key="find-def">        def find(city):</span><span class="code-line" data-source-key="find-while">            while parent[city] != city:</span><span class="code-line" data-source-key="find-halve">                parent[city] = parent[parent[city]]</span><span class="code-line" data-source-key="find-step">                city = parent[city]</span><span class="code-line" data-source-key="find-return">            return city</span><span class="code-line"> </span><span class="code-line" data-source-key="union-def">        def union(a, b):</span><span class="code-line" data-source-key="union-roots">            root_a, root_b = find(a), find(b)</span><span class="code-line" data-source-key="same-check">            if root_a == root_b:</span><span class="code-line" data-source-key="same-return">                return False</span><span class="code-line" data-source-key="size-check">            if size[root_a] &lt; size[root_b]:</span><span class="code-line" data-source-key="swap">                root_a, root_b = root_b, root_a</span><span class="code-line" data-source-key="link">            parent[root_b] = root_a</span><span class="code-line" data-source-key="grow">            size[root_a] += size[root_b]</span><span class="code-line" data-source-key="merged">            return True</span><span class="code-line"> </span><span class="code-line" data-source-key="scan-i">        for i in range(n):</span><span class="code-line" data-source-key="scan-j">            for j in range(i + 1, n):</span><span class="code-line" data-source-key="scan-check">                if isConnected[i][j] == 1:</span><span class="code-line" data-source-key="union-call">                    if union(i, j):</span><span class="code-line" data-source-key="decrement">                        provinces -= 1</span><span class="code-line" data-source-key="return">        return provinces</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="np-derive"><h2 id="np-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the input", "say": "`isConnected` is an n×n matrix where `isConnected[i][j] == 1` means cities `i` and `j` are directly connected. A province is a group of cities linked directly or through other cities, and I return how many provinces there are.", "ask": {"q": "Is the matrix always symmetric, with 1s on the diagonal?", "a": "Yes: the constraints give `isConnected[i][i] == 1` and `isConnected[i][j] == isConnected[j][i]`, with n ≤ 200. So every connection appears twice and I only need the cells with `j > i`."}, "points": ["This is an adjacency matrix, not a grid: cell (i, j) is an edge between two cities, so there are no up/down/left/right neighbors to walk."]}, {"phase": "idea", "title": "A province is a connected component", "say": "Cities are nodes and each 1 is an edge, so I am counting connected components. The first thing I would write is a DFS: start from every unvisited city, mark everything reachable, and count the starts.", "points": ["It costs O(n²) because each `dfs(city)` scans that city's whole row once, and the recursion is at most n = 200 deep, well under Python's limit of 1,000."], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        visited = [False] * n\n\n        def dfs(city):\n            visited[city] = True\n            for other in range(n):\n                if isConnected[city][other] == 1 and not visited[other]:\n                    dfs(other)\n\n        provinces = 0\n        for city in range(n):\n            if not visited[city]:\n                provinces += 1\n                dfs(city)\n        return provinces\n", "codeLabel": "DFS (first idea)"}, {"phase": "choose", "title": "DFS or union-find?", "say": "Both are O(n²) here, because just reading the matrix costs n². The difference is what happens when connections are not all known up front.", "ask": {"q": "Would you keep the DFS?", "a": "It is a correct answer. I would switch to union-find if connections can arrive one at a time, because it updates the count per connection instead of re-walking the graph."}, "choices": [{"option": "DFS over the matrix", "verdict": "no", "reason": "Correct and short, but one new connection means redoing the whole O(n²) walk to recount."}, {"option": "BFS with a `deque`", "verdict": "no", "reason": "Same O(n²); it only avoids recursion, which a depth of at most 200 does not need."}, {"option": "Union-find", "verdict": "yes", "reason": "Also O(n²) here, and it handles each connection on its own, in any order, so the count is correct after every edge."}]}, {"phase": "choose", "title": "Which union-find details matter?", "say": "A plain parent array can degrade, so I add the two standard fixes and keep `find` iterative.", "choices": [{"option": "Always link `root_b` under `root_a`", "verdict": "no", "reason": "An unlucky order builds a chain, so one `find` can walk up to n = 200 links."}, {"option": "Union by size plus path halving", "verdict": "yes", "reason": "The smaller tree goes under the larger, so depth stays at most log₂ 200 ≈ 7, and halving flattens each path `find` walks."}], "points": ["Path halving, `parent[city] = parent[parent[city]]`, is one line in a `while` loop: no recursion, and the same amortized near O(1) bound as full path compression."]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a five-line plan on the board so the structure is agreed before any logic. Each comment turns into code next.", "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        # 1. State: every city is its own root; provinces starts at n\n        # 2. find(city): follow parent links up to the root, halving the path\n        # 3. union(a, b): hang the smaller tree under the larger one\n        # 4. Scan the upper triangle; each merge removes one province\n        # 5. Return provinces\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: state and the return value", "say": "Every city starts as its own province, so `parent[i] = i` and the count starts at n. I write the return line now so the function is complete.", "notes": [{"match": "parent = list(range(n))", "note": "A city whose parent is itself is a root, and each root stands for one province."}, {"match": "provinces = n", "note": "I count down from n single-city provinces instead of counting components afterwards."}], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        parent = list(range(n))\n        size = [1] * n\n        provinces = n\n        # 2. find(city): follow parent links up to the root, halving the path\n        # 3. union(a, b): hang the smaller tree under the larger one\n        # 4. Scan the upper triangle; each merge removes one province\n        return provinces\n"}, {"phase": "code", "title": "Step 4: the scan, calling union before writing it", "say": "I walk the upper triangle and call `union` for every 1. Each connection joins two provinces, so I subtract one per connection.", "notes": [{"match": "range(i + 1, n)", "note": "The matrix is symmetric and the diagonal is always 1, so `j > i` sees each connection exactly once."}, {"match": "provinces -= 1", "note": "This assumes every connection merges two provinces; I will check that in the dry run."}], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        parent = list(range(n))\n        size = [1] * n\n        provinces = n\n        # 2. find(city): follow parent links up to the root, halving the path\n        # 3. union(a, b): hang the smaller tree under the larger one\n\n        for i in range(n):\n            for j in range(i + 1, n):\n                if isConnected[i][j] == 1:\n                    union(i, j)\n                    provinces -= 1\n        return provinces\n"}, {"phase": "code", "title": "Step 2: find with path halving", "say": "`find` climbs parent links until it reaches a city that is its own parent. On the way up it points each city at its grandparent.", "notes": [{"match": "while parent[city] != city", "note": "Only a root is its own parent, so this stops exactly at the province's representative."}, {"match": "parent[city] = parent[parent[city]]", "note": "Skipping one level per step halves the path, so the next `find` on these cities is shorter."}], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        parent = list(range(n))\n        size = [1] * n\n        provinces = n\n\n        def find(city):\n            while parent[city] != city:\n                parent[city] = parent[parent[city]]\n                city = parent[city]\n            return city\n        # 3. union(a, b): hang the smaller tree under the larger one\n\n        for i in range(n):\n            for j in range(i + 1, n):\n                if isConnected[i][j] == 1:\n                    union(i, j)\n                    provinces -= 1\n        return provinces\n"}, {"phase": "code", "title": "Step 3: union by size", "say": "`union` finds both roots, stops if they match, and otherwise hangs the smaller tree under the larger one and adds its size.", "notes": [{"match": "if size[root_a] < size[root_b]", "note": "Swapping first means the link below always attaches the smaller tree, which keeps depth at most log₂ n."}, {"match": "size[root_a] += size[root_b]", "note": "Only a root's size is ever read, so the absorbed root's entry can go stale."}], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        parent = list(range(n))\n        size = [1] * n\n        provinces = n\n\n        def find(city):\n            while parent[city] != city:\n                parent[city] = parent[parent[city]]\n                city = parent[city]\n            return city\n\n        def union(a, b):\n            root_a, root_b = find(a), find(b)\n            if root_a == root_b:\n                return\n            if size[root_a] < size[root_b]:\n                root_a, root_b = root_b, root_a\n            parent[root_b] = root_a\n            size[root_a] += size[root_b]\n\n        for i in range(n):\n            for j in range(i + 1, n):\n                if isConnected[i][j] == 1:\n                    union(i, j)\n                    provinces -= 1\n        return provinces\n"}, {"phase": "test", "title": "Dry run: three cities all connected", "say": "`isConnected` is all 1s for n = 3. (0, 1): roots 0 and 1, link, `provinces` = 2. (0, 2): roots 0 and 2, link, `provinces` = 1. (1, 2): `find(1)` and `find(2)` both return 0, so `union` returns early, but the loop still subtracts one.", "ask": {"q": "So what does it return?", "a": "0, but all three cities form one province, so the answer is 1. I am counting connections, not merges: the third connection is redundant and must not change the count."}, "focus": ["root_a, root_b = find(a), find(b)", "if root_a == root_b:", "                return", "provinces -= 1"]}, {"phase": "code", "title": "Fix: union reports whether it merged", "say": "`union` returns `False` when both cities already share a root and `True` after a real merge, and the scan subtracts only on `True`.", "notes": [{"match": "return False", "note": "The caller needs to know nothing changed, so a redundant connection leaves the count alone."}, {"match": "if union(i, j):", "note": "Now `provinces` drops once per merge, and n cities in k provinces take exactly n - k merges."}], "code": "from typing import List\n\nclass Solution:\n    def findCircleNum(self, isConnected: List[List[int]]) -> int:\n        n = len(isConnected)\n        parent = list(range(n))\n        size = [1] * n\n        provinces = n\n\n        def find(city):\n            while parent[city] != city:\n                parent[city] = parent[parent[city]]\n                city = parent[city]\n            return city\n\n        def union(a, b):\n            root_a, root_b = find(a), find(b)\n            if root_a == root_b:\n                return False\n            if size[root_a] < size[root_b]:\n                root_a, root_b = root_b, root_a\n            parent[root_b] = root_a\n            size[root_a] += size[root_b]\n            return True\n\n        for i in range(n):\n            for j in range(i + 1, n):\n                if isConnected[i][j] == 1:\n                    if union(i, j):\n                        provinces -= 1\n        return provinces\n"}, {"phase": "test", "title": "Edge cases", "say": "n = 1 returns 1 because `range(1, 1)` is empty and `union` never runs. No connections (example 2) returns n. If every city is connected, exactly n - 1 unions return `True` and every other 1 hits `return False`.", "focus": ["return False", "provinces = n"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n²): the double loop reads n(n-1)/2 cells, and with union by size plus halving each `find` is amortized nearly O(1). Space is O(n) for `parent` and `size`.", "ask": {"q": "Friendships now arrive as logs `[timestamp, x, y]` (#1101). When is everyone first connected?", "a": "Sort the logs by timestamp and feed each pair to the same `union`. Start `groups = n`, subtract one whenever `union` returns `True`, and return the timestamp where `groups` reaches 1, or -1 if it never does. That is O(m log m) for the sort plus near O(1) per log."}}, {"phase": "wrap", "title": "Follow-up: unfriend events", "ask": {"q": "What breaks if a log can also remove a friendship?", "a": "Union-find cannot split a set: after `parent[root_b] = root_a` nothing records which friendship caused the merge, and removing one may or may not disconnect the group. The simple fix is to rerun BFS on the current friend graph after each removal, O(n + m) each. If all logs are known up front, union-find with rollback over each friendship's active time interval answers them offline in about O(m log m · log n)."}, "points": ["Connectivity is no longer monotone either: everyone can be connected at time t and split at t + 1, so I would ask whether the answer is the first such time or the time from which it stays connected."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="np-forest"><h2 id="np-forest">parent 数组是一片森林</h2><p class="section-intro">每个省份是一棵树，树根是这个省份的代表。<code>find</code> 顺着 <code>parent</code> 走到根，所以“两座城市在同一省份”等价于“它们的根相同”。循环始终保持一个不变量：<code>provinces</code> 等于当前根的个数，也就是满足 <code>parent[i] == i</code> 的城市数。开始时 n 座城市各自是根；每次成功合并让恰好一个根变成别人的孩子，于是两者同时减 1。</p><div class="card-grid"><article class="paper-card"><strong>矩阵里的 1 ≠ parent 指针</strong><p>示例 3 中 <code>parent[2] = 0</code>，但矩阵里 <code>isConnected[0][2]</code> 是 0。parent 只记录“谁是代表”，不记录是哪条连接把它们合并的。所以并查集能回答“是否连通”，却不能还原路径。</p></article><article class="paper-card"><strong>只有根的 size 有意义</strong><p>城市 1 挂到 0 下面后，<code>size[1]</code> 仍是 1，再也不会被读取：<code>size</code> 只在 <code>union</code> 里通过根访问。图中非根的 size 显示为浅色。</p></article></div></section>
+      <section class="section" aria-labelledby="np-depth"><h2 id="np-depth">为什么树不会变高</h2><p class="section-intro">按大小合并时，小树挂到大树下。一个节点的深度加 1，只发生在它所在的树被挂到一棵不比它小的树下面，所以它所在树的大小至少翻倍。大小最多翻倍 log₂ n 次，因此任何节点的深度都不超过 log₂ n；n = 200 时不超过 7 层。</p><div class="card-grid"><article class="paper-card"><strong>路径减半让后来的 find 更短</strong><p>示例 3 合并 (3, 4) 后，4 和 5 在第 2 层：4 → 2 → 0。之后 <code>find(4)</code> 执行 <code>parent[4] = parent[2]</code>，4 直接指向 0；<code>find(5)</code> 同样把 5 改成指向 0。树被压平，省份不变。</p></article><article class="paper-card"><strong>交换是为了让 root_a 总是大树</strong><p><code>union(1, 3)</code> 时 <code>find(1)</code> 是只有 1 座城市的树，<code>find(3)</code> 的根 0 有 2 座城市。交换后执行 <code>parent[1] = 0</code>：小树挂到大树下，0 的树高度不变。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../connect-the-dots/">连接所有点（Kruskal + 并查集）</a><a href="../number-of-islands/">岛屿数量（网格连通块）</a><a href="../word-search/">单词搜索（DFS）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#provinces-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('np-parent', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const SHADOW = '#f8f6f0';
+        const DASH = '#777';
+        // One shade per multi-city province; the parent arrows carry the same information.
+        const SHADES = ['#e9e5d9', '#d8d8d0', '#c4c2b8'];
+
+        const fromEdges = (n, edges) => {
+          const matrix = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+          for (const [a, b] of edges) { matrix[a][b] = 1; matrix[b][a] = 1; }
+          return matrix;
+        };
+        const cases = {
+          two: {
+            matrix: [[1, 1, 0], [1, 1, 0], [0, 0, 1]], answer: 2,
+            nodes: [[330, 92], [480, 92], [405, 212]]
+          },
+          three: {
+            matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], answer: 3,
+            nodes: [[330, 92], [480, 92], [405, 212]]
+          },
+          merge: {
+            matrix: fromEdges(6, [[0, 3], [1, 3], [2, 4], [2, 5], [3, 4], [4, 5]]), answer: 1,
+            nodes: [[310, 60], [310, 230], [520, 146], [310, 146], [432, 84], [432, 216]]
+          }
+        };
+        const GX = 54;
+        const GY = 58;
+        const AX = 112;
+        const AY = 316;
+        const AW = 50;
+        const AH = 28;
+        const PX = 446;
+        const R = 17;
+        let matrix;
+        let nodes;
+        let n;
+        let cell;
+
+        const key = (a, b) => `${a},${b}`;
+        const pair = (a, b) => `(${a}, ${b})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const ring = (x, y, r) => `M${x - r} ${y} A${r} ${r} 0 1 0 ${x + r} ${y} A${r} ${r} 0 1 0 ${x - r} ${y} Z`;
+        const hidden = { d: 'M0 0', fill: 'none', stroke: 'none' };
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            parent: Array.from({ length: n }, (_, i) => i), size: Array(n).fill(1), provinces: n,
+            shade: {}, scan: null, skipped: [], done: [], redundant: [], edge: null,
+            cursor: null, rootA: null, rootB: null, changed: [], calls: [], result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+            state.changed = [];
+          };
+
+          add(['n', 'parent-init', 'size-init', 'provinces-init'], `n = ${n}`, `parent = list(range(${n})); size = [1] * ${n}; provinces = ${n}`,
+            `${n} 座城市，每座城市先自成一个省份：parent[i] = i，表示 i 是自己这棵树的根；每棵树大小为 1，provinces = ${n}。`);
+
+          function find(city, role) {
+            const start = city;
+            state.calls = [`union${pair(...state.edge)}`, `find(${start})`];
+            state.cursor = city;
+            if (state.parent[city] === city) {
+              add(['union-roots', 'find-while', 'find-return'], `find(${start}) → ${city}`, `parent[${city}] == ${city}  # find(${start}) 返回 ${city}`,
+                `${role} = find(${start})：parent[${city}] == ${city}，${city} 自己就是根，直接返回 ${city}。`);
+              return city;
+            }
+            while (state.parent[city] !== city) {
+              const before = state.parent[city];
+              const grand = state.parent[before];
+              state.parent[city] = grand;
+              state.changed = grand !== before ? [`parent-${city}`] : [];
+              const from = city;
+              city = grand;
+              state.cursor = city;
+              add(['union-roots', 'find-while', 'find-halve', 'find-step'], `find(${start}) · parent[${from}] = ${grand}`,
+                `parent[${from}] = parent[${before}]  # ${grand}; city = ${grand}`,
+                grand !== before
+                  ? `parent[${from}] 原来是 ${before}，不是根。路径减半：把它改成祖父 ${grand}，城市 ${from} 跳过一层直接指向 ${grand}；city 也跳到 ${grand}。`
+                  : `parent[${from}] 是 ${before}，不是 ${from} 自己，继续向上。${before} 的父节点就是它自己，所以 parent[${from}] = parent[${before}] 仍是 ${grand}，没有变化；city 跳到 ${grand}。`);
+            }
+            add(['union-roots', 'find-while', 'find-return'], `find(${start}) → ${city}`, `parent[${city}] == ${city}  # find(${start}) 返回 ${city}`,
+              `parent[${city}] == ${city}，到达根，循环结束：${role} = find(${start}) = ${city}。`);
+            return city;
+          }
+
+          function union(a, b) {
+            state.edge = [a, b];
+            state.rootA = null;
+            state.rootB = null;
+            let rootA = find(a, 'root_a');
+            state.rootA = rootA;
+            let rootB = find(b, 'root_b');
+            state.rootB = rootB;
+            state.cursor = null;
+            state.calls = [`union${pair(a, b)}`];
+            if (rootA === rootB) {
+              state.redundant.push(key(a, b));
+              add(['same-check', 'same-return', 'union-call'], `${pair(a, b)} · 同根，返回 False`, `root_a == root_b == ${rootA}  # return False`,
+                `root_a 和 root_b 都是 ${rootA}：城市 ${a} 和 ${b} 已经在同一个省份，这个 1 是多余的连接。union 返回 False，if 不成立，provinces 保持 ${state.provinces}。`);
+              return false;
+            }
+            const sizeA = state.size[rootA];
+            const sizeB = state.size[rootB];
+            if (sizeA < sizeB) {
+              [rootA, rootB] = [rootB, rootA];
+              state.rootA = rootA;
+              state.rootB = rootB;
+              add(['same-check', 'size-check', 'swap'], `size[${rootB}] < size[${rootA}] · 交换`, `size[${rootB}] = ${sizeA} < size[${rootA}] = ${sizeB}  # 交换 root_a, root_b`,
+                `两个根不同，需要合并。原来 root_a = ${rootB} 的树只有 ${sizeA} 座城市，比 root_b = ${rootA} 的 ${sizeB} 座小，所以交换：现在 root_a = ${rootA} 是大树，root_b = ${rootB} 是要挂上去的小树。`);
+            } else {
+              add(['same-check', 'size-check'], `size[${rootA}] ≥ size[${rootB}] · 不交换`, `size[${rootA}] = ${sizeA} >= size[${rootB}] = ${sizeB}  # 不交换`,
+                `${rootA} ≠ ${rootB}，需要合并。size[${rootA}] = ${sizeA} 不小于 size[${rootB}] = ${sizeB}，不交换：把 ${rootB} 的树挂到 ${rootA} 下。`);
+            }
+            state.parent[rootB] = rootA;
+            state.size[rootA] += state.size[rootB];
+            const shadeA = state.shade[rootA];
+            const shadeB = state.shade[rootB];
+            delete state.shade[rootB];
+            if (shadeA === undefined) {
+              const used = new Set(Object.values(state.shade));
+              state.shade[rootA] = shadeB !== undefined ? shadeB : [0, 1, 2].find(index => !used.has(index));
+            }
+            state.changed = [`parent-${rootB}`, `size-${rootA}`, `arrow-${rootB}`];
+            add(['link', 'grow'], `parent[${rootB}] = ${rootA}`, `parent[${rootB}] = ${rootA}; size[${rootA}] += size[${rootB}]  # ${state.size[rootA]}`,
+              `根 ${rootB} 指向 ${rootA}，${rootB} 不再是根，它整棵树都并入 ${rootA} 的省份。size[${rootA}] 变成 ${state.size[rootA]}；size[${rootB}] 以后不会再被读取。`);
+            state.provinces -= 1;
+            state.changed = ['provinces'];
+            state.calls = [];
+            add(['merged', 'union-call', 'decrement'], `provinces = ${state.provinces}`, `union${pair(a, b)} 返回 True; provinces -= 1  # ${state.provinces}`,
+              `union 返回 True：两个不同的省份合并成一个，provinces 减 1，变成 ${state.provinces}。`);
+            return true;
+          }
+
+          let pending = [];
+          const flush = () => {
+            if (!pending.length) return;
+            const list = pending.map(([a, b]) => pair(a, b)).join('、');
+            state.scan = pending.at(-1);
+            add(['scan-i', 'scan-j', 'scan-check'], `扫描 ${pending.length === 1 ? pair(...pending[0]) : `${pair(...pending[0])} … ${pair(...pending.at(-1))}`} · 0`,
+              `isConnected[i][j] == 0  # ${list}`,
+              `${list} 在矩阵里是 0，这些城市之间没有直接连接，跳过。`, { skipped: pending.map(([a, b]) => key(a, b)) });
+            pending = [];
+          };
+
+          for (let i = 0; i < n; i += 1) {
+            for (let j = i + 1; j < n; j += 1) {
+              if (matrix[i][j] !== 1) { pending.push([i, j]); continue; }
+              flush();
+              state.scan = [i, j];
+              state.edge = [i, j];
+              state.rootA = null;
+              state.rootB = null;
+              state.calls = [];
+              add(['scan-i', 'scan-j', 'scan-check', 'union-call'], `扫描 ${pair(i, j)} · 1`, `isConnected[${i}][${j}] == 1  # 调用 union(${i}, ${j})`,
+                `isConnected[${i}][${j}] == 1：城市 ${i} 与 ${j} 直接相连。调用 union(${i}, ${j})，先找出它们各自的根。`);
+              union(i, j);
+              state.done.push(key(i, j));
+              state.edge = null;
+              state.rootA = null;
+              state.rootB = null;
+            }
+            flush();
+          }
+          state.scan = null;
+          state.result = state.provinces;
+          state.calls = [];
+          const roots = state.parent.map((p, i) => (p === i ? i : null)).filter(v => v !== null);
+          add(['return'], `返回 ${state.provinces}`, `return provinces  # ${state.provinces}`,
+            `上三角的 ${n * (n - 1) / 2} 个格子都扫描完毕。剩下 ${roots.length} 个根（${roots.join('、')}），每个根代表一个省份，所以返回 ${state.provinces}。`);
+          return frames;
+        }
+
+        const rootOf = (parent, city) => {
+          while (parent[city] !== city) city = parent[city];
+          return city;
+        };
+        const at = city => ({ x: nodes[city][0], y: nodes[city][1] });
+
+        // Parent arrow: a quadratic curve that bulges to whichever side stays farther from other cities.
+        function arrowPath(child, target) {
+          const from = at(child);
+          const to = at(target);
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const length = Math.hypot(dx, dy);
+          const lx = dy / length;
+          const ly = -dx / length;
+          const bend = Math.min(0.34 * length, 58);
+          const options = [1, -1].map(side => {
+            const cx = (from.x + to.x) / 2 + lx * bend * side;
+            const cy = (from.y + to.y) / 2 + ly * bend * side;
+            let clearance = Infinity;
+            for (let t = 0.2; t <= 0.8; t += 0.1) {
+              const px = (1 - t) ** 2 * from.x + 2 * (1 - t) * t * cx + t ** 2 * to.x;
+              const py = (1 - t) ** 2 * from.y + 2 * (1 - t) * t * cy + t ** 2 * to.y;
+              nodes.forEach(([x, y], city) => {
+                if (city !== child && city !== target) clearance = Math.min(clearance, Math.hypot(px - x, py - y));
+              });
+              clearance = Math.min(clearance, px - 250);
+            }
+            return { cx, cy, clearance };
+          });
+          const { cx, cy } = options[0].clearance >= options[1].clearance - 0.5 ? options[0] : options[1];
+          const trim = (px, py, qx, qy, r) => {
+            const d = Math.hypot(qx - px, qy - py);
+            return [px + (qx - px) / d * r, py + (qy - py) / d * r];
+          };
+          const [sx, sy] = trim(from.x, from.y, cx, cy, R + 1);
+          const [ex, ey] = trim(to.x, to.y, cx, cy, R + 6);
+          return `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+        }
+
+        function draw(state) {
+          const size = n <= 3 ? 40 : 32;
+          cell = size;
+          const changed = new Set(state.changed);
+          const skipped = new Set(state.skipped);
+          const done = new Set(state.done);
+          const redundant = new Set(state.redundant);
+          const edgeKey = state.edge ? key(...state.edge) : null;
+          scene.update(({ path: rawPath, text }) => {
+            // Optional attributes are cleared explicitly so a dashed or arrowed mark never keeps a stale style.
+            const path = (id, attributes) => rawPath(id, { 'stroke-dasharray': null, 'marker-end': null, ...attributes });
+            const tag = (id, x, y, label) => {
+              const width = label.length * 6.8 + 8;
+              path(`${id}-bg`, label ? { d: box(x - width / 2, y - 11, width, 15), fill: PAPER, stroke: 'none' } : hidden);
+              text(id, label ? { x, y, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK } : { x: 0, y: 0, fill: 'none' }, label);
+            };
+            // Matrix: only cells right of the diagonal are scanned.
+            text('matrix-title', { x: GX - 34, y: 24, 'font-size': 12, class: 'mono', fill: MUTED }, 'isConnected[i][j]');
+            for (let j = 0; j < 6; j += 1) text(`col-${j}`, j < n ? { x: GX + j * size + size / 2, y: GY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT } : { x: 0, y: 0, fill: 'none' }, j < n ? `j=${j}` : '');
+            for (let i = 0; i < 6; i += 1) text(`row-${i}`, i < n ? { x: GX - 6, y: GY + i * size + size / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT } : { x: 0, y: 0, fill: 'none' }, i < n ? `i=${i}` : '');
+            for (let i = 0; i < 6; i += 1) {
+              for (let j = 0; j < 6; j += 1) {
+                const id = `${i}-${j}`;
+                if (i >= n || j >= n) {
+                  path(`cell-${id}`, hidden); text(`val-${id}`, { x: 0, y: 0, fill: 'none' }, ''); path(`mark-${id}`, hidden);
+                  continue;
+                }
+                const x = GX + j * size;
+                const y = GY + i * size;
+                const scanned = j > i;
+                const value = matrix[i][j];
+                const current = state.scan && state.scan[0] === i && state.scan[1] === j && !skipped.size;
+                path(`cell-${id}`, { d: box(x, y, size, size), fill: scanned ? PAPER : SHADOW, stroke: scanned ? MUTED : RULE, 'stroke-width': 1 });
+                text(`val-${id}`, { x: x + size / 2, y: y + size / 2 + 5, 'text-anchor': 'middle', 'font-size': size > 36 ? 16 : 14, fill: scanned && value ? INK : FAINT }, String(value));
+                const mark = current ? { d: box(x + 1, y + 1, size - 2, size - 2), fill: 'none', stroke: INK, 'stroke-width': 2.6 }
+                  : skipped.has(key(i, j)) ? { d: box(x + 2, y + 2, size - 4, size - 4), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '2 3' }
+                    : hidden;
+                path(`mark-${id}`, mark);
+              }
+            }
+            const bottom = GY + n * size;
+            text('matrix-note', { x: GX, y: bottom + 18, 'font-size': 11, fill: MUTED }, '灰底格不扫描：只看 j > i');
+
+            // City graph: thin lines are 1s in the matrix, arrows are parent pointers.
+            const edges = [];
+            for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) if (matrix[i][j] === 1) edges.push([i, j]);
+            for (let e = 0; e < 6; e += 1) {
+              const edge = edges[e];
+              if (!edge) { path(`edge-${e}`, hidden); text(`edge-note-${e}`, { x: 0, y: 0, fill: 'none' }, ''); continue; }
+              const [a, b] = edge;
+              const p = at(a);
+              const q = at(b);
+              const id = key(a, b);
+              const style = id === edgeKey ? { stroke: INK, 'stroke-width': 3 }
+                : redundant.has(id) ? { stroke: FAINT, 'stroke-width': 1.2, 'stroke-dasharray': '2 4' }
+                  : done.has(id) ? { stroke: FAINT, 'stroke-width': 1.4 }
+                    : { stroke: RULE, 'stroke-width': 1.2, 'stroke-dasharray': '6 4' };
+              path(`edge-${e}`, { d: `M${p.x} ${p.y} L${q.x} ${q.y}`, fill: 'none', ...style });
+              text(`edge-note-${e}`, redundant.has(id) && id !== edgeKey
+                ? { x: (p.x + q.x) / 2 - 7, y: (p.y + q.y) / 2 + 4, 'text-anchor': 'end', 'font-size': 10, fill: MUTED }
+                : { x: 0, y: 0, fill: 'none' }, redundant.has(id) && id !== edgeKey ? '多余' : '');
+            }
+            for (let city = 0; city < 6; city += 1) {
+              if (city >= n || state.parent[city] === city) { path(`arrow-${city}`, hidden); continue; }
+              const fresh = changed.has(`arrow-${city}`) || changed.has(`parent-${city}`);
+              path(`arrow-${city}`, { d: arrowPath(city, state.parent[city]), fill: 'none', stroke: fresh ? INK : LINK, 'stroke-width': fresh ? 2.6 : 1.5, 'marker-end': 'url(#np-parent)' });
+            }
+            for (let city = 0; city < 6; city += 1) {
+              if (city >= n) {
+                path(`ring-${city}`, hidden); path(`find-${city}`, hidden); path(`node-${city}`, hidden);
+                text(`city-${city}`, { x: 0, y: 0, fill: 'none' }, ''); tag(`role-${city}`, 0, 0, ''); tag(`cursor-${city}`, 0, 0, '');
+                continue;
+              }
+              const { x, y } = at(city);
+              const isRoot = state.parent[city] === city;
+              const shade = state.shade[rootOf(state.parent, city)];
+              const inEdge = state.edge && state.edge.includes(city);
+              path(`ring-${city}`, { d: ring(x, y, R + 4), fill: 'none', stroke: isRoot ? MUTED : 'none', 'stroke-width': 1.2 });
+              path(`find-${city}`, state.cursor === city ? { d: ring(x, y, R + 9), fill: 'none', stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' } : hidden);
+              path(`node-${city}`, { d: ring(x, y, R), fill: shade !== undefined ? SHADES[shade] : PAPER, stroke: INK, 'stroke-width': inEdge ? 2.4 : 1.3 });
+              text(`city-${city}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(city));
+              const roles = [];
+              if (state.rootA === city) roles.push('root_a');
+              if (state.rootB === city) roles.push('root_b');
+              // Lower cities carry their labels below, away from the edges that run up to them.
+              const above = y - R - 12;
+              const below = y + R + 22;
+              const low = y > 170;
+              tag(`role-${city}`, x, low ? below : above, roles.join(' = '));
+              tag(`cursor-${city}`, x, low ? above : below, state.cursor === city ? 'city' : '');
+            }
+            text('graph-note', { x: 290, y: 290, 'font-size': 11, fill: MUTED }, '细线：矩阵中的 1 · 箭头：parent · 双圈：根');
+
+            // parent / size arrays and the province counter.
+            text('arr-i', { x: AX - 10, y: AY - 8, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
+            text('arr-parent', { x: AX - 10, y: AY + AH / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'parent');
+            text('arr-size', { x: AX - 10, y: AY + AH + 8 + AH / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'size');
+            for (let city = 0; city < 6; city += 1) {
+              const x = AX + city * AW;
+              if (city >= n) {
+                text(`idx-${city}`, { x: 0, y: 0, fill: 'none' }, '');
+                for (const row of ['parent', 'size']) { path(`${row}-box-${city}`, hidden); text(`${row}-val-${city}`, { x: 0, y: 0, fill: 'none' }, ''); }
+                continue;
+              }
+              const isRoot = state.parent[city] === city;
+              text(`idx-${city}`, { x: x + AW / 2, y: AY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(city));
+              const parentNew = changed.has(`parent-${city}`);
+              path(`parent-box-${city}`, { d: box(x, AY, AW, AH), fill: parentNew ? SHADES[0] : PAPER, stroke: parentNew ? INK : MUTED, 'stroke-width': parentNew ? 2.2 : 1 });
+              text(`parent-val-${city}`, { x: x + AW / 2, y: AY + AH / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(state.parent[city]));
+              const sizeNew = changed.has(`size-${city}`);
+              const sy = AY + AH + 8;
+              path(`size-box-${city}`, { d: box(x, sy, AW, AH), fill: sizeNew ? SHADES[0] : PAPER, stroke: sizeNew ? INK : isRoot ? MUTED : RULE, 'stroke-width': sizeNew ? 2.2 : 1 });
+              text(`size-val-${city}`, { x: x + AW / 2, y: sy + AH / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: isRoot ? INK : FAINT }, String(state.size[city]));
+            }
+            const countNew = changed.has('provinces') || state.result != null;
+            text('count-label', { x: PX, y: AY - 8, 'font-size': 12, class: 'mono', fill: MUTED }, 'provinces');
+            path('count-box', { d: box(PX, AY, 76, AH * 2 + 8), fill: countNew ? SHADES[0] : PAPER, stroke: INK, 'stroke-width': countNew ? 2.2 : 1.2 });
+            text('count-value', { x: PX + 38, y: AY + AH + 14, 'text-anchor': 'middle', 'font-size': 28, fill: INK }, String(state.provinces));
+            text('count-note', { x: PX + 38, y: AY + AH * 2 + 28, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: state.result != null ? INK : 'none' }, state.result != null ? '↑ return' : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="cell"]').textContent = state.scan ? pair(...state.scan) : '—';
+          $('[data-value="roots"]').textContent = state.rootA == null ? '—' : `${state.rootA}, ${state.rootB == null ? '?' : state.rootB}`;
+          $('[data-value="provinces"]').textContent = String(state.provinces);
+          $('[data-calls]').textContent = state.result != null
+            ? `findCircleNum(isConnected) → ${state.result}`
+            : ['findCircleNum', ...state.calls].join(' → ');
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ matrix, nodes } = cases[name]);
+          n = matrix.length;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

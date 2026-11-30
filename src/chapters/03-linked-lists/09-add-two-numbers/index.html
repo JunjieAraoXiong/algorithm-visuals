@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Add Two Numbers 两数相加：两条倒序存放数字的链表按列相加，dummy 头节点 + tail 指针逐位追加结果，carry 记住进位，while l1 or l2 or carry 处理长度不同和最后一位进位。" />
+    <title>Add Two Numbers · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .calls p.is-result { color: #272727; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="add-two-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Add Two Numbers · 两数相加</h1></div></header>
+      <p class="problem">Two non-empty linked lists each hold a non-negative integer, one digit per node, with the digits in reverse order: the head is the ones digit. Return the sum of the two integers as a linked list in the same reverse order. Neither number has leading zeros, except the number 0 itself.<span lang="zh-CN">示例 1：l1 = [2,4,3] 表示 342，l2 = [5,6,4] 表示 465，342 + 465 = 807，返回 [7,0,8]。示例 3：[9,9,9,9,9,9,9] + [9,9,9,9] 返回 [8,9,9,9,0,0,0,1]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="两数相加逐步执行">
+          <label class="settings">示例 <select data-case aria-label="两数相加示例"><option value="book">示例 1：342 + 465 = 807</option><option value="zero">示例 2：0 + 0 = 0</option><option value="nines">示例 3：9999999 + 9999（长度不同）</option><option value="longer">补充：8 + 93 = 101（l2 更长）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="两数相加执行状态">
+            <svg data-scene viewBox="0 0 640 352" role="img" aria-label="上两排是输入链表 l1 和 l2，最下排是从 dummy 开始的结果链表；同一列的三个节点是同一位（个位、十位……），实线箭头是节点里存的 .next；左侧方框是 carry；灰色标签 l1、l2、tail 是变量引用"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>digit1</dt><dd data-value="digit1"></dd></div>
+              <div><dt>digit2</dt><dd data-value="digit2"></dd></div>
+              <div><dt>total</dt><dd data-value="total"></dd></div>
+              <div><dt>carry</dt><dd data-value="carry"></dd></div>
+              <div><dt>结果链表</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>链表代表的整数</strong><p data-number="l1"></p><p data-number="l2"></p><p data-number="sum"></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="add-two-code-title">
+          <h2 id="add-two-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import Optional</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class ListNode:</span><span class="code-line">    def __init__(self, val=0, next=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.next = next</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -&gt; Optional[ListNode]:</span><span class="code-line" data-source-key="init-dummy">        dummy = ListNode()</span><span class="code-line" data-source-key="init-tail">        tail = dummy</span><span class="code-line" data-source-key="init-carry">        carry = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="while">        while l1 or l2 or carry:</span><span class="code-line" data-source-key="digit1">            digit1 = l1.val if l1 else 0</span><span class="code-line" data-source-key="digit2">            digit2 = l2.val if l2 else 0</span><span class="code-line" data-source-key="total">            total = digit1 + digit2 + carry</span><span class="code-line" data-source-key="carry">            carry = total // 10</span><span class="code-line" data-source-key="append">            tail.next = ListNode(total % 10)</span><span class="code-line" data-source-key="move-tail">            tail = tail.next</span><span class="code-line"> </span><span class="code-line" data-source-key="next1">            l1 = l1.next if l1 else None</span><span class="code-line" data-source-key="next2">            l2 = l2.next if l2 else None</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return dummy.next</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="atn-derive"><h2 id="atn-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the input", "say": "Each list is one non-negative number with its ones digit first, so `2 → 4 → 3` means 342. I return the sum as a list in the same reversed order: 342 + 465 = 807 comes back as `7 → 0 → 8`.", "ask": {"q": "Can the two lists have different lengths, and can a number have leading zeros?", "a": "Lengths can differ, from 1 to 100 nodes each. There are no leading zeros except the number 0 itself, so every node is a single digit from 0 to 9."}, "points": ["The reversed order helps: the head is the ones digit, which is exactly the column where hand addition starts."]}, {"phase": "idea", "title": "Straightforward approach: convert to integers and back", "say": "I can walk each list to rebuild its integer, add the two integers, then peel digits off the sum with `% 10` and `// 10` to build the answer list.", "notes": [{"match": "number += node.val * place", "note": "The k-th node is worth `val × 10^k`, because the ones digit comes first."}, {"match": "if total == 0:", "note": "Checked after appending, so a sum of 0 still returns the single node `[0]`."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        def to_int(node):\n            number, place = 0, 1\n            while node:\n                number += node.val * place\n                place *= 10\n                node = node.next\n            return number\n\n        total = to_int(l1) + to_int(l2)\n        dummy = tail = ListNode()\n        while True:\n            tail.next = ListNode(total % 10)\n            tail = tail.next\n            total //= 10\n            if total == 0:\n                return dummy.next\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: the integer itself", "say": "This passes in Python only because Python integers grow without limit. With 100 digits per list the number can be close to 10^100, and even in Python every big-integer step costs O(n) work hidden inside the runtime.", "ask": {"q": "It works in Python. Why not stop here?", "a": "Because it skips the actual exercise. A 64-bit integer holds at most 19 digits (about 9.2 × 10^18), so in Java or C++ this overflows on a 20-digit input, and you would ask me to do the arithmetic on the lists anyway."}, "points": ["Hand addition needs only one digit from each list plus a carry of 0 or 1 at a time, so the extra state is O(1)."]}, {"phase": "choose", "title": "How do I build the result list?", "say": "I add column by column from the heads, so each result digit is known the moment I finish its column. The question is where to put it.", "choices": [{"option": "Write the sums into `l1` in place", "verdict": "no", "reason": "`l1` can be shorter than `l2` or one node short for the final carry, so I still need new nodes, and it mutates the caller's input."}, {"option": "Collect digits in a Python list, then link them", "verdict": "no", "reason": "A second pass and O(n) extra list for nothing, since I can link each node as soon as its digit is known."}, {"option": "A `dummy` head plus a `tail` pointer", "verdict": "yes", "reason": "The first digit is appended exactly like every later one, so there is no `if head is None` branch, and `dummy.next` is the answer."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the signature and the plan, with the loop body indented under the loop, so you can see the structure before any logic.", "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        # 1. State: dummy head, tail pointer, carry\n        # 2. Loop over the digit columns\n            # 3. Add the two digits and the carry\n            # 4. Append the ones digit, keep the carry\n            # 5. Move l1 and l2 to the next column\n        # 6. Return the list after dummy\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 6: state and the return value", "say": "`dummy` is a placeholder node before the real head, `tail` is the last node of the result so far, and `carry` starts at 0. The answer is whatever hangs after `dummy`.", "notes": [{"match": "tail = dummy", "note": "Appending always means `tail.next = ...`, even for the very first digit."}, {"match": "return dummy.next", "note": "Skips the placeholder, so the caller never sees the dummy's value 0."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        dummy = ListNode()\n        tail = dummy\n        carry = 0\n        # 2. Loop over the digit columns\n            # 3. Add the two digits and the carry\n            # 4. Append the ones digit, keep the carry\n            # 5. Move l1 and l2 to the next column\n\n        return dummy.next\n"}, {"phase": "code", "title": "Steps 2 to 4: the column loop, first draft", "say": "While both lists still have a node, I add the two digits and the carry, keep the tens part as the new carry, and append the ones part as a new node.", "notes": [{"match": "while l1 and l2:", "note": "First draft: I loop only while both lists have a digit; the dry run will test this."}, {"match": "carry = total // 10", "note": "`total` is at most 9 + 9 + 1 = 19, so the carry is always 0 or 1."}, {"match": "tail.next = ListNode(total % 10)", "note": "The only line that changes a stored link; the line after it just moves the variable `tail`."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        dummy = ListNode()\n        tail = dummy\n        carry = 0\n\n        while l1 and l2:\n            total = l1.val + l2.val + carry\n            carry = total // 10\n            tail.next = ListNode(total % 10)\n            tail = tail.next\n            # 5. Move l1 and l2 to the next column\n\n        return dummy.next\n"}, {"phase": "code", "title": "Step 5: move both lists to the next column", "say": "At the end of each round both pointers step forward one node, to the next higher digit.", "notes": [{"match": "l1 = l1.next", "note": "Only the local variable moves; the input lists keep every link they had."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        dummy = ListNode()\n        tail = dummy\n        carry = 0\n\n        while l1 and l2:\n            total = l1.val + l2.val + carry\n            carry = total // 10\n            tail.next = ListNode(total % 10)\n            tail = tail.next\n\n            l1 = l1.next\n            l2 = l2.next\n\n        return dummy.next\n"}, {"phase": "test", "title": "Dry run: `[5] + [5]`", "say": "The smallest input with a carry. `total = 5 + 5 + 0 = 10`, so `carry = 1` and I append 0. Both lists advance to `None`, `while l1 and l2` is False, and I return `[0]`.", "ask": {"q": "What should 5 + 5 return?", "a": "`[0, 1]`, which is 10. The loop stopped with carry still 1. For the same reason `[9, 9] + [1]` stops after one column and returns `[0]` instead of `[0, 0, 1]`: the rest of the longer list is dropped too."}, "focus": ["while l1 and l2:", "carry = total // 10", "l1 = l1.next", "l2 = l2.next"]}, {"phase": "code", "title": "Fix: keep going while any digit or carry is left", "say": "The loop must run while `l1` or `l2` has a node or a carry is pending. Once one list ends it contributes 0, and I only call `.next` on a pointer that is not `None`.", "notes": [{"match": "while l1 or l2 or carry:", "note": "`or carry` buys one extra round after both lists end, which creates the final leading 1."}, {"match": "digit1 = l1.val if l1 else 0", "note": "A finished list counts as 0, so the longer list keeps adding into later columns."}, {"match": "l1 = l1.next if l1 else None", "note": "Without the guard, `None.next` raises AttributeError once the shorter list ends."}], "code": "from typing import Optional\n\n\nclass ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\nclass Solution:\n    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:\n        dummy = ListNode()\n        tail = dummy\n        carry = 0\n\n        while l1 or l2 or carry:\n            digit1 = l1.val if l1 else 0\n            digit2 = l2.val if l2 else 0\n            total = digit1 + digit2 + carry\n            carry = total // 10\n            tail.next = ListNode(total % 10)\n            tail = tail.next\n\n            l1 = l1.next if l1 else None\n            l2 = l2.next if l2 else None\n\n        return dummy.next\n"}, {"phase": "test", "title": "Re-run `[5] + [5]`", "say": "Round 1: `5 + 5 + 0 = 10`, append 0, `carry = 1`, both pointers become `None`. Round 2: `while None or None or 1` is True, the digits are 0 and 0, `total = 1`, append 1, `carry = 0`. Then the loop stops and I return `[0, 1]`.", "focus": ["while l1 or l2 or carry:", "total = digit1 + digit2 + carry", "tail.next = ListNode(total % 10)"]}, {"phase": "test", "title": "Edge cases", "say": "`[0] + [0]` runs one round and returns `[0]`, not an empty list, because `while l1` tests whether the node exists, not its value. For `[9,9,9,9,9,9,9] + [9,9,9,9]`, `l2` runs out after 4 columns and adds 0 from then on, while the carry ripples through every column to give `[8,9,9,9,0,0,0,1]`.", "focus": ["digit2 = l2.val if l2 else 0", "carry = total // 10"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(max(m, n)): one round per column, plus at most one extra round for the final carry, each O(1). Space is O(max(m, n)) for the new list I return, and O(1) beyond it.", "ask": {"q": "What if the digits were stored most significant first, like `7 → 2 → 4 → 3` for 7243 (LeetCode 445)?", "a": "Addition still has to start at the ones digit, which is now the tail. I push each list's digits onto two stacks, pop them to add from the ones digit up, and insert each new node at the front of the result, so it comes out most significant first. That is O(m + n) time and space. If I may modify the input, I can instead reverse both lists, run this solution, and reverse the result."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="atn-invariant"><h2 id="atn-invariant">每轮之后成立的事：低位已定，carry 只会是 0 或 1</h2><p class="section-intro">第 k 轮结束时，结果链表里正好是和的最低 k 位，<code>carry</code> 是要加到第 k+1 位上的进位。下一轮只需要这一列的两个数字和这个进位，前面的列再也不会被改动，所以可以一边算一边把节点接到 <code>tail</code> 后面，不必回头。</p><div class="card-grid"><article class="paper-card"><strong>carry ≤ 1</strong><p>一列最多是 9 + 9 + 1 = 19，<code>19 // 10</code> 等于 1。所以进位永远是 0 或 1，<code>total</code> 永远小于 20，<code>total % 10</code> 正好是一位数字。</p></article><article class="paper-card"><strong>结果最多比长的那条多 1 位</strong><p>只有最后一列还剩 carry = 1 时才会多出一轮，造出最高位的 1，比如 5 + 5 = 10 得到 [0, 1]。结果长度是 max(m, n) 或 max(m, n) + 1。</p></article></div></section>
+      <section class="section" aria-labelledby="atn-links"><h2 id="atn-links">哪一行改链表，哪一行只移动变量</h2><div class="card-grid"><article class="paper-card"><strong>tail.next = ListNode(...)</strong><p>整段代码只有这一行写入节点里存的 <code>.next</code>：它把新节点挂在结果链表的末尾。紧接着的 <code>tail = tail.next</code> 只是把变量 <code>tail</code> 挪到新节点上，为下一位做准备。</p></article><article class="paper-card"><strong>l1 = l1.next if l1 else None</strong><p>它只移动变量 <code>l1</code>，输入链表的实线一条都没变，函数结束后调用方的两条链表原样保留。条件表达式保证 <code>l1</code> 已经是 None 时不会再访问 <code>None.next</code>。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../reverse-linked-list/">反转链表</a><a href="../combine-sorted-linked-lists/">合并 K 个有序链表（dummy 头节点）</a><a href="../design-linked-list/">设计链表</a><a href="../?chapter=linked-lists">Linked Lists 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#add-two-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        const COLUMN = '#f4f1e7';
+        scene.defineMarker('atn-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('atn-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        // Column c (0 = ones digit) sits in slot c + 1 for all three rows; slot 0 holds
+        // the carry box (between l1 and l2) and the dummy node (result row).
+        const WIDTH = 640;
+        const L1Y = 96;
+        const L2Y = 172;
+        const RULE_Y = 248;
+        const RY = 282;
+        const R = 19;
+        const PLACES = ['个位', '十位', '百位', '千位', '万位', '十万位', '百万位', '千万位', '亿位'];
+
+        const cases = {
+          book: [[2, 4, 3], [5, 6, 4]],
+          zero: [[0], [0]],
+          nines: [[9, 9, 9, 9, 9, 9, 9], [9, 9, 9, 9]],
+          longer: [[8], [3, 9]]
+        };
+        let list1;
+        let list2;
+        let layout;
+
+        const asList = digits => `[${digits.join(', ')}]`;
+        const asNumber = digits => digits.length ? [...digits].reverse().join('') : '';
+        const expectedDigits = () => {
+          const sum = BigInt(asNumber(list1)) + BigInt(asNumber(list2));
+          return [...sum.toString()].reverse().map(Number);
+        };
+
+        function computeLayout() {
+          const columns = expectedDigits().length;
+          const gap = Math.min(96, Math.floor((WIDTH - 150) / columns));
+          const span = columns * gap + R + 86;
+          const x0 = Math.round((WIDTH - span) / 2) + 36;
+          return { columns, gap, x0, slot: index => x0 + index * gap };
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            l1: 0, l2: 0, tail: -1, carry: 0, digit1: null, digit2: null, total: null,
+            result: [], column: null, read: false, changed: null, carryChanged: false, done: false, returned: false
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          const ref = (list, index) => index == null ? 'None' : `节点 ${list[index]}`;
+          const has = (list, index) => index != null && index < list.length;
+
+          add(['init-dummy', 'init-tail', 'init-carry'], 'dummy, tail, carry', 'dummy = ListNode(); tail = dummy; carry = 0',
+            '先放一个哨兵节点 dummy，结果链表从它后面开始长；tail 指向当前最后一个节点，现在就是 dummy；还没有进位，carry = 0。');
+
+          let column = 0;
+          while (has(list1, state.l1) || has(list2, state.l2) || state.carry) {
+            Object.assign(state, { column, read: false, digit1: null, digit2: null, total: null, changed: null, carryChanged: false });
+            const reasons = [];
+            if (state.l1 != null) reasons.push(`l1 指向${ref(list1, state.l1)}`);
+            if (state.l2 != null) reasons.push(`l2 指向${ref(list2, state.l2)}`);
+            if (!reasons.length) reasons.push(`l1 和 l2 都是 None，但 carry = ${state.carry}`);
+            add(['while'], `${PLACES[column]} · while 条件`, 'while l1 or l2 or carry:  # True',
+              `${reasons.join('，')}，条件为真，处理${PLACES[column]}这一列。`);
+
+            const d1 = state.l1 != null ? list1[state.l1] : 0;
+            const d2 = state.l2 != null ? list2[state.l2] : 0;
+            Object.assign(state, { digit1: d1, digit2: d2, read: true });
+            const missing = [state.l1 == null ? 'l1' : null, state.l2 == null ? 'l2' : null].filter(Boolean);
+            add(['digit1', 'digit2'], `digit1 = ${d1}, digit2 = ${d2}`, `digit1 = ${d1}; digit2 = ${d2}`,
+              missing.length
+                ? `${missing.join(' 和 ')} 已经是 None，这条链表没有这一位，按 0 算。digit1 = ${d1}，digit2 = ${d2}。`
+                : `从两个节点读出${PLACES[column]}的数字：digit1 = ${d1}，digit2 = ${d2}。只读 .val，不改任何链接。`);
+
+            const total = d1 + d2 + state.carry;
+            const carryIn = state.carry;
+            state.total = total;
+            add(['total'], `total = ${total}`, `total = ${d1} + ${d2} + ${carryIn}  # ${total}`,
+              `这一列的和是两个数字再加上上一列的进位 ${carryIn}：${d1} + ${d2} + ${carryIn} = ${total}。`);
+
+            state.carry = Math.floor(total / 10);
+            state.carryChanged = true;
+            add(['carry'], `carry = ${state.carry}`, `carry = ${total} // 10  # ${state.carry}`,
+              state.carry
+                ? `${total} ≥ 10，十位上的 1 进到下一列：carry = ${state.carry}。`
+                : `${total} < 10，没有进位：carry = 0。`);
+
+            const digit = total % 10;
+            state.result.push(digit);
+            state.changed = state.tail;
+            state.carryChanged = false;
+            add(['append'], `新节点 ${digit}`, `tail.next = ListNode(${total} % 10)  # ${digit}`,
+              `新建节点 ${digit}（${total} 的个位），改 tail 所指${state.tail < 0 ? '的 dummy' : `的节点 ${state.result[state.tail]} `}存的 .next，让它指向新节点。这是唯一修改链表实线的一行。`);
+
+            state.tail = state.result.length - 1;
+            state.changed = null;
+            add(['move-tail'], 'tail = tail.next', 'tail = tail.next',
+              `只移动变量 tail：它来到刚接上的节点 ${digit}，下一位会接在它后面。`);
+
+            const before1 = state.l1;
+            const before2 = state.l2;
+            const advance = (list, index) => index != null && has(list, index + 1) ? index + 1 : null;
+            state.l1 = advance(list1, before1);
+            state.l2 = advance(list2, before2);
+            const move = (name, before, after, list) => before == null
+              ? `${name} 已是 None，保持 None`
+              : `${name} 移到${after == null ? ' None（这条链表读完了）' : ref(list, after)}`;
+            add(['next1', 'next2'], 'l1, l2 前进一位', `l1 = ${state.l1 == null ? 'None' : 'l1.next'}; l2 = ${state.l2 == null ? 'None' : 'l2.next'}`,
+              `${move('l1', before1, state.l1, list1)}；${move('l2', before2, state.l2, list2)}。只移动变量，输入链表不变。`);
+            column += 1;
+          }
+
+          Object.assign(state, { column: null, read: false, digit1: null, digit2: null, total: null, changed: null, done: true });
+          add(['while'], 'while 条件为假', 'while l1 or l2 or carry:  # False',
+            'l1 和 l2 都是 None，carry = 0：没有任何一位要算了，退出循环。');
+          state.returned = true;
+          add(['return'], `返回 ${asList(state.result)}`, `return dummy.next  # ${asList(state.result)}`,
+            `跳过哨兵 dummy，返回它后面的链表 ${state.result.join(' → ')}，即 ${asList(state.result)}：${asNumber(list1)} + ${asNumber(list2)} = ${asNumber(state.result)}。`);
+          return frames;
+        }
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        const noneX = lastX => lastX + R + 40;
+
+        // Where each variable label sits: above or below its node, or above its None.
+        function labelsOf(state) {
+          const { slot } = layout;
+          const at = (list, index) => index == null ? noneX(slot(list.length)) : slot(index + 1);
+          return {
+            l1: { x: at(list1, state.l1), none: state.l1 == null },
+            l2: { x: at(list2, state.l2), none: state.l2 == null },
+            tail: { x: slot(state.tail + 1), none: false }
+          };
+        }
+
+        function draw(state, labels = labelsOf(state)) {
+          const { slot, gap, columns } = layout;
+          scene.update(({ path, text, circle }) => {
+            // Background boxes first, so digits and links stay on top of them.
+            const c = state.column;
+            path('column', c == null
+              ? { d: 'M0 0', fill: 'none', stroke: 'none' }
+              : { d: box(slot(c + 1) - gap / 2 + 3, L1Y - R - 12, gap - 6, RY - L1Y + 2 * R + 24), fill: COLUMN, stroke: 'none' });
+            for (let i = 0; i < columns; i += 1) {
+              text(`place-${i}`, { x: slot(i + 1), y: 22, 'text-anchor': 'middle', 'font-size': 12, fill: c === i ? INK : MUTED }, PLACES[i]);
+            }
+            path('rule', { d: `M${slot(1) - gap / 2} ${RULE_Y} H${slot(columns) + gap / 2}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+
+            // Carry box in slot 0.
+            const cx = slot(0);
+            text('carry-label', { x: cx, y: 116, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, 'carry');
+            path('carry-box', { d: box(cx - 22, 122, 44, 36), fill: state.carryChanged ? FOCUS : PAPER, stroke: state.carryChanged ? INK : MUTED, 'stroke-width': state.carryChanged ? 2 : 1.2 });
+            text('carry-value', { x: cx, y: 147, 'text-anchor': 'middle', 'font-size': 20, fill: INK }, String(state.carry));
+
+            // Column sum, written on the addition rule.
+            text('sum', c != null && state.total != null
+              ? { x: slot(c + 1), y: RULE_Y - 6, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }
+              : { x: 0, y: 0, fill: 'none' },
+              c != null && state.total != null ? `${state.digit1}+${state.digit2}+${state.total - state.digit1 - state.digit2}=${state.total}` : '');
+
+            // Input lists: dashed boxes mark the digits read in this column.
+            const drawList = (name, list, y, index) => {
+              list.forEach((value, i) => {
+                const x = slot(i + 1);
+                const reading = state.read && index === i;
+                path(`${name}-mark-${i}`, { d: box(x - R - 5, y - R - 5, 2 * R + 10, 2 * R + 10), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4', opacity: reading ? 1 : 0 });
+                const end = i + 1 < list.length ? slot(i + 2) - R - 3 : x + R + 22;
+                path(`${name}-link-${i}`, { d: `M${x + R} ${y} L${end} ${y}`, stroke: LINK, 'stroke-width': 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' });
+                circle(`${name}-node-${i}`, { cx: x, cy: y, r: R, fill: PAPER, stroke: INK, 'stroke-width': reading ? 2.2 : 1.6 });
+                text(`${name}-val-${i}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, String(value));
+              });
+              text(`${name}-none`, { x: noneX(slot(list.length)), y: y + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'None');
+            };
+            drawList('l1', list1, L1Y, state.read ? state.l1 : null);
+            drawList('l2', list2, L2Y, state.read ? state.l2 : null);
+
+            // Result list: dummy, then one node per finished column.
+            const dx = slot(0);
+            const lastX = slot(state.result.length);
+            path('dummy-link', state.result.length
+              ? { d: `M${dx + R} ${RY} L${slot(1) - R - 3} ${RY}`, stroke: LINK, 'stroke-width': state.changed === -1 ? 2.2 : 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' }
+              : { d: `M${dx + R} ${RY} L${dx + R + 22} ${RY}`, stroke: LINK, 'stroke-width': 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' });
+            circle('dummy', { cx: dx, cy: RY, r: R, fill: PAPER, stroke: DASH, 'stroke-width': 1.5 });
+            text('dummy-text', { x: dx, y: RY + 4, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, 'dummy');
+            state.result.forEach((value, i) => {
+              const x = slot(i + 1);
+              const fresh = state.changed === i - 1;
+              path(`r-mark-${i}`, { d: box(x - R - 5, RY - R - 5, 2 * R + 10, 2 * R + 10), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4', opacity: fresh ? 1 : 0 });
+              const last = i === state.result.length - 1;
+              path(`r-link-${i}`, last
+                ? { d: `M${x + R} ${RY} L${x + R + 22} ${RY}`, stroke: LINK, 'stroke-width': 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' }
+                : { d: `M${x + R} ${RY} L${slot(i + 2) - R - 3} ${RY}`, stroke: LINK, 'stroke-width': state.changed === i ? 2.2 : 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' });
+              circle(`r-node-${i}`, { cx: x, cy: RY, r: R, fill: state.returned ? FOCUS : PAPER, stroke: INK, 'stroke-width': state.returned ? 2.2 : 1.6 });
+              text(`r-val-${i}`, { x, y: RY + 6, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, String(value));
+            });
+            text('r-none', { x: noneX(lastX), y: RY + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'None');
+
+            // Variable references (thin gray): l1 above its row, l2 and tail below theirs.
+            const label = (name, word, x, y, above, none, rowY) => {
+              const w = word.length * 8 + 18;
+              path(`${name}-pill`, { d: pill(x - w / 2, y - 11, w, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text(`${name}-text`, { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, word);
+              const tip = above ? rowY - (none ? 13 : R + 4) : rowY + (none ? 9 : R + 4);
+              path(`${name}-ref`, { d: `M${x} ${above ? y + 11 : y - 11} L${x} ${tip}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#atn-ref)' });
+            };
+            label('l1', 'l1', labels.l1.x, L1Y - 46, true, labels.l1.none, L1Y);
+            label('l2', 'l2', labels.l2.x, L2Y + 46, false, labels.l2.none, L2Y);
+            label('tail', 'tail', labels.tail.x, RY + 46, false, false, RY);
+          });
+        }
+
+        function mix(from, to, t) {
+          const result = {};
+          for (const name of Object.keys(to)) {
+            const a = from[name];
+            const b = to[name];
+            const near = Math.abs(b.x - a.x) <= layout.gap * 1.5;
+            result[name] = { x: near ? a.x + (b.x - a.x) * t : b.x, none: b.none };
+          }
+          return result;
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const show = value => value == null ? '—' : String(value);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="digit1"]').textContent = show(state.digit1);
+          $('[data-value="digit2"]').textContent = show(state.digit2);
+          $('[data-value="total"]').textContent = show(state.total);
+          $('[data-value="carry"]').textContent = String(state.carry);
+          $('[data-value="result"]').textContent = state.result.length ? `dummy → ${state.result.join(' → ')}` : 'dummy';
+          $('[data-number="l1"]').textContent = `l1 = ${asList(list1)} 表示 ${asNumber(list1)}`;
+          $('[data-number="l2"]').textContent = `l2 = ${asList(list2)} 表示 ${asNumber(list2)}`;
+          const sum = $('[data-number="sum"]');
+          sum.textContent = state.returned
+            ? `${asNumber(list1)} + ${asNumber(list2)} = ${asNumber(state.result)} → ${asList(state.result)}`
+            : state.result.length ? `已算出低 ${state.result.length} 位：${asNumber(state.result)}` : '和：尚未开始';
+          sum.classList.toggle('is-result', state.returned);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = labelsOf(beforeState);
+            const to = labelsOf(state);
+            if (Object.keys(to).every(name => Math.abs(to[name].x - from[name].x) < 0.5)) return;
+            draw(state, mix(from, to, 0));
+            motion.tween({ duration: 320, update: t => draw(state, mix(from, to, t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          [list1, list2] = cases[name];
+          layout = computeLayout();
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

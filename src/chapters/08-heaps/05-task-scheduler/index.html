@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Task Scheduler 任务调度器：用大顶堆挑出剩余次数最多的可运行任务，冷却中的任务按 ready_time 排进 deque，逐个时间片模拟，空闲片也计入总时间。" />
+    <title>Task Scheduler · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .frame-figure { display: block; width: 100%; max-width: 460px; height: auto; margin: 12px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="scheduler-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Task Scheduler · 任务调度器</h1></div></header>
+      <p class="problem">A CPU runs tasks labelled with letters, one task per time unit, in any order. Two runs of the same letter must be at least <code>n</code> time units apart; when nothing is allowed to run, the CPU sits idle for that unit. Return the fewest time units needed to finish every task.<span lang="zh-CN">示例 1：<code>tasks = ["A","A","A","B","B","B"], n = 2</code>，最优安排是 A B idle A B idle A B，返回 8。示例 2：<code>n = 1</code> 时四种任务可以交替填满，返回 <code>len(tasks) = 6</code>。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="任务调度器逐步执行">
+          <label class="settings">示例 <select data-case aria-label="任务调度器示例"><option value="one">示例 1：AAABBB，n = 2（答案 8）</option><option value="two">示例 2：ACABDB，n = 1（答案 6）</option><option value="three">示例 3：AAABBB，n = 3（答案 10）</option><option value="four">示例 4：AAAABBC，n = 1（答案 7）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="任务调度器执行状态">
+            <svg data-scene viewBox="0 0 560 356" role="img" aria-label="上方是时间轴，每格一个时间单位，格中写着这一格运行的任务或 idle；中间是 max_heap，左边是堆顶；下方是 cooldown 队列，每项写着剩余次数和 ready_time，左边是队头；右侧是 time 和刚弹出的任务"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>time</dt><dd data-value="time"></dd></div>
+              <div><dt>n</dt><dd data-value="n"></dd></div>
+              <div><dt>len(max_heap)</dt><dd data-value="heap"></dd></div>
+              <div><dt>len(cooldown)</dt><dd data-value="cooldown"></dd></div>
+            </dl>
+            <div class="calls"><strong>已排出的时间表</strong><p data-schedule></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="scheduler-code-title">
+          <h2 id="scheduler-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from collections import Counter, deque</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def leastInterval(self, tasks: List[str], n: int) -&gt; int:</span><span class="code-line" data-source-key="counts">        counts = Counter(tasks)</span><span class="code-line" data-source-key="heap-build">        max_heap = [(-count, task) for task, count in counts.items()]</span><span class="code-line" data-source-key="heapify">        heapq.heapify(max_heap)</span><span class="code-line" data-source-key="cooldown-init">        cooldown = deque()  # (ready_time, -count, task)</span><span class="code-line" data-source-key="time-init">        time = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="while">        while max_heap or cooldown:</span><span class="code-line" data-source-key="tick">            time += 1</span><span class="code-line" data-source-key="release-if">            if cooldown and cooldown[0][0] == time:</span><span class="code-line" data-source-key="release-pop">                _, neg_count, task = cooldown.popleft()</span><span class="code-line" data-source-key="release-push">                heapq.heappush(max_heap, (neg_count, task))</span><span class="code-line" data-source-key="run-if">            if max_heap:</span><span class="code-line" data-source-key="run-pop">                neg_count, task = heapq.heappop(max_heap)</span><span class="code-line" data-source-key="run-dec">                neg_count += 1</span><span class="code-line" data-source-key="run-check">                if neg_count &lt; 0:</span><span class="code-line" data-source-key="run-append">                    cooldown.append((time + n + 1, neg_count, task))</span><span class="code-line" data-source-key="return">        return time</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="ts-derive"><h2 id="ts-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the cooldown", "say": "Each letter in `tasks` takes one time slot, two runs of the same letter need at least `n` slots between them, and a slot with nothing allowed to run is idle. I return the fewest slots that finish every task.", "ask": {"q": "For `n = 2`, is `A _ _ A` the closest two A's can be?", "a": "Yes. If A runs at time `t`, its next run is at `t + n + 1` at the earliest, so here the second A is at time 4."}, "points": ["The order of `tasks` doesn't matter, and neither do the letters themselves: only how many copies each letter has, so I start from `Counter(tasks)`."]}, {"phase": "idea", "title": "Straightforward: simulate, pick greedily", "say": "I walk time forward one slot at a time. In each slot I list the tasks whose cooldown is over and run the one with the most copies left; if none is ready, the slot is idle.", "points": ["Most copies first matters: for `A A A B C` with `n = 2`, starting with A gives `A B C A _ _ A` (7 slots) but starting with B gives 8, because the task with the most copies is the one that leaves idles at the end."], "notes": [{"match": "next_allowed = {", "note": "Every task may first run at time 1; after a run its entry moves to `time + n + 1`."}, {"match": "max(ready", "note": "The greedy choice: among the ready tasks, the one with the most copies left."}], "code": "from collections import Counter\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        remaining = Counter(tasks)\n        next_allowed = {task: 1 for task in remaining}\n        time = 0\n        while remaining:\n            time += 1\n            ready = [task for task in remaining if next_allowed[task] <= time]\n            if ready:\n                task = max(ready, key=remaining.get)\n                remaining[task] -= 1\n                if remaining[task] == 0:\n                    del remaining[task]\n                next_allowed[task] = time + n + 1\n        return time\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: rescanning every task each slot", "say": "Every slot rebuilds `ready` by checking all k task types, including the ones still cooling down, so the cost is O(answer · k).", "ask": {"q": "Tasks are uppercase letters, so k is at most 26. Is that really a problem?", "a": "For 26 it passes. But if tasks were arbitrary IDs, k could be 10^4, and most of each scan would re-check tasks that cannot run yet. I want the work per slot not to grow with k."}, "points": ["The tasks split into two groups: ready ones, where I only ever need the one with the most copies, and cooling ones, which come back in the order they ran because every ready time is `time + n + 1`."], "focus": ["ready = [task for task in remaining"]}, {"phase": "choose", "title": "How do I find the next task to run?", "say": "Each option has to answer the same question once per slot: which ready task has the most copies left?", "choices": [{"option": "Scan all tasks each slot", "verdict": "no", "reason": "O(k) per slot, and it keeps touching tasks that are still cooling."}, {"option": "Counting formula `(max_count - 1) * (n + 1) + num_max`", "verdict": "no", "reason": "O(N) and three lines, but it only returns the number, and I'd need to prove it on the spot; I'll derive it once the simulation works."}, {"option": "Max-heap of ready tasks + a cooldown queue", "verdict": "yes", "reason": "O(log k) per slot, and it decides what runs in every slot, so returning the actual schedule later is one extra line."}]}, {"phase": "choose", "title": "Where do cooling tasks wait?", "ask": {"q": "Python's `heapq` is a min-heap. How do you get the most copies first?", "a": "I store `(-count, task)`: the most copies becomes the smallest tuple, and equal counts fall back to comparing letters, so the pop order is deterministic."}, "choices": [{"option": "A second heap keyed by `ready_time`", "verdict": "no", "reason": "It works, but pays O(log k) per push and pop for an order I already get for free."}, {"option": "A `deque` of `(ready_time, -count, task)`", "verdict": "yes", "reason": "Ready times are appended in increasing order, so the front is always the next task to come back, and `append` and `popleft` are O(1)."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "Here is the heap version as a five-line plan, so you can stop me if the structure is wrong. Each comment becomes a few lines of code.", "code": "import heapq\nfrom collections import Counter, deque\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        # 1. Count each task; max-heap of (-count, task)\n        # 2. Cooling tasks wait in a queue of (ready_time, -count, task)\n        # 3. Each slot: run the ready task with the most copies left\n        # 4. Put a task back in the heap when its ready_time arrives\n        # 5. Return the number of slots used\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1, 2 and 5: counts, heap, queue, clock", "say": "I count the tasks, turn the counts into a max-heap, start an empty cooldown queue at time 0, and return `time` at the end.", "notes": [{"match": "max_heap = [", "note": "Negated counts make `heapq`'s smallest item the task with the most copies left."}, {"match": "cooldown = deque()", "note": "`ready_time` goes first in the tuple because the front's ready time is the only thing I compare."}, {"match": "time = 0", "note": "Counts every slot used, idle ones included, so it is the answer when the loop ends."}], "code": "import heapq\nfrom collections import Counter, deque\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_heap = [(-count, task) for task, count in counts.items()]\n        heapq.heapify(max_heap)\n        cooldown = deque()  # (ready_time, -count, task)\n        time = 0\n        # 3. Each slot: run the ready task with the most copies left\n        # 4. Put a task back in the heap when its ready_time arrives\n        return time\n"}, {"phase": "code", "title": "Step 3: the time loop and running a task", "say": "The loop runs while any task is ready or cooling. Each pass is one slot: advance `time`, pop the task with the most copies, and if copies remain, queue it with the slot where it may run again.", "notes": [{"match": "if max_heap:", "note": "An empty heap means an idle slot, which needs no code because `time` already moved forward."}, {"match": "neg_count += 1", "note": "Counts are negative, so adding 1 means one copy fewer is left."}, {"match": "time + n + 1", "note": "The first slot after an `n`-slot gap, the earliest this task may run again."}], "code": "import heapq\nfrom collections import Counter, deque\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_heap = [(-count, task) for task, count in counts.items()]\n        heapq.heapify(max_heap)\n        cooldown = deque()  # (ready_time, -count, task)\n        time = 0\n\n        while max_heap or cooldown:\n            time += 1\n            if max_heap:\n                neg_count, task = heapq.heappop(max_heap)\n                neg_count += 1\n                if neg_count < 0:\n                    cooldown.append((time + n + 1, neg_count, task))\n            # 4. Put a task back in the heap when its ready_time arrives\n        return time\n"}, {"phase": "code", "title": "Step 4: a first draft of the release", "say": "At the end of the slot I check the front of the queue: if its ready time is the current `time`, the task goes back into the heap.", "notes": [{"match": "cooldown[0][0] == time", "note": "At most one task enters the queue per slot, so at most one is due per slot and an `if` is enough."}, {"match": "heapq.heappush(max_heap, (neg_count, task))", "note": "It returns with its remaining count, so it competes fairly with the tasks already in the heap."}], "code": "import heapq\nfrom collections import Counter, deque\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_heap = [(-count, task) for task, count in counts.items()]\n        heapq.heapify(max_heap)\n        cooldown = deque()  # (ready_time, -count, task)\n        time = 0\n\n        while max_heap or cooldown:\n            time += 1\n            if max_heap:\n                neg_count, task = heapq.heappop(max_heap)\n                neg_count += 1\n                if neg_count < 0:\n                    cooldown.append((time + n + 1, neg_count, task))\n            if cooldown and cooldown[0][0] == time:\n                _, neg_count, task = cooldown.popleft()\n                heapq.heappush(max_heap, (neg_count, task))\n        return time\n"}, {"phase": "test", "title": "Dry run: `A, A` with `n = 1`", "say": "Time 1: pop A, one copy left, queue it with ready time 3. Time 2: the heap is empty, idle. Time 3: the heap is still empty when I reach `if max_heap`, so the slot is idle, and only after that does the release put A back. Time 4: A runs.", "ask": {"q": "So what do you return, and what should it be?", "a": "4, but `A _ A` takes 3. The release runs after the pick, so a task that is ready at time 3 can't be picked until time 4."}, "focus": ["if max_heap:", "if cooldown and cooldown[0][0] == time:"]}, {"phase": "code", "title": "Fix: release first, then pick", "say": "I move the release to the start of the slot, right after `time += 1`. Now at time 3 A is back in the heap before the pick, and the same input returns 3.", "notes": [{"match": "cooldown[0][0] == time", "note": "Releasing first makes `ready_time` mean exactly what its name says: the first slot the task can run in."}], "code": "import heapq\nfrom collections import Counter, deque\nfrom typing import List\n\nclass Solution:\n    def leastInterval(self, tasks: List[str], n: int) -> int:\n        counts = Counter(tasks)\n        max_heap = [(-count, task) for task, count in counts.items()]\n        heapq.heapify(max_heap)\n        cooldown = deque()  # (ready_time, -count, task)\n        time = 0\n\n        while max_heap or cooldown:\n            time += 1\n            if cooldown and cooldown[0][0] == time:\n                _, neg_count, task = cooldown.popleft()\n                heapq.heappush(max_heap, (neg_count, task))\n            if max_heap:\n                neg_count, task = heapq.heappop(max_heap)\n                neg_count += 1\n                if neg_count < 0:\n                    cooldown.append((time + n + 1, neg_count, task))\n        return time\n"}, {"phase": "test", "title": "Edge cases", "say": "With `n = 0` the ready time is `time + 1`, so every task is back for the very next slot and the answer is `len(tasks)`. If all tasks are different, nothing ever enters the queue. One letter repeated 10^4 times with `n = 100` makes the loop walk about 10^6 slots, almost all idle.", "points": ["That last case is where a jump helps: with an empty heap, `time` can skip straight to `cooldown[0][0]`; the counting formula avoids the loop entirely."], "focus": ["cooldown.append((time + n + 1"]}, {"phase": "wrap", "title": "Complexity, and an O(N) formula", "say": "Each slot does at most one push and one pop on a heap of at most k ≤ 26 entries, so time is O(answer · log k), with answer ≤ len(tasks) · (n + 1). Space is O(k) for the heap and the queue.", "ask": {"q": "Can you get the number without simulating?", "a": "Yes. Let `max_count` be the largest count and `num_max` how many tasks have it. The most frequent task needs `max_count - 1` full frames of `n + 1` slots plus a last frame holding the `num_max` tied tasks: `(max_count - 1) * (n + 1) + num_max`. If the other tasks overflow those frames there are no idles at all, so the answer is `max(len(tasks), that)`, in O(N)."}, "points": ["Example 1: `max_count = 3`, `num_max = 2`, so `2 * 3 + 2 = 8`. Example 2: `1 * 2 + 2 = 4` is less than the 6 tasks, so the answer is 6."]}, {"phase": "wrap", "title": "Google follow-up: the schedule, or a fixed order", "say": "This is why I wrote the simulation first: it decides what runs in each slot, which the formula never does.", "ask": {"q": "Return the actual schedule. And what if tasks must run in the given order?", "a": "For the schedule I keep a list, append `task` after each pop and `\"idle\"` when the heap is empty. If the order is fixed (#2365), there is no choice to make: a dict `next_allowed` holds each task's earliest slot, each task runs at `time = max(time + 1, next_allowed[task])`, then `next_allowed[task] = time + n + 1`. That is O(N) time and O(k) space."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="ts-greedy"><h2 id="ts-greedy">为什么每次都跑剩得最多的任务</h2><p class="section-intro">空闲片只会在“堆为空”时出现，也就是所有还没做完的任务都在冷却。种类越少，越容易全部卡在冷却里。每次优先跑剩余次数最多的任务，相当于把各任务的剩余次数尽量拉平，让“还有剩余的任务种类”保持得越久越好，空闲片就被推迟、被别的任务填满。</p><div class="card-grid"><article class="paper-card"><strong>示例 4：AAAABBC，n = 1</strong><p>按堆的顺序：A B A B A C A，共 7，没有 idle。如果先跑 C：C A B A B A idle A，共 8。B、C 用完后只剩 A，A 的每一次都要等满冷却；A 开始得越晚，最后一个 A 就越晚。</p></article><article class="paper-card"><strong>并列时先跑谁不影响答案</strong><p>元组 <code>(-count, task)</code> 在次数相同时按字母比较，只是让弹出顺序确定。示例 2 的 t=3 时 A、C、D 都剩 1 次，换成先跑 C 或 D，总时间仍是 6：决定空闲片的只有剩余次数，不是任务名字。</p></article></div></section>
+      <section class="section" aria-labelledby="ts-frame"><h2 id="ts-frame">公式的直观图：最多的任务搭出框架</h2><p class="section-intro">把出现次数最多的任务（示例 1 中 A、B 各 3 次）按行摆放：每行 <code>n + 1</code> 格，前 <code>max_count - 1</code> 行是完整的“框架”，最后一行只放并列最多的那几个任务。其他任务往框架的空位里填；填不满的空位就是 idle。如果其他任务多到溢出框架，就完全没有 idle，答案等于 <code>len(tasks)</code>。</p>
+        <svg class="frame-figure" viewBox="0 0 380 150" role="img" aria-label="示例 1 的框架：三行，前两行是 A B idle，最后一行是 A B；共 2 乘 3 加 2 等于 8 格">
+          <g font-family="monospace" font-size="14" text-anchor="middle">
+            <g fill="#fffdf8" stroke="#555" stroke-width="1"><path d="M20 16 H68 V54 H20 Z"/><path d="M72 16 H120 V54 H72 Z"/><path d="M20 62 H68 V100 H20 Z"/><path d="M72 62 H120 V100 H72 Z"/><path d="M20 108 H68 V146 H20 Z"/><path d="M72 108 H120 V146 H72 Z"/></g>
+            <g fill="#f8f6f0" stroke="#999" stroke-width="1" stroke-dasharray="3 3"><path d="M124 16 H172 V54 H124 Z"/><path d="M124 62 H172 V100 H124 Z"/></g>
+            <g fill="#272727"><text x="44" y="40">A</text><text x="96" y="40">B</text><text x="44" y="86">A</text><text x="96" y="86">B</text><text x="44" y="132">A</text><text x="96" y="132">B</text></g>
+            <g fill="#999" font-size="11"><text x="148" y="39">idle</text><text x="148" y="85">idle</text></g>
+          </g>
+          <path d="M184 16 V100 M180 16 H188 M180 100 H188" stroke="#555" stroke-width="1" fill="none"/>
+          <g font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#555">
+            <text x="198" y="38">max_count - 1 = 2 行</text>
+            <text x="198" y="58">每行 n + 1 = 3 格</text>
+            <text x="198" y="84" font-family="monospace" fill="#272727">(3 - 1) × 3 + 2 = 8</text>
+            <text x="198" y="132">最后一行：num_max = 2</text>
+          </g>
+        </svg>
+      </section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../k-most-frequent-strings/">前 K 个高频字符串（Counter + 堆）</a><a href="../median-of-an-integer-stream/">整数流的中位数（双堆）</a><a href="../sort-a-k-sorted-array/">K 有序数组排序（小顶堆）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#scheduler-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const IDLE = '#f8f6f0';
+        const SHADE = '#e9e5d9';
+
+        const cases = {
+          one: { tasks: ['A', 'A', 'A', 'B', 'B', 'B'], n: 2 },
+          two: { tasks: ['A', 'C', 'A', 'B', 'D', 'B'], n: 1 },
+          three: { tasks: ['A', 'A', 'A', 'B', 'B', 'B'], n: 3 },
+          four: { tasks: ['A', 'A', 'A', 'A', 'B', 'B', 'C'], n: 1 }
+        };
+        const SLOTS = 10;
+        const SX = 30;
+        const SY = 52;
+        const SW = 46;
+        const SGAP = 4;
+        const HX = 30;
+        const HY = 176;
+        const HW = 64;
+        const HH = 50;
+        const HGAP = 10;
+        const CX = 30;
+        const CY = 280;
+        const CW = 86;
+        const CH = 50;
+        const CGAP = 8;
+        const RX = 416;
+        let tasks;
+        let n;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const tuple = (neg, task) => `(${neg}, '${task}')`;
+        // heapq pops the smallest tuple: most copies left first, ties broken by letter.
+        const less = (a, b) => a[0] !== b[0] ? a[0] < b[0] : a[1] < b[1];
+        const heapOrder = heap => [...heap].sort((a, b) => (less(a, b) ? -1 : less(b, a) ? 1 : 0));
+
+        function buildFrames() {
+          const frames = [];
+          const state = { time: 0, heap: [], cooldown: [], slots: [], hand: null, mark: null, built: false, result: null };
+          const add = (keys, label, line, text, mark = null) => {
+            state.mark = mark;
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+
+          const counts = new Map();
+          for (const task of tasks) counts.set(task, (counts.get(task) || 0) + 1);
+          state.heap = [...counts].map(([task, count]) => [-count, task]);
+          state.built = true;
+          const listed = [...counts].map(([task, count]) => `${task}: ${count}`).join(', ');
+          add(['counts', 'heap-build', 'heapify'], '统计次数并建堆', `counts = {${listed}}; heapify(max_heap)`,
+            `Counter 统计出 ${listed}。每种任务变成元组 (-次数, 任务) 放进堆：heapq 是小顶堆，取负号后剩得最多的任务排在堆顶。`, { kind: 'heap' });
+          add(['cooldown-init', 'time-init'], 'cooldown 为空，time = 0', 'cooldown = deque(); time = 0',
+            `冷却队列一开始是空的；time 记录已经用掉的时间片（包括 idle），循环结束时它就是答案。冷却规则：在 t 运行过的任务，最早要到 t + n + 1 = t + ${n + 1} 才能再运行。`);
+
+          while (state.heap.length || state.cooldown.length) {
+            state.time += 1;
+            const t = state.time;
+            state.hand = null;
+            const front = state.cooldown[0];
+            const releasing = front && front[0] === t;
+            const check = !state.cooldown.length ? 'cooldown 为空，没有任务要放回。'
+              : releasing ? `队头 ${front[2]} 的 ready_time = ${front[0]}，正好等于 time，接下来放回堆。`
+                : `队头 ${front[2]} 的 ready_time = ${front[0]} ≠ ${t}，还在冷却，不放回。`;
+            add(releasing ? ['while', 'tick'] : ['while', 'tick', 'release-if'], `time = ${t}`, `time += 1  # ${t}`,
+              `堆或冷却队列里还有任务，进入第 ${t} 个时间片。${check}`, { kind: 'slot' });
+
+            if (releasing) {
+              const [, neg, task] = state.cooldown.shift();
+              state.heap.push([neg, task]);
+              add(['release-if', 'release-pop', 'release-push'], `time = ${t} · ${task} 回到堆`, `heappush(max_heap, ${tuple(neg, task)})`,
+                `${task} 冷却结束：从队头 popleft，带着剩余次数 ${-neg} 推回堆。先放回再挑任务，所以 ${task} 在这一格就能参与竞争。`, { kind: 'heap-item', task });
+            }
+
+            if (state.heap.length) {
+              const ordered = heapOrder(state.heap);
+              const [neg, task] = ordered[0];
+              const rivals = ordered.slice(1).map(([value, name]) => `${name}（剩 ${-value}）`);
+              state.heap = ordered.slice(1);
+              state.slots.push(task);
+              state.hand = [neg + 1, task];
+              const why = rivals.length ? `堆里还有 ${rivals.join('、')}，${task} 剩余次数${ordered[1][0] === neg ? '相同但字母更小' : '最多'}，所以排在堆顶。` : `堆里只有 ${task}。`;
+              add(['run-if', 'run-pop', 'run-dec'], `time = ${t} · 运行 ${task}`, `neg_count, task = heappop(max_heap)  # ${tuple(neg, task)} → neg_count = ${neg + 1}`,
+                `堆不为空，弹出堆顶 ${task}，在第 ${t} 格运行它。${why}neg_count += 1 表示 ${task} 少了一次，还剩 ${-(neg + 1)} 次。`, { kind: 'slot' });
+              if (neg + 1 < 0) {
+                const ready = t + n + 1;
+                state.cooldown.push([ready, neg + 1, task]);
+                state.hand = null;
+                add(['run-check', 'run-append'], `time = ${t} · ${task} 进入冷却`, `cooldown.append((${ready}, ${neg + 1}, '${task}'))`,
+                  `${task} 还剩 ${-(neg + 1)} 次，不能马上再跑：放进冷却队列队尾，ready_time = ${t} + ${n} + 1 = ${ready}，到第 ${ready} 格开始时回到堆。`, { kind: 'cool-item', task });
+              } else {
+                state.hand = null;
+                add(['run-check'], `time = ${t} · ${task} 全部完成`, `if neg_count < 0:  # False，${task} 做完了`,
+                  `neg_count = 0，${task} 的每一次都已经运行，不再进入冷却队列。`, { kind: 'slot' });
+              }
+            } else {
+              state.slots.push('idle');
+              const next = state.cooldown[0];
+              add(['run-if'], `time = ${t} · idle`, 'if max_heap:  # False → 空闲',
+                `堆为空：剩下的任务都在冷却（队头 ${next[2]} 要到第 ${next[0]} 格）。这一格什么也不运行，但 time 已经加 1，idle 也算进总时间。`, { kind: 'slot' });
+            }
+          }
+          state.result = state.time;
+          add(['while', 'return'], `返回 ${state.time}`, `return time  # ${state.time}`,
+            `堆和冷却队列都空了，所有任务都已完成。共用了 ${state.time} 个时间片，其中 idle ${state.slots.filter(slot => slot === 'idle').length} 个。`, { kind: 'time' });
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const mark = state.mark || {};
+            const ready = new Map(state.cooldown.map(([time, , task]) => [time, task]));
+
+            // Timeline: one box per time unit.
+            text('tl-title', { x: SX - 6, y: 18, 'font-size': 12, class: 'mono', fill: MUTED }, '时间轴：每格 1 个时间单位');
+            for (let i = 1; i <= SLOTS; i += 1) {
+              const x = SX + (i - 1) * (SW + SGAP);
+              const filled = state.slots[i - 1];
+              const current = state.time === i && state.result == null;
+              // Once the answer is known, slots past it were never used.
+              const unused = state.result != null && i > state.result;
+              text(`tl-index-${i}`, { x: x + SW / 2, y: SY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: unused ? 'none' : current ? INK : FAINT }, `t=${i}`);
+              path(`tl-slot-${i}`, {
+                d: box(x, SY, SW, SW),
+                fill: unused ? 'none' : filled === 'idle' ? IDLE : filled ? SHADE : PAPER,
+                stroke: unused ? 'none' : filled && filled !== 'idle' ? MUTED : RULE,
+                'stroke-width': 1,
+                'stroke-dasharray': filled && filled !== 'idle' ? 'none' : '3 3'
+              });
+              text(`tl-text-${i}`, {
+                x: x + SW / 2, y: SY + SW / 2 + (filled === 'idle' ? 4 : 7), 'text-anchor': 'middle',
+                'font-size': filled === 'idle' ? 12 : 20, class: filled === 'idle' ? 'mono' : '', fill: filled === 'idle' ? MUTED : INK
+              }, filled || '');
+              path(`tl-focus-${i}`, { d: box(x - 2, SY - 2, SW + 4, SW + 4), fill: 'none', stroke: current ? INK : 'none', 'stroke-width': 2.4 });
+              text(`tl-ready-${i}`, { x: x + SW / 2, y: SY + SW + 18, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: ready.has(i) ? MUTED : 'none' }, ready.has(i) ? `↑${ready.get(i)}` : '');
+            }
+            text('tl-key', { x: SX - 6, y: SY + SW + 40, 'font-size': 11, fill: MUTED }, '↑A：A 的 ready_time 在这一格，这一格开始时回到堆');
+
+            // Max-heap, listed in pop order.
+            const heap = state.built ? heapOrder(state.heap) : [];
+            text('heap-title', { x: HX - 6, y: HY - 12, 'font-size': 12, class: 'mono', fill: MUTED }, heap.length ? 'max_heap：(-剩余次数, 任务)，按弹出顺序' : 'max_heap：空');
+            for (let i = 0; i < 5; i += 1) {
+              const x = HX + i * (HW + HGAP);
+              const item = heap[i];
+              const hot = item && mark.kind === 'heap-item' && mark.task === item[1];
+              path(`heap-box-${i}`, { d: box(x, HY, HW, HH), fill: item ? PAPER : 'none', stroke: item ? (hot || mark.kind === 'heap' ? INK : MUTED) : 'none', 'stroke-width': hot || (item && mark.kind === 'heap') ? 2.2 : 1 });
+              text(`heap-task-${i}`, { x: x + HW / 2, y: HY + 22, 'text-anchor': 'middle', 'font-size': 17, fill: item ? INK : 'none' }, item ? item[1] : '');
+              text(`heap-tuple-${i}`, { x: x + HW / 2, y: HY + 40, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: item ? MUTED : 'none' }, item ? tuple(item[0], item[1]) : '');
+            }
+            text('heap-top', { x: HX + HW / 2, y: HY + HH + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: heap.length ? INK : 'none' }, '↑ 堆顶');
+
+            // Cooldown queue, front on the left.
+            text('cd-title', { x: CX - 6, y: CY - 12, 'font-size': 12, class: 'mono', fill: MUTED }, state.cooldown.length ? 'cooldown：(ready_time, -剩余次数, 任务)' : 'cooldown：空');
+            for (let i = 0; i < 4; i += 1) {
+              const x = CX + i * (CW + CGAP);
+              const item = state.cooldown[i];
+              const hot = item && mark.kind === 'cool-item' && mark.task === item[2] && i === state.cooldown.length - 1;
+              path(`cd-box-${i}`, { d: box(x, CY, CW, CH), fill: item ? IDLE : 'none', stroke: item ? (hot ? INK : MUTED) : RULE, 'stroke-width': hot ? 2.2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+              text(`cd-task-${i}`, { x: x + CW / 2, y: CY + 21, 'text-anchor': 'middle', 'font-size': 14, fill: item ? INK : 'none' }, item ? `${item[2]} 剩 ${-item[1]}` : '');
+              text(`cd-ready-${i}`, { x: x + CW / 2, y: CY + 39, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: item ? MUTED : 'none' }, item ? `ready ${item[0]}` : '');
+            }
+            text('cd-front', { x: CX + CW / 2, y: CY + CH + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: state.cooldown.length ? INK : 'none' }, '↑ 队头 front');
+
+            // Right column: the clock and the task just popped.
+            const done = state.result != null;
+            text('time-label', { x: RX, y: HY - 12, 'font-size': 12, class: 'mono', fill: MUTED }, 'time');
+            path('time-box', { d: box(RX, HY, 64, HH), fill: done ? SHADE : PAPER, stroke: INK, 'stroke-width': done ? 2.2 : 1.2 });
+            text('time-value', { x: RX + 32, y: HY + 34, 'text-anchor': 'middle', 'font-size': 26, fill: INK }, String(state.time));
+            text('time-note', { x: RX + 72, y: HY + 30, 'font-size': 12, class: 'mono', fill: done ? INK : 'none' }, done ? '← return' : '');
+            text('n-label', { x: RX, y: HY + HH + 16, 'font-size': 12, class: 'mono', fill: MUTED }, `n = ${n}`);
+            text('hand-label', { x: RX, y: CY - 12, 'font-size': 12, class: 'mono', fill: state.hand ? MUTED : 'none' }, '刚弹出');
+            path('hand-box', { d: box(RX, CY, 110, CH), fill: 'none', stroke: state.hand ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' });
+            text('hand-task', { x: RX + 10, y: CY + 21, 'font-size': 12, class: 'mono', fill: state.hand ? INK : 'none' }, state.hand ? `task = '${state.hand[1]}'` : '');
+            text('hand-count', { x: RX + 10, y: CY + 39, 'font-size': 12, class: 'mono', fill: state.hand ? INK : 'none' }, state.hand ? `neg_count = ${state.hand[0]}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="time"]').textContent = String(state.time);
+          $('[data-value="n"]').textContent = String(n);
+          $('[data-value="heap"]').textContent = String(state.heap.length);
+          $('[data-value="cooldown"]').textContent = String(state.cooldown.length);
+          $('[data-schedule]').textContent = state.result != null
+            ? `${state.slots.join(' → ')}  ⇒ leastInterval = ${state.result}`
+            : state.slots.length ? state.slots.join(' → ') : '尚未开始';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          tasks = cases[name].tasks;
+          n = cases[name].n;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

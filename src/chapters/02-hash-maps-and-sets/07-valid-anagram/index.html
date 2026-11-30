@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Valid Anagram 有效的字母异位词：先比较长度，再用一个字典给 s 的字符加 1、给 t 的字符减 1，计数一旦变负就返回 False。" />
+    <title>Valid Anagram · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      @media (max-width: 760px) { .card-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main id="anagram-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Valid Anagram · 有效的字母异位词</h1></div></header>
+      <p class="problem">Given two strings <code>s</code> and <code>t</code>, return <code>True</code> when <code>t</code> is a rearrangement of <code>s</code>: it uses exactly the same characters, each the same number of times, in any order.<span lang="zh-CN">示例 1：s = "anagram"，t = "nagaram"，每个字母出现次数相同，返回 True。示例 2：s = "rat"，t = "car"，t 里有 s 没有的 'c'，返回 False。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="有效的字母异位词逐步执行">
+          <label class="settings">示例 <select data-case aria-label="字母异位词示例"><option value="anagram">示例 1："anagram" / "nagaram"（True）</option><option value="rat">示例 2："rat" / "car"（False）</option><option value="extra">"aacc" / "ccac"：'c' 多一个（False）</option><option value="length">"ab" / "a"：长度不同（False）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="字母异位词执行状态">
+            <svg data-scene viewBox="14 0 506 352" role="img" aria-label="上面两行是字符串 s 和 t，箭头 char 指向正在处理的字符，右侧是两个长度；下方是字典 counts，每个键是一个字符，下面是它的计数；右下角是返回值"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>char</dt><dd data-value="char"></dd></div>
+              <div><dt>counts[char]</dt><dd data-value="count"></dd></div>
+              <div><dt>sum(counts.values())</dt><dd data-value="sum"></dd></div>
+            </dl>
+            <div class="calls"><strong>进度</strong><p data-progress></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="anagram-code-title">
+          <h2 id="anagram-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def isAnagram(self, s: str, t: str) -&gt; bool:</span><span class="code-line" data-source-key="len-check">        if len(s) != len(t):</span><span class="code-line" data-source-key="len-return">            return False</span><span class="code-line"> </span><span class="code-line" data-source-key="counts-init">        counts = {}</span><span class="code-line" data-source-key="s-loop">        for char in s:</span><span class="code-line" data-source-key="s-inc">            counts[char] = counts.get(char, 0) + 1</span><span class="code-line"> </span><span class="code-line" data-source-key="t-loop">        for char in t:</span><span class="code-line" data-source-key="t-dec">            counts[char] = counts.get(char, 0) - 1</span><span class="code-line" data-source-key="neg-check">            if counts[char] &lt; 0:</span><span class="code-line" data-source-key="neg-return">                return False</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return True</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="va-derive"><h2 id="va-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the input", "say": "I return `True` when `t` uses exactly the same characters as `s`, each the same number of times, in any order. So `\"anagram\"` and `\"nagaram\"` match, and `\"rat\"` and `\"car\"` don't.", "ask": {"q": "What characters can the strings contain?", "a": "Lowercase English letters, up to 5·10^4 of them. I'll still write it so it doesn't depend on the alphabet, and we can come back to other characters at the end."}}, {"phase": "idea", "title": "Straightforward: cross off matching characters", "say": "The direct way is what I'd do on paper: copy `t` into a list, and for each character of `s` find one equal character and cross it off. A missing match or anything left over at the end means it's not an anagram.", "code": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        remaining = list(t)\n        for char in s:\n            if char not in remaining:\n                return False\n            remaining.remove(char)\n        return not remaining\n", "codeLabel": "Brute force", "fresh": true, "notes": [{"match": "remaining.remove(char)", "note": "It removes only one copy, so every repeated letter in `s` needs its own copy in `t`."}, {"match": "return not remaining", "note": "Leftover characters mean `t` was longer than `s`."}]}, {"phase": "idea", "title": "The bottleneck: searching the list", "say": "Both `char not in remaining` and `remaining.remove(char)` scan the list, so this is O(n²), about 2.5·10^9 steps for two strings of 5·10^4 characters. The scan only finds some equal character; where it sits never matters.", "points": ["Sorting both strings and comparing them is O(n log n), because anagrams sort to the same string.", "Since only how many times each character appears matters, counting in one pass is O(n)."]}, {"phase": "choose", "title": "Where do the counts live?", "say": "Once I'm counting, there are three usual ways to hold the counts.", "choices": [{"option": "`Counter(s) == Counter(t)`", "verdict": "no", "reason": "Correct and O(n), but it always builds two full dictionaries and reads all of `t`, even when the first character of `t` already rules it out."}, {"option": "26-slot list indexed by `ord(char) - ord('a')`", "verdict": "no", "reason": "O(1) extra space for lowercase input, but an uppercase `'Z'` gives index -7, which Python silently reads as slot 19, and `'é'` raises `IndexError`."}, {"option": "One dict: `+1` for `s`, `-1` for `t`", "verdict": "yes", "reason": "A single dictionary that works for any character, and I can return `False` the moment a count drops below zero."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a three-line plan on the board first, so you can stop me if the structure is wrong.", "code": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        # 1. Count every character of s\n        # 2. Take each character of t back out; below zero means t has one too many\n        # 3. Nothing went below zero, so it's an anagram\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Step 1: count s", "say": "`counts[char]` is how many copies of `char` from `s` are still unmatched. Walking `s` adds one per character.", "notes": [{"match": "counts = {}", "note": "A dict rather than a fixed list, so the code never assumes which characters exist."}, {"match": "counts.get(char, 0) + 1", "note": "The default 0 covers a character's first appearance without a separate `if char in counts`."}], "code": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        counts = {}\n        for char in s:\n            counts[char] = counts.get(char, 0) + 1\n        # 2. Take each character of t back out; below zero means t has one too many\n        # 3. Nothing went below zero, so it's an anagram\n"}, {"phase": "code", "title": "Steps 2 and 3: cancel with t, then return", "say": "Each character of `t` takes one away. A negative count means `t` has more of that character than `s`, so I return `False` right there; if the loop finishes, I return `True`.", "notes": [{"match": "counts.get(char, 0) - 1", "note": "A character that never appeared in `s` starts from the default 0 and lands at -1, so the same check catches it."}, {"match": "if counts[char] < 0:", "note": "Checking right after the decrement stops at the first extra character instead of scanning the dict at the end."}], "code": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        counts = {}\n        for char in s:\n            counts[char] = counts.get(char, 0) + 1\n\n        for char in t:\n            counts[char] = counts.get(char, 0) - 1\n            if counts[char] < 0:\n                return False\n\n        return True\n"}, {"phase": "test", "title": "Dry run: `\"rat\"` and `\"car\"`", "say": "After `s`, `counts` is `{'r': 1, 'a': 1, 't': 1}`. The first character of `t` is `'c'`, which isn't a key, so `get` returns 0, the count becomes -1, and I return `False` without looking at `'a'` or `'r'`.", "focus": ["counts.get(char, 0) - 1", "if counts[char] < 0:", "return False"]}, {"phase": "test", "title": "Dry run: `\"ab\"` and `\"a\"`", "say": "`counts` becomes `{'a': 1, 'b': 1}`. `t` has a single `'a'`, which drops its count to 0. Nothing is negative, the loop ends, and I return `True`.", "ask": {"q": "So is `\"ab\"` an anagram of `\"a\"`?", "a": "No, but my code says yes. The `'b'` left at 1 is never looked at: the negative check only catches `t` having too many of a character, not too few."}, "focus": ["for char in t:", "return True"]}, {"phase": "code", "title": "Fix: compare the lengths first", "say": "I could scan `counts` at the end for anything above zero, but checking the lengths up front is O(1) and makes the existing check enough.", "notes": [{"match": "if len(s) != len(t):", "note": "With equal lengths the counts sum to 0 after `t`, so if none went negative, every one is exactly 0."}, {"match": "return False", "note": "Inputs like `\"ab\"` and `\"a\"` now return before any counting."}], "points": ["A leftover positive count would need a negative count elsewhere to keep the sum at 0, and the loop would already have returned on that one."], "code": "class Solution:\n    def isAnagram(self, s: str, t: str) -> bool:\n        if len(s) != len(t):\n            return False\n\n        counts = {}\n        for char in s:\n            counts[char] = counts.get(char, 0) + 1\n\n        for char in t:\n            counts[char] = counts.get(char, 0) - 1\n            if counts[char] < 0:\n                return False\n\n        return True\n"}, {"phase": "test", "title": "Edge cases", "say": "`\"aacc\"` and `\"ccac\"` have equal lengths and the same letters, but the third `'c'` of `t` takes its count from 0 to -1, so I return `False`. Two empty strings skip both loops and return `True`.", "focus": ["if counts[char] < 0:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n): an O(1) length check, then one pass over `s` and one over `t`, each doing O(1) dictionary work per character. Space is O(k) for `k` distinct characters, at most 26 for lowercase input.", "ask": {"q": "What if the inputs contain Unicode characters?", "a": "This version already handles them, because the dict is keyed by the characters themselves; only the 26-slot list breaks. I'd also normalize both strings with `unicodedata.normalize` first, since `'é'` can be one code point or two."}}, {"phase": "wrap", "title": "Follow-up: group anagrams (#49)", "ask": {"q": "Given a list of words, how do you group the anagrams together?", "a": "I need a key that is equal exactly for anagrams: `''.join(sorted(word))`, O(k log k) per word, or a tuple of 26 letter counts, O(k) per word. A `defaultdict(list)` maps each key to its words."}, "points": ["A list can't be a dict key because it's mutable, so the 26 counts become a key through `tuple(counts)`."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="va-why"><h2 id="va-why">为什么“长度相等 + 从不为负”就够了</h2><p class="section-intro">扫描完 s 后，所有计数之和等于 <code>len(s)</code>；t 的每个字符让总和减 1，扫描完 t 后总和是 <code>len(s) - len(t)</code>。长度相等时总和恰好为 0。如果途中没有任何计数小于 0，那么所有计数都 ≥ 0 且加起来是 0，只能每一个都等于 0，也就是每个字符在两边出现的次数完全相同。所以最后不必再检查一遍字典。</p><div class="card-grid"><article class="paper-card"><strong>去掉长度检查会怎样</strong><p>"ab" 和 "a"：counts 先是 {'a': 1, 'b': 1}，t 只把 'a' 减到 0，没有负数，循环结束返回 True。剩下的 'b': 1 是“t 少了字符”，而负数检查只能发现“t 多了字符”。</p></article><article class="paper-card"><strong>两种 False 都落在同一个检查上</strong><p>"rat" / "car" 里的 'c' 从未出现在 s 中，<code>counts.get('c', 0)</code> 返回 0，减 1 得 −1。"aacc" / "ccac" 里 'c' 是已有的键，第三个 'c' 把它从 0 减到 −1。两种情况都由 <code>counts[char] &lt; 0</code> 当场发现。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../substring-anagrams/">字母异位子串（滑动窗口计数）</a><a href="../k-most-frequent-strings/">出现频率最高的 K 个字符串</a><a href="../design-hashmap/">设计哈希映射</a><a href="../?chapter=hash-maps-and-sets">Hash Maps and Sets 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#anagram-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('va-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DONE = '#e9e5d9';
+        const HEAD = '#f5f2e9';
+        const ALERT = '#8a2f2f';
+
+        const cases = {
+          anagram: { s: 'anagram', t: 'nagaram' },
+          rat: { s: 'rat', t: 'car' },
+          extra: { s: 'aacc', t: 'ccac' },
+          length: { s: 'ab', t: 'a' }
+        };
+        const MAX_CHARS = 7;
+        const MAX_KEYS = 5;
+        const CW = 40;
+        const CG = 6;
+        const SX = 80;
+        const SY = 34;
+        const TY = 134;
+        const CH = 40;
+        const KX = 80;
+        const KY = 250;
+        const KW = 56;
+        const KG = 10;
+        const KH = 26;
+        const VH = 44;
+        const RX = 420;
+        const lenX = () => SX + Math.max(s.length, t.length) * (CW + CG) + 14;
+        let s;
+        let t;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const q = char => `'${char}'`;
+        const none = { d: 'M0 0', fill: 'none', stroke: 'none' };
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            phase: 'length', counts: null, row: null, index: null, done: { s: 0, t: 0 },
+            changed: null, delta: null, negative: false, lenCheck: null, result: null
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          const entry = char => state.counts.find(item => item[0] === char);
+
+          const equal = s.length === t.length;
+          state.lenCheck = { equal };
+          add(['len-check'], equal ? `长度相同 ${s.length} = ${t.length}` : `长度不同 ${s.length} ≠ ${t.length}`,
+            `if len(s) != len(t):  # ${s.length} != ${t.length} → ${equal ? 'False' : 'True'}`,
+            equal
+              ? `len(s) = ${s.length}，len(t) = ${t.length}，长度相同，还要逐个字符比较次数。`
+              : `len(s) = ${s.length}，len(t) = ${t.length}。长度不同，某个字符的次数一定对不上，不必再数。`);
+          if (!equal) {
+            state.result = false;
+            state.phase = 'done';
+            add(['len-return'], '返回 False', 'return False',
+              `"${s}" 和 "${t}" 长度不同，不可能是字母异位词，直接返回 False。`);
+            return frames;
+          }
+
+          state.lenCheck = null;
+          state.counts = [];
+          state.phase = 'count';
+          add(['counts-init'], 'counts = {}', 'counts = {}',
+            'counts[char] 记录 char 还有几个没被 t 抵消。现在字典为空。');
+
+          for (let i = 0; i < s.length; i += 1) {
+            const char = s[i];
+            let item = entry(char);
+            const first = !item;
+            if (first) { item = [char, 0]; state.counts.push(item); }
+            const before = item[1];
+            item[1] += 1;
+            Object.assign(state, { row: 's', index: i, changed: char, delta: '+1' });
+            state.done.s = i + 1;
+            add(['s-loop', 's-inc'], `s[${i}] = ${q(char)} · +1`,
+              `counts[${q(char)}] = counts.get(${q(char)}, 0) + 1  # ${before} + 1 = ${item[1]}`,
+              first
+                ? `${q(char)} 第一次出现，get 返回默认值 0，counts[${q(char)}] 变成 1，在字典末尾新增这个键。`
+                : `${q(char)} 又出现一次，counts[${q(char)}] 从 ${before} 加到 ${item[1]}。`);
+          }
+
+          state.phase = 'cancel';
+          for (let i = 0; i < t.length; i += 1) {
+            const char = t[i];
+            let item = entry(char);
+            const missing = !item;
+            if (missing) { item = [char, 0]; state.counts.push(item); }
+            const before = item[1];
+            item[1] -= 1;
+            const negative = item[1] < 0;
+            Object.assign(state, { row: 't', index: i, changed: char, delta: '−1', negative });
+            state.done.t = i + 1;
+            add(['t-loop', 't-dec', 'neg-check'], `t[${i}] = ${q(char)} · −1${negative ? ' · 变负' : ''}`,
+              `counts[${q(char)}] = ${before} - 1 = ${item[1]};  if ${item[1]} < 0  # ${negative ? 'True' : 'False'}`,
+              missing
+                ? `${q(char)} 从未在 s 中出现，get 返回默认值 0，减 1 得 −1；−1 < 0 成立。`
+                : negative
+                  ? `t 又用掉一个 ${q(char)}，counts[${q(char)}] 从 0 减到 −1：t 里的 ${q(char)} 比 s 多一个。`
+                  : `t 用掉一个 ${q(char)}，counts[${q(char)}] 从 ${before} 减到 ${item[1]}，不小于 0，继续。`);
+            if (negative) {
+              state.result = false;
+              state.phase = 'done';
+              state.delta = null;
+              add(['neg-return'], '返回 False', 'return False',
+                `counts[${q(char)}] < 0，t 中的 ${q(char)} 多于 s，不是字母异位词。t 剩下的 ${t.length - i - 1} 个字符不用再看，直接返回 False。`);
+              return frames;
+            }
+          }
+
+          Object.assign(state, { phase: 'done', row: null, index: null, changed: null, delta: null, result: true });
+          add(['return'], '返回 True', 'return True',
+            `t 的 ${t.length} 个字符都没有让计数变负。两串长度相等，所以每个计数恰好都是 0，返回 True。`);
+          return frames;
+        }
+
+        function drawRow(path, text, name, value, y, state) {
+          const active = state.row === name;
+          const done = state.done[name];
+          text(`${name}-label`, { x: SX - 14, y: y + CH / 2 + 5, 'text-anchor': 'end', 'font-size': 15, class: 'mono', fill: INK }, name);
+          for (let i = 0; i < MAX_CHARS; i += 1) {
+            const x = SX + i * (CW + CG);
+            const present = i < value.length;
+            const current = active && state.index === i;
+            path(`${name}-cell-${i}`, present
+              ? { d: box(x, y, CW, CH), fill: i < done ? DONE : PAPER, stroke: current ? INK : MUTED, 'stroke-width': current ? 2.4 : 1 }
+              : none);
+            text(`${name}-idx-${i}`, { x: x + CW / 2, y: y - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: present ? FAINT : 'none' }, String(i));
+            text(`${name}-char-${i}`, { x: x + CW / 2, y: y + CH / 2 + 7, 'text-anchor': 'middle', 'font-size': 19, fill: present ? INK : 'none' }, present ? value[i] : '');
+          }
+          // The loop variable `char` points up at the character being processed.
+          if (active) {
+            const cx = SX + state.index * (CW + CG) + CW / 2;
+            path(`${name}-ref`, { d: `M${cx} ${y + CH + 24} L${cx} ${y + CH + 6}`, stroke: MUTED, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#va-ref)' });
+            text(`${name}-ref-label`, { x: cx, y: y + CH + 36, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'char');
+          } else {
+            path(`${name}-ref`, none);
+            text(`${name}-ref-label`, { x: 0, y: 0, fill: 'none' }, '');
+          }
+          const checking = Boolean(state.lenCheck);
+          path(`${name}-len-box`, checking ? { d: box(lenX() - 8, y + 6, 94, 28), fill: 'none', stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '4 3' } : none);
+          text(`${name}-len`, { x: lenX(), y: y + CH / 2 + 5, 'font-size': 13, class: 'mono', fill: checking ? INK : MUTED }, `len(${name}) = ${value.length}`);
+        }
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            drawRow(path, text, 's', s, SY, state);
+            drawRow(path, text, 't', t, TY, state);
+            text('len-verdict', { x: lenX() + 39, y: (SY + TY + CH) / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: state.lenCheck ? INK : 'none' },
+              state.lenCheck ? (state.lenCheck.equal ? '相等 ✓' : '不等 ✗') : '');
+
+            // counts: keys stay where they were inserted (dict order), values change in place.
+            const counts = state.counts;
+            text('counts-label', { x: KX - 12, y: KY + KH + 6, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: counts ? INK : 'none' }, 'counts');
+            text('counts-empty', { x: KX, y: KY + KH + 6, 'font-size': 15, class: 'mono', fill: counts && !counts.length ? MUTED : 'none' }, '{}');
+            for (let i = 0; i < MAX_KEYS; i += 1) {
+              const x = KX + i * (KW + KG);
+              const item = counts && counts[i];
+              const changed = item && item[0] === state.changed;
+              const negative = item && item[1] < 0;
+              path(`key-box-${i}`, item ? { d: box(x, KY, KW, KH), fill: HEAD, stroke: MUTED, 'stroke-width': 1 } : none);
+              path(`val-box-${i}`, item ? { d: box(x, KY + KH, KW, VH), fill: PAPER, stroke: negative ? ALERT : MUTED, 'stroke-width': negative ? 1.6 : 1 } : none);
+              path(`focus-${i}`, changed ? { d: box(x - 3, KY - 3, KW + 6, KH + VH + 6), fill: 'none', stroke: INK, 'stroke-width': 2.2 } : none);
+              text(`key-${i}`, { x: x + KW / 2, y: KY + 18, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: item ? INK : 'none' }, item ? q(item[0]) : '');
+              text(`val-${i}`, { x: x + KW / 2, y: KY + KH + 30, 'text-anchor': 'middle', 'font-size': 22, fill: !item ? 'none' : negative ? ALERT : item[1] === 0 ? MUTED : INK }, item ? String(item[1]).replace('-', '−') : '');
+              const tag = changed && state.delta ? state.delta + (negative ? ' → < 0' : '') : negative ? '< 0' : '';
+              text(`tag-${i}`, { x: x + KW / 2, y: KY + KH + VH + 20, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: tag ? (negative ? ALERT : INK) : 'none' }, tag);
+            }
+
+            // Return value, shown once the function returns.
+            const finished = state.result !== null;
+            text('result-label', { x: RX, y: KY - 8, 'font-size': 12, class: 'mono', fill: finished ? MUTED : 'none' }, 'return');
+            path('result-box', finished ? { d: box(RX, KY, 90, KH + VH), fill: DONE, stroke: INK, 'stroke-width': 2 } : none);
+            text('result-value', { x: RX + 45, y: KY + (KH + VH) / 2 + 8, 'text-anchor': 'middle', 'font-size': 22, fill: finished ? INK : 'none' }, finished ? (state.result ? 'True' : 'False') : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const current = state.counts && state.changed ? state.counts.find(item => item[0] === state.changed) : null;
+          const total = state.counts ? state.counts.reduce((sum, item) => sum + item[1], 0) : null;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="char"]').textContent = state.row ? q(state.changed) : '—';
+          $('[data-value="count"]').textContent = current ? String(current[1]) : '—';
+          $('[data-value="sum"]').textContent = total === null ? '—' : String(total);
+          $('[data-progress]').textContent = state.result !== null
+            ? `isAnagram("${s}", "${t}") → ${state.result ? 'True' : 'False'}`
+            : state.row === 's' ? `扫描 s：第 ${state.index + 1} / ${s.length} 个字符，计数加 1`
+              : state.row === 't' ? `扫描 t：第 ${state.index + 1} / ${t.length} 个字符，计数减 1`
+                : state.counts ? '准备扫描 s' : '先比较两串长度';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => { ({ s, t } = cases[name]); };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

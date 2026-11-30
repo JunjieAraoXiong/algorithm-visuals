@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Best Time to Buy and Sell Stock 买卖股票的最佳时机：一次遍历价格，记住目前为止的最低价 min_price，每天计算今天卖出的利润并更新 max_profit。" />
+    <title>Best Time to Buy and Sell Stock · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="stock-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Best Time to Buy and Sell Stock · 买卖股票的最佳时机</h1></div></header>
+      <p class="problem">You are given the price of one stock on each day in <code>prices</code>. Choose one day to buy and a later day to sell, and return the largest profit you can make. If no trade makes money, return 0.<span lang="zh-CN">示例 1：prices = [7, 1, 5, 3, 6, 4]，第 1 天以 1 买入、第 4 天以 6 卖出，返回 5。示例 2：prices = [7, 6, 4, 3, 1] 一路下跌，返回 0。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="买卖股票逐步执行">
+          <label class="settings">示例 <select data-case aria-label="买卖股票示例"><option value="one">示例 1：[7, 1, 5, 3, 6, 4]（答案 5）</option><option value="two">示例 2：[7, 6, 4, 3, 1]（答案 0）</option><option value="late">示例 3：最低价出现在最高价之后 [2, 9, 1, 4]（答案 7）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="买卖股票执行状态">
+            <svg data-scene viewBox="0 0 560 400" role="img" aria-label="价格折线图：横轴是天数，纵轴是价格。虚线是目前为止的最低价 min_price，竖向箭头是今天卖出的利润 profit，粗实线是目前最好的一笔交易；下方是 prices 数组"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>price</dt><dd data-value="price"></dd></div>
+              <div><dt>profit</dt><dd data-value="profit"></dd></div>
+              <div><dt>min_price</dt><dd data-value="min"></dd></div>
+              <div><dt>max_profit</dt><dd data-value="max"></dd></div>
+            </dl>
+            <div class="calls"><strong>目前最好的交易</strong><p data-best></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stock-code-title">
+          <h2 id="stock-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def maxProfit(self, prices: List[int]) -&gt; int:</span><span class="code-line" data-source-key="init-min">        min_price = prices[0]</span><span class="code-line" data-source-key="init-max">        max_profit = 0</span><span class="code-line" data-source-key="loop">        for price in prices:</span><span class="code-line" data-source-key="profit">            profit = price - min_price</span><span class="code-line" data-source-key="check-profit">            if profit &gt; max_profit:</span><span class="code-line" data-source-key="update-max">                max_profit = profit</span><span class="code-line" data-source-key="check-min">            if price &lt; min_price:</span><span class="code-line" data-source-key="update-min">                min_price = price</span><span class="code-line" data-source-key="return">        return max_profit</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="stock-derive"><h2 id="stock-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the rules", "say": "I get one price per day in `prices`. I pick one day to buy and a strictly later day to sell, and return the largest `sell - buy`; if every trade loses money, I return 0.", "ask": {"q": "Can I buy and sell more than once?", "a": "For this version I assume exactly one buy and one sell. If multiple trades are allowed it becomes a different problem, which I can do after."}, "points": ["Constraints: up to 10^5 prices and at least one day, so `prices[0]` always exists and an O(n²) scan is too slow."]}, {"phase": "idea", "title": "Brute force: try every buy and sell pair", "say": "The direct version tries every sell day and, for each, every earlier buy day, keeping the best difference. It is correct and starts at 0, so a falling market returns 0.", "points": ["That is n(n-1)/2 pairs: about 5·10^9 for 10^5 prices, far too slow."], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        max_profit = 0\n        for sell in range(len(prices)):\n            for buy in range(sell):\n                max_profit = max(max_profit, prices[sell] - prices[buy])\n        return max_profit\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "The bottleneck: rescanning earlier days", "say": "For a fixed sell day the inner loop only needs one number: the cheapest price before it. That minimum changes by at most one value per day, so I can carry it forward instead of rescanning.", "points": ["Each day then costs O(1): compare today's price with the running minimum, and update the minimum."]}, {"phase": "choose", "title": "Which one-pass idea do I use?", "say": "A few shortcuts come to mind; I check each against `[2, 9, 1, 4]`, where the lowest price comes after the highest.", "choices": [{"option": "`max(prices) - min(prices)`", "verdict": "no", "reason": "It ignores order: on `[2, 9, 1, 4]` it returns 9 - 1 = 8, but 1 comes after 9, so that trade does not exist; the answer is 7."}, {"option": "Kadane on day-to-day changes", "verdict": "no", "reason": "Also O(n), since a trade's profit is a sum of consecutive daily changes, but it needs an extra translation step to explain."}, {"option": "Running minimum, one pass", "verdict": "yes", "reason": "O(n) time and O(1) space with two variables, and each line maps directly to buy low, sell later."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board so you can check the structure before I write any logic.", "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        # 1. State: cheapest price so far, best profit so far\n        # 2. For each price: profit if I sell today; keep the best\n        # 3. Then let today become the buy day if it is cheaper\n        # 4. Return the best profit\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: state and the return value", "say": "Two variables carry everything between days, and the function returns the best profit at the end.", "notes": [{"match": "min_price = prices[0]", "note": "Day 0 is the only possible buy day before the loop starts, so it is the cheapest so far."}, {"match": "max_profit = 0", "note": "Starting at 0 means no trade at all, which is the required answer when prices only fall."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        min_price = prices[0]\n        max_profit = 0\n        # 2. For each price: profit if I sell today; keep the best\n        # 3. Then let today become the buy day if it is cheaper\n        return max_profit\n"}, {"phase": "code", "title": "Step 2: sell today against the cheapest earlier price", "say": "For each `price` I compute what selling today would earn if I had bought at `min_price`, and keep it if it beats the record.", "notes": [{"match": "profit = price - min_price", "note": "This replaces the whole inner loop of the brute force with one subtraction."}, {"match": "if profit > max_profit:", "note": "A negative profit never passes this check, so losing trades are ignored for free."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        min_price = prices[0]\n        max_profit = 0\n        for price in prices:\n            profit = price - min_price\n            if profit > max_profit:\n                max_profit = profit\n        # 3. Then let today become the buy day if it is cheaper\n        return max_profit\n"}, {"phase": "code", "title": "Step 3: today may become the new buy day", "say": "After using today as a sell day, I check whether it is the cheapest price so far, so later days can buy here.", "notes": [{"match": "if price < min_price:", "note": "It runs after the profit check, so `min_price` always refers to a day no later than the one being sold."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, prices: List[int]) -> int:\n        min_price = prices[0]\n        max_profit = 0\n        for price in prices:\n            profit = price - min_price\n            if profit > max_profit:\n                max_profit = profit\n            if price < min_price:\n                min_price = price\n        return max_profit\n"}, {"phase": "test", "title": "Dry run on [2, 9, 1, 4]", "say": "Start with `min_price = 2`, `max_profit = 0`. Price 2: profit 0, nothing changes. Price 9: profit 7, so `max_profit = 7`. Price 1: profit -1, and 1 < 2 so `min_price = 1`. Price 4: profit 3, which does not beat 7. Return 7.", "ask": {"q": "When `min_price` drops to 1, don't you lose the trade from 2 to 9?", "a": "No. That trade's profit, 7, is already stored in `max_profit`; the new minimum only affects sells after day 2, and the best of those is 4 - 1 = 3."}, "focus": ["profit = price - min_price", "max_profit = profit", "min_price = price"]}, {"phase": "test", "title": "Does the order of the two checks matter?", "ask": {"q": "What if you update `min_price` before computing the profit?", "a": "Still correct: on a new low, profit becomes `price - price = 0`, which never beats `max_profit`. I keep sell-then-buy because it reads as never selling before buying."}, "focus": ["if profit > max_profit:", "if price < min_price:"]}, {"phase": "test", "title": "Edge cases", "say": "One price returns 0 because the only profit is 0. Strictly falling prices like `[7, 6, 4, 3, 1]` return 0 because every profit is 0 or negative. Equal prices also give 0.", "focus": ["max_profit = 0", "return max_profit"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n) because each price is visited once with constant work. Space is O(1): only `min_price`, `max_profit` and `profit`.", "ask": {"q": "What if you may buy and sell as many times as you like (#122)?", "a": "Add up `max(0, prices[i] - prices[i - 1])` for every `i` from 1. A rising run's profit equals the sum of its daily gains, so collecting every gain is optimal, still in O(n)."}, "points": ["With a cooldown or a transaction fee, track two states per day: `hold = max(hold, cash - price)` and `cash = max(cash, hold + price - fee)`; a cooldown adds a third `rest` state. Still O(n) time and O(1) space."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="stock-why"><h2 id="stock-why">为什么只记最低价就够了</h2><p class="section-intro">任何一笔交易都由“卖出的那天”决定一半。固定卖出日 <code>i</code>，最好的买入日一定是 <code>i</code> 之前（含当天）价格最低的那天，而 <code>min_price</code> 恰好就是这个值。所以每天算一次 <code>price - min_price</code>，就等于把“以今天为卖出日”的所有买入日都比较过了；对每个卖出日取最大，就覆盖了全部 n² 个买卖组合。</p><div class="card-grid"><article class="paper-card"><strong>循环不变量</strong><p>处理完第 <code>i</code> 天后：<code>min_price</code> 是 <code>prices[0..i]</code> 的最小值，<code>max_profit</code> 是卖出日不晚于第 <code>i</code> 天的最大利润。下一天只需要这两个数，不必回头看。</p></article><article class="paper-card"><strong>同一天买卖算利润 0</strong><p>循环从第 0 天开始，当天 <code>profit = 0</code>；遇到新低时 <code>profit</code> 为负。两种情况都不会超过 <code>max_profit</code>（它从 0 开始），所以价格一路下跌时自然返回 0。</p></article></div></section>
+      <section class="section" aria-labelledby="stock-late"><h2 id="stock-late">新的最低价不会抹掉旧答案</h2><p class="section-intro">示例 3 里第 2 天出现更低的价格 1，<code>min_price</code> 从 2 变成 1，但第 0 天买、第 1 天卖的利润 7 已经存进 <code>max_profit</code>。新低只影响之后的卖出日：第 3 天按 1 买入只能赚 3，比 7 小，答案不变。这正是要把 <code>max_profit</code> 和 <code>min_price</code> 分开保存的原因：只看全局最低价和最高价会得到 9 − 1 = 8，可是价格 1 出现在 9 之后，这笔交易并不存在。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../container-with-most-water/">盛最多水的容器（成对取最优）</a><a href="../longest-unique-substring/">无重复字符的最长子串（一次扫描）</a><a href="../climbing-stairs/">爬楼梯（动态规划入门）</a><a href="../?chapter=sliding-windows">Sliding Windows 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stock-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('stock-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const BAND = '#f2f0e7';
+        const BEST = '#e9e5d9';
+
+        const cases = {
+          one: [7, 1, 5, 3, 6, 4],
+          two: [7, 6, 4, 3, 1],
+          late: [2, 9, 1, 4]
+        };
+        // Chart geometry: one column per day, y grows downward.
+        const LEFT = 84;
+        const RIGHT = 540;
+        const TOP = 40;
+        const BOTTOM = 252;
+        const CELL_Y = 286;
+        const CELL_H = 34;
+        let prices;
+        let top;
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const colWidth = () => (RIGHT - LEFT) / prices.length;
+        const xOf = day => LEFT + (day + 0.5) * colWidth();
+        const yOf = value => BOTTOM - (value / top) * (BOTTOM - TOP);
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            day: null, price: null, profit: null, minPrice: prices[0], minDay: 0,
+            maxProfit: 0, best: null, phase: 'init', changed: null, result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          add(['init-min', 'init-max'], '初始化', `min_price = prices[0]  # ${prices[0]}; max_profit = 0`,
+            `先把第 0 天的价格 ${prices[0]} 当作目前最低的买入价；还没有完成任何交易，最大利润是 0。`);
+
+          prices.forEach((price, day) => {
+            state.day = day;
+            state.price = price;
+            state.profit = price - state.minPrice;
+            state.phase = 'profit';
+            state.changed = null;
+            const low = state.minPrice;
+            add(['loop', 'profit'], `day ${day} · price = ${price}`, `profit = ${price} - ${low}  # ${state.profit}`,
+              day === state.minDay
+                ? `第 ${day} 天价格 ${price}。最低价就是今天，同一天买卖，利润 ${price} − ${low} = 0。`
+                : `第 ${day} 天价格 ${price}。如果今天卖出、在最低价 ${low} 那天（第 ${state.minDay} 天）买入，利润是 ${price} − ${low} = ${state.profit}。`);
+
+            const old = state.maxProfit;
+            state.phase = 'max';
+            if (state.profit > old) {
+              state.maxProfit = state.profit;
+              state.best = { buy: state.minDay, sell: day };
+              state.changed = 'max';
+              add(['check-profit', 'update-max'], `max_profit = ${state.profit}`, `max_profit = profit  # ${state.profit} > ${old}`,
+                `${state.profit} 比之前最大的利润 ${old} 大，记下新的 max_profit：第 ${state.minDay} 天买、第 ${day} 天卖。`);
+            } else {
+              add(['check-profit'], `${state.profit} ≤ ${old} · 不更新`, `if profit > max_profit:  # ${state.profit} > ${old} 为 False`,
+                state.profit < 0
+                  ? `利润 ${state.profit} 是负数，今天卖出会亏钱，max_profit 保持 ${old}。`
+                  : `利润 ${state.profit} 没有超过目前的最大利润 ${old}，max_profit 不变。`);
+            }
+
+            state.phase = 'min';
+            state.changed = null;
+            if (price < state.minPrice) {
+              state.minPrice = price;
+              state.minDay = day;
+              state.changed = 'min';
+              add(['check-min', 'update-min'], `min_price = ${price}`, `min_price = price  # ${price} < ${low}`,
+                `${price} 比之前的最低价 ${low} 还低：以后的卖出日从今天买入更划算，更新 min_price。已经存下的 max_profit = ${state.maxProfit} 不受影响。`);
+            } else {
+              add(['check-min'], `${price} ≥ ${low} · 最低价不变`, `if price < min_price:  # ${price} < ${low} 为 False`,
+                `${price} 不低于最低价 ${low}，买入点仍是第 ${state.minDay} 天。`);
+            }
+          });
+
+          state.day = null;
+          state.price = null;
+          state.profit = null;
+          state.phase = 'done';
+          state.changed = null;
+          state.result = state.maxProfit;
+          const best = state.best;
+          add(['return'], `返回 ${state.maxProfit}`, `return max_profit  # ${state.maxProfit}`,
+            best
+              ? `所有 ${prices.length} 天都看完了。最好的交易是第 ${best.buy} 天以 ${prices[best.buy]} 买入、第 ${best.sell} 天以 ${prices[best.sell]} 卖出，利润 ${state.maxProfit}。`
+              : `所有 ${prices.length} 天都看完了。没有哪一天的价格高于它之前的最低价，任何交易都不赚钱，返回 0。`);
+          return frames;
+        }
+
+        function draw(state) {
+          scene.update(({ path, text, circle }) => {
+            const width = colWidth();
+            const cellW = Math.min(width - 12, 58);
+            const active = state.day != null;
+            // A monospace label on a paper backdrop, so crossing lines never run through it.
+            const label = (id, x, y, anchor, value, fill, show = true) => {
+              const w = value.length * 8.4 + 8;
+              const left = anchor === 'end' ? x - w + 4 : anchor === 'middle' ? x - w / 2 : x - 4;
+              path(`${id}-bg`, { d: show ? box(left, y - 14, w, 19) : 'M0 0', fill: show ? PAPER : 'none', 'fill-opacity': 0.92, stroke: 'none' });
+              text(id, { x, y, 'text-anchor': anchor, 'font-size': 14, class: 'mono', fill: show ? fill : 'none' }, show ? value : '');
+            };
+
+            // Background band for the current day, drawn first so it stays under the marks.
+            path('band', {
+              d: active ? box(xOf(state.day) - width / 2 + 4, TOP - 18, width - 8, CELL_Y + CELL_H - TOP + 22) : 'M0 0',
+              fill: active ? BAND : 'none', stroke: 'none'
+            });
+
+            // Price axis and gridlines.
+            const tick = top > 10 ? 2 : 1;
+            for (let v = 0; v <= top; v += tick) {
+              path(`grid-${v}`, { d: `M${LEFT} ${yOf(v)} H${RIGHT}`, stroke: v === 0 ? FAINT : RULE, 'stroke-width': v === 0 ? 1 : 0.6, 'stroke-dasharray': v === 0 ? 'none' : '2 4', fill: 'none' });
+              text(`axis-${v}`, { x: LEFT - 10, y: yOf(v) + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: FAINT }, String(v));
+            }
+            text('axis-title', { x: LEFT - 10, y: TOP - 20, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'price');
+
+            // Price line through every day; days not reached yet stay faint.
+            const seen = state.phase === 'done' ? prices.length - 1 : state.day ?? -1;
+            path('line-all', { d: prices.map((p, d) => `${d ? 'L' : 'M'}${xOf(d)} ${yOf(p)}`).join(' '), stroke: RULE, 'stroke-width': 1.2, 'stroke-dasharray': '4 4', fill: 'none' });
+            path('line-seen', {
+              d: seen > 0 ? prices.slice(0, seen + 1).map((p, d) => `${d ? 'L' : 'M'}${xOf(d)} ${yOf(p)}`).join(' ') : 'M0 0',
+              stroke: seen > 0 ? FAINT : 'none', 'stroke-width': 1.4, fill: 'none'
+            });
+
+            // Best trade so far: a thick segment from the buy point to the sell point.
+            const best = state.best;
+            if (best) {
+              const bx = xOf(best.buy), by = yOf(prices[best.buy]);
+              const sx = xOf(best.sell), sy = yOf(prices[best.sell]);
+              path('best-line', { d: `M${bx} ${by} L${sx} ${sy}`, stroke: INK, 'stroke-width': state.changed === 'max' || state.result != null ? 3.2 : 2.4, fill: 'none' });
+              const labelX = Math.min(Math.max(sx, LEFT + 64), RIGHT - 62);
+              label('best-label', labelX, sy - 14, 'middle', `max_profit = ${state.maxProfit}`, INK);
+            } else {
+              path('best-line', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              label('best-label', 0, 0, 'start', '', INK, false);
+            }
+
+            // Running minimum: dashed level from the cheapest day to today.
+            const minEnd = active ? Math.max(state.day, state.minDay) : state.phase === 'done' ? prices.length - 1 : state.minDay;
+            const my = yOf(state.minPrice);
+            const mx = xOf(state.minDay);
+            path('min-line', { d: `M${mx - 14} ${my} H${Math.max(xOf(minEnd), mx) + 14}`, stroke: MUTED, 'stroke-width': state.changed === 'min' ? 2 : 1.3, 'stroke-dasharray': '6 4', fill: 'none' });
+            const minLabelRight = mx + 130 > RIGHT;
+            label('min-label', minLabelRight ? mx + 12 : mx - 12, my + 19, minLabelRight ? 'end' : 'start', `min_price = ${state.minPrice}`, MUTED);
+
+            // Today's candidate profit: from the min level up (or down) to today's price.
+            if (active && state.phase !== 'init') {
+              const x = xOf(state.day);
+              const py = yOf(state.price);
+              const ly = yOf(state.price - state.profit);
+              const length = Math.abs(py - ly);
+              path('profit-ref', {
+                d: length > 14 ? `M${x} ${ly} L${x} ${py + Math.sign(ly - py) * 9}` : 'M0 0',
+                stroke: length > 14 ? MUTED : 'none', 'stroke-width': 1.4, 'stroke-dasharray': state.profit < 0 ? '3 3' : 'none', fill: 'none', 'marker-end': 'url(#stock-ref)'
+              });
+              const onLeft = state.day === prices.length - 1;
+              label('profit-label', onLeft ? x - 12 : x + 12, length > 14 ? (py + ly) / 2 + 5 : py - 12, onLeft ? 'end' : 'start', `profit = ${state.profit}`, INK);
+            } else {
+              path('profit-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              label('profit-label', 0, 0, 'start', '', INK, false);
+            }
+
+            // Points on the chart.
+            prices.forEach((p, d) => {
+              const reached = d <= seen;
+              const current = d === state.day;
+              circle(`pt-${d}`, { cx: xOf(d), cy: yOf(p), r: current ? 6.5 : 5, fill: current ? INK : PAPER, stroke: reached ? INK : FAINT, 'stroke-width': 1.4 });
+            });
+
+            // The prices array under the chart.
+            text('array-title', { x: LEFT - 10, y: CELL_Y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'prices');
+            prices.forEach((p, d) => {
+              const x = xOf(d) - cellW / 2;
+              const current = d === state.day;
+              const inBest = best && (d === best.buy || d === best.sell);
+              path(`cell-${d}`, { d: box(x, CELL_Y, cellW, CELL_H), fill: inBest ? BEST : PAPER, stroke: current ? INK : d <= seen ? MUTED : RULE, 'stroke-width': current ? 2.4 : 1 });
+              text(`cell-text-${d}`, { x: xOf(d), y: CELL_Y + CELL_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 19, fill: d <= seen ? INK : FAINT }, String(p));
+              text(`day-${d}`, { x: xOf(d), y: CELL_Y + CELL_H + 17, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, `day ${d}`);
+              text(`tag-min-${d}`, { x: xOf(d), y: CELL_Y + CELL_H + 36, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: d === state.minDay ? MUTED : 'none' }, d === state.minDay ? '↑ min' : '');
+              const trade = best && d === best.buy ? '买入' : best && d === best.sell ? '卖出' : '';
+              text(`tag-best-${d}`, { x: xOf(d), y: CELL_Y + CELL_H + 56, 'text-anchor': 'middle', 'font-size': 14, fill: trade ? INK : 'none' }, trade);
+            });
+            text('today', { x: active ? xOf(state.day) : 0, y: TOP - 24, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: active ? INK : 'none' }, active ? 'today' : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="price"]').textContent = state.price == null ? '—' : String(state.price);
+          $('[data-value="profit"]').textContent = state.profit == null ? '—' : String(state.profit);
+          $('[data-value="min"]').textContent = `${state.minPrice}（day ${state.minDay}）`;
+          $('[data-value="max"]').textContent = String(state.maxProfit);
+          $('[data-best]').textContent = state.result != null
+            ? `maxProfit(prices) → ${state.result}`
+            : state.best ? `day ${state.best.buy} 买入 ${prices[state.best.buy]} → day ${state.best.sell} 卖出 ${prices[state.best.sell]}，赚 ${state.maxProfit}` : '还没有赚钱的交易（max_profit = 0）';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          prices = cases[name];
+          top = Math.max(...prices) + 1;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

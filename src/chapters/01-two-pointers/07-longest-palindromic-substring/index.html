@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Longest Palindromic Substring 最长回文子串：对每个字符和每个字符间隙做中心扩展，left、right 两端相同时向外各走一步，O(n²) 时间、O(1) 空间。" />
+    <title>Longest Palindromic Substring · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 22px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-best::after { content: " · best"; color: #272727; }
+      .calls p { margin: 0; color: #999; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="palindrome-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Longest Palindromic Substring · 最长回文子串</h1></div></header>
+      <p class="problem">Given a string <code>s</code>, return its longest contiguous piece that reads the same forwards and backwards. If several pieces tie for the longest, any one of them is accepted.<span lang="zh-CN">示例：s = "babad" 输出 "bab"（"aba" 也正确）；s = "cbbd" 输出 "bb"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最长回文子串逐步执行">
+          <label class="settings">示例 <select data-case aria-label="最长回文子串示例"><option value="babad">示例 1：s = "babad"</option><option value="cbbd">示例 2：s = "cbbd"（偶数长度）</option><option value="aaaa">示例 3：s = "aaaa"（扩到两端）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="中心扩展执行状态">
+            <svg data-scene viewBox="0 0 480 204" role="img" aria-label="字符串的每个字符是一格，下方数字是下标；小三角是当前中心；浅色填充是 left 与 right 之间已确认的回文，虚线框是目前最长的 best；left、right 越界时落在虚线空格上"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i</dt><dd data-value="i"></dd></div>
+              <div><dt>left, right</dt><dd data-value="pointers"></dd></div>
+              <div><dt>s[left], s[right]</dt><dd data-value="chars"></dd></div>
+              <div><dt>length</dt><dd data-value="length"></dd></div>
+              <div><dt>best_start, best_len</dt><dd data-value="best"></dd></div>
+              <div><dt>best 子串</dt><dd data-value="best-text"></dd></div>
+            </dl>
+            <div class="calls"><strong>expand 调用结果</strong><ol data-history></ol><p data-history-empty>还没有调用 expand</p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="palindrome-code-title">
+          <h2 id="palindrome-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def longestPalindrome(self, s: str) -&gt; str:</span><span class="code-line" data-source-key="init">        best_start, best_len = 0, 0</span><span class="code-line"> </span><span class="code-line" data-source-key="def">        def expand(left, right):</span><span class="code-line">            nonlocal best_start, best_len</span><span class="code-line" data-source-key="while">            while left &gt;= 0 and right &lt; len(s) and s[left] == s[right]:</span><span class="code-line" data-source-key="move-left">                left -= 1</span><span class="code-line" data-source-key="move-right">                right += 1</span><span class="code-line" data-source-key="length">            length = right - left - 1</span><span class="code-line" data-source-key="compare">            if length &gt; best_len:</span><span class="code-line" data-source-key="update">                best_start, best_len = left + 1, length</span><span class="code-line"> </span><span class="code-line" data-source-key="for">        for i in range(len(s)):</span><span class="code-line" data-source-key="call-odd">            expand(i, i)  # odd: centered on s[i]</span><span class="code-line" data-source-key="call-even">            expand(i, i + 1)  # even: centered between i and i + 1</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return s[best_start:best_start + best_len]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="lps-derive"><h2 id="lps-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the limits", "say": "I need the longest contiguous substring of `s` that reads the same in both directions, and I return the substring itself, not its length.", "ask": {"q": "If two palindromes tie for longest, which one do you want?", "a": "Any one is accepted, so for `\"babad\"` both `\"bab\"` and `\"aba\"` are fine. And `s` has 1 to 1000 characters, so O(n²) is about a million steps but O(n³) is a billion."}}, {"phase": "idea", "title": "Brute force: test every substring", "say": "The direct version enumerates every `(start, end)` pair and checks the slice against its reverse.", "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        best = \"\"\n        for start in range(len(s)):\n            for end in range(start, len(s)):\n                candidate = s[start:end + 1]\n                if candidate == candidate[::-1] and len(candidate) > len(best):\n                    best = candidate\n        return best\n", "codeLabel": "Brute force", "notes": [{"match": "candidate[::-1]", "note": "Slicing and reversing are each O(n), and this runs for all n²/2 substrings."}], "points": ["Cost: O(n³) time. At n = 1000 that is on the order of 10⁸ to 10⁹ character operations, too slow."]}, {"phase": "idea", "title": "The bottleneck, and what to reuse", "say": "Each check starts from scratch. When I test `\"cabac\"` I re-verify `\"aba\"` in its middle, which I already knew was a palindrome.", "points": ["A palindrome is a center plus matching pairs around it, so I can grow from the center: if `s[left] == s[right]`, the window one wider is still a palindrome.", "The first mismatch ends that center, since every wider window contains the mismatched pair. There are only 2n − 1 centers: n characters and n − 1 gaps."]}, {"phase": "choose", "title": "DP table, expand around center, or Manacher?", "say": "All three reuse the inner palindrome. They differ in memory and in how much I can write correctly in 30 minutes.", "choices": [{"option": "2D DP: `dp[i][j] = s[i] == s[j] and dp[i + 1][j - 1]`", "verdict": "no", "reason": "Also O(n²) time, but the table is O(n²) space, a million booleans at n = 1000, and it must be filled by increasing length."}, {"option": "Manacher's algorithm", "verdict": "no", "reason": "O(n), but it needs the `#`-padded string and mirror radii; it is easy to get wrong and n ≤ 1000 does not need it."}, {"option": "Expand around each center", "verdict": "yes", "reason": "O(n²) time with O(1) extra space, and the whole algorithm is one short `while` loop."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I'll keep the answer as a start index and a length instead of a string, so I don't build a new slice every time a longer palindrome shows up.", "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        # 1. Best answer so far as (best_start, best_len)\n        # 2. expand(left, right): grow while the ends match, keep the best\n        # 3. Try every center i\n        # 4. Slice the answer out of s\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: the best answer and the return", "say": "The best palindrome starts as the empty string at index 0, and at the end I slice it out once.", "notes": [{"match": "best_start, best_len = 0, 0", "note": "Length 0 means any real palindrome, even one character, will replace it."}, {"match": "return s[best_start", "note": "One O(n) slice at the end instead of one per improvement."}], "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        best_start, best_len = 0, 0\n        # 2. expand(left, right): grow while the ends match, keep the best\n        # 3. Try every center i\n\n        return s[best_start:best_start + best_len]\n"}, {"phase": "code", "title": "Step 2: the expand helper", "say": "While both ends are inside the string and equal, I step `left` back and `right` forward. When the loop stops, both have gone one step too far, so the palindrome is `s[left + 1:right]`.", "notes": [{"match": "nonlocal", "note": "Without it, assigning `best_len` inside `expand` makes it a new local and the comparison raises `UnboundLocalError`."}, {"match": "while left >= 0", "note": "The bounds come first so `and` short-circuits before `s[-1]` could silently read the last character."}, {"match": "length = right - left - 1", "note": "The window is `left + 1` to `right - 1` inclusive, which is `right - left - 1` characters."}], "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        best_start, best_len = 0, 0\n\n        def expand(left, right):\n            nonlocal best_start, best_len\n            while left >= 0 and right < len(s) and s[left] == s[right]:\n                left -= 1\n                right += 1\n            length = right - left - 1\n            if length > best_len:\n                best_start, best_len = left + 1, length\n        # 3. Try every center i\n\n        return s[best_start:best_start + best_len]\n"}, {"phase": "code", "title": "Step 3: try every center", "say": "Each index is a center: I call `expand(i, i)` and let it grow from that one character.", "notes": [{"match": "expand(i, i)", "note": "Starting with `left == right` means the first comparison is `s[i]` with itself, so every character counts as a length-1 palindrome."}], "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        best_start, best_len = 0, 0\n\n        def expand(left, right):\n            nonlocal best_start, best_len\n            while left >= 0 and right < len(s) and s[left] == s[right]:\n                left -= 1\n                right += 1\n            length = right - left - 1\n            if length > best_len:\n                best_start, best_len = left + 1, length\n\n        for i in range(len(s)):\n            expand(i, i)  # odd: centered on s[i]\n\n        return s[best_start:best_start + best_len]\n"}, {"phase": "test", "title": "Dry run on `\"cbbd\"`", "say": "At i = 0, `\"c\"` gives length 1 and becomes the best. At i = 1, `s[0]` is `c` and `s[2]` is `b`, so it stops at length 1. Same at i = 2 and i = 3. I return `\"c\"`.", "ask": {"q": "The expected answer is `\"bb\"`. Where did it go?", "a": "`\"bb\"` has even length, so its center is the gap between index 1 and 2. Starting from a single character, every window I grow has odd length, so I never test it."}, "focus": ["expand(i, i)", "while left >= 0"]}, {"phase": "code", "title": "Fix: also expand from the gap", "say": "I add a second call that starts with `left = i` and `right = i + 1`, so the first comparison is the pair `s[i]`, `s[i + 1]`. For `\"cbbd\"` at i = 1 that matches `b` with `b`, then stops at `c` versus `d` with length 2.", "notes": [{"match": "expand(i, i + 1)", "note": "At i = n − 1 the right end is `len(s)`, so the loop exits at once with length 0; no special case is needed."}], "code": "class Solution:\n    def longestPalindrome(self, s: str) -> str:\n        best_start, best_len = 0, 0\n\n        def expand(left, right):\n            nonlocal best_start, best_len\n            while left >= 0 and right < len(s) and s[left] == s[right]:\n                left -= 1\n                right += 1\n            length = right - left - 1\n            if length > best_len:\n                best_start, best_len = left + 1, length\n\n        for i in range(len(s)):\n            expand(i, i)  # odd: centered on s[i]\n            expand(i, i + 1)  # even: centered between i and i + 1\n\n        return s[best_start:best_start + best_len]\n"}, {"phase": "test", "title": "Edge cases", "say": "A single character returns itself because `expand(0, 0)` gives length 1. For `\"aaaa\"`, the gap center at i = 1 grows until `left = -1` and `right = 4` are both outside the string, and returns all four characters.", "focus": ["while left >= 0", "length = right - left - 1"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n²): 2n − 1 centers, and each expansion moves at most n/2 steps. Extra space is O(1), only the pointers and two integers, plus the O(n) answer slice.", "ask": {"q": "Now count all palindromic substrings instead of finding the longest (#647).", "a": "Same two expansions per center. Every time the `while` condition passes, the window is one more palindrome, so I add 1 to a counter there instead of tracking the best. Still O(n²) time and O(1) space."}, "points": ["Longest palindromic subsequence (#516) can skip characters, so there is no center to grow from; I'd use `dp[i][j] = dp[i + 1][j - 1] + 2` when the ends match, else `max(dp[i + 1][j], dp[i][j - 1])`, O(n²) time."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="lps-center"><h2 id="lps-center">每个回文都有唯一的中心</h2><p class="section-intro">奇数长度的回文以正中间的字符为中心，偶数长度的回文以正中间两个字符之间的空隙为中心。长度为 n 的字符串只有 n 个字符和 n − 1 个空隙，所以总共 2n − 1 个中心；任何回文子串都恰好属于其中一个。把每个中心都扩到最大，就不会漏掉任何回文。</p><div class="card-grid"><article class="paper-card"><strong>left 与 right 之间始终是回文</strong><p>不变式：<code>s[left + 1 .. right − 1]</code> 是回文。扩展开始时这一段为空；奇数中心的第一轮比较 s[i] == s[i] 必然成立，把单个字符纳入。每次 while 条件成立，都是在回文两边各加上一个相同的字符，结果仍是回文，所以停下时直接取这一段。</p></article><article class="paper-card"><strong>一次不匹配就可以停</strong><p>一旦 s[left] ≠ s[right]，这个中心更宽的子串都包含这对字符，而且它们在对称位置上，所以都不是回文。继续向外只是浪费，换下一个中心即可。</p></article></div></section>
+      <section class="section" aria-labelledby="lps-dp"><h2 id="lps-dp">和二维 DP 是同一条递推</h2><p class="section-intro">二维 DP 写的是 <code>dp[i][j] = s[i] == s[j] and dp[i + 1][j − 1]</code>：子串 s[i..j] 是回文，当且仅当两端相同且去掉两端后仍是回文。中心扩展沿着同一条链走：从 <code>dp[i + 1][j − 1]</code> 一步扩到 <code>dp[i][j]</code>。区别是 DP 把 n² 个结果都存下来，而扩展时每个结果只用一次，用完就丢，因此空间从 O(n²) 降到 O(1)，时间仍是 O(n²)。</p></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../palindromic-linked-list/">回文链表</a><a href="../container-with-most-water/">盛最多水的容器（左右指针）</a><a href="../largest-square-in-a-matrix/">最大正方形（二维 DP）</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#palindrome-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const cases = { babad: 'babad', cbbd: 'cbbd', aaaa: 'aaaa' };
+        const CELL_TOP = 70;
+        const CELL_H = 48;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        const quote = text => `"${text}"`;
+        let s;
+        let slot;
+        let startX;
+
+        function setCase(name) {
+          s = cases[name];
+          // Reserve one slot on each side for a pointer that has stepped out of the string.
+          slot = Math.min(64, 456 / (s.length + 2));
+          startX = 240 - ((s.length + 2) * slot) / 2;
+        }
+
+        const cx = index => startX + slot * (index + 1) + slot / 2;
+
+        function buildFrames() {
+          const n = s.length;
+          const frames = [];
+          const state = { i: null, kind: null, left: null, right: null, compare: null, length: null, bestStart: 0, bestLen: 0, newBest: false, moved: false, calls: [], current: -1, done: false };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          let tie = null;
+
+          add(['init'], 'best = 空串', 'best_start, best_len = 0, 0', '还没找到任何回文。best_len = 0 表示当前答案是空串 s[0:0]。expand 会在找到更长的回文时更新这两个变量。');
+
+          for (let i = 0; i < n; i += 1) {
+            for (const kind of ['odd', 'even']) {
+              let left = i;
+              let right = kind === 'odd' ? i : i + 1;
+              Object.assign(state, { i, kind, left, right, compare: null, length: null, newBest: false, moved: false });
+              state.calls.push({ left, right, start: null, len: null });
+              state.current = state.calls.length - 1;
+              if (kind === 'odd') {
+                add(['for', 'call-odd', 'def'], `i = ${i} · expand(${i}, ${i})`, `expand(${i}, ${i})  # left = right = ${i}`,
+                  `i = ${i}。先找以 s[${i}] = '${s[i]}' 为中心的奇数长度回文：left 和 right 都从下标 ${i} 出发。`);
+              } else {
+                add(['call-even', 'def'], `expand(${i}, ${i + 1})`, `expand(${i}, ${i + 1})  # left = ${i}, right = ${i + 1}`,
+                  right === n
+                    ? `再找偶数长度回文，中心是下标 ${i} 右边的空隙。right = ${n} 已经在字符串外面，这个中心注定为空。`
+                    : `再找偶数长度回文：中心是 s[${i}] 和 s[${i + 1}] 之间的空隙，left = ${i}，right = ${i + 1}。`);
+              }
+
+              while (true) {
+                const inLeft = left >= 0;
+                const inRight = right < n;
+                const match = inLeft && inRight && s[left] === s[right];
+                state.compare = { left, right, ok: match, reason: !inLeft ? 'left' : !inRight ? 'right' : match ? 'match' : 'mismatch' };
+                if (!match) {
+                  const cond = `while ${left} >= 0 and ${right} < ${n} and s[${left}] == s[${right}]:`;
+                  if (!inLeft) {
+                    add(['while'], `left = ${left} 越界 · 停`, `${cond}  # ${left} >= 0 为 False`,
+                      `left = ${left} 已经越过字符串左端，条件 left >= 0 不成立，and 短路，不会再读 s[left]。扩展到此为止。`);
+                  } else if (!inRight) {
+                    add(['while'], `right = ${right} 越界 · 停`, `${cond}  # ${right} < ${n} 为 False`,
+                      `right = ${right} 已经越过右端（len(s) = ${n}），条件 right < len(s) 不成立，扩展到此为止。`);
+                  } else {
+                    add(['while'], `'${s[left]}' ≠ '${s[right]}' · 停`, `${cond}  # '${s[left]}' != '${s[right]}'`,
+                      `s[${left}] = '${s[left]}' 和 s[${right}] = '${s[right]}' 不同。这个中心更宽的子串都包含这对不对称的字符，不可能是回文，停止扩展。`);
+                  }
+                  break;
+                }
+                const wasPalindrome = s.slice(left + 1, right);
+                left -= 1;
+                right += 1;
+                Object.assign(state, { left, right, moved: true });
+                const grown = s.slice(left + 1, right);
+                add(['while', 'move-left', 'move-right'], `'${s[left + 1]}' == '${s[right - 1]}' · 扩到 ${quote(grown)}`,
+                  `s[${left + 1}] == s[${right - 1}]  # '${s[left + 1]}' == '${s[right - 1]}'，left = ${left}, right = ${right}`,
+                  left + 1 === right - 1
+                    ? `s[${i}] 和自己比较，必然相同：单个字符 '${s[i]}' 是回文。left 左移、right 右移，准备比较外面一圈。`
+                    : `s[${left + 1}] 和 s[${right - 1}] 都是 '${s[left + 1]}'，在回文 ${wasPalindrome ? quote(wasPalindrome) : '（空串）'} 两边各加一个相同字符，得到 ${quote(grown)}。left、right 各向外走一步。`);
+                state.moved = false;
+              }
+
+              const length = right - left - 1;
+              state.length = length;
+              const call = state.calls[state.current];
+              call.start = left + 1;
+              call.len = length;
+              const head = `length = ${right} - ${left < 0 ? `(${left})` : left} - 1 = ${length}`;
+              const found = length ? `s[${left + 1}:${right}] = ${quote(s.slice(left + 1, right))}` : '空串';
+              if (length > state.bestLen) {
+                const previous = state.bestLen;
+                state.bestStart = left + 1;
+                state.bestLen = length;
+                add(['length', 'compare', 'update'], `best → ${quote(s.slice(left + 1, right))}`, `${head}；${length} > ${previous}，best_start, best_len = ${left + 1}, ${length}`,
+                  `循环停下时 left、right 都多走了一步，回文是 ${found}，长度 right − left − 1 = ${length}，比 best_len = ${previous} 长，更新 best。`, { newBest: true });
+              } else {
+                if (length === state.bestLen && length > 0 && left + 1 !== state.bestStart && !tie) tie = s.slice(left + 1, right);
+                add(['length', 'compare'], `length = ${length} · best 不变`, `${head}；${length} > ${state.bestLen} 为 False`,
+                  length === 0
+                    ? `这个偶数中心连一对字符都没配上，length = 0，没有回文，best 不变。`
+                    : `回文是 ${found}，长度 ${length}，${length === state.bestLen ? '和' : '不超过'} best_len = ${state.bestLen}${length === state.bestLen ? '一样长；用严格大于比较，保留先找到的那个' : ''}，best 不变。`);
+              }
+            }
+          }
+
+          Object.assign(state, { i: null, kind: null, left: null, right: null, compare: null, length: null, newBest: false, current: -1 });
+          add(['for'], 'for 循环结束', `for i in range(${n}):  # 结束`, `${n} 个字符中心和 ${n} 个空隙中心都试过了（最后一个空隙在字符串外，长度为 0），任何回文子串都已经从它的中心扩到最大。`);
+          state.done = true;
+          const answer = s.slice(state.bestStart, state.bestStart + state.bestLen);
+          add(['return'], `返回 ${quote(answer)}`, `return s[${state.bestStart}:${state.bestStart + state.bestLen}]  # ${quote(answer)}`,
+            `最长回文子串是 s[${state.bestStart}:${state.bestStart + state.bestLen}] = ${quote(answer)}，长度 ${state.bestLen}。${tie ? `${quote(tie)} 一样长，也是正确答案。` : ''}`);
+          return frames;
+        }
+
+        function pointerLabel(helpers, id, name, x, y, visible) {
+          const { path, text } = helpers;
+          const w = 46;
+          path(`${id}-tick`, { d: visible ? `M${x} ${y - 6} V${y}` : 'M0 0', stroke: '#555', 'stroke-width': 1, fill: 'none' });
+          path(`${id}-box`, { d: visible ? pill(x - w / 2, y, w, 20) : 'M0 0', fill: '#fffdf8', stroke: visible ? '#555' : 'none', 'stroke-width': 1 });
+          text(`${id}-text`, { x, y: y + 14, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, visible ? name : '');
+        }
+
+        function draw(state, at = {}) {
+          const n = s.length;
+          const leftAt = at.left ?? state.left;
+          const rightAt = at.right ?? state.right;
+          const active = state.left != null;
+          // The palindrome confirmed so far: strictly between left and right, or the answer at the end.
+          const spanStart = state.done ? state.bestStart : active ? state.left + 1 : 0;
+          const spanEnd = state.done ? state.bestStart + state.bestLen - 1 : active ? state.right - 1 : -1;
+          const compared = state.compare && state.compare.reason !== 'match' ? [state.compare.left, state.compare.right] : [];
+          scene.update(helpers => {
+            const { path, text } = helpers;
+
+            // Directly labelled key across the top.
+            path('key-span', { d: box(12, 11, 16, 12), fill: '#e9e5d9', stroke: '#555', 'stroke-width': 1 });
+            text('key-span-text', { x: 34, y: 22, 'font-size': 13, class: 'mono', fill: '#272727' },
+              state.done ? `答案 ${quote(s.slice(state.bestStart, state.bestStart + state.bestLen))}`
+                : spanEnd >= spanStart ? `left、right 之间 ${quote(s.slice(spanStart, spanEnd + 1))}` : 'left、right 之间：空');
+            path('key-best', { d: box(262, 11, 16, 12), fill: 'none', stroke: '#272727', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' });
+            text('key-best-text', { x: 284, y: 22, 'font-size': 13, class: 'mono', fill: '#272727' },
+              state.bestLen ? `best = ${quote(s.slice(state.bestStart, state.bestStart + state.bestLen))}` : 'best = ""');
+
+            // The comparison the while condition just made.
+            const c = state.compare;
+            let compareText = '';
+            if (c) {
+              if (c.reason === 'left') compareText = `left = ${c.left} < 0，越界`;
+              else if (c.reason === 'right') compareText = `right = ${c.right} = len(s)，越界`;
+              else compareText = `s[${c.left}] '${s[c.left]}' ${c.ok ? '==' : '≠'} s[${c.right}] '${s[c.right]}'`;
+            }
+            text('compare', { x: 240, y: 46, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: c && !c.ok ? '#8a2f2f' : '#272727' }, compareText);
+
+            // Center marker: on a character for odd centers, on the gap for even centers.
+            if (state.i != null && !state.done) {
+              const x = state.kind === 'odd' ? cx(state.i) : (cx(state.i) + cx(state.i + 1)) / 2;
+              path('center', { d: `M${x - 6} 53 H${x + 6} L${x} 61 Z`, fill: '#555', stroke: 'none' });
+              text('center-text', { x: x + 9, y: 60, 'font-size': 11, fill: '#555' }, '中心');
+            } else {
+              path('center', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text('center-text', { x: 0, y: 0 }, '');
+            }
+
+            // Ghost slots for a pointer that has stepped past either end.
+            [-1, n].forEach(index => {
+              const used = active && (state.left === index || state.right === index);
+              path(`ghost-${index}`, { d: box(cx(index) - (slot - 8) / 2, CELL_TOP, slot - 8, CELL_H), fill: 'none', stroke: used ? '#b7b7b1' : 'none', 'stroke-width': 1, 'stroke-dasharray': '3 3' });
+              text(`ghost-index-${index}`, { x: cx(index), y: 138, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: '#999' }, used ? String(index) : '');
+            });
+
+            // Best outline sits behind the cells so the characters stay on top.
+            if (state.bestLen) {
+              const x0 = cx(state.bestStart) - slot / 2 + 1;
+              const x1 = cx(state.bestStart + state.bestLen - 1) + slot / 2 - 1;
+              path('best', { d: box(x0, CELL_TOP - 4, x1 - x0, CELL_H + 8), fill: 'none', stroke: '#272727', 'stroke-width': state.newBest || state.done ? 2 : 1.4, 'stroke-dasharray': '6 4', opacity: state.newBest || state.done ? 1 : 0.75 });
+            } else {
+              path('best', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+
+            [...s].forEach((char, index) => {
+              const inSpan = index >= spanStart && index <= spanEnd;
+              const isCompared = compared.includes(index);
+              path(`cell-${index}`, {
+                d: box(cx(index) - (slot - 8) / 2, CELL_TOP, slot - 8, CELL_H),
+                fill: inSpan ? '#e9e5d9' : '#fffdf8',
+                stroke: isCompared ? '#272727' : '#555',
+                'stroke-width': isCompared ? 2 : 1
+              });
+              text(`char-${index}`, { x: cx(index), y: CELL_TOP + 31, 'text-anchor': 'middle', 'font-size': 20, class: 'mono', fill: '#272727' }, char);
+              text(`index-${index}`, { x: cx(index), y: 138, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: '#555' }, String(index));
+            });
+
+            // Pointer labels; stack right below left when both start on the same character.
+            const same = active && state.left === state.right;
+            pointerLabel(helpers, 'left', 'left', active ? cx(leftAt) : 0, 150, active);
+            pointerLabel(helpers, 'right', 'right', active ? cx(rightAt) : 0, same ? 176 : 150, active);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const n = s.length;
+          const active = state.left != null;
+          const charAt = index => (index >= 0 && index < n ? `'${s[index]}'` : '越界');
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="i"]').textContent = state.i == null ? '—' : String(state.i);
+          $('[data-value="pointers"]').textContent = active ? `${state.left}, ${state.right}` : '—';
+          $('[data-value="chars"]').textContent = active ? `${charAt(state.left)}, ${charAt(state.right)}` : '—';
+          $('[data-value="length"]').textContent = state.length == null ? '—' : String(state.length);
+          $('[data-value="best"]').textContent = `${state.bestStart}, ${state.bestLen}`;
+          $('[data-value="best-text"]').textContent = quote(s.slice(state.bestStart, state.bestStart + state.bestLen));
+          const bestKey = `${state.bestStart},${state.bestLen}`;
+          let bestMarked = false;
+          $('[data-history]').replaceChildren(...state.calls.map((call, index) => {
+            const li = document.createElement('li');
+            const result = call.len == null ? '…' : call.len ? `${quote(s.slice(call.start, call.start + call.len))} · ${call.len}` : '"" · 0';
+            li.textContent = `expand(${call.left}, ${call.right}) → ${result}`;
+            if (index === state.current) {
+              li.className = 'is-current';
+              li.setAttribute('aria-current', 'true');
+            }
+            if (!bestMarked && state.bestLen && call.len != null && `${call.start},${call.len}` === bestKey) {
+              li.classList.add('is-best');
+              bestMarked = true;
+            }
+            return li;
+          }));
+          $('[data-history-empty]').hidden = state.calls.length > 0;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !state.moved || beforeState.left == null || state.left == null) return;
+            const from = { left: beforeState.left, right: beforeState.right };
+            if (Math.abs(from.left - state.left) !== 1 || Math.abs(from.right - state.right) !== 1) return;
+            draw(state, from);
+            motion.tween({
+              duration: 300,
+              update: t => draw(state, { left: from.left + (state.left - from.left) * t, right: from.right + (state.right - from.right) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="3Sum 三数之和：先排序，固定锚点 nums[i]，在右侧用 left / right 双指针找和为 0 的两数；锚点与 left 只在用过之后才跳过重复值，O(n²) 时间。" />
+    <title>3Sum · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls p { margin: 0; color: #999; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="three-sum-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>3Sum · 三数之和</h1></div></header>
+      <p class="problem">Given an integer array <code>nums</code>, return every distinct triplet of values taken from three different indices whose sum is 0. Two triplets with the same three values count once, and the order of the triplets does not matter.<span lang="zh-CN">示例：nums = [-1, 0, 1, 2, -1, -4] 输出 [[-1, -1, 2], [-1, 0, 1]]；nums = [0, 1, 1] 输出 []；nums = [0, 0, 0] 输出 [[0, 0, 0]]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="三数之和逐步执行">
+          <label class="settings">示例 <select data-case aria-label="三数之和示例"><option value="book">示例 1：[-1, 0, 1, 2, -1, -4]</option><option value="none">示例 2：[0, 1, 1]</option><option value="zeros">示例 3：[0, 0, 0]</option><option value="skip">补充：[2, -2, 0, 3, 0, 2]（跳过重复 + break）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="三数之和执行状态">
+            <svg data-scene viewBox="0 0 480 296" role="img" aria-label="排序后的 nums 按下标排成一行；深色格是锚点 nums[i]，浅色粗框是 left 与 right，虚线格已排除；中间一行是当前 total，下方是 result 里已记录的三元组"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i</dt><dd data-value="i"></dd></div>
+              <div><dt>left</dt><dd data-value="left"></dd></div>
+              <div><dt>right</dt><dd data-value="right"></dd></div>
+              <div><dt>total</dt><dd data-value="total"></dd></div>
+              <div><dt>len(result)</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>每个锚点的结果</strong><ol data-history></ol><p data-history-empty>还没有固定锚点</p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="three-sum-code-title">
+          <h2 id="three-sum-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def threeSum(self, nums: List[int]) -&gt; List[List[int]]:</span><span class="code-line" data-source-key="sort">        nums.sort()</span><span class="code-line" data-source-key="result">        result = []</span><span class="code-line"> </span><span class="code-line" data-source-key="for">        for i in range(len(nums) - 2):</span><span class="code-line" data-source-key="break-check">            if nums[i] &gt; 0:</span><span class="code-line" data-source-key="break">                break</span><span class="code-line" data-source-key="dup-check">            if i &gt; 0 and nums[i] == nums[i - 1]:</span><span class="code-line" data-source-key="continue">                continue</span><span class="code-line"> </span><span class="code-line" data-source-key="pointers">            left, right = i + 1, len(nums) - 1</span><span class="code-line" data-source-key="while">            while left &lt; right:</span><span class="code-line" data-source-key="total">                total = nums[i] + nums[left] + nums[right]</span><span class="code-line" data-source-key="lt">                if total &lt; 0:</span><span class="code-line" data-source-key="move-left">                    left += 1</span><span class="code-line" data-source-key="gt">                elif total &gt; 0:</span><span class="code-line" data-source-key="move-right">                    right -= 1</span><span class="code-line" data-source-key="eq">                else:</span><span class="code-line" data-source-key="append">                    result.append([nums[i], nums[left], nums[right]])</span><span class="code-line" data-source-key="found-left">                    left += 1</span><span class="code-line" data-source-key="found-right">                    right -= 1</span><span class="code-line" data-source-key="skip-while">                    while left &lt; right and nums[left] == nums[left - 1]:</span><span class="code-line" data-source-key="skip-inc">                        left += 1</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="three-sum-derive"><h2 id="three-sum-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and ask about duplicates", "say": "I need every triplet of values from three different indices of `nums` that adds up to 0, returned once each, in any order.", "ask": {"q": "Can `nums` contain repeated values, and can a triplet use the same value twice?", "a": "Yes to both. In `[-1, 0, 1, 2, -1, -4]` the answer `[-1, -1, 2]` uses the two -1s at different indices; what I must not do is return `[-1, -1, 2]` twice."}, "points": ["The length is 3 to 3,000, so n³ is about 2.7·10¹⁰ while n² is 9 million: the target is O(n²)."]}, {"phase": "idea", "title": "The direct version: try every triple", "say": "Three nested loops try every `i < j < k`. I store each hit as a sorted tuple in a set, so `[-1, 0, 1]` and `[0, 1, -1]` collapse into one entry.", "points": ["O(n³) time: n(n−1)(n−2)/6 is about 4.5 billion triples at n = 3,000, far too slow."], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        n = len(nums)\n        found = set()\n        for i in range(n):\n            for j in range(i + 1, n):\n                for k in range(j + 1, n):\n                    if nums[i] + nums[j] + nums[k] == 0:\n                        found.add(tuple(sorted((nums[i], nums[j], nums[k]))))\n        return [list(triplet) for triplet in found]\n", "codeLabel": "Brute force"}, {"phase": "idea", "title": "Where the time goes", "say": "Once `nums[i]` is fixed, the two inner loops are only looking for two numbers that sum to `-nums[i]`. That is Two Sum, and I am solving it by checking every pair, O(n²) per anchor.", "points": ["The set also hides duplicates instead of avoiding them: the loops still build every repeated triplet before throwing it away."]}, {"phase": "choose", "title": "How do I solve the inner Two Sum?", "say": "I want each anchor's search to cost O(n), which gives O(n²) overall.", "ask": {"q": "Is it OK to sort `nums` in place?", "a": "I'll assume yes. If not, `nums = sorted(nums)` costs an O(n) copy and nothing else changes."}, "choices": [{"option": "Hash set per anchor", "verdict": "no", "reason": "O(n) per anchor too, but it allocates a set for each of the n anchors and still needs a set of tuples to remove repeated triplets."}, {"option": "Sort once, then two pointers", "verdict": "yes", "reason": "O(n log n) once plus O(n) per anchor with O(1) extra memory, and sorting puts equal values side by side so repeats are skipped by comparing neighbors."}]}, {"phase": "choose", "title": "How do I keep triplets unique?", "say": "With `nums` sorted, every triplet is produced in non-decreasing order, so a duplicate can only come from reusing an equal value in the same role.", "choices": [{"option": "Collect into a set of tuples", "verdict": "no", "reason": "Correct, but on input like 3,000 zeros the pointers would keep finding `(0, 0, 0)` and do the full O(n²) work just to discard it."}, {"option": "Skip equal neighbors", "verdict": "yes", "reason": "Skip an anchor equal to the previous anchor, and after a hit skip `nums[left]` values equal to the one just used; no extra memory."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a five-line plan on the board so you can check the structure before I fill it in. Each comment becomes code next.", "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        # 1. Sort, and start an empty result\n        # 2. Anchor nums[i]: break if positive, skip a repeat\n        # 3. left / right find a pair summing to -nums[i]\n        # 4. On a hit: record, move both, skip repeated left\n        # 5. Return the result\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 5: sort, result, return", "say": "I sort first, create the list I return, and write the return line so the function's shape is complete.", "notes": [{"match": "nums.sort()", "note": "Its O(n log n) is cheaper than the O(n²) search it enables, so sorting costs nothing asymptotically."}], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        nums.sort()\n        result = []\n\n        # 2. Anchor nums[i]: break if positive, skip a repeat\n        # 3. left / right find a pair summing to -nums[i]\n        # 4. On a hit: record, move both, skip repeated left\n\n        return result\n"}, {"phase": "code", "title": "Step 2: the anchor loop", "say": "I loop over each anchor `nums[i]`. A positive anchor ends the search, and an anchor equal to its neighbor is skipped so the same value is not searched twice.", "notes": [{"match": "range(len(nums) - 2)", "note": "The anchor needs at least two numbers to its right, one for `left` and one for `right`."}, {"match": "break", "note": "After sorting, everything right of a positive anchor is positive too, so no later anchor can reach 0."}], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        nums.sort()\n        result = []\n\n        for i in range(len(nums) - 2):\n            if nums[i] > 0:\n                break\n            if nums[i] == nums[i + 1]:\n                continue\n            # 3. left / right find a pair summing to -nums[i]\n            # 4. On a hit: record, move both, skip repeated left\n\n        return result\n"}, {"phase": "code", "title": "Step 3: two pointers inside the anchor", "say": "`left` starts just right of the anchor and `right` at the end. If the total is too small I move `left` up, too large I move `right` down, and 0 is a hit.", "notes": [{"match": "left, right = i + 1", "note": "Starting at `i + 1` builds each triplet from three distinct indices in increasing order."}, {"match": "if total < 0:", "note": "`nums[right]` is already the largest value left, so only a bigger `nums[left]` can raise the sum."}], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        nums.sort()\n        result = []\n\n        for i in range(len(nums) - 2):\n            if nums[i] > 0:\n                break\n            if nums[i] == nums[i + 1]:\n                continue\n\n            left, right = i + 1, len(nums) - 1\n            while left < right:\n                total = nums[i] + nums[left] + nums[right]\n                if total < 0:\n                    left += 1\n                elif total > 0:\n                    right -= 1\n                else:\n                    # 4. On a hit: record, move both, skip repeated left\n\n        return result\n"}, {"phase": "code", "title": "Step 4: record a hit and move on", "say": "On a hit I append the triplet and move both pointers inward, then step `left` past any copies of the value I just used.", "notes": [{"match": "result.append", "note": "Both pointers move because with one side unchanged, the other side would need the same value again to hit 0."}, {"match": "while left < right and", "note": "Without it, a second equal `nums[left]` rebuilds the same triplet, like `[-2, 0, 2]` twice in `[-2, 0, 0, 2, 2]`."}], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        nums.sort()\n        result = []\n\n        for i in range(len(nums) - 2):\n            if nums[i] > 0:\n                break\n            if nums[i] == nums[i + 1]:\n                continue\n\n            left, right = i + 1, len(nums) - 1\n            while left < right:\n                total = nums[i] + nums[left] + nums[right]\n                if total < 0:\n                    left += 1\n                elif total > 0:\n                    right -= 1\n                else:\n                    result.append([nums[i], nums[left], nums[right]])\n                    left += 1\n                    right -= 1\n                    while left < right and nums[left] == nums[left - 1]:\n                        left += 1\n\n        return result\n"}, {"phase": "test", "title": "Dry run on example 1", "say": "Sorted, `nums` is `[-4, -1, -1, 0, 1, 2]`. Anchor -4 finds nothing. At i = 1, `nums[1] == nums[2]`, so it is skipped. At i = 2 the pointers find `[-1, 0, 1]`, and anchor 0 finds nothing. I return `[[-1, 0, 1]]`.", "ask": {"q": "The expected output also has `[-1, -1, 2]`. Where did it go?", "a": "Comparing with `nums[i + 1]` skipped the first -1, and only the first -1 has the second -1 to its right. I skipped the value before using it; a value has to be used once and only its later copies skipped."}, "focus": ["if nums[i] == nums[i + 1]:", "continue"]}, {"phase": "code", "title": "Fix: compare with the previous anchor", "say": "I compare with `nums[i - 1]` instead. Now i = 1 runs and finds `[-1, -1, 2]` and `[-1, 0, 1]`, and i = 2 is the copy that gets skipped.", "notes": [{"match": "if i > 0 and", "note": "`i > 0` matters in Python: `nums[-1]` would silently read the last element instead of raising an error."}], "code": "from typing import List\n\nclass Solution:\n    def threeSum(self, nums: List[int]) -> List[List[int]]:\n        nums.sort()\n        result = []\n\n        for i in range(len(nums) - 2):\n            if nums[i] > 0:\n                break\n            if i > 0 and nums[i] == nums[i - 1]:\n                continue\n\n            left, right = i + 1, len(nums) - 1\n            while left < right:\n                total = nums[i] + nums[left] + nums[right]\n                if total < 0:\n                    left += 1\n                elif total > 0:\n                    right -= 1\n                else:\n                    result.append([nums[i], nums[left], nums[right]])\n                    left += 1\n                    right -= 1\n                    while left < right and nums[left] == nums[left - 1]:\n                        left += 1\n\n        return result\n"}, {"phase": "test", "title": "The left skip and the edge cases", "say": "For `[-2, 0, 0, 2, 2]`, the first hit `[-2, 0, 2]` leaves `left = 2, right = 3`; `nums[2] == nums[1]`, so `left` moves to 3 and the pass ends instead of recording `[-2, 0, 2]` again.", "points": ["`[0, 0, 0]` has one anchor and returns `[[0, 0, 0]]`; `[0, 1, 1]` has a total of 2 and returns `[]`; an all-positive input stops at the first `break`."], "focus": ["while left < right and nums[left] == nums[left - 1]:", "                        left += 1"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n²): the sort is O(n log n), and each of the n anchors runs one pass of at most n steps because every iteration moves `left` or `right` inward. Extra space is O(1) besides the output, apart from the sort's own buffer, which Timsort can grow to O(n).", "ask": {"q": "How would you extend this to 4Sum, or kSum in general?", "a": "Recursively: sort once, fix one value with the same skip-repeats rule, and solve (k−1)Sum on the rest with `target - value`; the base case k = 2 is this two-pointer pass. That is O(n^(k−1)), and the one O(n log n) sort is what lets every level move pointers and skip duplicates by looking at neighbors."}, "points": ["3Sum Closest keeps the same loop but tracks the total with the smallest `abs(total - target)`; it returns one number, so no duplicate skipping is needed."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="three-sum-why"><h2 id="three-sum-why">为什么双指针不会漏掉答案</h2><p class="section-intro">固定锚点 <code>nums[i]</code> 之后，问题变成在有序区间 <code>[left, right]</code> 里找两数之和等于 <code>-nums[i]</code>。每次移动指针，都是在证明被移走的那个下标不可能再和区间里剩下的任何数凑出 0，所以排除它不会漏解。</p><div class="card-grid"><article class="paper-card"><strong>total &lt; 0 时排除 left</strong><p>right 已经是区间里最大的数。<code>nums[left]</code> 配最大的数都不够大，配区间里任何更小的数只会更小，所以 left 这个下标可以永久排除，left 右移。total &gt; 0 时同理：<code>nums[right]</code> 配最小的数都太大，right 左移。</p></article><article class="paper-card"><strong>nums[i] &gt; 0 时可以直接 break</strong><p>排序后 left 和 right 都在 i 的右边，值不小于 <code>nums[i]</code>。三个正数加起来不可能是 0，而后面的锚点只会更大，所以整个外层循环都可以结束，而不只是跳过这一个 i。</p></article></div></section>
+      <section class="section" aria-labelledby="three-sum-dup"><h2 id="three-sum-dup">为什么只在找到答案后跳过重复的 left</h2><p class="section-intro">total 不等于 0 时，指针每次只走一格，遇到重复值只是多算一次 total，结果不会重复，所以不用跳。只有刚刚 <code>append</code> 了一组之后，下一个相同的 <code>nums[left]</code> 才会再凑出同一组三元组，这时才必须跳过。</p><div class="card-grid"><article class="paper-card"><strong>right 不需要单独跳</strong><p>跳过之后 <code>nums[left]</code> 比刚记录的值大。如果 <code>nums[right]</code> 也和刚记录的值相同，三数之和一定大于 0，下一轮自然走 <code>right -= 1</code>。所以重复的 right 不会产生重复答案。同时跳过两边也正确，只是多写两行。</p></article><article class="paper-card"><strong>跳过时还要检查 left &lt; right</strong><p>像 [0, 0, 0, 0] 这样整段相同的输入，如果不加 <code>left &lt; right</code>，内层 <code>while</code> 会一路把 left 推到数组末尾之外，读 <code>nums[left]</code> 时越界。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../container-with-most-water/">盛最多水的容器（相向双指针）</a><a href="../geometric-sequence-triplets/">等比数列三元组（哈希表找三元组）</a><a href="../dutch-national-flag/">荷兰国旗问题</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#three-sum-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const cases = {
+          book: [-1, 0, 1, 2, -1, -4],
+          none: [0, 1, 1],
+          zeros: [0, 0, 0],
+          skip: [2, -2, 0, 3, 0, 2]
+        };
+        const CELL_Y = 86;
+        const CELL_H = 48;
+        const LABEL_Y = 162;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        const list = values => `[${values.join(', ')}]`;
+        const signed = value => (value < 0 ? `(${value})` : String(value));
+        let input;
+        let n;
+        let slot;
+        let cellWidth;
+        let startX;
+
+        function setCase(name) {
+          input = cases[name];
+          n = input.length;
+          slot = Math.min(76, 440 / n);
+          cellWidth = Math.min(56, slot * 0.78);
+          startX = 240 - (n * slot) / 2;
+        }
+
+        const cx = index => startX + slot * index + slot / 2;
+
+        function buildFrames() {
+          const nums = [...input].sort((a, b) => a - b);
+          const frames = [];
+          const state = {
+            nums: [...input], sorted: false, i: null, left: null, right: null,
+            eq: null, result: [], fresh: -1, dup: null, history: [], current: -1, done: false
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+            state.fresh = -1;
+            state.dup = null;
+          };
+
+          state.nums = nums;
+          state.sorted = true;
+          add(['sort'], 'nums.sort()', `nums.sort()  # ${list(nums)}`,
+            `先排序：${list(input)} → ${list(nums)}。相同的值现在挨在一起，去重只要和相邻的格子比；数组有序，双指针才知道往哪边走。`);
+          add(['result'], 'result = []', 'result = []', 'result 收集找到的三元组，现在为空。');
+
+          let broke = false;
+          for (let i = 0; i < n - 2; i += 1) {
+            state.i = i;
+            state.left = null;
+            state.right = null;
+            state.eq = null;
+            const value = nums[i];
+            if (value > 0) {
+              state.history.push({ i, value, note: '> 0 → break' });
+              state.current = state.history.length - 1;
+              add(['for', 'break-check', 'break'], `i = ${i} · ${value} > 0 → break`, `if nums[${i}] > 0:  break  # ${value} > 0`,
+                `锚点 nums[${i}] = ${value} 已经是正数，它右边的数都不小于 ${value}，三个正数的和不可能是 0。后面的锚点只会更大，直接结束外层循环。`);
+              broke = true;
+              break;
+            }
+            if (i > 0 && value === nums[i - 1]) {
+              state.history.push({ i, value, note: '与前一个相同 → continue' });
+              state.current = state.history.length - 1;
+              add(['for', 'break-check', 'dup-check', 'continue'], `i = ${i} · 重复锚点 → continue`, `if ${i} > 0 and nums[${i}] == nums[${i - 1}]:  continue  # ${value} == ${value}`,
+                `nums[${i}] = ${value} 和上一个锚点 nums[${i - 1}] 相同。以 ${value} 为锚点的所有三元组在 i = ${i - 1} 时已经找过（那时它右边的数还包括这个 ${value}），再找只会重复，跳过。`,
+                { dup: { a: i - 1, b: i, label: 'nums[i] == nums[i - 1]' } });
+              continue;
+            }
+            state.history.push({ i, value, note: '搜索中', found: 0 });
+            state.current = state.history.length - 1;
+            add(['for', 'break-check', 'dup-check'], `i = ${i} · 锚点 ${value}`, `for i = ${i}:  nums[${i}] = ${value}`,
+              i === 0 ? `固定锚点 nums[0] = ${value}。${value} 不大于 0，也没有前一个锚点可比，接下来要在它右边找两个数，使和为 ${-value}。`
+                : `固定锚点 nums[${i}] = ${value}。${value} 不大于 0，也和前一个锚点 ${nums[i - 1]} 不同，接下来在它右边找两个数，使和为 ${-value}。`);
+
+            state.left = i + 1;
+            state.right = n - 1;
+            add(['pointers'], `left = ${i + 1}, right = ${n - 1}`, `left, right = ${i + 1}, ${n - 1}`,
+              `left 从锚点右边一格开始，right 从数组末尾开始。区间 [${i + 1}, ${n - 1}] 里还没有排除任何数。`);
+
+            let found = 0;
+            while (state.left < state.right) {
+              const l = state.left;
+              const r = state.right;
+              const total = value + nums[l] + nums[r];
+              state.eq = { a: value, b: nums[l], c: nums[r], total, verdict: null };
+              add(['while', 'total'], `total = ${total}`, `total = ${value} + ${signed(nums[l])} + ${signed(nums[r])}  # ${total}`,
+                `left = ${l} 仍在 right = ${r} 左边。三个数相加：${value} + ${signed(nums[l])} + ${signed(nums[r])} = ${total}。`);
+
+              if (total < 0) {
+                state.left += 1;
+                state.eq.verdict = '< 0 → left += 1';
+                add(['lt', 'move-left'], `${total} < 0 · left → ${state.left}`, `if ${total} < 0:  left += 1  # left = ${state.left}`,
+                  `和太小。nums[${l}] = ${nums[l]} 配上区间里最大的 ${nums[r]} 都不够，配更小的数只会更小，所以排除下标 ${l}，left 右移去找更大的数。`);
+              } else if (total > 0) {
+                state.right -= 1;
+                state.eq.verdict = '> 0 → right -= 1';
+                add(['lt', 'gt', 'move-right'], `${total} > 0 · right → ${state.right}`, `elif ${total} > 0:  right -= 1  # right = ${state.right}`,
+                  `和太大。nums[${r}] = ${nums[r]} 配上区间里最小的 ${nums[l]} 都太大，所以排除下标 ${r}，right 左移去找更小的数。`);
+              } else {
+                const triplet = [value, nums[l], nums[r]];
+                state.result.push(triplet);
+                found += 1;
+                state.eq.verdict = '== 0 → 记录';
+                add(['lt', 'gt', 'eq', 'append'], `记录 ${list(triplet)}`, `result.append(${list(triplet)})`,
+                  `和正好是 0，把 ${list(triplet)} 加入 result。这一对已经用过，两个指针都要往里走。`, { fresh: state.result.length - 1 });
+                state.left += 1;
+                state.right -= 1;
+                state.eq = null;
+                add(['found-left', 'found-right'], `left → ${state.left}, right → ${state.right}`, `left += 1; right -= 1  # left = ${state.left}, right = ${state.right}`,
+                  `只动一边的话和一定不再是 0（另一边的值没变），所以两个指针同时内移：left = ${state.left}，right = ${state.right}。`);
+                while (state.left < state.right && nums[state.left] === nums[state.left - 1]) {
+                  state.left += 1;
+                  add(['skip-while', 'skip-inc'], `跳过重复 left → ${state.left}`, `while ${state.left - 1} < ${state.right} and nums[${state.left - 1}] == nums[${state.left - 2}]:  left += 1`,
+                    `nums[${state.left - 1}] = ${nums[state.left - 1]} 和刚记录的 nums[left] 相同，留着它会再凑出同一组 ${list(triplet)}，left 再右移一格到 ${state.left}。`,
+                    { dup: { a: state.left - 2, b: state.left - 1, label: 'nums[left] == nums[left - 1]' } });
+                }
+                const L = state.left;
+                const R = state.right;
+                add(['skip-while'], L < R ? `nums[${L}] ≠ nums[${L - 1}]` : `left = ${L} ≥ right = ${R}`,
+                  L < R ? `while ${L} < ${R} and nums[${L}] == nums[${L - 1}]:  # False` : `while ${L} < ${R} and ...:  # False`,
+                  L < R ? `nums[${L}] = ${nums[L]} 和刚用过的 ${nums[L - 1]} 不同，不会产生重复答案，继续用双指针找下一组。`
+                    : `left = ${L} 已经不在 right = ${R} 左边，条件为假，不再跳过。`);
+              }
+            }
+            state.history[state.current].found = found;
+            state.history[state.current].note = found ? `找到 ${found} 组` : '无解';
+            state.eq = null;
+            add(['while'], `left ≥ right · 锚点 ${value} 结束`, `while ${state.left} < ${state.right}:  # False`,
+              `left = ${state.left}、right = ${state.right}，区间里不够两个数了。以 nums[${i}] = ${value} 为锚点${found ? `找到 ${found} 组` : '没有找到答案'}，换下一个锚点。`);
+          }
+
+          state.i = null;
+          state.left = null;
+          state.right = null;
+          state.eq = null;
+          state.current = -1;
+          state.done = true;
+          const answer = state.result.length ? list(state.result.map(list)) : '[]';
+          add(['return'], `返回 ${answer}`, `return result  # ${answer}`,
+            broke ? `外层循环在正数锚点处提前结束。result = ${answer}，每组三元组只出现一次。`
+              : `range(len(nums) - 2) 走完：最后一个锚点右边至少要留两个数。result = ${answer}${state.result.length ? '，每组三元组只出现一次' : '，没有和为 0 的三元组'}。`);
+          return frames;
+        }
+
+        function pointerLabel(helpers, id, name, x, y, visible) {
+          const { path, text } = helpers;
+          const w = 46;
+          if (!visible) {
+            path(`${id}-tick`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+            path(`${id}-box`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+            text(`${id}-text`, { x: 0, y: 0 }, '');
+            return;
+          }
+          path(`${id}-tick`, { d: `M${x} ${LABEL_Y - 8} V${y}`, stroke: '#555', 'stroke-width': 1, fill: 'none' });
+          path(`${id}-box`, { d: pill(x - w / 2, y, w, 20), fill: '#fffdf8', stroke: '#555', 'stroke-width': 1 });
+          text(`${id}-text`, { x, y: y + 14, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, name);
+        }
+
+        function draw(state, at = {}) {
+          const nums = state.nums;
+          const leftAt = at.left ?? state.left;
+          const rightAt = at.right ?? state.right;
+          const iAt = at.i ?? state.i;
+          scene.update(helpers => {
+            const { path, text } = helpers;
+
+            text('input', { x: 14, y: 24, 'font-size': 13, class: 'mono', fill: '#555' }, `排序前 ${list(input)}`);
+            path('key-anchor', { d: box(14, 32, 14, 13), fill: '#555', stroke: '#272727', 'stroke-width': 1 });
+            text('key-anchor-text', { x: 33, y: 43, 'font-size': 13, fill: '#272727' }, '锚点 i');
+            path('key-pair', { d: box(98, 32, 14, 13), fill: '#e9e5d9', stroke: '#272727', 'stroke-width': 1.6 });
+            text('key-pair-text', { x: 117, y: 43, 'font-size': 13, fill: '#272727' }, 'left / right');
+            path('key-out', { d: box(212, 32, 14, 13), fill: '#f8f6f0', stroke: '#b7b7b1', 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+            text('key-out-text', { x: 231, y: 43, 'font-size': 13, fill: '#555' }, '已排除');
+
+            // Duplicate bracket above two equal neighbours (drawn every frame, hidden when idle).
+            if (state.dup) {
+              const a = cx(state.dup.a);
+              const b = cx(state.dup.b);
+              path('dup', { d: `M${a} ${CELL_Y - 4} V${CELL_Y - 12} H${b} V${CELL_Y - 4}`, stroke: '#272727', 'stroke-width': 1.2, fill: 'none', 'stroke-dasharray': '4 3' });
+              text('dup-text', { x: (a + b) / 2, y: CELL_Y - 18, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, state.dup.label);
+            } else {
+              path('dup', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('dup-text', { x: 0, y: 0 }, '');
+            }
+
+            nums.forEach((value, index) => {
+              const anchor = state.i === index;
+              const pair = state.left === index || state.right === index;
+              const passed = state.i != null && index < state.i;
+              const outside = state.left != null && index > state.i && (index < state.left || index > state.right);
+              const excluded = !anchor && !pair && (passed || outside);
+              const x = cx(index) - cellWidth / 2;
+              path(`cell-${index}`, {
+                d: box(x, CELL_Y, cellWidth, CELL_H),
+                fill: anchor ? '#555' : pair ? '#e9e5d9' : excluded ? '#f8f6f0' : '#fffdf8',
+                stroke: anchor || pair ? '#272727' : excluded ? '#b7b7b1' : '#555',
+                'stroke-width': pair ? 1.6 : 1,
+                'stroke-dasharray': excluded ? '3 2' : 'none'
+              });
+              text(`value-${index}`, { x: cx(index), y: CELL_Y + 30, 'text-anchor': 'middle', 'font-size': 19, fill: anchor ? '#fffdf8' : excluded ? '#999' : '#272727' }, String(value));
+              text(`index-${index}`, { x: cx(index), y: CELL_Y + CELL_H + 16, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#555' }, String(index));
+            });
+
+            const meet = state.left != null && state.left === state.right;
+            pointerLabel(helpers, 'ptr-i', 'i', cx(iAt ?? 0), LABEL_Y, state.i != null);
+            pointerLabel(helpers, 'ptr-left', 'left', cx(leftAt ?? 0), LABEL_Y, state.left != null && state.left < n);
+            pointerLabel(helpers, 'ptr-right', 'right', cx(rightAt ?? 0), meet ? LABEL_Y + 26 : LABEL_Y, state.right != null);
+
+            // Current sum, then its verdict.
+            const eq = state.eq;
+            text('total', { x: 240, y: 230, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: eq ? '#272727' : '#999' },
+              eq ? `total = ${eq.a} + ${signed(eq.b)} + ${signed(eq.c)} = ${eq.total}${eq.verdict ? `   ${eq.verdict}` : ''}` : (state.done ? '循环结束' : 'total = —'));
+
+            text('result-label', { x: 14, y: 274, 'font-size': 13, class: 'mono', fill: '#272727' }, 'result =');
+            const shown = state.result;
+            const maxSlots = 3;
+            for (let k = 0; k < maxSlots; k += 1) {
+              const triplet = shown[k];
+              const bx = 86 + k * 112;
+              if (triplet) {
+                const strong = k === state.fresh || state.done;
+                path(`res-box-${k}`, { d: box(bx, 256, 104, 26), fill: k === state.fresh ? '#e9e5d9' : '#fffdf8', stroke: strong ? '#272727' : '#555', 'stroke-width': strong ? 1.6 : 1 });
+                text(`res-text-${k}`, { x: bx + 52, y: 274, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, list(triplet));
+              } else {
+                path(`res-box-${k}`, { d: 'M0 0', stroke: 'none', fill: 'none' });
+                text(`res-text-${k}`, { x: bx + 10, y: 274, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#999' }, k === 0 ? '[]' : '');
+              }
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const nums = state.nums;
+          const show = index => (index == null || index >= nums.length ? '—' : `${index}（值 ${nums[index]}）`);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="i"]').textContent = show(state.i);
+          $('[data-value="left"]').textContent = show(state.left);
+          $('[data-value="right"]').textContent = show(state.right);
+          $('[data-value="total"]').textContent = state.eq ? String(state.eq.total) : '—';
+          $('[data-value="result"]').textContent = String(state.result.length);
+          $('[data-history]').replaceChildren(...state.history.map((item, index) => {
+            const li = document.createElement('li');
+            li.textContent = `i = ${item.i} (${item.value})：${item.note}`;
+            if (index === state.current) {
+              li.className = 'is-current';
+              li.setAttribute('aria-current', 'true');
+            }
+            return li;
+          }));
+          $('[data-history-empty]').hidden = state.history.length > 0;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || beforeState.left == null || state.left == null || beforeState.i !== state.i) return;
+            const from = { left: beforeState.left, right: beforeState.right };
+            if (from.left === state.left && from.right === state.right) return;
+            if (Math.abs(from.left - state.left) > 1 || Math.abs(from.right - state.right) > 1) return;
+            draw(state, from);
+            motion.tween({
+              duration: 260,
+              update: t => draw(state, { left: from.left + (state.left - from.left) * t, right: from.right + (state.right - from.right) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>
