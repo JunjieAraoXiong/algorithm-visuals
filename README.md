@@ -26,11 +26,15 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 - [Shift Zeros to the End / 移动零到末尾](https://junjiearaoxiong.github.io/algorithm-visuals/shift-zeros-to-the-end/)
 - [Next Lexicographical Sequence / 下一字典序](https://junjiearaoxiong.github.io/algorithm-visuals/next-lexicographical-sequence/)
+- [Container With Most Water / 盛最多水的容器](https://junjiearaoxiong.github.io/algorithm-visuals/container-with-most-water/)
 
 ### 02 · Hash Maps and Sets / 哈希表与集合
 
 - [Longest Chain of Consecutive Numbers / 最长连续数字链](https://junjiearaoxiong.github.io/algorithm-visuals/longest-chain-of-consecutive-numbers/)
 - [Geometric Sequence Triplets / 等比数列三元组](https://junjiearaoxiong.github.io/algorithm-visuals/geometric-sequence-triplets/)
+- [Design HashMap / 设计哈希映射](https://junjiearaoxiong.github.io/algorithm-visuals/design-hashmap/)
+- [Insert Delete GetRandom O(1) / O(1) 时间插入、删除和获取随机元素](https://junjiearaoxiong.github.io/algorithm-visuals/insert-delete-getrandom-o1/)
+- [Insert Delete GetRandom O(1) - Duplicates allowed / O(1) 时间插入、删除和获取随机元素（允许重复）](https://junjiearaoxiong.github.io/algorithm-visuals/insert-delete-getrandom-o1-duplicates-allowed/)
 
 ### 03 · Linked Lists / 链表
 
@@ -41,6 +45,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [LRU Cache / 最近最少使用缓存](https://junjiearaoxiong.github.io/algorithm-visuals/lru-cache/)
 - [Palindromic Linked List / 回文链表](https://junjiearaoxiong.github.io/algorithm-visuals/palindromic-linked-list/)
 - [Flatten a Multi-Level Linked List / 展平多层链表](https://junjiearaoxiong.github.io/algorithm-visuals/flatten-multilevel-linked-list/)
+- [Design Linked List / 设计链表](https://junjiearaoxiong.github.io/algorithm-visuals/design-linked-list/)
 
 ### 04 · Fast and Slow Pointers / 快慢指针
 
@@ -64,6 +69,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Matrix Search / 搜索二维矩阵](https://junjiearaoxiong.github.io/algorithm-visuals/matrix-search/)
 - [Local Maxima in Array / 寻找局部极大值](https://junjiearaoxiong.github.io/algorithm-visuals/local-maxima-in-array/)
 - [Weighted Random Selection / 按权重随机选择](https://junjiearaoxiong.github.io/algorithm-visuals/weighted-random-selection/)
+- [Koko Eating Bananas / 爱吃香蕉的珂珂](https://junjiearaoxiong.github.io/algorithm-visuals/koko-eating-bananas/)
 
 ### 07 · Stacks / 栈
 
@@ -73,6 +79,8 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Repeated Removal of Adjacent Duplicates / 反复移除相邻重复项](https://junjiearaoxiong.github.io/algorithm-visuals/repeated-removal-of-adjacent-duplicates/)
 - [Implement a Queue Using Stacks / 用栈实现队列](https://junjiearaoxiong.github.io/algorithm-visuals/implement-a-queue-using-stacks/)
 - [Maximums of Sliding Window / 滑动窗口最大值](https://junjiearaoxiong.github.io/algorithm-visuals/maximums-of-sliding-window/)
+- [Decode String / 字符串解码](https://junjiearaoxiong.github.io/algorithm-visuals/decode-string/)
+- [Daily Temperatures / 每日温度](https://junjiearaoxiong.github.io/algorithm-visuals/daily-temperatures/)
 
 ### 08 · Heaps / 堆
 
@@ -106,6 +114,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Binary Tree Symmetry / 二叉树对称性](https://junjiearaoxiong.github.io/algorithm-visuals/binary-tree-symmetry/)
 - [Kth Smallest Number in a Binary Search Tree / 二叉搜索树中第 K 小的数](https://junjiearaoxiong.github.io/algorithm-visuals/kth-smallest-number-in-a-binary-search-tree/)
 - [Serialize and Deserialize a Binary Tree / 二叉树的序列化与反序列化](https://junjiearaoxiong.github.io/algorithm-visuals/serialize-and-deserialize-a-binary-tree/)
+- [Path Sum / 路径总和](https://junjiearaoxiong.github.io/algorithm-visuals/path-sum/)
 
 #### BFS / 广度优先
 
@@ -127,6 +136,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 - [Shortest Path / 最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path/)
 - [Connect the Dots / 连接所有点](https://junjiearaoxiong.github.io/algorithm-visuals/connect-the-dots/)
+- [Number of Islands / 岛屿数量](https://junjiearaoxiong.github.io/algorithm-visuals/number-of-islands/)
 
 ### 14 · Backtracking / 回溯
 
@@ -136,6 +146,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 ### 15 · Dynamic Programming / 动态规划
 
 - [Largest Square in a Matrix / 矩阵中的最大正方形](https://junjiearaoxiong.github.io/algorithm-visuals/largest-square-in-a-matrix/)
+- [Climbing Stairs / 爬楼梯](https://junjiearaoxiong.github.io/algorithm-visuals/climbing-stairs/)
 
 ### 16 · Sort and Search / 排序与搜索
 

@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Climbing Stairs 爬楼梯：一维 DP，按最后一步是 1 级还是 2 级分类，ways[i] = ways[i - 1] + ways[i - 2]，从小到大填表。" />
+    <title>Climbing Stairs · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .calls p + p { margin-top: 3px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="stairs-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Climbing Stairs · 爬楼梯</h1></div></header>
+      <p class="problem">A staircase has n steps and each move climbs either 1 or 2 steps. Count how many different move sequences reach the top.<span lang="zh-CN">示例：n = 2 输出 2（1+1、2）；n = 3 输出 3（1+1+1、1+2、2+1）；n = 5 输出 8。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="爬楼梯逐步执行">
+          <label class="settings">示例 <select data-case aria-label="爬楼梯示例"><option value="two">题目示例 1：n = 2</option><option value="three">题目示例 2：n = 3</option><option value="five">更长：n = 5</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="爬楼梯执行状态">
+            <svg data-scene viewBox="0 0 560 384" role="img" aria-label="上方是台阶 0 到 n，每级写着已算出的方法数，虚线弧表示最后一步走 1 级或 2 级；下方是 ways 数组，箭头从 i - 1 和 i - 2 指向正在计算的格子"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>n</dt><dd data-value="n"></dd></div>
+              <div><dt>i</dt><dd data-value="i"></dd></div>
+              <div><dt>ways</dt><dd data-value="ways"></dd></div>
+              <div><dt>返回值</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>到第 i 级的最后一步</strong><p data-last="one"></p><p data-last="two"></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stairs-code-title">
+          <h2 id="stairs-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def climbStairs(self, n: int) -&gt; int:</span><span class="code-line" data-source-key="alloc">        ways = [0] * (n + 1)</span><span class="code-line" data-source-key="base0">        ways[0] = 1</span><span class="code-line" data-source-key="base1">        ways[1] = 1</span><span class="code-line" data-source-key="loop">        for i in range(2, n + 1):</span><span class="code-line" data-source-key="assign">            ways[i] = ways[i - 1] + ways[i - 2]</span><span class="code-line" data-source-key="return">        return ways[n]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="stairs-idea"><h2 id="stairs-idea">按最后一步分类</h2><p class="section-intro">任何一种走到第 i 级的走法，最后一步要么是 1 级（之前站在第 i − 1 级），要么是 2 级（之前站在第 i − 2 级）。去掉最后一步，剩下的正好是一种走到 i − 1 或 i − 2 的走法，所以 <code>ways[i] = ways[i - 1] + ways[i - 2]</code>。</p><div class="card-grid"><article class="paper-card"><strong>为什么是相加</strong><p>两类走法的最后一步不同，不会重复计数；每种走法都属于其中一类，也不会遗漏。互不相交的两类，总数就是两者之和。</p></article><article class="paper-card"><strong>为什么从小到大填表</strong><p>直接递归 <code>f(n) = f(n - 1) + f(n - 2)</code> 会反复计算同一个 <code>f(k)</code>，调用次数按指数增长。按 i 从小到大填 <code>ways</code>，算第 i 格时两个来源都已存好，每格只算一次。</p></article></div></section>
+      <section class="section" aria-labelledby="stairs-base"><h2 id="stairs-base">ways[0] = 1 的含义</h2><p class="section-intro">第 0 级是地面。站在地面什么都不走，算作一种“空走法”。这样 <code>ways[2] = ways[1] + ways[0] = 1 + 1</code>，其中 <code>ways[0]</code> 那一份正是“从地面直接跨 2 级”。</p><div class="card-grid"><article class="paper-card"><strong>n = 1</strong><p>数组只有 <code>ways[0]</code> 和 <code>ways[1]</code> 两格，<code>range(2, 2)</code> 为空，循环一次也不执行，直接返回 <code>ways[1] = 1</code>。</p></article><article class="paper-card"><strong>斐波那契数列</strong><p>表里依次是 1, 1, 2, 3, 5, 8, …，与斐波那契数列的递推完全相同：<code>ways[i]</code> 等于第 i + 1 个斐波那契数（F(1) = F(2) = 1）。</p></article></div></section>
+      <section class="section" aria-labelledby="stairs-cost"><h2 id="stairs-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n)</strong><p>循环从 2 到 n，每次只做一次加法。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p><code>ways</code> 有 n + 1 格。每次只用到前两格，所以可以只保留两个变量，把额外空间降到 O(1)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../largest-square-in-a-matrix/">矩阵中的最大正方形</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stairs-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const FOCUS = '#e9e5d9';
+        const WASH = '#f8f6f0';
+        const PAPER = '#fffdf8';
+        scene.defineMarker('stairs-hop', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const cases = { two: 2, three: 3, five: 5 };
+        let n;
+        let layout;
+
+        function setCase(name) {
+          n = cases[name];
+          const count = n + 1;
+          const stepWidth = Math.min(72, 440 / count);
+          const rise = Math.min(30, 138 / count);
+          const cell = Math.min(56, 440 / count);
+          layout = {
+            stepWidth,
+            rise,
+            ground: 196,
+            stairsLeft: 280 - (count * stepWidth) / 2,
+            cell,
+            arrayTop: 252,
+            arrayLeft: 280 - (count * cell) / 2
+          };
+        }
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const stepTop = k => layout.ground - (k + 1) * layout.rise;
+        const stepCenter = k => layout.stairsLeft + (k + 0.5) * layout.stepWidth;
+        const cellCenter = k => layout.arrayLeft + (k + 0.5) * layout.cell;
+        const list = ways => `[${ways.join(', ')}]`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { n, ways: [], known: [], i: null, phase: 'alloc', written: null, result: null };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          state.ways = Array(n + 1).fill(0);
+          add(['alloc'], `ways = [0] * ${n + 1}`, `ways = [0] * (n + 1)  # ${list(state.ways)}`,
+            `ways[i] 表示走到第 i 级的不同方法数。台阶从 0（地面）编号到 ${n}，所以要 ${n + 1} 个格子，先全部是 0。`);
+
+          state.phase = 'base';
+          state.ways[0] = 1;
+          state.known[0] = true;
+          add(['base0'], 'ways[0] = 1', 'ways[0] = 1',
+            '站在地面（第 0 级）只有一种情况：一步都不走。记为 1，后面才能把“从地面直接跨 2 级”算进去。', { written: 0 });
+
+          state.ways[1] = 1;
+          state.known[1] = true;
+          add(['base1'], 'ways[1] = 1', 'ways[1] = 1',
+            '到第 1 级只能从地面走 1 级，只有 1 种。', { written: 1 });
+
+          for (let i = 2; i <= n; i += 1) {
+            const one = state.ways[i - 1];
+            const two = state.ways[i - 2];
+            state.i = i;
+            state.phase = 'loop';
+            add(['loop'], `i = ${i}：最后一步从哪来`, `for i in range(2, n + 1)  # i = ${i}`,
+              `i = ${i}。走到第 ${i} 级的最后一步只有两种：从第 ${i - 1} 级走 1 级（${one} 种），或从第 ${i - 2} 级走 2 级（${two} 种）。`);
+            state.ways[i] = one + two;
+            state.known[i] = true;
+            state.phase = 'assign';
+            const groundNote = i === 2 ? '其中 ways[0] 那 1 种就是从地面直接跨 2 级。' : '';
+            add(['assign'], `ways[${i}] = ${one} + ${two} = ${one + two}`, `ways[${i}] = ways[${i - 1}] + ways[${i - 2}]  # ${one} + ${two} = ${one + two}`,
+              `两类最后一步不同，不会重复，也没有遗漏，直接相加：第 ${i} 级共有 ${one + two} 种走法。${groundNote}`, { written: i });
+          }
+
+          state.phase = 'return';
+          state.i = null;
+          state.result = state.ways[n];
+          const detail = { 2: '1+1 和 2', 3: '1+1+1、1+2、2+1' }[n];
+          add(['return'], `return ${state.result}`, `return ways[${n}]  # ${state.result}`,
+            `循环结束，第 ${n} 级已经算好。答案是 ${state.result} 种${detail ? `：${detail}` : `；表里是 ${state.ways.join(', ')}，正是斐波那契数列`}。`);
+          return frames;
+        }
+
+        function draw(state, pointerX = state.i == null ? null : cellCenter(state.i)) {
+          const { stepWidth, ground, cell, arrayTop } = layout;
+          const loopI = state.phase === 'loop' || state.phase === 'assign' ? state.i : null;
+          const target = state.phase === 'return' ? n : loopI;
+          scene.update(({ path, text }) => {
+            text('n-label', { x: 16, y: 22, 'font-size': 13, class: 'mono', fill: INK }, `n = ${n}`);
+
+            // Staircase: step k is a column k + 1 rises tall; the current step is shaded.
+            for (let k = 0; k <= n; k += 1) {
+              const x = layout.stairsLeft + k * stepWidth;
+              const top = stepTop(k);
+              path(`step-${k}`, { d: box(x, top, stepWidth, ground - top), fill: k === target ? FOCUS : k === 0 ? WASH : PAPER, stroke: k === target ? INK : RULE, 'stroke-width': k === target ? 1.8 : 1 });
+              path(`tread-${k}`, { d: `M${x} ${top} H${x + stepWidth}`, stroke: INK, 'stroke-width': 1.6, fill: 'none' });
+              const known = state.known[k];
+              text(`step-count-${k}`, { x: x + stepWidth / 2, y: top + 17, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: known ? INK : FAINT }, known ? `${state.ways[k]} 种` : '?');
+              text(`step-index-${k}`, { x: x + stepWidth / 2, y: ground + 17, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, k === 0 ? '0 地面' : String(k));
+            }
+            path('ground', { d: `M${layout.stairsLeft - 14} ${ground} H${layout.stairsLeft + (n + 1) * stepWidth + 14}`, stroke: LINK, 'stroke-width': 1.4, fill: 'none' });
+            text('step-axis', { x: layout.stairsLeft - 10, y: ground + 17, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, '台阶');
+
+            if (loopI != null) {
+              // Last move onto step i: a 1-step hop from i - 1 and a 2-step hop from i - 2.
+              const endTop = stepTop(loopI);
+              const hop = (id, from, endX, lift, label, anchor) => {
+                const sx = stepCenter(from);
+                const sy = stepTop(from) - 3;
+                const ex = endX;
+                const ey = endTop - 4;
+                const cx = (sx + ex) / 2;
+                const cy = Math.min(sy, ey) - lift;
+                path(id, { d: `M${sx} ${sy} Q${cx} ${cy} ${ex} ${ey}`, stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': '4 3', fill: 'none', 'marker-end': 'url(#stairs-hop)' });
+                const apexX = 0.25 * sx + 0.5 * cx + 0.25 * ex;
+                text(`${id}-label`, { x: anchor === 'end' ? apexX + 16 : apexX, y: 0.25 * sy + 0.5 * cy + 0.25 * ey - 6, 'text-anchor': anchor || 'middle', 'font-size': 12, class: 'mono', fill: INK }, label);
+              };
+              hop('hop-one', loopI - 1, stepCenter(loopI) - 12, 12, `+1 级 · ${state.ways[loopI - 1]} 种`, 'end');
+              hop('hop-two', loopI - 2, stepCenter(loopI) + 4, 80, `+2 级 · ${state.ways[loopI - 2]} 种`);
+            }
+
+            // The ways array with indexed cells.
+            text('ways-name', { x: layout.arrayLeft - 10, y: arrayTop + 27, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'ways');
+            state.ways.forEach((value, k) => {
+              const x = layout.arrayLeft + k * cell;
+              const active = k === target || k === state.written;
+              path(`cell-${k}`, { d: box(x, arrayTop, cell, 44), fill: active ? FOCUS : PAPER, stroke: active ? INK : FAINT, 'stroke-width': k === state.written || (state.phase === 'return' && k === n) ? 2.4 : active ? 1.8 : 1 });
+              text(`cell-value-${k}`, { x: x + cell / 2, y: arrayTop + 28, 'text-anchor': 'middle', 'font-size': 18, class: 'mono', fill: state.known[k] ? INK : FAINT }, String(value));
+              text(`cell-index-${k}`, { x: x + cell / 2, y: arrayTop + 59, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(k));
+            });
+
+            if (loopI != null) {
+              [[loopI - 1, 'src-one', 'i - 1', 18, -10], [loopI - 2, 'src-two', 'i - 2', 36, 2]].forEach(([k, id, name, lift, endOffset]) => {
+                const x = layout.arrayLeft + k * cell;
+                path(`${id}-box`, { d: box(x + 3, arrayTop + 3, cell - 6, 38), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 3' });
+                text(`${id}-tag`, { x: cellCenter(k), y: arrayTop + 77, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, name);
+                const sx = cellCenter(k) + (id === 'src-one' ? 6 : 0);
+                const ex = cellCenter(loopI) + endOffset;
+                const y = arrayTop - 4;
+                path(`${id}-arc`, { d: `M${sx} ${y} Q${(sx + ex) / 2} ${y - lift * 2} ${ex} ${y}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#stairs-hop)' });
+              });
+            }
+            if (pointerX != null) {
+              text('i-pointer', { x: pointerX, y: arrayTop + 77, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, '↑ i');
+            }
+            if (state.phase === 'return') {
+              text('n-pointer', { x: cellCenter(n), y: arrayTop + 77, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, '↑ n');
+            }
+
+            let formula = `ways = ${list(state.ways)}`;
+            if (state.phase === 'loop') formula = `ways[${loopI}] = ways[${loopI - 1}] + ways[${loopI - 2}] = ${state.ways[loopI - 1]} + ${state.ways[loopI - 2]}`;
+            if (state.phase === 'assign') formula = `ways[${loopI}] = ${state.ways[loopI - 1]} + ${state.ways[loopI - 2]} = ${state.ways[loopI]}`;
+            if (state.phase === 'return') formula = `return ways[${n}]  →  ${state.result}`;
+            text('formula', { x: 280, y: 366, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, formula);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const loopI = state.phase === 'loop' || state.phase === 'assign' ? state.i : null;
+          $('[data-value="n"]').textContent = String(n);
+          $('[data-value="i"]').textContent = loopI == null ? '—' : String(loopI);
+          $('[data-value="ways"]').textContent = list(state.ways);
+          $('[data-value="result"]').textContent = state.result == null ? '—' : String(state.result);
+          $('[data-last="one"]').textContent = loopI == null ? '走 1 级：从第 i − 1 级来' : `走 1 级：从第 ${loopI - 1} 级来，ways[${loopI - 1}] = ${state.ways[loopI - 1]}`;
+          $('[data-last="two"]').textContent = loopI == null ? '走 2 级：从第 i − 2 级来' : `走 2 级：从第 ${loopI - 2} 级来，ways[${loopI - 2}] = ${state.ways[loopI - 2]}`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        function emphasize(selector) {
+          if (motion.reduced) return;
+          svg.querySelectorAll(selector).forEach(element => {
+            element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+          });
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (state.phase === 'loop') emphasize('[data-visual-element^="hop-"], [data-visual-element^="src-"]');
+            if (state.written != null && state.written !== beforeState.written) {
+              emphasize(`[data-visual-element="cell-value-${state.written}"], [data-visual-element="step-count-${state.written}"]`);
+            }
+            const from = beforeState.i;
+            const to = state.i;
+            if (from == null || to == null || from === to || beforeState.n !== state.n) return;
+            const fromX = cellCenter(from);
+            const toX = cellCenter(to);
+            motion.tween({
+              duration: 280,
+              update: t => draw(state, fromX + (toX - fromX) * t),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          motion.cancel();
+          setCase(select.value);
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

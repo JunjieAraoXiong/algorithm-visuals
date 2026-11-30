@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Number of Islands 岛屿数量：逐格扫描网格，遇到未访问的陆地就计数，再用 deque 做 BFS 洪水填充；格子在入队时就加入 visited，保证每格只入队一次。" />
+    <title>Number of Islands · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="islands-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Number of Islands · 岛屿数量</h1></div></header>
+      <p class="problem">Given a grid of "1" (land) and "0" (water), count the islands. An island is a group of land cells joined horizontally or vertically, and everything outside the grid counts as water.<span lang="zh-CN">示例 1：左上角 9 个陆地格连成一片，返回 1。示例 2：左上 2×2、中间 1 格、右下 2 格互不相连，返回 3。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="岛屿数量逐步执行">
+          <label class="settings">示例 <select data-case aria-label="岛屿数量示例"><option value="one">示例 1：一座岛（答案 1）</option><option value="three">示例 2：三座岛（答案 3）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="岛屿数量执行状态">
+            <svg data-scene viewBox="0 0 560 440" role="img" aria-label="左侧是网格，格子角上的数字表示它属于第几座岛；右侧是 island_count 与已发现的岛；下方是 BFS 队列，左端是队头 front，右端是队尾 rear"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>row, col</dt><dd data-value="current"></dd></div>
+              <div><dt>next_row, next_col</dt><dd data-value="next"></dd></div>
+              <div><dt>len(visited)</dt><dd data-value="visited"></dd></div>
+            </dl>
+            <div class="calls"><strong>外层扫描</strong><p data-outer></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="islands-code-title">
+          <h2 id="islands-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import deque</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def numIslands(self, grid: List[List[str]]) -&gt; int:</span><span class="code-line" data-source-key="init">        rows, cols = len(grid), len(grid[0])</span><span class="code-line" data-source-key="init-visited">        visited = set()</span><span class="code-line" data-source-key="init-count">        island_count = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="bfs-def">        def bfs(start_row, start_col):</span><span class="code-line" data-source-key="bfs-queue">            queue = deque([(start_row, start_col)])</span><span class="code-line" data-source-key="bfs-mark">            visited.add((start_row, start_col))</span><span class="code-line" data-source-key="while">            while queue:</span><span class="code-line" data-source-key="pop">                row, col = queue.popleft()</span><span class="code-line" data-source-key="dir">                for d_row, d_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):</span><span class="code-line" data-source-key="next">                    next_row, next_col = row + d_row, col + d_col</span><span class="code-line" data-source-key="check-bounds">                    if (0 &lt;= next_row &lt; rows and 0 &lt;= next_col &lt; cols</span><span class="code-line" data-source-key="check-land">                            and grid[next_row][next_col] == "1"</span><span class="code-line" data-source-key="check-visited">                            and (next_row, next_col) not in visited):</span><span class="code-line" data-source-key="mark">                        visited.add((next_row, next_col))</span><span class="code-line" data-source-key="append">                        queue.append((next_row, next_col))</span><span class="code-line"> </span><span class="code-line" data-source-key="scan-row">        for row in range(rows):</span><span class="code-line" data-source-key="scan-col">            for col in range(cols):</span><span class="code-line" data-source-key="scan-check">                if grid[row][col] == "1" and (row, col) not in visited:</span><span class="code-line" data-source-key="count">                    island_count += 1</span><span class="code-line" data-source-key="call">                    bfs(row, col)</span><span class="code-line" data-source-key="return">        return island_count</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="ni-idea"><h2 id="ni-idea">一次 BFS 吞掉一整座岛</h2><p class="section-intro">外层循环按行扫描每个格子。遇到一个还没访问过的陆地，说明它不属于任何已经数过的岛，于是 <code>island_count += 1</code>，再从它出发做 BFS，把与它上下左右相连的陆地全部加入 <code>visited</code>。之后扫描再碰到这座岛的其他格子，它们已经在 <code>visited</code> 里，不会被重复计数。所以 BFS 被调用几次，就有几座岛。</p><div class="card-grid"><article class="paper-card"><strong>visited 记住“属于已数过的岛”</strong><p>示例 2 里扫描到 (0, 1)、(1, 0)、(1, 1) 和 (3, 4) 时，它们都是陆地，但第一次 BFS 或第三次 BFS 已把它们标记过，条件 <code>(row, col) not in visited</code> 为假，直接跳过。</p></article><article class="paper-card"><strong>四个方向的检查顺序</strong><p>条件按“在网格内 → 是陆地 → 未访问”的顺序写。<code>and</code> 会短路，越界的坐标根本不会去读 <code>grid[next_row][next_col]</code>，所以不会出现下标越界。</p></article></div></section>
+      <section class="section" aria-labelledby="ni-enqueue"><h2 id="ni-enqueue">为什么在入队时标记</h2><p class="section-intro">一个格子可能是好几个格子的共同邻居。示例 1 中 (1, 1) 先被 (1, 0) 放进队列；在它弹出之前，(0, 1) 也检查到它。因为入队那一刻已经写进了 <code>visited</code>，(0, 1) 看到的是“已访问”，不会再放一次。</p><div class="card-grid"><article class="paper-card"><strong>入队即标记</strong><p>每个陆地格最多入队一次、弹出一次。队列里永远没有重复坐标，总工作量与格子数成正比。</p></article><article class="paper-card"><strong>如果弹出时才标记</strong><p>格子排队期间仍然显示“未访问”，所有相邻的格子都会把它再追加一次。结果虽然还是对的，但同一个格子会被多次入队、多次处理，队列也会变长。</p></article></div></section>
+      <section class="section" aria-labelledby="ni-cost"><h2 id="ni-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(m · n)</strong><p>外层扫描访问 m · n 个格子；每个陆地格只入队、弹出一次，弹出时检查 4 个方向，都是常数时间。</p></article><article class="paper-card"><strong>Space · O(m · n)</strong><p><code>visited</code> 最多存下所有陆地格。队列只存 BFS 当前的前沿，最坏情况下也不超过 O(m · n)。如果允许修改输入，可以把访问过的格子改成 "0" 来省掉 <code>visited</code>。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../word-search/">单词搜索（网格 DFS）</a><a href="../rightmost-nodes-of-a-binary-tree/">二叉树的右视图（deque BFS）</a><a href="../shortest-path/">最短路径</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#islands-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ni-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WATER = '#f8f6f0';
+        const DASH = '#777';
+        // One shade per island, plus the island number drawn in the cell corner.
+        const SHADES = ['#e9e5d9', '#d8d8d0', '#c4c2b8'];
+
+        const cases = {
+          one: [
+            ['1', '1', '1', '1', '0'],
+            ['1', '1', '0', '1', '0'],
+            ['1', '1', '0', '0', '0'],
+            ['0', '0', '0', '0', '0']
+          ],
+          three: [
+            ['1', '1', '0', '0', '0'],
+            ['1', '1', '0', '0', '0'],
+            ['0', '0', '1', '0', '0'],
+            ['0', '0', '0', '1', '1']
+          ]
+        };
+        const DIRS = [[1, 0, '下'], [-1, 0, '上'], [0, 1, '右'], [0, -1, '左']];
+        const CELL = 56;
+        const GX = 56;
+        const GY = 60;
+        const QX = 92;
+        const QY = 374;
+        const QW = 58;
+        const QH = 34;
+        const SHOWN_QUEUE = 7;
+        let grid;
+        let rows;
+        let cols;
+
+        const key = (r, c) => `${r},${c}`;
+        const pair = (r, c) => `(${r}, ${c})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            visited: {}, processed: {}, queue: [], count: 0, sizes: [],
+            current: null, probe: null, popped: null, scan: null, skipped: [], result: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          const visitedSize = () => Object.keys(state.visited).length;
+
+          add(['init', 'init-visited', 'init-count'], `rows, cols = ${rows}, ${cols}`, `rows, cols = ${rows}, ${cols}; visited = set(); island_count = 0`,
+            `网格 ${rows} 行 ${cols} 列。visited 记录已归入某座岛的陆地格，现在为空；还没有数到岛。`);
+
+          function bfs(startRow, startCol) {
+            const island = state.count;
+            state.queue = [[startRow, startCol]];
+            state.visited[key(startRow, startCol)] = island;
+            state.sizes[island - 1] = 1;
+            add(['call', 'bfs-def', 'bfs-queue', 'bfs-mark'], `bfs${pair(startRow, startCol)} · 起点入队`, `queue = deque([${pair(startRow, startCol)}]); visited.add(${pair(startRow, startCol)})`,
+              `调用 bfs${pair(startRow, startCol)}：起点放进队列，同时加入 visited，标成第 ${island} 座岛。`);
+            while (state.queue.length) {
+              const [row, col] = state.queue.shift();
+              state.current = [row, col];
+              state.popped = [row, col];
+              state.processed[key(row, col)] = true;
+              add(['while', 'pop'], `popleft → ${pair(row, col)}`, `row, col = queue.popleft()  # ${pair(row, col)}`,
+                `队列非空。从队头取出 ${pair(row, col)}，接下来按 下、上、右、左 检查它的四个邻居。`);
+              for (const [dRow, dCol, name] of DIRS) {
+                const nextRow = row + dRow;
+                const nextCol = col + dCol;
+                const where = `向${name} ${pair(nextRow, nextCol)}`;
+                const base = ['dir', 'next'];
+                const inside = nextRow >= 0 && nextRow < rows && nextCol >= 0 && nextCol < cols;
+                if (!inside) {
+                  add([...base, 'check-bounds'], `${pair(row, col)} ${where} · 越界`, `next_row, next_col = ${nextRow}, ${nextCol}  # 不在网格内`,
+                    `${where}在网格外，第一个条件就不成立，跳过。`, { probe: { r: nextRow, c: nextCol, kind: 'outside' } });
+                  continue;
+                }
+                if (grid[nextRow][nextCol] !== '1') {
+                  add([...base, 'check-bounds', 'check-land'], `${pair(row, col)} ${where} · 水`, `grid[${nextRow}][${nextCol}] == "0"`,
+                    `${where}在网格内，但它是水，不属于这座岛，跳过。`, { probe: { r: nextRow, c: nextCol, kind: 'water' } });
+                  continue;
+                }
+                const nextKey = key(nextRow, nextCol);
+                if (nextKey in state.visited) {
+                  const waiting = !state.processed[nextKey];
+                  add([...base, 'check-bounds', 'check-land', 'check-visited'], `${pair(row, col)} ${where} · 已访问`, `${pair(nextRow, nextCol)} in visited`,
+                    waiting
+                      ? `${where}是陆地，但它已在 visited 中：它还在队列里排队，尚未弹出。因为入队时就标记了，这里不会把它第二次放进队列。`
+                      : `${where}是陆地，但它已在 visited 中（之前已经弹出处理过），跳过。`,
+                    { probe: { r: nextRow, c: nextCol, kind: 'seen' } });
+                  continue;
+                }
+                state.visited[nextKey] = island;
+                state.sizes[island - 1] += 1;
+                state.queue.push([nextRow, nextCol]);
+                add([...base, 'check-bounds', 'check-land', 'check-visited', 'mark', 'append'], `${pair(row, col)} ${where} · 入队`, `visited.add(${pair(nextRow, nextCol)}); queue.append(${pair(nextRow, nextCol)})`,
+                  `${where}是未访问的陆地：先加入 visited（标成第 ${island} 座岛），再追加到队尾。此后其他格子再看到它都会跳过。`,
+                  { probe: { r: nextRow, c: nextCol, kind: 'add' } });
+              }
+            }
+            state.current = null;
+            state.popped = null;
+            add(['while'], `第 ${island} 座岛填充完毕`, 'while queue:  # 队列为空，bfs 返回',
+              `队列空了，bfs 结束。与起点相连的 ${state.sizes[island - 1]} 个陆地格都已加入 visited，这座岛不会再被数第二次。`);
+          }
+
+          let pending = [];
+          const flushSkipped = () => {
+            if (!pending.length) return;
+            const seen = pending.filter(([r, c]) => grid[r][c] === '1');
+            const first = pending[0];
+            const last = pending.at(-1);
+            const range = pending.length === 1 ? pair(...first) : `${pair(...first)} … ${pair(...last)}`;
+            const water = pending.length - seen.length;
+            const parts = [];
+            if (water) parts.push(`${water} 个水格`);
+            if (seen.length) parts.push(`陆地 ${seen.map(([r, c]) => pair(r, c)).join('、')} 已在 visited 中，属于已数过的岛`);
+            state.scan = [last[0], last[1]];
+            add(['scan-row', 'scan-col', 'scan-check'], `扫描 ${range} · 跳过`, `if grid[row][col] == "1" and (row, col) not in visited:  # False`,
+              `扫描 ${range}：${parts.join('；')}。条件不成立，不计数。`, { skipped: pending.map(([r, c]) => key(r, c)) });
+            pending = [];
+          };
+
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              if (grid[r][c] === '1' && !(key(r, c) in state.visited)) {
+                flushSkipped();
+                state.scan = [r, c];
+                add(['scan-row', 'scan-col', 'scan-check'], `扫描 ${pair(r, c)} · 新陆地`, `grid[${r}][${c}] == "1" and ${pair(r, c)} not in visited`,
+                  `${pair(r, c)} 是陆地，且不在 visited 中：它不属于任何已经数过的岛，说明发现了一座新岛。`);
+                state.count += 1;
+                add(['count'], `island_count = ${state.count}`, `island_count += 1  # ${state.count}`,
+                  `岛屿数加 1，变成 ${state.count}。接下来用 BFS 把这座岛的所有格子标记掉。`);
+                bfs(r, c);
+              } else {
+                pending.push([r, c]);
+              }
+            }
+          }
+          flushSkipped();
+          state.scan = null;
+          state.result = state.count;
+          add(['return'], `返回 ${state.count}`, `return island_count  # ${state.count}`,
+            `所有 ${rows * cols} 个格子都扫描完毕。BFS 被调用了 ${state.count} 次，所以网格中有 ${state.count} 座岛。`);
+          return frames;
+        }
+
+        const centre = (r, c) => ({ x: GX + c * CELL + CELL / 2, y: GY + r * CELL + CELL / 2 });
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            const skipped = new Set(state.skipped);
+            // An out-of-bounds probe above or left of the grid takes the index label's place.
+            const ghost = state.probe && state.probe.kind === 'outside' ? state.probe : null;
+            for (let c = 0; c < cols; c += 1) text(`col-${c}`, { x: GX + c * CELL + CELL / 2, y: GY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: ghost && ghost.r < 0 && ghost.c === c ? 'none' : FAINT }, `c=${c}`);
+            for (let r = 0; r < rows; r += 1) text(`row-${r}`, { x: GX - 8, y: GY + r * CELL + CELL / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: ghost && ghost.c < 0 && ghost.r === r ? 'none' : FAINT }, `r=${r}`);
+
+            for (let r = 0; r < rows; r += 1) {
+              for (let c = 0; c < cols; c += 1) {
+                const x = GX + c * CELL;
+                const y = GY + r * CELL;
+                const land = grid[r][c] === '1';
+                const id = key(r, c);
+                const island = state.visited[id];
+                const current = state.current && state.current[0] === r && state.current[1] === c;
+                const fill = island ? SHADES[(island - 1) % SHADES.length] : land ? PAPER : WATER;
+                path(`cell-${r}-${c}`, { d: box(x, y, CELL, CELL), fill, stroke: land ? MUTED : RULE, 'stroke-width': 1 });
+                text(`val-${r}-${c}`, { x: x + CELL / 2, y: y + CELL / 2 + 6, 'text-anchor': 'middle', 'font-size': 19, fill: land ? INK : FAINT }, grid[r][c]);
+                // Island number in the corner, so membership never relies on shade alone.
+                text(`tag-${r}-${c}`, { x: x + 8, y: y + 16, 'font-size': 10, class: 'mono', fill: island ? INK : 'none' }, island ? `岛${island}` : '');
+                // Waiting in the queue: dashed inner outline; current cell: thick border.
+                const waiting = island && !state.processed[id];
+                path(`ring-${r}-${c}`, {
+                  d: box(x + 3, y + 3, CELL - 6, CELL - 6), fill: 'none',
+                  stroke: waiting ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3'
+                });
+                path(`skip-${r}-${c}`, { d: box(x + 2, y + 2, CELL - 4, CELL - 4), fill: 'none', stroke: skipped.has(id) ? DASH : 'none', 'stroke-width': 1, 'stroke-dasharray': '2 3' });
+                path(`focus-${r}-${c}`, { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: current ? INK : 'none', 'stroke-width': 2.6 });
+              }
+            }
+
+            // Scan cursor of the outer loop.
+            if (state.scan) {
+              const [r, c] = state.scan;
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              path('scan', { d: `M${x + 12} ${y + CELL - 8} H${x + CELL - 12}`, stroke: INK, 'stroke-width': 2.4, fill: 'none' });
+            } else {
+              path('scan', { d: 'M0 0', stroke: 'none', fill: 'none' });
+            }
+
+            // The neighbour being checked, with a short reference from the popped cell.
+            if (state.probe && state.current) {
+              const { r, c, kind } = state.probe;
+              const x = GX + c * CELL;
+              const y = GY + r * CELL;
+              const from = centre(...state.current);
+              const to = centre(r, c);
+              const dx = Math.sign(to.x - from.x);
+              const dy = Math.sign(to.y - from.y);
+              path('probe-ref', { d: `M${from.x + dx * 12} ${from.y + dy * 12} L${to.x - dx * 17} ${to.y - dy * 17}`, stroke: MUTED, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#ni-ref)' });
+              path('probe', { d: box(x + 1, y + 1, CELL - 2, CELL - 2), fill: 'none', stroke: kind === 'add' ? INK : DASH, 'stroke-width': kind === 'add' ? 2 : 1.4, 'stroke-dasharray': kind === 'add' ? 'none' : '5 4' });
+              const mark = { add: '✓ 入队', seen: '✗ 已访问', water: '✗ 水', outside: '✗ 越界' }[kind];
+              text('probe-mark', { x: x + CELL / 2, y: kind === 'outside' && !dx ? y + CELL / 2 + 4 : y + CELL - 6, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: kind === 'add' ? INK : MUTED }, mark);
+            } else {
+              path('probe-ref', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              path('probe', { d: 'M0 0', stroke: 'none', fill: 'none' });
+              text('probe-mark', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            // Right column: island_count and every island found so far.
+            const left = 410;
+            text('count-label', { x: left, y: 66, 'font-size': 12, class: 'mono', fill: MUTED }, 'island_count');
+            path('count-box', { d: box(left, 74, 76, 50), fill: state.result != null ? '#e9e5d9' : PAPER, stroke: INK, 'stroke-width': state.result != null ? 2 : 1.2 });
+            text('count-value', { x: left + 38, y: 109, 'text-anchor': 'middle', 'font-size': 28, fill: INK }, String(state.count));
+            text('count-note', { x: left + 88, y: 104, 'font-size': 12, class: 'mono', fill: MUTED }, state.result != null ? '← return' : '');
+            text('islands-title', { x: left, y: 152, 'font-size': 12, class: 'mono', fill: MUTED }, state.sizes.length ? '已发现的岛' : '已发现的岛：无');
+            for (let i = 0; i < 3; i += 1) {
+              const y = 164 + i * 30;
+              if (i < state.sizes.length) {
+                path(`legend-${i}`, { d: box(left, y, 22, 22), fill: SHADES[i], stroke: MUTED, 'stroke-width': 1 });
+                text(`legend-text-${i}`, { x: left + 32, y: y + 16, 'font-size': 13, class: 'mono', fill: INK }, `岛${i + 1} · ${state.sizes[i]} 格`);
+              } else {
+                path(`legend-${i}`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`legend-text-${i}`, { x: 0, y: 0, fill: 'none' }, '');
+              }
+            }
+            text('key-a', { x: left, y: 272, 'font-size': 11, fill: MUTED }, '虚线框：已入队，待弹出');
+            text('key-b', { x: left, y: 290, 'font-size': 11, fill: MUTED }, '粗框：刚弹出的格子');
+
+            // Queue: front on the left, rear on the right.
+            text('queue-title', { x: GX - 22, y: QY - 12, 'font-size': 12, class: 'mono', fill: MUTED }, state.queue.length ? 'queue' : 'queue：空');
+            text('front', { x: QX + QW / 2, y: QY + QH + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: state.queue.length ? INK : 'none' }, '↑ front');
+            if (state.popped) {
+              text('popped', { x: QX - 10, y: QY + QH / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, `${pair(...state.popped)} ←`);
+              text('popped-note', { x: QX - 10, y: QY + QH + 16, 'text-anchor': 'end', 'font-size': 10, class: 'mono', fill: MUTED }, 'popleft');
+            } else {
+              text('popped', { x: 0, y: 0, fill: 'none' }, '');
+              text('popped-note', { x: 0, y: 0, fill: 'none' }, '');
+            }
+            const shown = state.queue.slice(0, SHOWN_QUEUE);
+            for (let i = 0; i < SHOWN_QUEUE; i += 1) {
+              const x = QX + i * QW;
+              const item = shown[i];
+              path(`slot-${i}`, { d: box(x, QY, QW, QH), fill: item ? SHADES[(state.visited[key(...item)] - 1) % SHADES.length] : PAPER, stroke: item ? INK : RULE, 'stroke-width': item ? 1.2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+              text(`slot-text-${i}`, { x: x + QW / 2, y: QY + QH / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, item ? pair(...item).replace(' ', '') : '');
+            }
+            const rearIndex = Math.min(state.queue.length, SHOWN_QUEUE) - 1;
+            text('rear', { x: rearIndex >= 0 ? QX + rearIndex * QW + QW / 2 : 0, y: QY - 8, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: rearIndex >= 0 ? INK : 'none' }, 'rear ↓');
+            text('queue-more', { x: QX + SHOWN_QUEUE * QW + 6, y: QY + QH / 2 + 4, 'font-size': 12, class: 'mono', fill: MUTED }, state.queue.length > SHOWN_QUEUE ? `+${state.queue.length - SHOWN_QUEUE}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="current"]').textContent = state.current ? pair(...state.current) : '—';
+          $('[data-value="next"]').textContent = state.probe ? pair(state.probe.r, state.probe.c) : '—';
+          $('[data-value="visited"]').textContent = String(Object.keys(state.visited).length);
+          $('[data-outer]').textContent = state.result != null
+            ? `numIslands(grid) → ${state.result}`
+            : state.scan ? `扫描到 ${pair(...state.scan)}，第 ${state.scan[0] * cols + state.scan[1] + 1} / ${rows * cols} 格` : state.count ? `bfs 进行中（第 ${state.count} 座岛）` : '尚未开始';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          grid = cases[name];
+          rows = grid.length;
+          cols = grid[0].length;
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="路径总和：逐行执行 Python，观察根到当前节点的路径、每层调用收到的剩余目标、调用栈与被短路跳过的子树。">
+<title>Path Sum · Algorithm Visuals</title>
+<link rel="stylesheet" href="../assets/visual.css"><link rel="stylesheet" href="../assets/guide.css"><link rel="stylesheet" href="../assets/tree-lesson.css"><link rel="stylesheet" href="../assets/tree-detail.css">
+<style>
+/* Drop the per-call target label below the point where the two child edges leave the node. */
+.tree-lesson svg text[data-visual-element^="label-"] { transform: translateY(12px); }
+</style>
+</head><body>
+<main class="tree-guide tree-lesson" id="lesson">
+<nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+<h1>Path Sum · 路径总和</h1>
+<p class="problem">Given a binary tree and a target number, decide whether some path that starts at the root and ends at a leaf has node values adding up to exactly that target.<span>示例：root = [5,4,8,11,null,13,4,7,2,null,null,null,1]，target_sum = 22 → True，因为 5 → 4 → 11 → 2 的和是 22。</span></p>
+<div class="learning-layout" data-learning-layout>
+<section class="animation-panel" data-animation-panel aria-label="算法逐步执行">
+<label class="settings">示例 <select data-case aria-label="路径总和示例"><option value="example1">示例 1：target_sum = 22 → True</option><option value="example2">示例 2：[1,2,3]，5 → False</option><option value="empty">示例 3：空树，0 → False</option><option value="trap">陷阱：[1,2]，1 → False</option></select></label>
+<div class="controls"><button type="button" data-action="previous">← 上一步</button><output data-count aria-live="polite"></output><button type="button" data-action="next">下一步 →</button><label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label></div>
+<p class="step-meta" data-phase></p>
+<div class="array-panel" data-arrays></div>
+<p class="diagram-caption" data-caption></p>
+<div class="diagram-workspace">
+<div class="stage" data-stage tabindex="0" role="group" aria-label="二叉树执行状态"><svg role="img" aria-label="树节点与指针"></svg></div>
+<div class="memory" data-memory><h3></h3><div class="memory-items" data-memory-items></div><p class="memory-note" data-memory-note></p></div>
+</div>
+<div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+<div class="state-grid"><div class="invariant"><strong>保持什么成立</strong><p data-invariant></p></div><div class="invariant"><strong>返回结果</strong><p class="result" data-result></p></div></div>
+</section>
+<aside class="code-panel" data-code-panel><h2>完整 Python 代码</h2><p class="code-status" data-code-status></p><pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import Optional</span><span class="code-line"> </span><span class="code-line">class TreeNode:</span><span class="code-line">    def __init__(self, val=0, left=None, right=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.left = left</span><span class="code-line">        self.right = right</span><span class="code-line"> </span><span class="code-line">def has_path_sum(root: Optional[TreeNode], target_sum: int) -&gt; bool:</span><span class="code-line" data-source-key="check">    if not root:</span><span class="code-line" data-source-key="empty">        return False</span><span class="code-line" data-source-key="leaf">    if not root.left and not root.right:</span><span class="code-line" data-source-key="match">        return target_sum == root.val</span><span class="code-line" data-source-key="remaining">    remaining = target_sum - root.val</span><span class="code-line" data-source-key="left">    return (has_path_sum(root.left, remaining)</span><span class="code-line" data-source-key="right">            or has_path_sum(root.right, remaining))</span></code></pre></aside>
+</div>
+<section class="section"><h2>向下传“还差多少”</h2><p class="section-intro">每进入一个节点，就把它的值从目标里扣掉，再把 remaining 交给两个孩子。于是每层调用只需要回答一个局部问题：从这里出发，能不能走到某个叶子，并恰好凑出收到的 target_sum？</p><div class="card-grid"><article class="paper-card"><strong>参数本身就是路径状态</strong><p>示例 1 中，5 收到 22，传给 4 的是 17，传给 11 的是 13，传给 2 的是 2。target_sum 总是“原目标减去祖先路径和”，所以不需要额外的路径列表或全局变量；回到父调用时，父调用自己的 target_sum 也没被改动。</p></article><article class="paper-card"><strong>or 的短路就是剪枝</strong><p>左子树一旦返回 True，表达式 left or right 已经确定为 True，Python 不再调用右侧。示例 1 在 2 处找到答案后，4 的空右孩子和整棵 8 子树都被跳过（虚线节点）。</p></article></div></section>
+<section class="section"><h2>只在叶子判断，空树不是路径</h2><p class="section-intro">题目要的是根到叶子的路径。如果在“和已凑够”的内部节点直接返回，就会把不完整的路径当成答案。陷阱示例 [1,2]、target_sum = 1：根 1 的 remaining 已经是 0，但 1 还有左孩子，所以继续向下；2 不匹配，右侧 None 返回 False，最终是 False。</p><div class="card-grid"><article class="paper-card"><strong>为什么叶子检查放在 None 检查之后</strong><p>None 不是叶子，它只是“这一侧没有节点”。如果在 None 处比较 target_sum == 0，单孩子节点会通过它的空侧伪造一条路径，[1,2] 与 1 就会错误地返回 True。叶子必须是两个孩子都为 None 的真实节点。</p></article><article class="paper-card"><strong>负数让提前停止失效</strong><p>节点值可以是负数，所以 remaining 变成负数或 0 都不能提前放弃：后面的负值可能把和拉回来。唯一安全的停止点是叶子，以及 or 已经得到 True 的短路。空树直接返回 False，即使 target_sum 是 0。</p></article></div></section>
+<section class="section"><h2>代价</h2><p class="section-intro">最坏情况下每个节点进入一次，每次只做常数工作：O(n) 时间。调用栈深度等于树高 h，平衡树 O(log n)，退化成链时 O(n)。找到答案后短路，实际访问的节点可能远少于 n。</p><div class="card-grid"><article class="paper-card"><strong>改成显式栈</strong><p>把 (node, remaining) 成对压栈，弹出叶子时比较，非叶子把孩子与新的 remaining 压回去。顺序不同，结论与复杂度相同，也避开了极深树的递归深度限制。</p></article><article class="paper-card"><strong>要返回所有路径时</strong><p>Path Sum II 不能短路：需要一份随递归增减的 path 列表，在匹配的叶子处复制一份保存，返回前弹出当前节点。</p></article></div></section>
+<nav class="related-nav" aria-label="相关题目">相关题目：<a href="../maximum-sum-of-a-continuous-path-in-a-binary-tree/">二叉树最大路径和</a><a href="../balanced-binary-tree-validation/">平衡二叉树验证</a><a href="../invert-binary-tree/">翻转二叉树</a><a href="../?chapter=trees">Trees 章节</a><a href="../">目录</a></nav>
+</main>
+<script src="../assets/core.js"></script><script src="../assets/tree-lesson.js"></script><script src="../assets/tree-detail.js"></script>
+<script>
+(() => {
+'use strict';
+const root=document.querySelector('#lesson');
+const {valueOf}=window.TreeLesson;
+const {recorder,mount}=window.TreeDetail;
+const selector=root.querySelector('[data-case]');
+if(selector){const saved=new URLSearchParams(location.search).get('case');if([...selector.options].some(o=>o.value===saved))selector.value=saved;selector.addEventListener('change',()=>{const url=new URL(location.href);url.searchParams.set('case',selector.value);history.replaceState(history.state,'',url);});}
+
+const CASES={
+ example1:{target:22,values:[5,4,8,11,null,13,4,7,2,null,null,null,1]},
+ example2:{target:5,values:[1,2,3]},
+ empty:{target:0,values:[]},
+ trap:{target:1,values:[1,2]}
+};
+const py=flag=>flag?'True':'False';
+
+// LeetCode level order: a null takes a slot but has no children of its own.
+function build(values){
+ const nodes={};
+ if(!values.length||values[0]==null) return {nodes,top:null};
+ let count=0;
+ const make=val=>{const id=`n${count++}`;nodes[id]={val,left:null,right:null};return id;};
+ const top=make(values[0]),queue=[top];let index=1;
+ while(queue.length&&index<values.length){
+  const parent=queue.shift();
+  for(const side of ['left','right']){
+   if(index>=values.length) break;
+   const val=values[index++];
+   if(val!=null){const child=make(val);nodes[parent][side]=child;queue.push(child);}
+  }
+ }
+ return {nodes,top};
+}
+
+function makeFrames(){
+ const {target,values}=CASES[selector.value];
+ const {nodes,top}=build(values);
+ const val=id=>valueOf(nodes,id);
+ const state={nodes,root:top,focus:top,reference:'root',labels:{},marked:[],memory:[],phase:'前序 · 向下传 remaining',
+  caption:'灰带是根到当前节点的路径；节点下方 t= 是该调用收到的 target_sum，✓ / ✗ 是它的返回值；虚线节点被 or 短路跳过。',
+  invariant:`每层调用收到的 target_sum = ${target} − 祖先路径和。只有真实叶子才比较，空的一侧返回 False。`};
+ const stack=[];
+ const pathIds=()=>stack.map(call=>call.id).filter(Boolean);
+ const pathText=ids=>ids.map(id=>nodes[id].val).join(' → ');
+ const pathSum=ids=>ids.reduce((sum,id)=>sum+nodes[id].val,0);
+ const {frames,emit}=recorder(state,stack,{
+  name:'has_path_sum',
+  outer:'这是最外层调用，它的布尔值就是答案。',
+  locals:call=>({target_sum:call.t,remaining:call.rem}),
+  returnValue:(key,call)=>call?.returning?call.ret:undefined,
+  receive:(side,value)=>`${side==='left'?'左侧':'右侧'}调用的结果是 ${value}${value==='True'?'：or 已确定为 True。':side==='left'?'：还要尝试右侧。':'：它就是 or 的结果。'}`,
+  decision:(key,call)=>{
+   if(!call?.id) return null;
+   const node=nodes[call.id],ids=pathIds();
+   if(key==='leaf') return {title:'是不是叶子？',value:`left = ${val(node.left)} · right = ${val(node.right)}`,detail:!node.left&&!node.right?'两侧都是 None：这是叶子，现在比较。':'至少一侧还有节点：路径没走完，不能在这里下结论。'};
+   if(key==='match') return {title:'叶子比较',value:`${call.t} == ${node.val} → ${call.ret}`,detail:`路径 ${pathText(ids)} 的和是 ${pathSum(ids)}，${call.ret==='True'?'正好等于':'不等于'}目标 ${target}。`};
+   if(key==='remaining') return {title:'传给孩子的剩余目标',value:`${call.t} − ${node.val} = ${call.rem}`,detail:call.rem===0?'剩余已经是 0，但这里不是叶子，所以还不能返回 True。':`孩子只需从自己出发再凑出 ${call.rem}。`};
+   return null;
+  },
+  landmark:(key,call)=>key==='remaining'&&call?.rem===0?'和已够但不是叶子':key==='match'&&call?.ret==='False'?'叶子不匹配':key==='match'&&call?.ret==='True'?'找到路径':key==='empty'?'None 返回 False':key==='left'&&call?.returning?'or 短路':null
+ });
+ function view(extra={}){
+  const ids=pathIds(),current=stack.at(-1);
+  return {focus:current?current.id:top,paths:ids.length?[ids]:[],...extra};
+ }
+ function skip(id){
+  if(!id) return;
+  state.labels[id]='跳过';
+  const walk=node=>{if(!node) return;state.marked.push(node);walk(nodes[node].left);walk(nodes[node].right);};
+  walk(id);
+ }
+ let lastKey='check';
+ function visit(id,t,parent,side){
+  const call={id,t,rem:null};stack.push(call);
+  if(id) state.labels[id]=`t=${t}`;
+  const where=parent?`${val(parent)} 的${side==='left'?'左':'右'}孩子`:'根';
+  const ids=pathIds();
+  emit('check','if not root',id?`进入 ${val(id)}。灰带是路径 ${pathText(ids)}；节点下方 t=${t} 是它收到的 target_sum${ids.length>1?`（${target} 减去祖先 ${pathText(ids.slice(0,-1))}）`:''}。root 不是 None。`:`${where}是 None，这一侧没有节点。`,view());
+  if(!id){
+   call.returning=true;call.ret='False';lastKey='empty';
+   emit('empty','return False',parent?`空的一侧不是叶子，不能凭 target_sum = ${t} 构成路径。`:'空树没有任何根到叶路径，即使 target_sum 是 0 也返回 False。',view());
+   stack.pop();return false;
+  }
+  const node=nodes[id],leaf=!node.left&&!node.right;
+  emit('leaf','if not root.left and not root.right',leaf?`${node.val} 没有孩子，是叶子：只在这里比较。`:`${node.val} 还有孩子，不是叶子，继续向下。`,view());
+  if(leaf){
+   const ok=t===node.val;call.returning=true;call.ret=py(ok);state.labels[id]=`t=${t} ${ok?'✓':'✗'}`;lastKey='match';
+   emit('match',`return ${t} == ${node.val}`,ok?`${t} 等于叶子值 ${node.val}：${pathText(pathIds())} 的和正好是 ${target}，标记 ✓。`:`${t} 不等于叶子值 ${node.val}：${pathText(pathIds())} 的和是 ${pathSum(pathIds())}，不是 ${target}，标记 ✗。`,view());
+   stack.pop();return ok;
+  }
+  call.rem=t-node.val;
+  emit('remaining',`remaining = ${t} - ${node.val} = ${call.rem}`,`扣掉 ${node.val}，孩子还需凑出 ${call.rem}。`,view());
+  emit('left',`has_path_sum(root.left, ${call.rem})`,`暂停 ${node.val}，带着 ${call.rem} 进入左侧 ${val(node.left)}。`,view());
+  const leftResult=visit(node.left,call.rem,id,'left');
+  emit('left',`左侧返回 ${py(leftResult)}`,leftResult?`${node.val} 收到 True。`:`${node.val} 收到 False，左侧没有合格路径。`,view({returnEdge:node.left?{from:node.left,to:id,text:py(leftResult)}:null}));
+  if(leftResult){
+   skip(node.right);call.returning=true;call.ret='True';state.labels[id]=`t=${t} ✓`;lastKey='left';
+   emit('left','return True  # or 短路，右侧不调用',node.right?`右侧 ${val(node.right)} 的整棵子树被跳过（虚线），直接返回 True。`:'右孩子是 None，也不再调用，直接返回 True。',view());
+   stack.pop();return true;
+  }
+  emit('right',`has_path_sum(root.right, ${call.rem})`,`左侧失败，带着同一个 ${call.rem} 进入右侧 ${val(node.right)}。`,view());
+  const rightResult=visit(node.right,call.rem,id,'right');
+  emit('right',`右侧返回 ${py(rightResult)}`,`${node.val} 收到 ${py(rightResult)}。`,view({returnEdge:node.right?{from:node.right,to:id,text:py(rightResult)}:null}));
+  call.returning=true;call.ret=py(rightResult);state.labels[id]=`t=${t} ${rightResult?'✓':'✗'}`;lastKey='right';
+  emit('right',`return False or ${py(rightResult)}`,rightResult?`${node.val} 返回 True。`:`两侧都失败，${node.val} 返回 False。`,view());
+  stack.pop();return rightResult;
+ }
+ const answer=visit(top,target,null,null);
+ const found=[];
+ if(answer){
+  // Rebuild the found path from the final ✓ labels: each ✓ node has exactly one ✓ child on it.
+  let id=top;
+  while(id){found.push(id);const node=nodes[id];id=[node.left,node.right].find(child=>child&&state.labels[child]?.endsWith('✓'));}
+ }
+ emit(lastKey,`has_path_sum(root, ${target}) = ${py(answer)}`,answer?`返回 True：${pathText(found)} = ${target}。`:top?`所有根到叶路径都试过，没有和为 ${target} 的路径。`:'空树返回 False。',
+  {focus:top,paths:found.length?[found]:[],memory:[],memoryNote:'',
+   result:answer?`True · ${pathText(found)} = ${target}`:top?`False · 没有和为 ${target} 的根到叶路径`:'False · 空树没有根到叶路径'});
+ // The shared recorder names the parameter "node"; this solution calls it root.
+ for(const frame of frames){
+  for(const item of frame.state.memory||[]) if(typeof item.label==='string') item.label=item.label.replace(/^node = /,'root = ');
+  if(frame.state.handoff?.route) frame.state.handoff.route=frame.state.handoff.route.replace(/node → /g,'root → ');
+ }
+ return frames;
+}
+mount(root,makeFrames);
+})();
+</script></body></html>

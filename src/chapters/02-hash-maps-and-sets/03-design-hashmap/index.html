@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design HashMap 设计哈希映射：key % bucket_count 选出桶，桶里用 [key, value] 链表处理冲突；put 先扫描再追加，get 和 remove 只比较同一个桶里的键。" />
+    <title>Design HashMap · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 500px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .calls p { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid #e9e5d9; font: 12px/1.5 monospace; overflow-wrap: anywhere; }
+      .calls p span { color: #555; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="hashmap-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Design HashMap · 设计哈希映射</h1></div></header>
+      <p class="problem">Build a map from integer keys to integer values without any built-in hash table. <code>put(key, value)</code> inserts the pair or overwrites the old value, <code>get(key)</code> returns the stored value or -1, and <code>remove(key)</code> deletes the key if it is present.<span lang="zh-CN">示例：put(1, 1)、put(2, 2)、get(1) → 1、get(3) → -1、put(2, 1)、get(2) → 1、remove(2)、get(2) → -1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="哈希映射逐步执行">
+          <label class="settings">示例 <select data-case aria-label="哈希映射示例"><option value="book">题目示例</option><option value="collision">冲突：3 和 10 同在 3 号桶</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="哈希映射执行状态">
+            <svg data-scene viewBox="0 0 440 344" role="img" aria-label="左侧一列是 self.buckets 的 7 个桶，编号 0 到 6；每个桶向右连出一条 [key, value] 节点链；顶部是当前调用和 key % 7 的计算"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>key</dt><dd data-value="key"></dd></div>
+              <div><dt>index</dt><dd data-value="index"></dd></div>
+              <div><dt>bucket 长度</dt><dd data-value="length"></dd></div>
+              <div><dt>pair</dt><dd data-value="pair"></dd></div>
+              <div><dt>pair[0] == key</dt><dd data-value="match"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol><p><span>输出 </span><span data-output></span></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="hashmap-code-title">
+          <h2 id="hashmap-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class MyHashMap:</span><span class="code-line">    def __init__(self, bucket_count: int = 1009):</span><span class="code-line" data-source-key="init-count">        self.bucket_count = bucket_count</span><span class="code-line" data-source-key="init-buckets">        self.buckets = [[] for _ in range(bucket_count)]</span><span class="code-line"> </span><span class="code-line">    def put(self, key: int, value: int) -&gt; None:</span><span class="code-line" data-source-key="put-index">        index = key % self.bucket_count</span><span class="code-line" data-source-key="put-bucket">        bucket = self.buckets[index]</span><span class="code-line" data-source-key="put-for">        for pair in bucket:</span><span class="code-line" data-source-key="put-if">            if pair[0] == key:</span><span class="code-line" data-source-key="put-update">                pair[1] = value</span><span class="code-line" data-source-key="put-return">                return</span><span class="code-line" data-source-key="put-append">        bucket.append([key, value])</span><span class="code-line"> </span><span class="code-line">    def get(self, key: int) -&gt; int:</span><span class="code-line" data-source-key="get-index">        index = key % self.bucket_count</span><span class="code-line" data-source-key="get-bucket">        bucket = self.buckets[index]</span><span class="code-line" data-source-key="get-for">        for pair in bucket:</span><span class="code-line" data-source-key="get-if">            if pair[0] == key:</span><span class="code-line" data-source-key="get-found">                return pair[1]</span><span class="code-line" data-source-key="get-missing">        return -1</span><span class="code-line"> </span><span class="code-line">    def remove(self, key: int) -&gt; None:</span><span class="code-line" data-source-key="rm-index">        index = key % self.bucket_count</span><span class="code-line" data-source-key="rm-bucket">        bucket = self.buckets[index]</span><span class="code-line" data-source-key="rm-for">        for i, pair in enumerate(bucket):</span><span class="code-line" data-source-key="rm-if">            if pair[0] == key:</span><span class="code-line" data-source-key="rm-pop">                bucket.pop(i)</span><span class="code-line" data-source-key="rm-return">                return</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="hm-idea"><h2 id="hm-idea">取模选桶，桶内拉链</h2><p class="section-intro"><code>key % bucket_count</code> 把任意整数键映射到固定范围的桶编号，于是每次操作只看一个桶，而不是整张表。不同的键可能算出同一个编号（冲突），所以每个桶是一条 <code>[key, value]</code> 链：链里的每个节点都保存完整的键，查找时逐个比较 <code>pair[0] == key</code>，才能分清同桶的不同键。</p><div class="card-grid"><article class="paper-card"><strong>put 先扫描，再追加</strong><p>如果不先扫描就直接 append，覆盖旧值会在同一个桶里留下两个相同的键，get 可能读到旧值。扫描找到相同的键就原地改 <code>pair[1]</code>；整条链都不匹配才追加新节点。</p></article><article class="paper-card"><strong>比较的是 key，不是 index</strong><p>3 和 10 都落在 3 号桶。<code>remove(3)</code> 只弹出键等于 3 的那个节点，10 留在桶里，<code>get(10)</code> 仍然返回 100。只按 index 判断就会把整个桶的键混为一谈。</p></article></div></section>
+      <section class="section" aria-labelledby="hm-cost"><h2 id="hm-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>平均 O(1 + n / m)，最坏 O(n)</strong><p>n 是已存的键数，m 是桶数，n / m 是负载因子，即每条链的平均长度。键分布均匀时链很短，put、get、remove 近似 O(1)；所有键都挤进同一个桶时退化为扫描整条链。</p></article><article class="paper-card"><strong>Space · O(m + n)</strong><p>m 个桶各占一个空列表，n 个键各占一个 [key, value] 节点。默认 1009 是质数，对很多有规律的键（例如都是 10 的倍数）分布更均匀。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../longest-chain-of-consecutive-numbers/">最长连续数字链</a><a href="../geometric-sequence-triplets/">等比数列三元组</a><a href="../lru-cache/">LRU 缓存</a><a href="../map-sum-pairs/">键值映射前缀和</a><a href="../?chapter=hash-maps-and-sets">Hash Maps and Sets 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#hashmap-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const WASH = '#f8f6f0';
+        const MARK = '#e9e5d9';
+        scene.defineMarker('hm-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('hm-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const BUCKETS = 7;
+        const cases = {
+          book: [['put', 1, 1], ['put', 2, 2], ['get', 1], ['get', 3], ['put', 2, 1], ['get', 2], ['remove', 2], ['get', 2]],
+          collision: [['put', 3, 30], ['put', 10, 100], ['put', 3, 31], ['get', 3], ['remove', 3], ['get', 10]]
+        };
+        let calls;
+
+        // Geometry: one bucket row per index, chains extend to the right.
+        const ROW_TOP = 64;
+        const ROW_GAP = 40;
+        const CELL_X = 90;
+        const CELL_W = 46;
+        const ROW_H = 28;
+        const NODE_X = 166;
+        const NODE_W = 84;
+        const NODE_GAP = 104;
+        const rowTop = row => ROW_TOP + row * ROW_GAP;
+        const rowMid = row => rowTop(row) + ROW_H / 2;
+        const nodeX = slot => NODE_X + slot * NODE_GAP;
+        const box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+
+        const callText = ([method, key, value]) => method === 'put' ? `put(${key}, ${value})` : `${method}(${key})`;
+        const showValue = value => value == null ? 'null' : String(value);
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            buckets: Array.from({ length: BUCKETS }, () => []),
+            callIndex: -1, key: null, index: null, slot: null, match: null,
+            changed: null, removed: null, ret: undefined, outputs: []
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          state.outputs.push(null);
+          add(['init-count', 'init-buckets'], 'MyHashMap(7)', 'self.bucket_count = 7; self.buckets = [[] for _ in range(7)]',
+            '用 7 个桶构造，冲突更容易出现（默认值是 1009）。每个桶是一个空列表，之后存放 [key, value] 节点。');
+
+          calls.forEach(([method, key, value], callIndex) => {
+            const call = callText([method, key, value]);
+            const prefix = method === 'remove' ? 'rm' : method;
+            const index = key % BUCKETS;
+            const bucket = state.buckets[index];
+            Object.assign(state, { callIndex, key, index, slot: null, match: null, changed: null, removed: null, ret: undefined });
+            const others = bucket.map(pair => pair[0]);
+            add([`${prefix}-index`, `${prefix}-bucket`], `${call} · index = ${index}`, `index = ${key} % 7  # ${index}; bucket = self.buckets[${index}]`,
+              bucket.length
+                ? `${key} 除以 7 余 ${index}，只需要看 ${index} 号桶。桶里已有键 ${others.join('、')}，要逐个比较。`
+                : `${key} 除以 7 余 ${index}，只需要看 ${index} 号桶，它目前是空的。`);
+
+            let found = -1;
+            for (let slot = 0; slot < bucket.length; slot += 1) {
+              const stored = bucket[slot][0];
+              const equal = stored === key;
+              state.slot = slot;
+              state.match = equal;
+              const indexName = method === 'remove' ? `i = ${slot}, ` : '';
+              add([`${prefix}-for`, `${prefix}-if`], `${call} · 比较 ${stored} 与 ${key}`, `${indexName}pair = [${bucket[slot].join(', ')}]; pair[0] == key  # ${stored} == ${key} → ${equal ? 'True' : 'False'}`,
+                equal
+                  ? `第 ${slot} 个节点的键就是 ${key}，找到了。`
+                  : `${stored} 和 ${key} 同在 ${index} 号桶，但键不同（冲突），继续看下一个节点。`);
+              if (equal) { found = slot; break; }
+            }
+
+            if (method === 'put') {
+              if (found >= 0) {
+                const old = bucket[found][1];
+                bucket[found][1] = value;
+                state.changed = { row: index, slot: found, kind: 'update' };
+                state.outputs.push(null);
+                state.ret = null;
+                add(['put-update', 'put-return'], `${call} · 覆盖 ${old} → ${value}`, `pair[1] = ${value}; return`,
+                  `键 ${key} 已存在，只改这个节点的值：${old} → ${value}。直接 return，不追加新节点，桶里不会出现两个 ${key}。`);
+              } else {
+                bucket.push([key, value]);
+                Object.assign(state, { slot: null, match: null });
+                state.changed = { row: index, slot: bucket.length - 1, kind: 'append' };
+                state.outputs.push(null);
+                state.ret = null;
+                add(bucket.length === 1 ? ['put-for', 'put-append'] : ['put-append'], `${call} · append`, `bucket.append([${key}, ${value}])`,
+                  bucket.length === 1
+                    ? `桶是空的，for 循环一次也不执行；把 [${key}, ${value}] 追加为 ${index} 号桶的第一个节点。`
+                    : `整条链都没有键 ${key}，把 [${key}, ${value}] 追加到 ${index} 号桶末尾。现在 ${bucket.map(pair => pair[0]).join(' 和 ')} 共用这个桶。`);
+              }
+            } else if (method === 'get') {
+              if (found >= 0) {
+                const result = bucket[found][1];
+                state.outputs.push(result);
+                state.ret = result;
+                add(['get-found'], `${call} 返回 ${result}`, `return pair[1]  # ${result}`,
+                  bucket.length > 1 ? `返回这个节点的值 ${result}。同桶的另一个键不受影响，因为比较的是完整的键。` : `返回这个节点的值 ${result}。`);
+              } else {
+                Object.assign(state, { slot: null, match: null });
+                state.outputs.push(-1);
+                state.ret = -1;
+                add(bucket.length ? ['get-missing'] : ['get-for', 'get-missing'], `${call} 返回 -1`, 'return -1',
+                  bucket.length ? `${index} 号桶扫完也没有键 ${key}，返回 -1。` : `${index} 号桶是空的，循环不执行，键 ${key} 不存在，返回 -1。`);
+              }
+            } else if (found >= 0) {
+              const [gone] = bucket.splice(found, 1);
+              Object.assign(state, { slot: null, match: null });
+              state.removed = { row: index, pair: gone };
+              state.outputs.push(null);
+              state.ret = null;
+              add(['rm-pop', 'rm-return'], `${call} · pop(${found})`, `bucket.pop(${found}); return`,
+                bucket.length
+                  ? `只弹出 [${gone.join(', ')}]，后面的节点前移；${bucket.map(pair => pair[0]).join('、')} 仍留在 ${index} 号桶。`
+                  : `弹出 [${gone.join(', ')}]，${index} 号桶又变回空列表。`);
+            } else {
+              Object.assign(state, { slot: null, match: null });
+              state.outputs.push(null);
+              state.ret = null;
+              add(['rm-for'], `${call} · 未找到`, 'for 循环结束，函数直接结束',
+                `${index} 号桶里没有键 ${key}，什么也不删。`);
+            }
+          });
+          return frames;
+        }
+
+        function indexLabelAt(state) {
+          return state.index == null ? null : { y: rowMid(state.index) };
+        }
+
+        function draw(state, labelAt = indexLabelAt(state)) {
+          scene.update(({ text, path, circle }) => {
+            // Top line: the current call and its hash computation.
+            if (state.callIndex < 0) {
+              text('call', { x: 12, y: 24, 'font-size': 14, class: 'mono', fill: INK }, 'MyHashMap(7)');
+              text('hash', { x: 180, y: 24, 'font-size': 14, class: 'mono', fill: MUTED }, 'bucket_count = 7');
+            } else {
+              const call = calls[state.callIndex];
+              const done = state.ret !== undefined && call[0] === 'get';
+              text('call', { x: 12, y: 24, 'font-size': 14, class: 'mono', fill: INK }, done ? `${callText(call)} → ${state.ret}` : callText(call));
+              text('hash', { x: 180, y: 24, 'font-size': 14, class: 'mono', fill: MUTED }, `index = ${state.key} % 7 = ${state.index}`);
+            }
+            text('buckets-title', { x: CELL_X + CELL_W / 2, y: 50, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, 'self.buckets');
+            text('chain-title', { x: NODE_X, y: 50, 'font-size': 11, fill: DASH }, '每个节点 = [key, value]');
+
+            for (let row = 0; row < BUCKETS; row += 1) {
+              const top = rowTop(row);
+              const mid = rowMid(row);
+              const active = row === state.index;
+              const chain = state.buckets[row];
+              // Focus box goes first so it stays behind the cell text.
+              path(`cell-focus-${row}`, { d: box(CELL_X - 4, top - 4, CELL_W + 8, ROW_H + 8), fill: 'none', stroke: active ? DASH : 'none', 'stroke-dasharray': '4 3' });
+              path(`cell-${row}`, { d: box(CELL_X, top, CELL_W, ROW_H), fill: active ? WASH : PAPER, stroke: active ? INK : FAINT, 'stroke-width': active ? 2 : 1.2 });
+              text(`row-index-${row}`, { x: 80, y: mid + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: active ? INK : MUTED }, String(row));
+              if (!chain.length) {
+                text(`cell-empty-${row}`, { x: CELL_X + CELL_W / 2, y: mid + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: FAINT }, '[]');
+              } else {
+                circle(`cell-dot-${row}`, { cx: CELL_X + CELL_W / 2, cy: mid, r: 3.2, fill: LINK });
+                path(`cell-link-${row}`, { d: `M${CELL_X + CELL_W / 2 + 4} ${mid} L${nodeX(0) - 3} ${mid}`, stroke: LINK, 'stroke-width': 1.4, fill: 'none', 'marker-end': 'url(#hm-link)' });
+              }
+              chain.forEach(([key, value], slot) => {
+                const x = nodeX(slot);
+                const scanning = active && state.slot === slot;
+                const changed = state.changed && state.changed.row === row && state.changed.slot === slot ? state.changed.kind : null;
+                path(`node-focus-${row}-${key}`, { d: box(x - 4, top - 4, NODE_W + 8, ROW_H + 8), fill: 'none', stroke: scanning ? DASH : 'none', 'stroke-dasharray': '4 3' });
+                path(`node-key-bg-${row}-${key}`, { d: box(x + 1, top + 1, NODE_W / 2 - 1, ROW_H - 2, 1), fill: scanning ? MARK : PAPER, stroke: 'none' });
+                path(`node-value-bg-${row}-${key}`, { d: box(x + NODE_W / 2, top + 1, NODE_W / 2 - 1, ROW_H - 2, 1), fill: changed === 'update' ? MARK : PAPER, stroke: 'none' });
+                path(`node-${row}-${key}`, { d: box(x, top, NODE_W, ROW_H), fill: 'none', stroke: INK, 'stroke-width': changed ? 2.4 : 1.3 });
+                path(`node-split-${row}-${key}`, { d: `M${x + NODE_W / 2} ${top} V${top + ROW_H}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+                text(`node-k-${row}-${key}`, { x: x + NODE_W / 4, y: mid + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(key));
+                text(`node-v-${row}-${key}`, { x: x + NODE_W * 3 / 4, y: mid + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(value));
+                if (scanning) text(`node-pair-${row}`, { x: x + NODE_W / 4, y: top - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, 'pair');
+                if (changed) text(`node-change-${row}`, { x: x + NODE_W / 2, y: top - 7, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, changed === 'update' ? '覆盖 value' : '新追加');
+                if (slot < chain.length - 1) {
+                  path(`node-link-${row}-${key}`, { d: `M${x + NODE_W} ${mid} L${nodeX(slot + 1) - 3} ${mid}`, stroke: LINK, 'stroke-width': 1.4, fill: 'none', 'marker-end': 'url(#hm-link)' });
+                }
+              });
+              if (state.removed && state.removed.row === row) {
+                const x = nodeX(chain.length);
+                const label = `[${state.removed.pair.join(', ')}]`;
+                path(`ghost-${row}`, { d: box(x, top, NODE_W, ROW_H), fill: 'none', stroke: FAINT, 'stroke-dasharray': '4 3' });
+                text(`ghost-text-${row}`, { x: x + NODE_W / 2, y: mid + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: FAINT }, label);
+                path(`ghost-strike-${row}`, { d: `M${x + 10} ${mid} H${x + NODE_W - 10}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' });
+                text(`ghost-note-${row}`, { x: x + NODE_W / 2, y: top - 7, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '已移除');
+              }
+            }
+
+            // The index variable: a label on the left pointing at its bucket row.
+            if (labelAt) {
+              path('index-label', { d: box(6, labelAt.y - 11, 50, 22, 4), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text('index-label-text', { x: 31, y: labelAt.y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'index');
+              path('index-ref', { d: `M56 ${labelAt.y} L66 ${labelAt.y}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#hm-ref)' });
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const bucket = state.index == null ? null : state.buckets[state.index];
+          const pair = bucket && state.slot != null ? bucket[state.slot] : null;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="key"]').textContent = state.key == null ? '—' : String(state.key);
+          $('[data-value="index"]').textContent = state.index == null ? '—' : `${state.key} % 7 = ${state.index}`;
+          $('[data-value="length"]').textContent = bucket ? String(bucket.length) : '—';
+          $('[data-value="pair"]').textContent = pair ? `[${pair.join(', ')}]` : '—';
+          $('[data-value="match"]').textContent = pair ? (state.match ? 'True' : 'False') : '—';
+          const list = [['MyHashMap', 7], ...calls];
+          $('[data-calls]').replaceChildren(...list.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.outputs.length;
+            const label = index === 0 ? 'MyHashMap(7)' : callText(call);
+            item.textContent = done ? `${label} → ${showValue(state.outputs[index])}` : label;
+            const current = index === state.callIndex + 1;
+            item.className = current ? 'is-current' : done ? '' : 'is-pending';
+            if (current) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-output]').textContent = `[${state.outputs.map(showValue).join(', ')}]`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            const from = indexLabelAt(beforeState);
+            const to = indexLabelAt(state);
+            if (!to) return;
+            if (!from) {
+              svg.querySelectorAll('[data-visual-element^="index-"]').forEach(element => {
+                if (!motion.reduced) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+              });
+              return;
+            }
+            if (from.y === to.y || motion.reduced) return;
+            draw(state, from);
+            motion.tween({
+              duration: 280,
+              update: t => draw(state, { y: from.y + (to.y - from.y) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        calls = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          calls = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

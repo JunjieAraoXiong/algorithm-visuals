@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Daily Temperatures 每日温度：从左往右扫描，单调栈保存还在等更暖一天的下标，遇到更暖的一天就弹出并写入 answer[prev_day] = i - prev_day。" />
+    <title>Daily Temperatures · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .settings select { min-width: 0; flex: 1 1 auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .invariant { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .invariant strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .invariant p { margin: 0; color: #555; font-size: 13px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="daily-temp-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Daily Temperatures · 每日温度</h1></div></header>
+      <p class="problem">Given a list of daily temperatures, return a list where each position holds how many days you must wait after that day to get a strictly warmer temperature, or 0 if no warmer day ever comes.<span lang="zh-CN">示例：temperatures = [73, 74, 75, 71, 69, 72, 76, 73]，输出 [1, 1, 4, 2, 1, 1, 0, 0]。第 2 天 75° 要等到第 6 天的 76°，等 4 天。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="每日温度单调栈逐步执行">
+          <label class="settings">示例 <select data-case aria-label="每日温度示例"><option value="book">示例 1：[73, 74, 75, 71, 69, 72, 76, 73]</option><option value="rising">示例 2：[30, 40, 50, 60]</option><option value="short">示例 3：[30, 60, 90]</option><option value="tie">相等温度不出栈：[71, 71, 72]</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="每日温度执行状态">
+            <svg data-scene viewBox="0 0 500 262" role="img" aria-label="左侧柱子是每天的温度，柱下是下标和 answer 数组；浅底柱表示还在栈里等待的日子；右侧竖直的 stack 从栈底向上生长，最上面一格是栈顶 stack[-1]"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>i, temp</dt><dd data-value="today"></dd></div>
+              <div><dt>stack</dt><dd data-value="stack"></dd></div>
+              <div><dt>栈顶温度</dt><dd data-value="top"></dd></div>
+              <div><dt>prev_day</dt><dd data-value="prev"></dd></div>
+            </dl>
+            <article class="invariant"><strong>不变量 / Invariant</strong><p data-invariant></p></article>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="daily-temp-code-title">
+          <h2 id="daily-temp-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def dailyTemperatures(self, temperatures: List[int]) -&gt; List[int]:</span><span class="code-line">        """Return how many days each day waits for a warmer one (0 if never)."""</span><span class="code-line">        # Part 1: every answer starts at 0. The stack holds indices of days</span><span class="code-line">        # still waiting for a warmer day; their temperatures never increase</span><span class="code-line">        # from bottom to top.</span><span class="code-line" data-source-key="init-answer">        answer = [0] * len(temperatures)</span><span class="code-line" data-source-key="init-stack">        stack = []</span><span class="code-line"> </span><span class="code-line">        # Part 2: scan left to right. Today settles every cooler day</span><span class="code-line">        # waiting on top of the stack.</span><span class="code-line" data-source-key="loop">        for i, temp in enumerate(temperatures):</span><span class="code-line" data-source-key="while">            while stack and temperatures[stack[-1]] &lt; temp:</span><span class="code-line" data-source-key="pop">                prev_day = stack.pop()</span><span class="code-line" data-source-key="fill">                answer[prev_day] = i - prev_day</span><span class="code-line">            # Part 3: today now waits for its own warmer day.</span><span class="code-line" data-source-key="push">            stack.append(i)</span><span class="code-line"> </span><span class="code-line">        # Days still on the stack never see a warmer day, so they keep 0.</span><span class="code-line" data-source-key="return">        return answer</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="dt-idea"><h2 id="dt-idea">栈里放的是还在等待的日子</h2><p class="section-intro">暴力做法是每一天都往后找第一个更暖的日子，最坏 <code>O(n²)</code>。反过来想：新的一天到来时，回头结算之前那些还没等到更暖天气的日子。它们的温度从栈底到栈顶从不上升，因为如果上面那天更暖，下面那天早就被它结算出栈了。所以今天只需要和栈顶比较：栈顶更冷就弹出并写答案，遇到不比今天冷的栈顶就停下，它下面的日子只会更暖，不用再看。</p><div class="card-grid"><article class="paper-card"><strong>存下标，不存温度</strong><p>答案是天数差 <code>i - prev_day</code>，必须知道那天在哪儿；温度随时可以用 <code>temperatures[stack[-1]]</code> 查到。</p></article><article class="paper-card"><strong>一次结算多天</strong><p>示例 1 的第 5 天 72° 连续弹出第 4 天 69° 和第 3 天 71°，各写一个答案；碰到第 2 天 75° 停下，75° 要一直等到第 6 天。</p></article></div></section>
+      <section class="section" aria-labelledby="dt-strict"><h2 id="dt-strict">严格小于，以及留在栈里的日子</h2><p class="section-intro">条件是 <code>&lt;</code> 而不是 <code>&lt;=</code>：题目要严格更暖，相等的温度不能结算。扫描结束后仍在栈里的日子之后再也没有更暖的天气，<code>answer</code> 一开始就填了 0，所以不需要额外处理。</p><div class="card-grid"><article class="paper-card"><strong>相等温度不出栈</strong><p><code>[71, 71, 72]</code>：第 1 天的 71° 不会弹出第 0 天的 71°，两天都留在栈里；第 2 天的 72° 一次结算两天，得到 <code>[2, 1, 0]</code>。</p></article><article class="paper-card"><strong>栈里剩下的就是 0</strong><p>示例 1 结束时栈里是第 6 天 76° 和第 7 天 73°：它们右边没有更暖的日子，答案保持 0。</p></article></div></section>
+      <section class="section" aria-labelledby="dt-cost"><h2 id="dt-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n)</strong><p>while 循环看起来是嵌套的，但每个下标只入栈一次、最多出栈一次，所有弹出加起来不超过 n 次；每天还有一次让循环停下的比较，总共 O(n)。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>温度一路不升时（例如 <code>[76, 75, 74]</code>）没有任何日子出栈，栈最多存下全部 n 个下标；answer 是输出本身。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../next-largest-number-to-the-right/">右侧下一个更大数</a><a href="../maximums-of-sliding-window/">滑动窗口最大值</a><a href="../?chapter=stacks">Stacks 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#daily-temp-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('dt-arrow', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const cases = {
+          book: [73, 74, 75, 71, 69, 72, 76, 73],
+          rising: [30, 40, 50, 60],
+          short: [30, 60, 90],
+          tie: [71, 71, 72]
+        };
+        const INV = {
+          init: 'answer 全是 0；stack 为空。栈里只放还没等到更暖一天的日子的下标。',
+          check: '栈里的温度从栈底到栈顶从不上升，所以只需要拿今天和栈顶比较。',
+          pop: '栈顶比今天冷：今天就是它等到的第一个更暖的日子。',
+          fill: '答案是两个下标的差 i - prev_day；每个下标只会被结算这一次。',
+          push: '今天压入栈顶后，栈里的温度从栈底到栈顶仍然不上升。',
+          done: '每个下标入栈一次、最多出栈一次，总时间 O(n)。栈里剩下的日子答案保持 0。'
+        };
+
+        const LEFT = 60;
+        const RIGHT = 350;
+        const BASE = 196;
+        const STACK_X = 384;
+        const STACK_W = 96;
+        const CELL_H = 26;
+        const ANS_Y = 222;
+        let temps;
+        let geom;
+
+        const fmt = list => `[${list.join(', ')}]`;
+
+        function setCase(name) {
+          temps = cases[name];
+          const n = temps.length;
+          const slot = Math.min(56, (RIGHT - LEFT) / n);
+          const barW = Math.min(36, slot * 0.72);
+          const start = LEFT + ((RIGHT - LEFT) - slot * n) / 2;
+          const lo = Math.min(...temps);
+          const hi = Math.max(...temps);
+          const bars = temps.map((t, i) => {
+            const x = start + i * slot + (slot - barW) / 2;
+            const h = 34 + ((t - lo) / (hi - lo || 1)) * 96;
+            return { x, cx: x + barW / 2, top: BASE - h };
+          });
+          geom = { n, barW, bars };
+        }
+
+        function buildFrames() {
+          const n = temps.length;
+          const frames = [];
+          const state = { i: null, stack: [], answer: Array(n).fill(0), resolved: Array(n).fill(false) };
+          const add = (keys, label, line, text, invariant, extra) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, invariant, state: clone({ ...state, phase: 'check', compare: null, popped: null, done: false, ...extra }) });
+          };
+          add(['init-answer', 'init-stack'], 'answer = [0] * n；stack = []', `answer = [0] * ${n}; stack = []`,
+            'answer 先全部填 0（等不到更暖的日子就保持 0）；stack 为空，用来存还在等更暖一天的日子的下标。', INV.init, { phase: 'init' });
+
+          temps.forEach((temp, i) => {
+            state.i = i;
+            let first = true;
+            for (;;) {
+              const keys = first ? ['loop', 'while'] : ['while'];
+              const top = state.stack.length ? state.stack[state.stack.length - 1] : null;
+              if (top !== null && temps[top] < temp) {
+                add(keys, `i = ${i} · ${temps[top]} < ${temp}`,
+                  `while stack and temperatures[${top}] < ${temp}  # ${temps[top]} < ${temp} 成立`,
+                  first
+                    ? `第 ${i} 天 ${temp}°。栈顶是第 ${top} 天（${temps[top]}°），比今天冷：今天就是它等到的更暖的一天。`
+                    : `新的栈顶第 ${top} 天（${temps[top]}°）也比今天的 ${temp}° 冷，继续结算。`,
+                  INV.check, { compare: top });
+                const prev = state.stack.pop();
+                add(['pop'], `i = ${i} · 弹出第 ${prev} 天`, `prev_day = stack.pop()  # prev_day = ${prev}`,
+                  `第 ${prev} 天出栈，prev_day = ${prev}。它已经等到更暖的日子，不需要再留在栈里。`, INV.pop, { phase: 'pop', popped: prev });
+                state.answer[prev] = i - prev;
+                state.resolved[prev] = true;
+                add(['fill'], `answer[${prev}] = ${i - prev}`, `answer[${prev}] = ${i} - ${prev}  # = ${i - prev}`,
+                  `从第 ${prev} 天到第 ${i} 天要等 ${i - prev} 天，写入 answer[${prev}]。`, INV.fill, { phase: 'fill', popped: prev });
+                first = false;
+                continue;
+              }
+              let text;
+              let line;
+              if (top === null) {
+                line = 'while stack and ...  # 栈为空，条件为假';
+                text = first
+                  ? (i === 0 ? `第 0 天 ${temp}°：之前没有任何日子在等，栈为空，while 不执行。` : `第 ${i} 天 ${temp}°：栈为空，没有日子在等，while 不执行。`)
+                  : '栈已经空了：之前等待的日子都结算完了，退出 while。';
+              } else {
+                line = `while stack and temperatures[${top}] < ${temp}  # ${temps[top]} < ${temp} 不成立`;
+                const lead = first ? `第 ${i} 天 ${temp}°。` : '';
+                text = temps[top] === temp
+                  ? `${lead}栈顶第 ${top} 天也是 ${temps[top]}°：相等不算更暖，不能结算，停止弹出。`
+                  : `${lead}栈顶第 ${top} 天 ${temps[top]}° 比今天暖，停止弹出；它下面的日子只会更暖。`;
+              }
+              add(keys, top === null ? `i = ${i} · 栈为空` : `i = ${i} · ${temps[top]} ≥ ${temp}`, line, text, INV.check, { compare: top });
+              break;
+            }
+            state.stack.push(i);
+            add(['push'], `i = ${i} · 第 ${i} 天入栈`, `stack.append(${i})  # stack = ${fmt(state.stack)}`,
+              `第 ${i} 天（${temp}°）也要等自己的更暖一天，压入栈顶。`, INV.push, { phase: 'push' });
+          });
+          state.i = null;
+          const left = state.stack.length ? `栈里剩下的第 ${state.stack.join('、')} 天之后没有更暖的日子，答案保持 0。` : '栈已空，每一天都等到了更暖的日子。';
+          add(['return'], '返回 answer', `return answer  # ${fmt(state.answer)}`, `扫描结束。${left}`, INV.done, { phase: 'return', done: true });
+          return frames;
+        }
+
+        const rect = (x, y, w, h, r = 2) => `M ${x + r} ${y} H ${x + w - r} Q ${x + w} ${y} ${x + w} ${y + r} V ${y + h - r} Q ${x + w} ${y + h} ${x + w - r} ${y + h} H ${x + r} Q ${x} ${y + h} ${x} ${y + h - r} V ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
+        const HIDDEN = 'M 0 0';
+        const halo = { stroke: '#fffdf8', 'stroke-width': 3, 'paint-order': 'stroke' };
+
+        function stackSlot(k) {
+          const slots = Math.max(...framesMaxDepth) + 1;
+          const pitch = Math.min(32, (BASE - CELL_H - 44) / Math.max(1, slots - 1));
+          return { y: BASE - CELL_H - k * pitch };
+        }
+
+        // Every element is drawn on every frame (hidden when idle) so the
+        // drawing order never changes between frames.
+        function draw(state, t = 1, from = null) {
+          const { n, barW, bars } = geom;
+          const inStack = new Set(state.stack);
+          const fresh = from && t < 1;
+          const fadeIn = (now, before) => (fresh && now && !before ? t : now ? 1 : 0);
+          const active = state.i !== null;
+          const bracket = (state.phase === 'pop' || state.phase === 'fill') && state.popped !== null;
+          const yb = bracket ? Math.min(bars[state.popped].top, bars[state.i].top) - 16 : 0;
+
+          scene.update(({ path, text }) => {
+            path('baseline', { d: `M ${LEFT - 6} ${BASE} H ${RIGHT + 4}`, stroke: '#333', 'stroke-width': 1.2, fill: 'none' });
+
+            // Today's temperature level: drawn behind the bars, so
+            // only cooler (shorter) waiting days show the line above them.
+            const level = state.phase === 'check' || state.phase === 'pop';
+            path('level', { d: level ? `M ${LEFT - 4} ${bars[state.i].top} H ${bars[state.i].x}` : HIDDEN, stroke: '#777', 'stroke-width': 1, 'stroke-dasharray': '1 3', fill: 'none', opacity: level ? 1 : 0 });
+
+            // Bars: tinted while the day is waiting on the stack.
+            bars.forEach((b, i) => {
+              path(`bar-${i}`, { d: rect(b.x, b.top, barW, BASE - b.top, 0), fill: inStack.has(i) ? '#e9e5d9' : '#fffdf8', stroke: '#272727', 'stroke-width': 1.4 });
+            });
+
+            bars.forEach((b, i) => {
+              text(`bar-v-${i}`, { x: b.cx, y: b.top + 16, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, String(temps[i]));
+              text(`bar-i-${i}`, { x: b.cx, y: BASE + 15, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#555' }, String(i));
+            });
+
+            // Current day i.
+            const cur = active ? bars[state.i] : null;
+            let cx = cur ? cur.cx : 0;
+            if (cur && fresh && from.i !== null && from.i !== state.i) cx = bars[from.i].cx + (cur.cx - bars[from.i].cx) * t;
+            path('cursor-box', { d: cur ? rect(cur.x - 4, cur.top - 4, barW + 8, BASE - cur.top + 4) : HIDDEN, fill: 'none', stroke: '#272727', 'stroke-width': 1.1, 'stroke-dasharray': '4 3', opacity: cur ? 1 : 0 });
+            text('cursor-label', { x: cx, y: 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#272727', opacity: cur ? 1 : 0 }, cur ? `i = ${state.i}` : '');
+            const arrowEnd = cur ? (bracket ? Math.max(32, yb - 18) : cur.top - 8) : 0;
+            path('cursor-arrow', { d: cur ? `M ${cx} 22 V ${arrowEnd}` : HIDDEN, stroke: '#555', 'stroke-width': 1.1, fill: 'none', 'marker-end': cur ? 'url(#dt-arrow)' : 'none', opacity: cur ? 1 : 0 });
+
+            // Stack top being compared with today.
+            const cmp = state.phase === 'check' && state.compare !== null ? state.compare : null;
+            const cb = cmp !== null ? bars[cmp] : null;
+            path('compare-box', { d: cb ? rect(cb.x - 4, cb.top - 4, barW + 8, BASE - cb.top + 4) : HIDDEN, fill: 'none', stroke: '#555', 'stroke-width': 1.1, 'stroke-dasharray': '2 3', opacity: cb ? 1 : 0 });
+            const cmpLabel = cb ? (temps[cmp] < temps[state.i] ? `${temps[cmp]} < ${temps[state.i]}` : `${temps[cmp]} ≥ ${temps[state.i]}`) : '';
+            text('compare-label', { x: cb ? cb.cx : 0, y: cb ? cb.top - 9 : 0, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: '#272727', ...halo, opacity: cb ? 1 : 0 }, cmpLabel);
+
+            // Settled wait: dashed arrow from prev_day to today.
+            const pb = bracket ? bars[state.popped] : null;
+            const bracketOp = bracket ? (fresh && from.phase !== 'pop' ? t : 1) : 0;
+            path('wait-arrow', { d: pb ? `M ${pb.cx} ${pb.top - 5} V ${yb} H ${cur.cx} V ${cur.top - 6}` : HIDDEN, fill: 'none', stroke: '#555', 'stroke-width': 1.2, 'stroke-dasharray': '5 3', 'marker-end': pb ? 'url(#dt-arrow)' : 'none', opacity: bracketOp });
+            const waitLabel = !pb ? '' : state.phase === 'pop' ? `prev_day = ${state.popped}` : `${state.i} − ${state.popped} = ${state.i - state.popped}`;
+            text('wait-label', { x: pb ? (pb.cx + cur.cx) / 2 : 0, y: pb ? yb - 5 : 0, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: '#272727', ...halo, opacity: bracketOp }, waitLabel);
+
+            // answer row.
+            text('answer-label', { x: LEFT - 10, y: ANS_Y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: '#555' }, 'answer');
+            bars.forEach((b, i) => {
+              const done = state.resolved[i] || state.done;
+              const appear = fadeIn(state.resolved[i], from && from.resolved[i]);
+              path(`ans-cell-${i}`, { d: rect(b.x, ANS_Y, barW, CELL_H), fill: '#fffdf8', stroke: done ? '#272727' : '#999', 'stroke-width': done ? 1.4 : 1 });
+              text(`ans-v-${i}`, { x: b.cx, y: ANS_Y + CELL_H / 2 + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: done ? '#272727' : '#999', opacity: state.resolved[i] ? appear : 1 }, String(state.answer[i]));
+            });
+            const fb = state.phase === 'fill' ? bars[state.popped] : null;
+            path('ans-focus', { d: fb ? rect(fb.x - 3, ANS_Y - 3, barW + 6, CELL_H + 6) : HIDDEN, fill: 'none', stroke: '#272727', 'stroke-width': 1.1, 'stroke-dasharray': '3 3', opacity: fb ? 1 : 0 });
+
+            // Vertical stack: bottom at the baseline, top grows upward.
+            const slots = Math.max(...framesMaxDepth) + 1;
+            for (let k = 0; k < slots; k += 1) {
+              const { y } = stackSlot(k);
+              const idx = k < state.stack.length ? state.stack[k] : (state.phase === 'pop' && k === state.stack.length ? state.popped : null);
+              const ghost = idx !== null && k >= state.stack.length;
+              const before = from ? k < from.stack.length && from.stack[k] === idx : true;
+              const op = idx === null ? 0 : ghost ? 0.45 : fadeIn(true, before);
+              path(`stk-cell-${k}`, { d: rect(STACK_X, y, STACK_W, CELL_H), fill: '#fffdf8', stroke: '#272727', 'stroke-width': 1.3, opacity: op });
+              path(`stk-div-${k}`, { d: `M ${STACK_X + 36} ${y + 5} V ${y + CELL_H - 5}`, stroke: '#999', 'stroke-width': 1, fill: 'none', opacity: op });
+              text(`stk-i-${k}`, { x: STACK_X + 18, y: y + CELL_H / 2 + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: ghost ? '#777' : '#272727', opacity: op }, idx === null ? '' : String(idx));
+              text(`stk-t-${k}`, { x: STACK_X + 66, y: y + CELL_H / 2 + 4, 'text-anchor': 'middle', 'font-size': 11.5, class: 'mono', fill: ghost ? '#777' : '#555', opacity: op }, idx === null ? '' : `${temps[idx]}°`);
+              path(`stk-strike-${k}`, { d: `M ${STACK_X + 6} ${y + CELL_H / 2} H ${STACK_X + STACK_W - 6}`, stroke: '#777', 'stroke-width': 1.3, fill: 'none', opacity: ghost ? op : 0 });
+            }
+            const topK = state.stack.length - 1;
+            const topY = topK >= 0 ? stackSlot(topK).y : 0;
+            path('stk-top-box', { d: topK >= 0 ? rect(STACK_X - 3, topY - 3, STACK_W + 6, CELL_H + 6) : HIDDEN, fill: 'none', stroke: '#555', 'stroke-width': 1.1, 'stroke-dasharray': '4 3', opacity: topK >= 0 ? 1 : 0 });
+            // On a pop frame the label names the struck-out cell above the new top.
+            const popping = state.phase === 'pop';
+            const labelY = popping ? stackSlot(topK + 1).y - 6 : topY - 7;
+            const labelOn = popping || topK >= 0;
+            text('stk-top-label', { x: STACK_X + STACK_W / 2, y: labelOn ? labelY : 0, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: '#555', opacity: labelOn ? 1 : 0 }, popping ? '已弹出' : '栈顶 stack[-1]');
+            text('stk-empty', { x: STACK_X + STACK_W / 2, y: BASE - 9, 'text-anchor': 'middle', 'font-size': 11, fill: '#999', opacity: topK < 0 && !(state.phase === 'pop') ? 1 : 0 }, '（空）');
+            path('stk-floor', { d: `M ${STACK_X - 6} ${BASE + 3} H ${STACK_X + STACK_W + 6}`, stroke: '#333', 'stroke-width': 1.2, fill: 'none' });
+            text('stk-bottom', { x: STACK_X + STACK_W / 2, y: BASE + 15, 'text-anchor': 'middle', 'font-size': 10, fill: '#555' }, '栈底');
+            text('stk-name', { x: STACK_X + STACK_W / 2, y: ANS_Y + CELL_H / 2 + 4, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: '#555' }, 'stack: 下标 | 温度');
+
+            text('done-tag', { x: (LEFT + RIGHT) / 2, y: 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: '#272727', opacity: state.done ? 1 : 0 }, state.done ? `answer = ${fmt(state.answer)}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const top = state.stack.length ? state.stack[state.stack.length - 1] : null;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="today"]').textContent = state.i === null ? '—' : `${state.i}, ${temps[state.i]}`;
+          $('[data-value="stack"]').textContent = fmt(state.stack);
+          $('[data-value="top"]').textContent = top === null ? '—（栈空）' : `${temps[top]}（第 ${top} 天）`;
+          $('[data-value="prev"]').textContent = state.popped === null ? '—' : String(state.popped);
+          $('[data-invariant]').textContent = frame.invariant;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        let framesMaxDepth = [1];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !beforeState) return;
+            motion.tween({ duration: 320, update: eased => draw(state, eased, beforeState), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        function install(name, options) {
+          setCase(name);
+          const frames = buildFrames();
+          framesMaxDepth = frames.map(frame => frame.state.stack.length);
+          motion.cancel();
+          trace.setFrames(frames, options);
+        }
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(select.value, { initialStep: 0 });
+        });
+        install(select.value);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design Linked List 设计链表：单链表加哨兵 dummy 和 size 计数，用 _node_before 找到下标前一个节点，再改 .next 完成插入和删除。" />
+    <title>Design Linked List · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; overflow-wrap: anywhere; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="design-list-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Design Linked List · 设计链表</h1></div></header>
+      <p class="problem">Implement a singly linked list class with <code>get(index)</code>, <code>addAtHead(val)</code>, <code>addAtTail(val)</code>, <code>addAtIndex(index, val)</code> and <code>deleteAtIndex(index)</code>. Indices are 0-based. Inserting at index equal to the length appends; an index past the length is ignored, and <code>get</code> on an invalid index returns -1.<span lang="zh-CN">示例：addAtHead(1)、addAtTail(3)、addAtIndex(1, 2) 后链表为 1 → 2 → 3；get(1) → 2；deleteAtIndex(1) 后 get(1) → 3。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="设计链表逐步执行">
+          <label class="settings">示例 <select data-case aria-label="设计链表示例"><option value="book">题目示例：插入、读取、删除</option><option value="bounds">边界：尾部追加、越界、删除唯一节点</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="设计链表执行状态">
+            <svg data-scene viewBox="0 0 460 236" role="img" aria-label="上排从左到右是哨兵 dummy 和链表节点，实线箭头是节点里存的 .next；节点下方的 i= 是下标；prev 标签指向当前前驱节点；正在插入或刚被删除的节点画在下排"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>index</dt><dd data-value="index"></dd></div>
+              <div><dt>self.size</dt><dd data-value="size"></dd></div>
+              <div><dt>prev</dt><dd data-value="prev"></dd></div>
+              <div><dt>链表</dt><dd data-value="list"></dd></div>
+              <div><dt>输出</dt><dd data-value="output"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="design-list-code-title">
+          <h2 id="design-list-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class ListNode:</span><span class="code-line">    def __init__(self, val=0, next=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.next = next</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class MyLinkedList:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init-dummy">        self.dummy = ListNode()  # sentinel before index 0</span><span class="code-line" data-source-key="init-size">        self.size = 0</span><span class="code-line"> </span><span class="code-line">    def _node_before(self, index: int) -&gt; ListNode:</span><span class="code-line" data-source-key="nb-start">        prev = self.dummy</span><span class="code-line" data-source-key="nb-for">        for _ in range(index):</span><span class="code-line" data-source-key="nb-move">            prev = prev.next</span><span class="code-line" data-source-key="nb-return">        return prev</span><span class="code-line"> </span><span class="code-line">    def get(self, index: int) -&gt; int:</span><span class="code-line" data-source-key="get-check">        if index &lt; 0 or index &gt;= self.size:</span><span class="code-line" data-source-key="get-invalid">            return -1</span><span class="code-line" data-source-key="get-prev">        prev = self._node_before(index)</span><span class="code-line" data-source-key="get-return">        return prev.next.val</span><span class="code-line"> </span><span class="code-line">    def addAtHead(self, val: int) -&gt; None:</span><span class="code-line" data-source-key="head-call">        self.addAtIndex(0, val)</span><span class="code-line"> </span><span class="code-line">    def addAtTail(self, val: int) -&gt; None:</span><span class="code-line" data-source-key="tail-call">        self.addAtIndex(self.size, val)</span><span class="code-line"> </span><span class="code-line">    def addAtIndex(self, index: int, val: int) -&gt; None:</span><span class="code-line" data-source-key="ai-check">        if index &lt; 0 or index &gt; self.size:</span><span class="code-line" data-source-key="ai-ignore">            return</span><span class="code-line" data-source-key="ai-prev">        prev = self._node_before(index)</span><span class="code-line" data-source-key="ai-new">        new_node = ListNode(val)</span><span class="code-line" data-source-key="ai-link-new">        new_node.next = prev.next</span><span class="code-line" data-source-key="ai-link-prev">        prev.next = new_node</span><span class="code-line" data-source-key="ai-size">        self.size += 1</span><span class="code-line"> </span><span class="code-line">    def deleteAtIndex(self, index: int) -&gt; None:</span><span class="code-line" data-source-key="del-check">        if index &lt; 0 or index &gt;= self.size:</span><span class="code-line" data-source-key="del-ignore">            return</span><span class="code-line" data-source-key="del-prev">        prev = self._node_before(index)</span><span class="code-line" data-source-key="del-unlink">        prev.next = prev.next.next</span><span class="code-line" data-source-key="del-size">        self.size -= 1</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="dl-idea"><h2 id="dl-idea">哨兵 + 找前驱：每个操作都是同一个形状</h2><p class="section-intro">单链表只能从前往后走，而插入和删除改的都是“前一个节点”的 <code>.next</code>。<code>dummy</code> 让 index 0 也有前一个节点，于是 <code>_node_before(index)</code> 从 dummy 出发走 index 步，总能停在要改的那个节点上。头部插入、删除头节点、删除唯一节点都不再需要特判 <code>head</code>。</p><div class="card-grid"><article class="paper-card"><strong>插入：先连新节点，再改 prev.next</strong><p><code>new_node.next = prev.next</code> 必须在前。如果先执行 <code>prev.next = new_node</code>，原来的后半段就没有任何引用能找到了。</p></article><article class="paper-card"><strong>addAtHead / addAtTail 是特例</strong><p>头部插入就是 <code>addAtIndex(0, val)</code>，尾部追加就是 <code>addAtIndex(self.size, val)</code>。边界规则只写在一个地方。</p></article></div></section>
+      <section class="section" aria-labelledby="dl-bounds"><h2 id="dl-bounds">边界：size 决定哪些 index 合法</h2><div class="card-grid"><article class="paper-card"><strong>get / delete：0 ≤ index &lt; size</strong><p>它们要用到 index 处真实存在的节点，所以 <code>index == size</code> 已经越界，<code>get</code> 返回 -1，<code>delete</code> 直接返回。空链表没有任何合法下标。</p></article><article class="paper-card"><strong>add：0 ≤ index ≤ size</strong><p>插入改的是 index 前面的节点。<code>index == size</code> 时前驱是最后一个节点，新节点接到尾部；<code>index &gt; size</code> 时中间缺节点，什么都不做。</p></article></div></section>
+      <section class="section" aria-labelledby="dl-cost"><h2 id="dl-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(index)</strong><p>每个操作只在 <code>_node_before</code> 里走 index 步，最多 O(n)。<code>addAtHead</code> 是 O(1)；没有尾指针时 <code>addAtTail</code> 要走 size 步，是 O(n)。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>n 个数据节点加一个 dummy；每个操作只用常数个额外变量。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../reverse-linked-list/">反转链表</a><a href="../remove-kth-last-node/">删除倒数第 K 个节点</a><a href="../lru-cache/">LRU 缓存</a><a href="../?chapter=linked-lists">Linked Lists 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#design-list-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        scene.defineMarker('dl-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('dl-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('dl-faint', { fill: FAINT, markerWidth: 6, markerHeight: 6 });
+
+        // Layout: the dummy sits in slot 0; a node at index i sits in slot i + 1.
+        // Row 0 is the list; row 1 holds a node being inserted or just removed.
+        const X0 = 40;
+        const GAP = 90;
+        const ROWS = [104, 196];
+        const R = 20;
+
+        const cases = {
+          book: [['addAtHead', 1], ['addAtTail', 3], ['addAtIndex', 1, 2], ['get', 1], ['deleteAtIndex', 1], ['get', 1]],
+          bounds: [['addAtIndex', 0, 7], ['addAtIndex', 1, 8], ['addAtIndex', 3, 9], ['get', 2], ['deleteAtIndex', 0], ['deleteAtIndex', 0]]
+        };
+        let calls;
+        const callText = ([method, a, b]) => b === undefined ? `${method}(${a})` : `${method}(${a}, ${b})`;
+        const formatOutput = values => `[${values.map(value => value == null ? 'null' : value).join(', ')}]`;
+
+        function chainOf(nodes) {
+          const ids = [];
+          let current = nodes.d.next;
+          while (current) {
+            ids.push(current);
+            current = nodes[current].next;
+          }
+          return ids;
+        }
+
+        function buildFrames() {
+          const frames = [];
+          let nextId = 1;
+          const state = {
+            nodes: { d: { val: null, next: null, slot: 0, row: 0, removed: false } },
+            prev: null, newNode: null, size: 0, callIndex: -1, index: null,
+            returns: [], changed: null, mark: null, focus: null, ignored: false
+          };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          };
+          const chain = () => chainOf(state.nodes);
+          const nodeAt = depth => depth === 0 ? 'd' : chain()[depth - 1];
+          const valueOf = id => state.nodes[id].val;
+          const name = id => id === 'd' ? 'dummy' : `节点 ${valueOf(id)}`;
+          const listText = () => chain().map(valueOf).join(' → ') || '空';
+          const relayout = () => chain().forEach((id, i) => Object.assign(state.nodes[id], { slot: i + 1, row: 0 }));
+          const reset = () => Object.assign(state, { prev: null, newNode: null, changed: null, mark: null, focus: null, ignored: false });
+
+          // _node_before(index): prev starts at dummy and follows .next index times.
+          function walk(index, entryKey, call) {
+            state.prev = 'd';
+            if (index === 0) {
+              add([entryKey, 'nb-start', 'nb-for', 'nb-return'], `${call} · prev = dummy`, 'prev = self.dummy  # range(0) 为空',
+                'prev 从 dummy 出发。index = 0，循环一次也不走，直接返回 dummy：它就是 index 0 前面的节点。');
+              return;
+            }
+            add([entryKey, 'nb-start'], `${call} · prev = dummy`, 'prev = self.dummy',
+              `prev 从 dummy 出发。要停在 index ${index} 前面的节点，需要沿 .next 走 ${index} 步。`);
+            for (let step = 1; step <= index; step += 1) {
+              state.prev = nodeAt(step);
+              const last = step === index;
+              add(last ? ['nb-for', 'nb-move', 'nb-return'] : ['nb-for', 'nb-move'], `${call} · prev 第 ${step} 步`, `prev = prev.next  # 第 ${step} / ${index} 步`,
+                `只移动变量 prev，链表里存的 .next 都不变：prev 来到${name(state.prev)}（i=${step - 1}）。${last ? `走满 ${index} 步，返回 prev。` : ''}`);
+            }
+          }
+
+          function insert(index, val, call) {
+            state.index = index;
+            if (index < 0 || index > state.size) {
+              state.ignored = true;
+              state.returns.push(null);
+              add(['ai-check', 'ai-ignore'], `${call} · 越界，忽略`, `if ${index} < 0 or ${index} > ${state.size}: return`,
+                `index = ${index} 大于 size = ${state.size}。最远只能插在 index ${state.size}（接在尾部），中间缺节点，所以什么都不做，链表不变。`);
+              return;
+            }
+            add(['ai-check'], `${call} · 检查 index`, `if ${index} < 0 or ${index} > ${state.size}:  # False`,
+              index === state.size
+                ? `index == size = ${state.size}，合法：前驱是${state.size ? '最后一个节点' : ' dummy（链表为空）'}，新节点接在尾部。`
+                : `0 ≤ ${index} ≤ size = ${state.size}，可以插入。`);
+            walk(index, 'ai-prev', call);
+
+            const id = `n${nextId++}`;
+            // Open a gap: nodes from index onward slide one slot right.
+            chain().forEach((other, i) => { if (i >= index) state.nodes[other].slot = i + 2; });
+            state.nodes[id] = { val, next: null, slot: index + 1, row: 1, removed: false };
+            state.newNode = id;
+            state.mark = id;
+            add(['ai-new'], `${call} · new_node = ListNode(${val})`, `new_node = ListNode(${val})`,
+              `新建节点 ${val}，它的 .next 默认是 None。还没有任何节点指向它，所以画在空位的下方。`);
+
+            const target = state.nodes[state.prev].next;
+            state.nodes[id].next = target;
+            state.changed = id;
+            state.mark = null;
+            add(['ai-link-new'], `${call} · new_node.next`, `new_node.next = prev.next  # ${target ? `节点 ${valueOf(target)}` : 'None'}`,
+              target
+                ? `改新节点存的 .next：指向 prev 原来的下一个节点 ${valueOf(target)}。先做这一步，后半段 ${valueOf(target)} 之后的节点才不会丢。`
+                : `prev 是最后一个节点，prev.next 是 None，所以 new_node.next 仍是 None。`);
+
+            state.nodes[state.prev].next = id;
+            state.changed = state.prev;
+            add(['ai-link-prev'], `${call} · prev.next = new_node`, 'prev.next = new_node',
+              `改 ${name(state.prev)} 存的 .next：从它出发现在先到新节点 ${val}。从 dummy 能一路走到 ${val}，新节点正式进入链表。`);
+
+            state.size += 1;
+            reset();
+            relayout();
+            state.returns.push(null);
+            add(['ai-size'], `${call} · size = ${state.size}`, `self.size += 1  # ${state.size}`,
+              `size 变成 ${state.size}。方法结束，局部变量 prev 和 new_node 消失，新节点回到同一排：${listText()}。`);
+          }
+
+          function remove(index, call) {
+            state.index = index;
+            if (index < 0 || index >= state.size) {
+              state.ignored = true;
+              state.returns.push(null);
+              add(['del-check', 'del-ignore'], `${call} · 越界，忽略`, `if ${index} < 0 or ${index} >= ${state.size}: return`,
+                `index = ${index} 处没有节点（size = ${state.size}），直接返回。`);
+              return;
+            }
+            add(['del-check'], `${call} · 检查 index`, `if ${index} < 0 or ${index} >= ${state.size}:  # False`,
+              `0 ≤ ${index} < size = ${state.size}，index ${index} 处有真实节点，可以删除。`);
+            walk(index, 'del-prev', call);
+
+            const target = state.nodes[state.prev].next;
+            const after = state.nodes[target].next;
+            Object.assign(state.nodes[target], { row: 1, removed: true });
+            state.nodes[state.prev].next = after;
+            state.changed = state.prev;
+            let reason;
+            if (after) reason = `改 ${name(state.prev)} 存的 .next：跳过节点 ${valueOf(target)}，直接指向 ${valueOf(after)}。被删节点自己的 .next（虚线）还在，但从 dummy 已经走不到它。`;
+            else if (state.prev === 'd') reason = `prev 是 dummy，prev.next.next 是 None：dummy.next 变成 None，链表变空。删除唯一的节点（也是头节点）和删除其他节点走的是同一行代码，不需要特判。`;
+            else reason = `被删的是尾节点：${name(state.prev)}.next 变成 None，它成为新的尾。`;
+            add(['del-unlink'], `${call} · prev.next 跳过 ${valueOf(target)}`, `prev.next = prev.next.next  # ${after ? `节点 ${valueOf(after)}` : 'None'}`, reason);
+
+            delete state.nodes[target];
+            state.size -= 1;
+            reset();
+            relayout();
+            state.returns.push(null);
+            add(['del-size'], `${call} · size = ${state.size}`, `self.size -= 1  # ${state.size}`,
+              `size 变成 ${state.size}。没有引用再指向被删节点，Python 会回收它；后面的节点左移补位：${listText()}。`);
+          }
+
+          function read(index, call) {
+            state.index = index;
+            if (index < 0 || index >= state.size) {
+              state.ignored = true;
+              state.returns.push(-1);
+              add(['get-check', 'get-invalid'], `${call} 返回 -1`, `if ${index} < 0 or ${index} >= ${state.size}: return -1`,
+                `合法下标只有 0 到 ${state.size - 1}。index = ${index} 不小于 size = ${state.size}，那里没有节点，返回 -1。`);
+              return;
+            }
+            add(['get-check'], `${call} · 检查 index`, `if ${index} < 0 or ${index} >= ${state.size}:  # False`,
+              `0 ≤ ${index} < size = ${state.size}，index ${index} 处有节点。`);
+            walk(index, 'get-prev', call);
+            const target = state.nodes[state.prev].next;
+            state.focus = target;
+            state.mark = target;
+            state.returns.push(valueOf(target));
+            add(['get-return'], `${call} 返回 ${valueOf(target)}`, `return prev.next.val  # ${valueOf(target)}`,
+              `prev 停在 index ${index} 的前一个节点，prev.next 就是 index ${index} 的节点，值为 ${valueOf(target)}。`);
+          }
+
+          add(['init-dummy', 'init-size'], 'MyLinkedList()', 'self.dummy = ListNode(); self.size = 0',
+            '先放一个哨兵节点 dummy。它不算数据，永远排在 index 0 的前面；size = 0。');
+          calls.forEach((call, callIndex) => {
+            reset();
+            state.callIndex = callIndex;
+            const [method, a, b] = call;
+            const text = callText(call);
+            if (method === 'get') read(a, text);
+            else if (method === 'deleteAtIndex') remove(a, text);
+            else if (method === 'addAtIndex') insert(a, b, text);
+            else if (method === 'addAtHead') {
+              state.index = 0;
+              add(['head-call'], `${text} → addAtIndex(0, ${a})`, `self.addAtIndex(0, ${a})`, `头部插入就是在 index 0 插入，交给 addAtIndex。`);
+              insert(0, a, text);
+            } else {
+              state.index = state.size;
+              add(['tail-call'], `${text} → addAtIndex(${state.size}, ${a})`, `self.addAtIndex(self.size, ${a})  # size = ${state.size}`, `尾部追加就是在 index = size = ${state.size} 插入，交给 addAtIndex。`);
+              insert(state.size, a, text);
+            }
+          });
+          frames.at(-1).text += ` 全部调用结束，输出 ${formatOutput([null, ...state.returns])}。`;
+          return frames;
+        }
+
+        function positionsOf(state) {
+          const nodes = {};
+          for (const [id, node] of Object.entries(state.nodes)) nodes[id] = { x: X0 + node.slot * GAP, y: ROWS[node.row] };
+          return { nodes, prev: state.prev ? { x: nodes[state.prev].x, y: 48 } : null };
+        }
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+
+        function draw(state, at = positionsOf(state)) {
+          const pos = at.nodes;
+          const indexOf = Object.fromEntries(chainOf(state.nodes).map((id, i) => [id, i]));
+          scene.update(({ path, text, circle }) => {
+            if (state.callIndex >= 0) text('call', { x: 12, y: 20, 'font-size': 13, class: 'mono', fill: INK }, callText(calls[state.callIndex]));
+            text('size', { x: 450, y: 20, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: INK }, `self.size = ${state.size}`);
+
+            // Focus boxes go first so node text stays on top of them.
+            for (const id of Object.keys(state.nodes)) {
+              const p = pos[id];
+              path(`mark-${id}`, { d: box(p.x - R - 6, p.y - R - 6, 2 * R + 12, 2 * R + 12), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4', opacity: state.mark === id ? 1 : 0 });
+            }
+
+            // Stored .next links (solid), or a None marker after the node.
+            for (const [id, node] of Object.entries(state.nodes)) {
+              const from = pos[id];
+              const faded = node.removed;
+              const strong = state.changed === id;
+              const stroke = faded ? FAINT : LINK;
+              const common = { stroke, fill: 'none', 'stroke-width': strong ? 2.6 : 1.5, 'stroke-dasharray': faded ? '5 4' : null, 'marker-end': `url(#${faded ? 'dl-faint' : 'dl-link'})` };
+              if (node.next) {
+                const to = pos[node.next];
+                const dx = to.x - from.x;
+                const dy = to.y - from.y;
+                const length = Math.hypot(dx, dy) || 1;
+                path(`link-${id}`, { ...common, d: `M${from.x + dx / length * R} ${from.y + dy / length * R} L${to.x - dx / length * (R + 3)} ${to.y - dy / length * (R + 3)}` });
+              } else {
+                path(`link-${id}`, { ...common, d: `M${from.x + R} ${from.y} L${from.x + 56} ${from.y}` });
+                text(`none-${id}`, { x: from.x + 60, y: from.y + 4, 'font-size': 13, class: 'mono', fill: faded ? FAINT : MUTED }, 'None');
+              }
+            }
+
+            for (const [id, node] of Object.entries(state.nodes)) {
+              const p = pos[id];
+              if (id === 'd') {
+                circle('node-d', { cx: p.x, cy: p.y, r: R, fill: PAPER, stroke: DASH, 'stroke-width': 1.5 });
+                text('value-d', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, 'dummy');
+                continue;
+              }
+              circle(`node-${id}`, {
+                cx: p.x, cy: p.y, r: R,
+                fill: state.focus === id ? FOCUS : PAPER,
+                stroke: node.removed ? FAINT : INK,
+                'stroke-width': state.focus === id ? 2.2 : 1.6,
+                'stroke-dasharray': node.removed ? '4 3' : null
+              });
+              text(`value-${id}`, { x: p.x, y: p.y + 6, 'text-anchor': 'middle', 'font-size': 18, fill: node.removed ? FAINT : INK }, String(node.val));
+              if (id in indexOf) text(`index-${id}`, { x: p.x, y: p.y + R + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, `i=${indexOf[id]}`);
+            }
+
+            // Variable references (thin gray): prev above the list, new_node beside the new node.
+            if (at.prev) {
+              const w = 48;
+              path('prev-label', { d: pill(at.prev.x - w / 2, at.prev.y - 11, w, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text('prev-text', { x: at.prev.x, y: at.prev.y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'prev');
+              path('prev-ref', { d: `M${at.prev.x} ${at.prev.y + 11} L${at.prev.x} ${ROWS[0] - R - 4}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#dl-ref)' });
+            }
+            if (state.newNode) {
+              const p = pos[state.newNode];
+              const w = 76;
+              const cx = p.x - 82;
+              path('new-label', { d: pill(cx - w / 2, p.y - 11, w, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text('new-text', { x: cx, y: p.y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'new_node');
+              path('new-ref', { d: `M${cx + w / 2} ${p.y} L${p.x - R - 4} ${p.y}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#dl-ref)' });
+            }
+          });
+        }
+
+        function mix(from, to, t) {
+          const lerp = (a, b) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+          const nodes = {};
+          for (const [id, p] of Object.entries(to.nodes)) nodes[id] = from.nodes[id] ? lerp(from.nodes[id], p) : p;
+          const prev = to.prev && from.prev && Math.abs(to.prev.x - from.prev.x) <= GAP ? lerp(from.prev, to.prev) : to.prev;
+          return { nodes, prev };
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="index"]').textContent = state.index == null ? '—' : String(state.index);
+          $('[data-value="size"]').textContent = String(state.size);
+          $('[data-value="prev"]').textContent = state.prev == null ? '—' : state.prev === 'd' ? 'dummy' : `节点 ${state.nodes[state.prev].val}`;
+          $('[data-value="list"]').textContent = chainOf(state.nodes).map(id => state.nodes[id].val).join(' → ') || '空';
+          $('[data-value="output"]').textContent = formatOutput([null, ...state.returns]);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            const result = state.returns[index];
+            item.textContent = done && result != null ? `${callText(call)} → ${result}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced) return;
+            const from = positionsOf(beforeState);
+            const to = positionsOf(state);
+            draw(state, mix(from, to, 0));
+            motion.tween({ duration: 320, update: t => draw(state, mix(from, to, t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        calls = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          calls = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

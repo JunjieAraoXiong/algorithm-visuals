@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Insert Delete GetRandom O(1)：数组保存元素供 random.choice 等概率抽取，字典记录每个值的下标；删除时用末尾元素填坑，再 pop 末尾。" />
+    <title>Insert Delete GetRandom O(1) · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="randomized-set-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Insert Delete GetRandom O(1) · O(1) 时间插入、删除和获取随机元素</h1></div></header>
+      <p class="problem">Design a set of integers that supports insert, remove and getRandom in average O(1) time. insert and remove return whether the set changed; getRandom returns one stored value, with every value equally likely.<span lang="zh-CN">示例：insert(1) → True、remove(2) → False、insert(2) → True、getRandom() → 1 或 2、remove(1) → True、insert(2) → False、getRandom() → 2。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="RandomizedSet 逐步执行">
+          <label class="settings">示例 <select data-case aria-label="RandomizedSet 示例"><option value="book">题目示例</option><option value="middle">删除中间元素：remove(20)</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="RandomizedSet 执行状态">
+            <svg data-scene viewBox="0 0 480 404" role="img" aria-label="上方是 self.values 数组，格子上方是下标；下方是 self.index_of 字典，每行是 值 → 下标；右下角是 remove 的局部变量"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>val</dt><dd data-value="val"></dd></div>
+              <div><dt>remove_index</dt><dd data-value="remove-index"></dd></div>
+              <div><dt>last_value</dt><dd data-value="last-value"></dd></div>
+              <div><dt>len(self.values)</dt><dd data-value="length"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="randomized-set-code-title">
+          <h2 id="randomized-set-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import random</span><span class="code-line"> </span><span class="code-line">class RandomizedSet:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init-values">        self.values = []</span><span class="code-line" data-source-key="init-index">        self.index_of = {}</span><span class="code-line"> </span><span class="code-line">    def insert(self, val: int) -&gt; bool:</span><span class="code-line" data-source-key="ins-check">        if val in self.index_of:</span><span class="code-line" data-source-key="ins-false">            return False</span><span class="code-line" data-source-key="ins-index">        self.index_of[val] = len(self.values)</span><span class="code-line" data-source-key="ins-append">        self.values.append(val)</span><span class="code-line" data-source-key="ins-true">        return True</span><span class="code-line"> </span><span class="code-line">    def remove(self, val: int) -&gt; bool:</span><span class="code-line" data-source-key="rm-check">        if val not in self.index_of:</span><span class="code-line" data-source-key="rm-false">            return False</span><span class="code-line" data-source-key="rm-index">        remove_index = self.index_of[val]</span><span class="code-line" data-source-key="rm-last">        last_value = self.values[-1]</span><span class="code-line" data-source-key="rm-move">        self.values[remove_index] = last_value</span><span class="code-line" data-source-key="rm-update">        self.index_of[last_value] = remove_index</span><span class="code-line" data-source-key="rm-pop">        self.values.pop()</span><span class="code-line" data-source-key="rm-del">        del self.index_of[val]</span><span class="code-line" data-source-key="rm-true">        return True</span><span class="code-line"> </span><span class="code-line">    def getRandom(self) -&gt; int:</span><span class="code-line" data-source-key="rand">        return random.choice(self.values)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="rs-idea"><h2 id="rs-idea">数组负责随机，字典负责定位</h2><p class="section-intro">等概率随机需要“按下标取”：数组里有 n 个元素，随机选一个 0 到 n − 1 的下标，每个元素的概率都是 1/n。可数组查找一个值要扫描，所以再用字典记下每个值在数组里的下标。两份结构始终满足 <code>self.values[self.index_of[v]] == v</code>，每个操作结束时都恢复这个对应关系。</p><div class="card-grid"><article class="paper-card"><strong>insert：放到末尾</strong><p>新值的下标就是当前长度 <code>len(self.values)</code>。先写字典再 append，两边一次对齐；末尾追加不移动任何已有元素。</p></article><article class="paper-card"><strong>只用 set 不够</strong><p>set 能 O(1) 判断存在和删除，但没有下标，不能直接“取第 k 个”。<code>random.choice(list(s))</code> 每次都要先花 O(n) 复制出列表。</p></article></div></section>
+      <section class="section" aria-labelledby="rs-swap"><h2 id="rs-swap">删除中间元素：用末尾元素填坑</h2><p class="section-intro">直接删掉中间的格子，后面的元素都要左移一格，字典里它们的下标也全部过期，代价 O(n)。换个做法：把末尾元素复制到被删的位置，更新这一个元素的下标，再删掉末尾。数组仍然没有空洞，<code>random.choice</code> 依旧等概率，而且只有一个元素换了位置。</p><div class="card-grid"><article class="paper-card"><strong>先覆盖、再更新、最后删除</strong><p>如果要删的正好是末尾元素，<code>last_value</code> 就是 val 自己：覆盖和更新都写回同一个位置，随后 <code>pop()</code> 和 <code>del</code> 把它清掉。按这个顺序写，不需要单独判断这种情况。</p></article><article class="paper-card"><strong>元素顺序会被打乱</strong><p>“删除中间元素”示例中，remove(20) 之后数组从 [10, 20, 30, 40] 变成 [10, 40, 30]。集合不关心顺序，所以这样做是允许的。</p></article></div></section>
+      <section class="section" aria-labelledby="rs-cost"><h2 id="rs-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · 每个操作平均 O(1)</strong><p>字典的查找、写入、删除平均 O(1)；append 均摊 O(1)；按下标赋值和 pop 末尾都是 O(1)；random.choice 只生成一个随机下标。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>n 是当前元素个数，数组和字典各存一份。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../insert-delete-getrandom-o1-duplicates-allowed/">允许重复的版本 #381</a><a href="../design-hashmap/">设计哈希映射</a><a href="../longest-chain-of-consecutive-numbers/">最长连续数字链</a><a href="../lru-cache/">LRU 缓存</a><a href="../?chapter=hash-maps-and-sets">Hash Maps and Sets 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#randomized-set-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        // Palette keys only, so the dark theme can remap the SVG attributes.
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        const DASH = '#777';
+        scene.defineMarker('rs-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+
+        const cases = {
+          book: [['insert', 1], ['remove', 2], ['insert', 2], ['getRandom'], ['remove', 1], ['insert', 2], ['getRandom']],
+          middle: [['insert', 10], ['insert', 20], ['insert', 30], ['insert', 40], ['remove', 20], ['getRandom'], ['remove', 30], ['getRandom']]
+        };
+        let calls;
+        let slots;
+        const callText = ([method, val]) => method === 'getRandom' ? 'getRandom()' : `${method}(${val})`;
+        const py = value => value === true ? 'True' : value === false ? 'False' : String(value);
+        const outcomes = values => values.length === 1 ? String(values[0]) : `${values.slice(0, -1).join('、')} 或 ${values.at(-1)}`;
+
+        function setCase(name) {
+          calls = cases[name];
+          // The widest the array gets in this example; slots never move.
+          let size = 0;
+          slots = 1;
+          for (const [method] of calls) {
+            if (method === 'insert') size += 1;
+            slots = Math.max(slots, size);
+          }
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const state = { values: [], dict: [], callIndex: -1, returns: [], val: null, removeIndex: null, lastValue: null };
+          const rowOf = key => state.dict.findIndex(([k]) => k === key);
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+          add(['init-values', 'init-index'], 'RandomizedSet()', 'self.values = []; self.index_of = {}', '两个空结构：values 数组按下标存元素，index_of 字典记录“值 → 它在数组里的下标”。');
+
+          calls.forEach(([method, val], callIndex) => {
+            const call = callText([method, val]);
+            state.callIndex = callIndex;
+            state.val = method === 'getRandom' ? null : val;
+            state.removeIndex = null;
+            state.lastValue = null;
+
+            if (method === 'insert') {
+              const row = rowOf(val);
+              if (row >= 0) {
+                const at = state.dict[row][1];
+                state.returns.push(false);
+                add(['ins-check', 'ins-false'], `${call} → False`, `if ${val} in self.index_of: return False`, `${val} 已经在 index_of 里（下标 ${at}）。集合不存重复值，什么都不改，返回 False。`, { readRow: row, focusCell: at });
+                return;
+              }
+              add(['ins-check'], `${call} · ${val} 不在字典中`, `if ${val} in self.index_of  # False`, `查字典是 O(1)：${val} 不在 index_of 里，可以插入。`);
+              const n = state.values.length;
+              state.dict.push([val, n]);
+              add(['ins-index'], `index_of[${val}] = ${n}`, `self.index_of[${val}] = len(self.values)  # ${n}`, `新值会放在数组末尾，末尾的下标正好是当前长度 ${n}。先在字典里记下 ${val} → ${n}。`, { changedRow: state.dict.length - 1, slot: n, slotLabel: 'len(self.values)' });
+              state.values.push(val);
+              add(['ins-append'], `values.append(${val})`, `self.values.append(${val})`, `${val} 放进下标 ${n}，和字典记录一致。追加到末尾不移动任何已有元素。`, { changedCell: n });
+              state.returns.push(true);
+              add(['ins-true'], `${call} → True`, 'return True', `插入成功。现在共有 ${state.values.length} 个元素。`);
+              return;
+            }
+
+            if (method === 'remove') {
+              const row = rowOf(val);
+              if (row < 0) {
+                state.returns.push(false);
+                add(['rm-check', 'rm-false'], `${call} → False`, `if ${val} not in self.index_of: return False`, `${val} 不在 index_of 里，没有可删除的元素，返回 False。`);
+                return;
+              }
+              add(['rm-check'], `${call} · ${val} 在字典中`, `if ${val} not in self.index_of  # False`, `${val} 在字典里，可以删除。`, { readRow: row });
+              const removeIndex = state.dict[row][1];
+              state.removeIndex = removeIndex;
+              add(['rm-index'], `remove_index = ${removeIndex}`, `remove_index = self.index_of[${val}]  # ${removeIndex}`, `字典直接给出 ${val} 在数组里的位置：下标 ${removeIndex}，不用扫描数组。`, { readRow: row, focusCell: removeIndex });
+              const last = state.values.length - 1;
+              const lastValue = state.values[last];
+              state.lastValue = lastValue;
+              add(['rm-last'], `last_value = ${lastValue}`, `last_value = self.values[-1]  # ${lastValue}`, removeIndex === last
+                ? `${val} 本身就在末尾，last_value 就是它自己。接下来的覆盖和更新都写回同一个位置，最后被 pop 和 del 清掉。`
+                : `直接删掉下标 ${removeIndex}，后面的元素都要左移，是 O(n)。改为拿末尾的 ${lastValue} 来填这个位置。`, { focusCell: removeIndex, lastPointer: true });
+              state.values[removeIndex] = lastValue;
+              add(['rm-move'], `values[${removeIndex}] = ${lastValue}`, `self.values[remove_index] = last_value  # values[${removeIndex}] = ${lastValue}`, removeIndex === last
+                ? `把 ${lastValue} 写回下标 ${removeIndex}：位置相同，数组没有变化。`
+                : `把 ${lastValue} 复制到下标 ${removeIndex}，覆盖掉 ${val}。此刻 ${lastValue} 在数组里出现两次：下标 ${removeIndex} 和末尾下标 ${last}。`, { changedCell: removeIndex, lastPointer: true, move: { from: last, to: removeIndex } });
+              const lastRow = rowOf(lastValue);
+              const oldIndex = state.dict[lastRow][1];
+              state.dict[lastRow][1] = removeIndex;
+              add(['rm-update'], `index_of[${lastValue}] = ${removeIndex}`, `self.index_of[last_value] = remove_index  # index_of[${lastValue}] = ${removeIndex}`, removeIndex === last
+                ? `${lastValue} 的下标仍是 ${removeIndex}，字典这一行写入相同的值。`
+                : `${lastValue} 搬到了下标 ${removeIndex}，字典也要同步：${lastValue} → ${removeIndex}（原来是 ${oldIndex}）。只有这一个元素换了位置。`, { changedRow: lastRow, lastPointer: true });
+              state.values.pop();
+              add(['rm-pop'], 'values.pop()', 'self.values.pop()', removeIndex === last
+                ? `去掉末尾的 ${val}。删末尾是 O(1)。`
+                : `去掉末尾那份多余的 ${lastValue}。删末尾是 O(1)，不移动其他元素。`, { popSlot: last, popValue: lastValue });
+              const valRow = rowOf(val);
+              state.dict.splice(valRow, 1);
+              add(['rm-del'], `del index_of[${val}]`, `del self.index_of[${val}]`, `从字典里删掉 ${val}。数组和字典又一一对应：每个值的记录下标都指向它自己的格子。`);
+              state.returns.push(true);
+              state.removeIndex = null;
+              state.lastValue = null;
+              add(['rm-true'], `${call} → True`, 'return True', `删除成功。现在共有 ${state.values.length} 个元素，数组中间没有空洞。`);
+              return;
+            }
+
+            const n = state.values.length;
+            const result = outcomes(state.values);
+            state.returns.push(result);
+            add(['rand'], `${call} → ${result}`, 'return random.choice(self.values)', n === 1
+              ? `数组里只有 ${state.values[0]}，下标 0 的概率是 1/1，一定返回 ${state.values[0]}。`
+              : `random.choice 在下标 0 到 ${n - 1} 中等概率选一个，每个元素被选中的概率都是 1/${n}。结果是随机的：可能返回 ${result}。`, { random: true });
+          });
+          return frames;
+        }
+
+        const CELL = 64;
+        const CELL_H = 46;
+        const CELL_TOP = 116;
+        const CENTER = 240;
+        const cellLeft = index => CENTER - (slots * CELL) / 2 + index * CELL;
+        const cellCenter = index => cellLeft(index) + CELL / 2;
+
+        function drawLabel(helpers, id, name, cx, cy, target) {
+          const { path, text } = helpers;
+          const w = Math.max(44, name.length * 7.4 + 16);
+          path(`${id}-label`, { d: pill(cx - w / 2, cy - 11, w, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+          text(`${id}-label-text`, { x: cx, y: cy + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, name);
+          path(`${id}-ref`, { d: `M${cx} ${cy - 11} L${target.x} ${target.y}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#rs-ref)' });
+        }
+
+        function draw(state, ghost = null) {
+          scene.update(helpers => {
+            const { path, text } = helpers;
+            const call = state.callIndex >= 0 && state.callIndex < calls.length ? calls[state.callIndex] : null;
+            text('call', { x: 24, y: 30, 'font-size': 14, class: 'mono', fill: call ? INK : FAINT }, call ? callText(call) : state.callIndex < 0 ? 'RandomizedSet()' : '调用结束');
+
+            // Move cue: last_value copied into the hole at remove_index.
+            if (state.move && state.move.from !== state.move.to) {
+              const x1 = cellCenter(state.move.from);
+              const x2 = cellCenter(state.move.to);
+              const mid = (x1 + x2) / 2;
+              path('move-arc', { d: `M${x1} 96 Q${mid} 40 ${x2 + 4} 94`, stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': '4 4', fill: 'none', 'marker-end': 'url(#rs-ref)' });
+              text('move-label', { x: mid, y: 62, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, `复制 ${state.lastValue}`);
+            }
+
+            // self.values: one fixed slot per possible index.
+            text('values-name', { x: cellLeft(0) - 12, y: CELL_TOP + CELL_H / 2 + 5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'self.values');
+            if (!state.values.length && state.slot == null && state.popSlot == null) {
+              text('values-empty', { x: cellLeft(0), y: CELL_TOP + CELL_H / 2 + 5, 'font-size': 14, class: 'mono', fill: FAINT }, '[]');
+            }
+            for (let i = 0; i < slots; i += 1) {
+              const x = cellLeft(i);
+              const filled = i < state.values.length;
+              const isSlot = i === state.slot || i === state.popSlot;
+              if (!filled && !isSlot) continue;
+              const changed = i === state.changedCell;
+              path(`cell-${i}`, filled
+                ? { d: box(x, CELL_TOP, CELL, CELL_H), fill: changed ? FOCUS : PAPER, stroke: INK, 'stroke-width': changed ? 2.2 : 1.3, 'stroke-dasharray': null }
+                : { d: box(x + 2, CELL_TOP + 2, CELL - 4, CELL_H - 4), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 4' });
+              const hidden = ghost && i === ghost.to;
+              const value = filled ? (hidden ? '' : String(state.values[i])) : i === state.popSlot ? String(state.popValue) : '';
+              text(`cell-text-${i}`, { x: x + CELL / 2, y: CELL_TOP + CELL_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, fill: filled ? INK : FAINT }, value);
+              text(`cell-index-${i}`, { x: x + CELL / 2, y: CELL_TOP - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: filled ? MUTED : FAINT }, String(i));
+              if (i === state.focusCell) {
+                path(`cell-focus-${i}`, { d: box(x - 4, CELL_TOP - 4, CELL + 8, CELL_H + 8), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
+              }
+            }
+            if (state.popSlot != null) {
+              text('pop-note', { x: cellCenter(state.popSlot), y: CELL_TOP + CELL_H + 18, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, 'pop() 移除');
+            }
+            if (ghost) {
+              const x1 = cellCenter(ghost.from);
+              const x2 = cellCenter(ghost.to);
+              const mid = (x1 + x2) / 2;
+              const t = ghost.t;
+              const gx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * mid + t * t * x2;
+              const gy = (1 - t) * (1 - t) * (CELL_TOP + CELL_H / 2) + 2 * (1 - t) * t * 30 + t * t * (CELL_TOP + CELL_H / 2);
+              text('ghost', { x: gx, y: gy + 6, 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(state.lastValue));
+            }
+
+            // Variable references under the array.
+            const below = { y: CELL_TOP + CELL_H + 4 };
+            if (state.slot != null) {
+              drawLabel(helpers, 'len', `${state.slotLabel} = ${state.slot}`, cellCenter(state.slot), 198, { x: cellCenter(state.slot), y: below.y });
+            }
+            if (state.removeIndex != null && state.popSlot == null) {
+              drawLabel(helpers, 'remove-index', 'remove_index', cellCenter(state.removeIndex), 198, { x: cellCenter(state.removeIndex), y: below.y });
+            }
+            if (state.lastPointer) {
+              const last = state.values.length - 1;
+              const same = last === state.removeIndex;
+              const cx = cellCenter(last) + (same ? 110 : 0);
+              drawLabel(helpers, 'last', 'values[-1]', cx, 236, { x: cellCenter(last) + (same ? 24 : 0), y: below.y });
+            }
+            if (state.random) {
+              const n = state.values.length;
+              state.values.forEach((_, i) => {
+                text(`chance-${i}`, { x: cellCenter(i), y: CELL_TOP + CELL_H + 20, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `1/${n}`);
+              });
+              text('chance-note', { x: CENTER, y: 226, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, `random.choice：每个下标的概率都是 1/${n}`);
+            }
+
+            // self.index_of: value -> index, in dict insertion order.
+            const tableLeft = 110;
+            const keyW = 84;
+            const idxW = 84;
+            const rowH = 26;
+            const top = 284;
+            text('dict-name', { x: tableLeft, y: top - 12, 'font-size': 12, class: 'mono', fill: MUTED }, 'self.index_of');
+            text('dict-head', { x: tableLeft + keyW + idxW, y: top - 12, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, '值 → 下标');
+            if (!state.dict.length) {
+              text('dict-empty', { x: tableLeft, y: top + 18, 'font-size': 14, class: 'mono', fill: FAINT }, '{}');
+            }
+            state.dict.forEach(([key, index], row) => {
+              const y = top + row * rowH;
+              const changed = row === state.changedRow;
+              path(`row-bg-${row}`, { d: box(tableLeft, y, keyW + idxW, rowH), fill: changed ? FOCUS : PAPER, stroke: changed ? INK : RULE, 'stroke-width': changed ? 2 : 1 });
+              path(`row-split-${row}`, { d: `M${tableLeft + keyW} ${y} V${y + rowH}`, stroke: RULE, 'stroke-width': 1, fill: 'none' });
+              text(`row-key-${row}`, { x: tableLeft + keyW / 2, y: y + 18, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(key));
+              text(`row-index-${row}`, { x: tableLeft + keyW + idxW / 2, y: y + 18, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(index));
+              if (row === state.readRow) {
+                path(`row-read-${row}`, { d: box(tableLeft - 4, y + 2, keyW + idxW + 8, rowH - 4), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
+              }
+            });
+
+            // remove()'s local variables.
+            const localsX = 320;
+            if (state.removeIndex != null) text('local-remove', { x: localsX, y: top + 18, 'font-size': 13, class: 'mono', fill: INK }, `remove_index = ${state.removeIndex}`);
+            if (state.lastValue != null) text('local-last', { x: localsX, y: top + 44, 'font-size': 13, class: 'mono', fill: INK }, `last_value = ${state.lastValue}`);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="val"]').textContent = state.val == null ? '—' : String(state.val);
+          $('[data-value="remove-index"]').textContent = state.removeIndex == null ? '—' : String(state.removeIndex);
+          $('[data-value="last-value"]').textContent = state.lastValue == null ? '—' : String(state.lastValue);
+          $('[data-value="length"]').textContent = String(state.values.length);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            item.textContent = done ? `${callText(call)} → ${py(state.returns[index])}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            // Slide the copied value along the arc when it first lands in the hole.
+            if (!state.move || state.move.from === state.move.to || beforeState.move || motion.reduced) return;
+            const { from, to } = state.move;
+            motion.tween({
+              duration: 360,
+              update: t => draw(state, { from, to, t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Insert Delete GetRandom O(1) - Duplicates allowed：列表 values 存每个副本，字典 positions 把值映射到下标集合；删除时把末尾元素搬进空位，先 add 新下标再 discard 旧下标。" />
+    <title>Insert Delete GetRandom O(1) - Duplicates allowed · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="random-collection-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Insert Delete GetRandom O(1) - Duplicates allowed · O(1) 时间插入、删除和获取随机元素（允许重复）</h1></div></header>
+      <p class="problem">Design a multiset that may hold several copies of the same number. <code>insert(val)</code> adds one copy and reports whether the value was absent, <code>remove(val)</code> deletes one copy if any exists, and <code>getRandom()</code> returns an element with probability proportional to its number of copies. Every operation must take average O(1) time.<span lang="zh-CN">示例：insert(1) → True，insert(1) → False，insert(2) → True，getRandom() 以 2/3 的概率返回 1，remove(1) → True，getRandom() 返回 1 或 2 的概率各为 1/2。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="允许重复的随机集合逐步执行">
+          <label class="settings">示例 <select data-case aria-label="随机集合示例"><option value="book">题目示例</option><option value="followup">Google 追问：末尾元素与 val 相同</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="随机集合执行状态">
+            <svg data-scene viewBox="0 0 560 384" role="img" aria-label="上方是 self.values 列表，每格下方是下标；下方是 self.positions 字典，每个值指向它的下标集合，集合里的下标与上方的列对齐"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>val</dt><dd data-value="val"></dd></div>
+              <div><dt>is_new</dt><dd data-value="is_new"></dd></div>
+              <div><dt>remove_index</dt><dd data-value="remove_index"></dd></div>
+              <div><dt>last_index</dt><dd data-value="last_index"></dd></div>
+              <div><dt>last_value</dt><dd data-value="last_value"></dd></div>
+              <div><dt>self.values</dt><dd data-value="values"></dd></div>
+              <div><dt>self.positions</dt><dd data-value="positions"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="random-collection-code-title">
+          <h2 id="random-collection-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">import random</span><span class="code-line">from collections import defaultdict</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class RandomizedCollection:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init-values">        self.values = []</span><span class="code-line" data-source-key="init-positions">        self.positions = defaultdict(set)</span><span class="code-line"> </span><span class="code-line">    def insert(self, val: int) -&gt; bool:</span><span class="code-line" data-source-key="ins-new">        is_new = val not in self.positions</span><span class="code-line" data-source-key="ins-add">        self.positions[val].add(len(self.values))</span><span class="code-line" data-source-key="ins-append">        self.values.append(val)</span><span class="code-line" data-source-key="ins-return">        return is_new</span><span class="code-line"> </span><span class="code-line">    def remove(self, val: int) -&gt; bool:</span><span class="code-line" data-source-key="rm-check">        if val not in self.positions:</span><span class="code-line" data-source-key="rm-false">            return False</span><span class="code-line" data-source-key="rm-pop">        remove_index = self.positions[val].pop()</span><span class="code-line" data-source-key="rm-last-index">        last_index = len(self.values) - 1</span><span class="code-line" data-source-key="rm-last-value">        last_value = self.values[last_index]</span><span class="code-line" data-source-key="rm-move">        self.values[remove_index] = last_value</span><span class="code-line" data-source-key="rm-add">        self.positions[last_value].add(remove_index)</span><span class="code-line" data-source-key="rm-discard">        self.positions[last_value].discard(last_index)</span><span class="code-line" data-source-key="rm-shrink">        self.values.pop()</span><span class="code-line" data-source-key="rm-empty">        if not self.positions[val]:</span><span class="code-line" data-source-key="rm-del">            del self.positions[val]</span><span class="code-line" data-source-key="rm-return">        return True</span><span class="code-line"> </span><span class="code-line">    def getRandom(self) -&gt; int:</span><span class="code-line" data-source-key="rand">        return random.choice(self.values)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="rc-idea"><h2 id="rc-idea">列表负责随机，字典负责定位</h2><p class="section-intro"><code>random.choice</code> 只能在列表上按位置 O(1) 抽取。每个副本各占一格，所以值 v 被抽中的概率自然等于“v 的副本数 / 总个数”，不需要额外计数。删除时不能在列表中间挖洞（后面的元素都要前移），于是把末尾元素搬进空位再 <code>pop()</code>，只改动两个位置；<code>positions</code> 告诉我们 val 在哪些下标，也告诉我们搬动后该改哪两个下标。</p><div class="card-grid"><article class="paper-card"><strong>下标集合用 set</strong><p>搬动末尾元素时，要从 last_value 的下标集合里删掉 <code>last_index</code> 这个具体的数。set 的 add、discard、pop 平均都是 O(1)；如果用 list 存下标，删除一个具体下标要 O(k)。</p></article><article class="paper-card"><strong>集合空了就 del</strong><p><code>remove</code> 的存在检查和 <code>insert</code> 的 is_new 都依赖 <code>val in self.positions</code>。最后一个副本删掉后若保留空集合，下一次 insert 会误报 False。检查时也要用 <code>in</code>，而不是读取 <code>self.positions[val]</code>：defaultdict 的读取会悄悄插入一个空集合。</p></article></div></section>
+      <section class="section" aria-labelledby="rc-order"><h2 id="rc-order">先 add 新下标，再 discard 旧下标</h2><p class="section-intro">搬动只影响 last_value 的集合：它在 <code>remove_index</code> 多了一个副本，在 <code>last_index</code> 少了一个。末尾元素与 val 相同时，这两行改的是同一个集合；如果被删的副本恰好就在末尾（<code>remove_index == last_index</code>），两行还作用在同一个下标上，此时只有先 add 后 discard 才能把它真正删掉。</p><div class="card-grid"><article class="paper-card"><strong>remove_index ≠ last_index</strong><p>add 和 discard 碰的是不同的数，顺序无关。净效果是集合里的 last_index 被换成 remove_index。追问示例第一次 remove(1)：集合 {1, 2} 先 pop 掉 1，再 add(1)、discard(2)，得到 {1}。</p></article><article class="paper-card"><strong>remove_index == last_index</strong><p>pop 已经把这个下标拿出集合。先 discard(1) 时集合里没有 1，什么也不删；再 add(1) 又把 1 放回去，留下越界下标 {1}。键没被 del，下一次 remove(1) 会通过检查，并在 <code>self.values[1] = ...</code> 处抛出 IndexError。</p></article></div></section>
+      <section class="section" aria-labelledby="rc-cost"><h2 id="rc-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>insert / remove / getRandom · 平均 O(1)</strong><p>每个操作只做常数次哈希表操作和列表末尾的 append / pop，外加一次按下标赋值；哈希表操作是平均 O(1)。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>n 是当前副本总数：每个副本在 values 里占一格，在 positions 里占一个下标。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../insert-delete-getrandom-o1/">不允许重复的版本 #380</a><a href="../weighted-random-selection/">按权重随机选择</a><a href="../lru-cache/">最近最少使用缓存</a><a href="../longest-chain-of-consecutive-numbers/">最长连续数字链</a><a href="../?chapter=hash-maps-and-sets">Hash Maps and Sets 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const LINK = '#333';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        const DASH = '#777';
+
+        const root = document.querySelector('#random-collection-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('rc-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('rc-link', { fill: LINK, markerWidth: 7, markerHeight: 7 });
+
+        const cases = {
+          book: [['insert', 1], ['insert', 1], ['insert', 2], ['getRandom'], ['remove', 1], ['getRandom']],
+          followup: [['insert', 2], ['insert', 1], ['insert', 1], ['remove', 1], ['remove', 1], ['remove', 1], ['getRandom']]
+        };
+        let calls;
+        let keyRows;
+        let maxLength;
+
+        const callText = ([method, val]) => method === 'getRandom' ? 'getRandom()' : `${method}(${val})`;
+        const py = flag => flag ? 'True' : 'False';
+        const fmtSet = list => list.length ? `{${list.join(', ')}}` : 'set()';
+        const fmtDict = (order, sets) => `{${order.map(key => `${key}: ${fmtSet(sets[key])}`).join(', ')}}`;
+        const gcd = (a, b) => b ? gcd(b, a % b) : a;
+        const fraction = (count, total) => count === total ? '1' : `${count / gcd(count, total)}/${total / gcd(count, total)}`;
+        const col = index => 210 + index * 90;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+
+        function bindCases(select, onChange) {
+          const saved = new URLSearchParams(location.search).get('case');
+          if (saved && saved in cases) select.value = saved;
+          select.addEventListener('change', () => {
+            const url = new URL(location.href);
+            url.searchParams.set('case', select.value);
+            history.replaceState(history.state, '', url);
+            onChange(select.value);
+          });
+          return select.value;
+        }
+
+        function setCase(name) {
+          calls = cases[name];
+          // Rows of the positions dict stay where each value first appeared,
+          // and the array reserves the widest length it reaches.
+          keyRows = [];
+          let length = 0;
+          maxLength = 0;
+          calls.forEach(([method, val]) => {
+            if (method === 'insert') {
+              if (!keyRows.includes(val)) keyRows.push(val);
+              length += 1;
+            }
+            maxLength = Math.max(maxLength, length);
+          });
+        }
+
+        function buildFrames() {
+          const frames = [];
+          const s = { values: [], sets: {}, order: [], callIndex: -1, returns: [], vars: {}, caseName: $('[data-case]').value };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...s, ...extra }) });
+          };
+          add(['init-values', 'init-positions'], 'RandomizedCollection()', 'self.values = []; self.positions = defaultdict(set)',
+            'values 按位置存每一个副本，重复的值存多次；positions 把每个值映射到它在 values 里的下标集合。两者开始都为空。');
+
+          calls.forEach((call, callIndex) => {
+            const [method, val] = call;
+            const name = callText(call);
+            s.callIndex = callIndex;
+            s.vars = method === 'getRandom' ? {} : { val };
+
+            if (method === 'insert') {
+              const isNew = !(val in s.sets);
+              s.vars.is_new = py(isNew);
+              add(['ins-new'], `${name} · is_new = ${py(isNew)}`, `is_new = ${val} not in self.positions  # ${py(isNew)}`, isNew
+                ? `positions 里还没有键 ${val}，这是它的第一个副本，所以 is_new = True。`
+                : `positions 里已经有 ${val}（下标 ${fmtSet(s.sets[val])}），这是重复插入：is_new = False，但这个副本仍然要存下来。`,
+                { keyFocus: isNew ? null : val });
+              const index = s.values.length;
+              if (isNew) { s.sets[val] = []; s.order.push(val); }
+              s.sets[val] = [...s.sets[val], index].sort((a, b) => a - b);
+              add(['ins-add'], `positions[${val}].add(${index})`, `self.positions[${val}].add(len(self.values))  # add(${index})`,
+                `新副本会放在 values 末尾，即下标 len(values) = ${index}。${isNew ? `defaultdict 先为 ${val} 建一个空集合，再` : '先'}把 ${index} 记进 ${val} 的下标集合：${fmtSet(s.sets[val])}。`,
+                { chipAdded: [val, index], cellSlot: index });
+              s.values.push(val);
+              add(['ins-append'], `values.append(${val})`, `self.values.append(${val})`,
+                `${val} 放进下标 ${index}，与刚记下的下标一致。现在 values 有 ${s.values.length} 个副本。`, { cellFocus: [index] });
+              s.returns.push(py(isNew));
+              add(['ins-return'], `${name} 返回 ${py(isNew)}`, `return is_new  # ${py(isNew)}`,
+                isNew ? `${val} 原本不在集合中，返回 True。` : `${val} 原本已经存在，返回 False。`);
+              return;
+            }
+
+            if (method === 'getRandom') {
+              const total = s.values.length;
+              const odds = s.order.map(key => `${key} 的概率是 ${s.sets[key].length}/${total}${fraction(s.sets[key].length, total) !== `${s.sets[key].length}/${total}` ? ` = ${fraction(s.sets[key].length, total)}` : ''}`);
+              const result = s.order.length === 1
+                ? `${s.order[0]}（概率 1）`
+                : s.order.map(key => `${key}（${fraction(s.sets[key].length, total)}）`).join(' 或 ');
+              s.returns.push(result);
+              add(['rand'], `${name} → ${result}`, 'return random.choice(self.values)', total === 1
+                ? `values 只剩 1 个位置，random.choice 必然返回 ${s.values[0]}。`
+                : `random.choice 在 ${total} 个位置中等概率选一个，每格 1/${total}。按副本数合计：${odds.join('，')}。真正的返回值是随机的，这里不模拟抽取结果。`,
+                { probs: true });
+              return;
+            }
+
+            // remove
+            if (!(val in s.sets)) {
+              s.returns.push('False');
+              add(['rm-check', 'rm-false'], `${name} 返回 False`, `if ${val} not in self.positions: return False`,
+                s.caseName === 'followup'
+                  ? `键 ${val} 已在上一次删除时被 del，集合里没有 ${val} 了，返回 False。若之前先 discard 后 add，这里会残留 ${val}: {1}，检查通过后在 self.values[1] = ... 处抛出 IndexError。`
+                  : `集合里没有 ${val}，返回 False。`,
+                s.caseName === 'followup' ? { compare: ['若顺序写反：positions 残留 1: {1}，检查会通过，', 'self.values[1] = 2 时下标越界，抛出 IndexError ✗'] } : {});
+              return;
+            }
+            add(['rm-check'], `${name} · ${val} 存在`, `if ${val} not in self.positions  # False`,
+              `positions 里有 ${val}，下标集合是 ${fmtSet(s.sets[val])}，可以删除其中一个副本。`, { keyFocus: val });
+            const removeIndex = s.sets[val][0];
+            s.sets[val] = s.sets[val].slice(1);
+            s.vars.remove_index = removeIndex;
+            add(['rm-pop'], `remove_index = ${removeIndex}`, `remove_index = self.positions[${val}].pop()  # ${removeIndex}`,
+              `set.pop() 任意取出一个下标（这里取到 ${removeIndex}），${val} 的集合剩下 ${fmtSet(s.sets[val])}。要删的就是 values[${removeIndex}] 这个副本。`,
+              { chipGone: [val, removeIndex] });
+            const lastIndex = s.values.length - 1;
+            const lastValue = s.values[lastIndex];
+            s.vars.last_index = lastIndex;
+            s.vars.last_value = lastValue;
+            const same = removeIndex === lastIndex;
+            add(['rm-last-index', 'rm-last-value'], `last_index = ${lastIndex}, last_value = ${lastValue}`, `last_index = ${lastIndex}; last_value = self.values[${lastIndex}]  # ${lastValue}`,
+              same
+                ? `要删的副本本身就在末尾：remove_index = last_index = ${lastIndex}，last_value = ${lastValue} 与 val 相同。`
+                : `末尾元素是 values[${lastIndex}] = ${lastValue}${lastValue === val ? '，与 val 相同' : ''}。它将被搬进下标 ${removeIndex} 的空位，然后把末尾 pop 掉。`,
+              { cellFocus: [lastIndex] });
+            s.values[removeIndex] = lastValue;
+            add(['rm-move'], `values[${removeIndex}] = ${lastValue}`, `self.values[${removeIndex}] = ${lastValue}`,
+              same
+                ? `remove_index 与 last_index 相同，这一行把 ${lastValue} 写回同一格，values 没有变化。`
+                : `把末尾的 ${lastValue} 复制到下标 ${removeIndex}，覆盖要删的副本。此时 ${lastValue} 在下标 ${removeIndex} 和 ${lastIndex} 各出现一次，下一步修正它的下标集合。`,
+              { cellFocus: [removeIndex], move: [lastIndex, removeIndex] });
+            const compareFor = phase => {
+              if (s.caseName !== 'followup' || lastValue !== val) return {};
+              if (!same) return { compare: [`remove_index ${removeIndex} ≠ last_index ${lastIndex}：add 与 discard 碰不同的下标，`, '先 discard 再 add 也得到同样的结果。'] };
+              if (phase === 'add') return { compare: [`remove_index = last_index = ${lastIndex}：add(${lastIndex}) 先把刚 pop 掉的 ${lastIndex} 放回，`, `下一行 discard(${lastIndex}) 再把它删掉。`] };
+              return { compare: [`若先 discard(${lastIndex})：集合已空，什么也不删；再 add(${lastIndex}) → {${lastIndex}}`, `values 只剩 ${lastIndex} 格，下标 ${lastIndex} 越界，键 ${val} 也不会被 del ✗`] };
+            };
+            if (!(lastValue in s.sets)) { s.sets[lastValue] = []; s.order.push(lastValue); }
+            s.sets[lastValue] = [...new Set([...s.sets[lastValue], removeIndex])].sort((a, b) => a - b);
+            add(['rm-add'], `positions[${lastValue}].add(${removeIndex})`, `self.positions[${lastValue}].add(${removeIndex})`,
+              same
+                ? `把 ${removeIndex} 加回 ${lastValue} 的集合：${fmtSet(s.sets[lastValue])}。看起来多余，但下一行的 discard 会把它删掉，结果才正确。`
+                : `${lastValue} 现在也在下标 ${removeIndex}，记进它的集合：${fmtSet(s.sets[lastValue])}。`,
+              { chipAdded: [lastValue, removeIndex], ...compareFor('add') });
+            s.sets[lastValue] = s.sets[lastValue].filter(index => index !== lastIndex);
+            add(['rm-discard'], `positions[${lastValue}].discard(${lastIndex})`, `self.positions[${lastValue}].discard(${lastIndex})`,
+              same
+                ? `删掉下标 ${lastIndex}，${lastValue} 的集合变为 ${fmtSet(s.sets[lastValue])}：末尾这个副本的下标被真正移除。`
+                : `末尾下标 ${lastIndex} 马上要被 pop，从 ${lastValue} 的集合删掉：${fmtSet(s.sets[lastValue])}。`,
+              { chipGone: [lastValue, lastIndex], ...compareFor('discard') });
+            const popped = s.values.pop();
+            add(['rm-shrink'], 'values.pop()', 'self.values.pop()',
+              `删掉末尾的一格。values 变为 [${s.values.join(', ')}]，每个下标都和 positions 里的记录一致。`,
+              { cellGone: { index: lastIndex, value: popped }, ...compareFor('shrink') });
+            if (!s.sets[val].length) {
+              delete s.sets[val];
+              s.order = s.order.filter(key => key !== val);
+              add(['rm-empty', 'rm-del'], `del positions[${val}]`, `if not self.positions[${val}]: del self.positions[${val}]`,
+                `${val} 的集合空了，删掉这个键，之后 ${val} in self.positions 才会返回 False。`, { keyGone: val });
+            } else {
+              add(['rm-empty'], `positions[${val}] 非空`, `if not self.positions[${val}]  # False`,
+                `${val} 还剩下标 ${fmtSet(s.sets[val])}，保留这个键。`, { keyFocus: val });
+            }
+            s.returns.push('True');
+            add(['rm-return'], `${name} 返回 True`, 'return True', `删掉了一个 ${val} 的副本，返回 True。`);
+          });
+          return frames;
+        }
+
+        function draw(st) {
+          scene.update(({ path, text }) => {
+            const vars = st.vars;
+            const length = st.values.length;
+            const cellTop = 96;
+            const cellW = 60;
+            const cellH = 42;
+            const visibleCell = index => index < length || (st.cellGone && st.cellGone.index === index);
+
+            // Pointers held by the local variables remove_index and last_index.
+            const pointers = [];
+            if (vars.remove_index != null && visibleCell(vars.remove_index)) pointers.push(['remove_index', vars.remove_index]);
+            if (vars.last_index != null && visibleCell(vars.last_index)) pointers.push(['last_index', vars.last_index]);
+            const shared = pointers.length === 2 && pointers[0][1] === pointers[1][1];
+            ['remove_index', 'last_index'].forEach(name => {
+              const found = pointers.find(([label]) => label === name);
+              if (!found) return;
+              const index = found[1];
+              const w = name.length * 7.3 + 14;
+              const at = shared
+                ? { x: col(index) + (name === 'remove_index' ? -64 : 58), y: 52 }
+                : { x: col(index), y: name === 'remove_index' ? 26 : 60 };
+              const tipX = col(index) + (shared ? (name === 'remove_index' ? -12 : 12) : 0);
+              path(`ptr-${name}`, { d: pill(at.x - w / 2, at.y - 11, w, 22), fill: PAPER, stroke: MUTED, 'stroke-width': 1 });
+              text(`ptr-${name}-text`, { x: at.x, y: at.y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, name);
+              path(`ptr-${name}-ref`, { d: `M${at.x} ${at.y + 11} L${tipX} ${cellTop - 5}`, stroke: MUTED, 'stroke-width': 1, fill: 'none', 'marker-end': 'url(#rc-ref)' });
+            });
+
+            // self.values as indexed cells. Every box is drawn each frame
+            // (hidden when unused) so it never re-stacks above its text.
+            text('values-name', { x: 160, y: cellTop + 25, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'self.values');
+            for (let i = 0; i < maxLength; i += 1) {
+              const x = col(i) - cellW / 2;
+              const exists = i < length;
+              const ghost = st.cellGone && st.cellGone.index === i;
+              const slot = st.cellSlot === i && !exists;
+              const focus = exists && (st.cellFocus || []).includes(i);
+              path(`cell-${i}`, exists
+                ? { d: box(x, cellTop, cellW, cellH), fill: focus ? FOCUS : PAPER, stroke: INK, 'stroke-width': focus ? 2 : 1.2, 'stroke-dasharray': null }
+                : ghost || slot
+                  ? { d: box(x, cellTop, cellW, cellH), fill: 'none', stroke: FAINT, 'stroke-width': 1, 'stroke-dasharray': '4 4' }
+                  : { d: box(x, cellTop, cellW, cellH), fill: 'none', stroke: 'none' });
+              if (exists) text(`cell-value-${i}`, { x: col(i), y: cellTop + 27, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, String(st.values[i]));
+              else if (ghost) text(`cell-value-${i}`, { x: col(i), y: cellTop + 27, 'text-anchor': 'middle', 'font-size': 18, fill: FAINT }, String(st.cellGone.value));
+              if (exists || ghost || slot) {
+                text(`cell-index-${i}`, { x: col(i), y: cellTop + cellH + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: ghost ? FAINT : MUTED }, ghost ? `${i} · 已 pop` : slot ? `${i} · 下一格` : String(i));
+              }
+              if (st.probs && exists) text(`cell-prob-${i}`, { x: col(i), y: cellTop + cellH + 36, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, length === 1 ? '1' : `1/${length}`);
+            }
+            if (st.probs) {
+              const summary = st.order.map(key => `P(${key}) = ${fraction(st.sets[key].length, length)}`).join('  ·  ');
+              text('prob-summary', { x: 300, y: cellTop + cellH + 58, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, summary);
+            }
+            if (st.move) {
+              const [from, to] = st.move;
+              if (from === to) {
+                text('move-note', { x: col(to), y: cellTop + cellH + 36, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED }, '写回同一格');
+              } else {
+                const y = cellTop + cellH + 24;
+                const mid = (col(from) + col(to)) / 2;
+                path('move-curve', { d: `M${col(from)} ${y} Q${mid} ${y + 30} ${col(to) + 8} ${y + 2}`, stroke: MUTED, 'stroke-width': 1.2, 'stroke-dasharray': '4 3', fill: 'none', 'marker-end': 'url(#rc-ref)' });
+                text('move-note', { x: mid, y: y + 34, 'text-anchor': 'middle', 'font-size': 12, fill: MUTED }, '复制 last_value');
+              }
+            }
+
+            // self.positions: one row per value; each index chip sits under
+            // the column it refers to.
+            text('positions-name', { x: 20, y: 222, 'font-size': 13, class: 'mono', fill: MUTED }, 'self.positions');
+            keyRows.forEach((key, row) => {
+              const y = 252 + row * 44;
+              const exists = key in st.sets;
+              const ghost = st.keyGone === key;
+              const list = exists ? st.sets[key] : [];
+              const focus = st.keyFocus === key;
+              path(`row-focus-${key}`, focus
+                ? { d: box(106, y - 19, 336, 38), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 4' }
+                : { d: box(106, y - 19, 0, 0), fill: 'none', stroke: 'none' });
+              path(`key-box-${key}`, exists || ghost
+                ? { d: box(114, y - 14, 30, 28), fill: PAPER, stroke: ghost ? FAINT : INK, 'stroke-width': 1.2, 'stroke-dasharray': ghost ? '4 4' : null }
+                : { d: box(114, y - 14, 0, 0), fill: 'none', stroke: 'none' });
+              path(`key-arrow-${key}`, exists
+                ? { d: `M146 ${y} L162 ${y}`, stroke: LINK, 'stroke-width': 1.2, fill: 'none', 'marker-end': 'url(#rc-link)' }
+                : { d: `M146 ${y} L146 ${y}`, stroke: 'none', fill: 'none', 'marker-end': null });
+              for (let i = 0; i < maxLength; i += 1) {
+                const has = list.includes(i);
+                const added = st.chipAdded && st.chipAdded[0] === key && st.chipAdded[1] === i;
+                const gone = st.chipGone && st.chipGone[0] === key && st.chipGone[1] === i;
+                path(`chip-${key}-${i}`, has
+                  ? { d: pill(col(i) - 17, y - 13, 34, 26), fill: added ? FOCUS : PAPER, stroke: INK, 'stroke-width': added ? 2 : 1, 'stroke-dasharray': null }
+                  : gone
+                    ? { d: pill(col(i) - 17, y - 13, 34, 26), fill: 'none', stroke: FAINT, 'stroke-width': 1, 'stroke-dasharray': '3 3' }
+                    : { d: pill(col(i) - 17, y - 13, 34, 26), fill: 'none', stroke: 'none' });
+                path(`chip-strike-${key}-${i}`, gone
+                  ? { d: `M${col(i) - 11} ${y + 7} L${col(i) + 11} ${y - 7}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' }
+                  : { d: `M${col(i)} ${y} L${col(i)} ${y}`, stroke: 'none', fill: 'none' });
+              }
+              if (!exists && !ghost) return;
+              text(`key-text-${key}`, { x: 129, y: y + 6, 'text-anchor': 'middle', 'font-size': 16, fill: ghost ? FAINT : INK }, String(key));
+              if (ghost) {
+                text(`set-note-${key}`, { x: 172, y: y + 5, 'font-size': 12, class: 'mono', fill: MUTED }, `del self.positions[${key}]`);
+                return;
+              }
+              text(`brace-open-${key}`, { x: 172, y: y + 7, 'font-size': 22, fill: INK }, '{');
+              text(`brace-close-${key}`, { x: 428, y: y + 7, 'font-size': 22, fill: INK }, '}');
+              for (let i = 0; i < maxLength; i += 1) {
+                const has = list.includes(i);
+                const gone = st.chipGone && st.chipGone[0] === key && st.chipGone[1] === i;
+                if (has || gone) text(`chip-text-${key}-${i}`, { x: col(i), y: y + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: has ? INK : FAINT }, String(i));
+              }
+              if (!list.length) text(`set-empty-${key}`, { x: 452, y: y + 5, 'font-size': 12, class: 'mono', fill: MUTED }, '空');
+            });
+
+            // Follow-up comparison: what the reversed order would leave behind.
+            if (st.compare) {
+              path('compare-box', { d: box(16, 330, 528, 48), fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '4 4' });
+              st.compare.forEach((line, i) => {
+                text(`compare-${i}`, { x: 28, y: 349 + i * 19, 'font-size': 13, fill: INK }, line);
+              });
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const vars = state.vars;
+          const show = value => value == null ? '—' : String(value);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="val"]').textContent = show(vars.val);
+          $('[data-value="is_new"]').textContent = show(vars.is_new);
+          $('[data-value="remove_index"]').textContent = show(vars.remove_index);
+          $('[data-value="last_index"]').textContent = show(vars.last_index);
+          $('[data-value="last_value"]').textContent = show(vars.last_value);
+          $('[data-value="values"]').textContent = `[${state.values.join(', ')}]`;
+          $('[data-value="positions"]').textContent = fmtDict(state.order, state.sets);
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            item.textContent = done ? `${callText(call)} → ${state.returns[index]}` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(bindCases($('[data-case]'), name => {
+          setCase(name);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        }));
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

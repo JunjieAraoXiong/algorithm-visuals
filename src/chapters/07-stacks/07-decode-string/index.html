@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Decode String 字符串解码：一次遍历，用栈保存 (外层字符串, 重复次数)，遇到 ']' 弹出并把当前内容重复后接回外层。" />
+    <title>Decode String · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .calc { white-space: pre; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="decode-string-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Decode String · 字符串解码</h1></div></header>
+      <p class="problem">An encoded string uses the rule <code>k[text]</code> to mean "<code>text</code> written <code>k</code> times", where <code>k</code> is a positive integer and the brackets may be nested. Return the fully expanded string. The input is always well formed, and digits appear only as repeat counts.<span lang="zh-CN">示例：s = "3[a]2[bc]" 返回 "aaabcbc"；s = "3[a2[c]]" 返回 "accaccacc"（先展开内层 2[c] = "cc"）；s = "2[abc]3[cd]ef" 返回 "abcabccdcdcdef"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="字符串解码逐步执行">
+          <label class="settings">示例 <select data-case aria-label="字符串解码示例"><option value="basic">并列："3[a]2[bc]"</option><option value="nested">嵌套："3[a2[c]]"</option><option value="tail">括号外的字母："2[abc]3[cd]ef"</option><option value="multi">多位数次数："10[a]"</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="字符串解码执行状态">
+            <svg data-scene viewBox="0 0 480 350" role="img" aria-label="上方是输入 s 与当前字符 c 的位置；左下是栈，每一格保存一对 (prev_string, repeat)，最上面一格是栈顶；右侧是 curr_num 与 curr_string；底部虚线框是这一步的计算"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>c</dt><dd data-value="char"></dd></div>
+              <div><dt>分支</dt><dd data-value="branch"></dd></div>
+              <div><dt>栈深度</dt><dd data-value="depth"></dd></div>
+            </dl>
+            <div class="calls"><strong>stack（底 → 顶）</strong><p data-stack-text></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="decode-string-code-title">
+          <h2 id="decode-string-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def decodeString(self, s: str) -&gt; str:</span><span class="code-line" data-source-key="init-stack">        stack = []        # (prev_string, repeat) pairs</span><span class="code-line" data-source-key="init-str">        curr_string = ''  # text of the current level</span><span class="code-line" data-source-key="init-num">        curr_num = 0      # repeat count being read</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        for c in s:</span><span class="code-line" data-source-key="digit-if">            if c.isdigit():</span><span class="code-line" data-source-key="digit">                curr_num = curr_num * 10 + int(c)</span><span class="code-line" data-source-key="open-elif">            elif c == '[':</span><span class="code-line" data-source-key="open-push">                stack.append((curr_string, curr_num))</span><span class="code-line" data-source-key="open-reset-str">                curr_string = ''</span><span class="code-line" data-source-key="open-reset-num">                curr_num = 0</span><span class="code-line" data-source-key="close-elif">            elif c == ']':</span><span class="code-line" data-source-key="close-pop">                prev_string, repeat = stack.pop()</span><span class="code-line" data-source-key="close-build">                curr_string = prev_string + curr_string * repeat</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="letter">                curr_string += c</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return curr_string</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="ds-idea"><h2 id="ds-idea">一层括号 = 栈里的一对</h2><p class="section-intro"><code>curr_string</code> 始终表示“当前这一层括号里，到目前为止拼出的内容”。遇到 <code>'['</code> 时要进入更深一层，于是把外层已经拼好的 <code>curr_string</code> 和这一层的次数 <code>curr_num</code> 作为一对压栈，再清空两者。遇到 <code>']'</code> 时这一层结束：弹出那一对，把当前内容重复 <code>repeat</code> 次，接回外层内容后面。</p><div class="card-grid"><article class="paper-card"><strong>为什么存成一对</strong><p>次数在 <code>'['</code> 之前就读完了，而真正用到它是在对应的 <code>']'</code>。把次数和外层内容一起压栈，<code>']'</code> 时栈顶正好是这一层需要的两样东西，不用回头查找数字。</p></article><article class="paper-card"><strong>嵌套自动从内向外</strong><p>"3[a2[c]]" 中，内层的 <code>']'</code> 先出现，先算出 'acc'；外层的 <code>']'</code> 再把 'acc' 重复 3 次。栈的后进先出顺序就是括号的匹配顺序。</p></article></div></section>
+      <section class="section" aria-labelledby="ds-detail"><h2 id="ds-detail">容易出错的两处</h2><div class="card-grid"><article class="paper-card"><strong>多位数次数</strong><p>"10[a]" 的次数是 10，不是 1 和 0。每读一位就做 <code>curr_num * 10 + int(c)</code>，直到 <code>'['</code> 才使用并清零。</p></article><article class="paper-card"><strong>括号外的字母</strong><p>"2[abc]3[cd]ef" 末尾的 "ef" 不在任何括号里，它们直接接到最外层的 <code>curr_string</code> 上。循环结束时栈已为空，<code>curr_string</code> 就是答案。</p></article></div></section>
+      <section class="section" aria-labelledby="ds-cost"><h2 id="ds-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n + d · L)</strong><p>n 是输入长度，L 是输出长度，d 是括号嵌套深度。每个输入字符只读一次；每个 <code>']'</code> 会复制它拼出的字符串，一个输出字符最多在包含它的每一层各被复制一次。</p></article><article class="paper-card"><strong>Space · O(n + L)</strong><p>栈最多有 d ≤ n 对，每对保存的外层内容都是输出的前缀片段，总长不超过 L；<code>curr_string</code> 本身也最多为 L。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../evaluate-expression/">表达式求值</a><a href="../valid-parenthesis-expression/">有效的括号</a><a href="../?chapter=stacks">Stacks 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#decode-string-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ds-ref', { fill: '#555', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        const DASH = '#777';
+
+        const cases = {
+          basic: '3[a]2[bc]',
+          nested: '3[a2[c]]',
+          tail: '2[abc]3[cd]ef',
+          multi: '10[a]'
+        };
+        const CELL = 32;
+        const CELLS_TOP = 40;
+        const SLOTS = 3;
+        const SLOT_H = 42;
+        const STACK = { left: 28, right: 214, top: 128 };
+        STACK.bottom = STACK.top + SLOTS * SLOT_H + 6;
+        const STR_CELL = { x: 36, w: 112 };
+        const NUM_CELL = { x: 154, w: 52 };
+        const VARS_X = 294;
+        const CENTER = 256;
+        let s;
+
+        const q = value => `'${value}'`;
+        const pair = item => `(${q(item.prev)}, ${item.repeat})`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+
+        function buildFrames() {
+          const frames = [];
+          const state = { i: -1, stack: [], str: '', num: 0, changed: [], popped: null, pushed: false, calc: [], done: false, branch: '' };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, changed: [], popped: null, pushed: false, calc: [], ...extra }) });
+          };
+
+          add(['init-stack', 'init-str', 'init-num'], '初始化', "stack = []; curr_string = ''; curr_num = 0",
+            '栈为空，curr_string 为空串，curr_num = 0。现在处在最外层（没有进入任何括号）。',
+            { changed: ['str', 'num'], calc: ["stack, curr_string, curr_num = [], '', 0"] });
+
+          [...s].forEach((c, i) => {
+            state.i = i;
+            if (/\d/.test(c)) {
+              const old = state.num;
+              state.num = old * 10 + Number(c);
+              state.branch = '数字';
+              const why = old
+                ? `前面已有 ${old}，左移一位再补上 ${c}，所以连续数字读成一个数 ${state.num}。`
+                : '次数可能有多位，先攒在 curr_num 里，等遇到 \'[\' 才使用。';
+              add(['digit-if', 'digit'], `'${c}' → curr_num = ${state.num}`, `curr_num = ${old} * 10 + ${c}`,
+                `c = '${c}' 是数字：curr_num = ${old} * 10 + ${c} = ${state.num}。${why}`,
+                { changed: ['num'], calc: ['curr_num = curr_num * 10 + int(c)', `         = ${old} * 10 + ${c} = ${state.num}`] });
+            } else if (c === '[') {
+              state.branch = "'['";
+              const item = { prev: state.str, repeat: state.num };
+              state.stack.push(item);
+              add(['digit-if', 'open-elif', 'open-push'], `'[' push ${pair(item)}`, `stack.append((${q(item.prev)}, ${item.repeat}))`,
+                `c = '[' 进入新的一层：把外层已拼好的 curr_string = ${q(item.prev)} 和这一层的次数 curr_num = ${item.repeat} 作为一对压栈，它成为新的栈顶。`,
+                { pushed: true, calc: ['stack.append((curr_string, curr_num))', `             (${q(item.prev)}, ${item.repeat})  → 新栈顶`] });
+              state.str = '';
+              state.num = 0;
+              add(['open-reset-str', 'open-reset-num'], "'[' 清空", "curr_string = ''; curr_num = 0",
+                '清空 curr_string 和 curr_num：外层内容已安全存进栈里，接下来只拼这层括号里面的内容。',
+                { changed: ['str', 'num'], calc: ["curr_string = ''", 'curr_num = 0'] });
+            } else if (c === ']') {
+              state.branch = "']'";
+              const item = state.stack.pop();
+              const slot = state.stack.length;
+              add(['digit-if', 'open-elif', 'close-elif', 'close-pop'], `']' pop ${pair(item)}`, `prev_string, repeat = ${q(item.prev)}, ${item.repeat}`,
+                `c = ']' 表示这一层结束：弹出栈顶 ${pair(item)}。prev_string = ${q(item.prev)} 是进括号前外层的内容，repeat = ${item.repeat} 是这一层的次数。`,
+                { popped: { ...item, slot }, calc: ['prev_string, repeat = stack.pop()', `                    = ${pair(item)}`] });
+              const inner = state.str;
+              state.str = item.prev + inner.repeat(item.repeat);
+              const back = state.stack.length
+                ? `栈里还剩 ${state.stack.length} 层，回到外层继续拼接。`
+                : '栈已空，回到最外层。';
+              add(['close-build'], `']' → ${q(state.str)}`, `curr_string = ${q(item.prev)} + ${q(inner)} * ${item.repeat}`,
+                `把括号内容 ${q(inner)} 重复 ${item.repeat} 次，接在 prev_string = ${q(item.prev)} 后面，得到 ${q(state.str)}。${back}`,
+                { changed: ['str'], popped: { ...item, slot, used: true }, calc: ['curr_string = prev_string + curr_string * repeat', `            = ${q(item.prev)} + ${q(inner)} * ${item.repeat} = ${q(state.str)}`] });
+            } else {
+              state.branch = '字母';
+              const old = state.str;
+              state.str += c;
+              add(['digit-if', 'open-elif', 'close-elif', 'else', 'letter'], `'${c}' → ${q(state.str)}`, `curr_string = ${q(old)} + '${c}'`,
+                `c = '${c}' 是字母：直接接到 curr_string 后面，得到 ${q(state.str)}。${state.stack.length ? '它属于当前这层括号。' : '它不在任何括号里，属于最外层。'}`,
+                { changed: ['str'], calc: ['curr_string += c', `            = ${q(old)} + '${c}' = ${q(state.str)}`] });
+            }
+          });
+
+          state.i = s.length;
+          state.branch = '结束';
+          state.done = true;
+          add(['return'], `return ${q(state.str)}`, `return ${q(state.str)}`,
+            `遍历结束，栈为空，curr_string 就是完整展开后的结果 ${q(state.str)}。`,
+            { changed: ['str'], calc: ['return curr_string', `       = ${q(state.str)}`] });
+          return frames;
+        }
+
+        function draw(state, markerIndex = state.i) {
+          scene.update(({ path, text }) => {
+            // Input s with the pointer c.
+            const left = CENTER - (s.length * CELL) / 2;
+            text('s-name', { x: left - 10, y: CELLS_TOP + CELL / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 's =');
+            [...s].forEach((char, i) => {
+              const x = left + i * CELL;
+              const active = i === state.i;
+              path(`s-cell-${i}`, { d: box(x, CELLS_TOP, CELL, CELL), fill: active ? FOCUS : PAPER, stroke: active ? INK : FAINT, 'stroke-width': active ? 2 : 1 });
+              text(`s-char-${i}`, { x: x + CELL / 2, y: CELLS_TOP + CELL / 2 + 6, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: i <= state.i ? INK : MUTED }, char);
+              text(`s-index-${i}`, { x: x + CELL / 2, y: CELLS_TOP + CELL + 14, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(i));
+            });
+            const showMarker = markerIndex >= 0 && markerIndex <= s.length - 1;
+            text('s-marker', { x: left + markerIndex * CELL + CELL / 2, y: CELLS_TOP - 8, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: showMarker ? INK : 'none' }, showMarker ? 'c ↓' : '');
+
+            // Stack: a U-shaped container, bottom slot first.
+            text('stack-h-str', { x: STR_CELL.x + STR_CELL.w / 2, y: STACK.top - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, 'prev_string');
+            text('stack-h-num', { x: NUM_CELL.x + NUM_CELL.w / 2, y: STACK.top - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, 'repeat');
+            path('stack-u', { d: `M${STACK.left} ${STACK.top} V${STACK.bottom} H${STACK.right} V${STACK.top}`, fill: 'none', stroke: '#333', 'stroke-width': 1.6 });
+            text('stack-cap', { x: (STACK.left + STACK.right) / 2, y: STACK.bottom + 17, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, state.stack.length ? `stack · ${state.stack.length} 对` : 'stack · 空');
+            const topIndex = state.stack.length - 1;
+            for (let j = 0; j < SLOTS; j += 1) {
+              const y = STACK.bottom - 4 - (j + 1) * SLOT_H + 3;
+              const h = SLOT_H - 6;
+              const item = state.stack[j];
+              const ghost = !item && state.popped && state.popped.slot === j ? state.popped : null;
+              const shown = item || ghost;
+              const isTop = Boolean(item) && j === topIndex;
+              const strokeColor = ghost ? DASH : isTop ? INK : FAINT;
+              const fillColor = isTop ? FOCUS : PAPER;
+              const dash = ghost ? '5 4' : 'none';
+              const visible = Boolean(shown);
+              path(`slot-str-${j}`, { d: visible ? box(STR_CELL.x, y, STR_CELL.w, h) : 'M0 0', fill: visible ? fillColor : 'none', stroke: visible ? strokeColor : 'none', 'stroke-width': isTop ? 1.8 : 1, 'stroke-dasharray': dash });
+              path(`slot-num-${j}`, { d: visible ? box(NUM_CELL.x, y, NUM_CELL.w, h) : 'M0 0', fill: visible ? fillColor : 'none', stroke: visible ? strokeColor : 'none', 'stroke-width': isTop ? 1.8 : 1, 'stroke-dasharray': dash });
+              text(`slot-str-t-${j}`, { x: STR_CELL.x + STR_CELL.w / 2, y: y + h / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: ghost ? MUTED : INK }, visible ? q(shown.prev) : '');
+              text(`slot-num-t-${j}`, { x: NUM_CELL.x + NUM_CELL.w / 2, y: y + h / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: ghost ? MUTED : INK }, visible ? String(shown.repeat) : '');
+              const tag = ghost ? (ghost.used ? '← 已弹出' : '← pop') : isTop ? '← 栈顶' : '';
+              text(`slot-tag-${j}`, { x: STACK.right + 6, y: y + h / 2 + 4, 'font-size': 12, class: 'mono', fill: ghost ? MUTED : INK }, tag);
+            }
+
+            // Variables.
+            const numChanged = state.changed.includes('num');
+            const strChanged = state.changed.includes('str');
+            text('num-name', { x: VARS_X, y: 138, 'font-size': 13, class: 'mono', fill: MUTED }, 'curr_num');
+            path('num-box', { d: box(VARS_X, 146, 76, 36), fill: numChanged ? FOCUS : PAPER, stroke: numChanged ? INK : FAINT, 'stroke-width': numChanged ? 1.8 : 1 });
+            text('num-value', { x: VARS_X + 38, y: 170, 'text-anchor': 'middle', 'font-size': 17, class: 'mono', fill: INK }, String(state.num));
+            text('str-name', { x: VARS_X, y: 208, 'font-size': 13, class: 'mono', fill: MUTED }, state.done ? 'curr_string · 返回值' : 'curr_string');
+            path('str-box', { d: box(VARS_X, 216, 178, 36), fill: strChanged ? FOCUS : PAPER, stroke: strChanged ? INK : FAINT, 'stroke-width': state.done ? 2.4 : strChanged ? 1.8 : 1 });
+            text('str-value', { x: VARS_X + 10, y: 240, 'font-size': 16, class: 'mono', fill: INK }, q(state.str));
+
+            // This step's calculation.
+            const lines = state.calc;
+            path('calc-box', { d: box(14, 284, 452, 58), fill: 'none', stroke: lines.length ? FAINT : 'none', 'stroke-width': 1.1, 'stroke-dasharray': '5 4' });
+            for (let k = 0; k < 2; k += 1) {
+              text(`calc-${k}`, { x: 26, y: 307 + k * 22, 'font-size': 13, class: 'mono calc', fill: INK }, lines[k] || '');
+            }
+          });
+        }
+
+        function stackText(state) {
+          return state.stack.length ? `[${state.stack.map(pair).join(', ')}]` : '[]（空）';
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="char"]').textContent = state.i >= 0 && state.i < s.length ? `s[${state.i}] = '${s[state.i]}'` : '—';
+          $('[data-value="branch"]').textContent = state.branch || '—';
+          $('[data-value="depth"]').textContent = String(state.stack.length);
+          $('[data-stack-text]').textContent = stackText(state);
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        function fadeIn(ids) {
+          for (const id of ids) {
+            svg.querySelector(`[data-visual-element="${id}"]`)?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+          }
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || !beforeState) return;
+            const changedIds = [];
+            if (state.changed.includes('num')) changedIds.push('num-value');
+            if (state.changed.includes('str')) changedIds.push('str-value');
+            const top = state.stack.length - 1;
+            if (state.pushed) changedIds.push(`slot-str-t-${top}`, `slot-num-t-${top}`);
+            fadeIn(changedIds);
+            const from = beforeState.i;
+            const to = state.i;
+            if (from >= 0 && to >= 0 && to < s.length && Math.abs(to - from) === 1) {
+              motion.tween({
+                duration: 220,
+                update: t => draw(state, from + (to - from) * t),
+                complete: () => draw(state)
+              });
+            }
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          s = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        s = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

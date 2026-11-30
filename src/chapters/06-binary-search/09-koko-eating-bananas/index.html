@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Koko Eating Bananas 爱吃香蕉的珂珂：在吃速 k 的取值 [1, max(piles)] 上二分，用 hours_needed 判定可行性，找到最小可行速度。" />
+    <title>Koko Eating Bananas · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      #koko-lab { --koko-wash: #f5f2e9; }
+      .step-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; min-height: 28px; margin: 6px 3px; color: #555; font: 12px/1.5 monospace; }
+      .detail-toggle { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+      .detail-toggle input { accent-color: #272727; }
+      .step-picker { margin-left: auto; }
+      .stage { height: 400px; overflow: hidden; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .hours-total { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; min-height: 30px; margin: 7px 3px 0; font: 12px/1.5 monospace; }
+      .hours-total strong { font-size: 15px; font-weight: 500; }
+      .trial-table { width: calc(100% - 6px); margin: 8px 3px 0; border-collapse: collapse; table-layout: fixed; font: 12px/1.5 monospace; }
+      .trial-table th, .trial-table td { padding: 3px 6px; border-bottom: 1px solid #b7b7b1; text-align: left; font-weight: 400; }
+      .trial-table th { color: #555; }
+      .trial-table tr.is-current td { background: var(--koko-wash); }
+      .trial-table [data-result="true"] { text-decoration: underline; text-underline-offset: 3px; }
+      .invariant { margin: 7px 3px 0; color: #555; font-size: 12px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      @media (max-width: 700px) {
+        .card-grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="koko-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Koko Eating Bananas · 爱吃香蕉的珂珂</h1></div></header>
+      <p class="problem">Koko has several piles of bananas and <code>h</code> hours. Each hour she picks one pile and eats up to <code>k</code> bananas from it; if the pile has fewer, she finishes it and waits out the rest of that hour. Return the smallest integer speed <code>k</code> that lets her finish every pile within <code>h</code> hours.<span lang="zh-CN">示例：piles = [3, 6, 7, 11]，h = 8，输出 4；piles = [30, 11, 23, 4, 20]，h = 5 输出 30，h = 6 输出 23。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="爱吃香蕉的珂珂：在速度取值上二分">
+          <label class="settings">示例 <select data-case aria-label="选择示例"><option value="ex1">示例 1：[3, 6, 7, 11]，h = 8</option><option value="ex2">示例 2：[30, 11, 23, 4, 20]，h = 5</option><option value="ex3">示例 3：[30, 11, 23, 4, 20]，h = 6</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span><label class="detail-toggle"><input type="checkbox" data-detail />逐堆展开 hours_needed</label></div>
+          <div class="stage" data-stage tabindex="0" aria-label="爱吃香蕉的珂珂演示">
+            <svg class="lines" data-lines aria-hidden="true"></svg>
+          </div>
+          <div class="hours-total"><span data-sum></span><strong data-total></strong></div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <table class="trial-table" aria-label="已经试过的速度"><thead><tr><th>试过的 mid</th><th>hours</th><th>≤ h ?</th><th>新 [lo, hi]</th></tr></thead><tbody data-trials></tbody></table>
+          <p class="invariant" data-invariant></p>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="koko-code-title">
+          <h2 id="koko-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line" data-source-key="func">    def minEatingSpeed(self, piles: List[int], h: int) -&gt; int:</span><span class="code-line">        """Smallest speed k that eats every pile within h hours."""</span><span class="code-line">        # Part 1: search speed values; max(piles) always works.</span><span class="code-line" data-source-key="init">        lo, hi = 1, max(piles)</span><span class="code-line"> </span><span class="code-line">        # Part 2: keep the answer inside [lo, hi].</span><span class="code-line" data-source-key="loop">        while lo &lt; hi:</span><span class="code-line" data-source-key="mid">            mid = (lo + hi) // 2</span><span class="code-line" data-source-key="check">            if self.hours_needed(piles, mid) &lt;= h:</span><span class="code-line" data-source-key="go-hi">                hi = mid      # fast enough: keep mid</span><span class="code-line">            else:</span><span class="code-line" data-source-key="go-lo">                lo = mid + 1  # too slow: drop mid</span><span class="code-line"> </span><span class="code-line">        # Part 3: lo == hi is the smallest feasible speed.</span><span class="code-line" data-source-key="return">        return lo</span><span class="code-line"> </span><span class="code-line" data-source-key="helper-def">    def hours_needed(self, piles: List[int], speed: int) -&gt; int:</span><span class="code-line">        """Total hours to eat every pile at this speed."""</span><span class="code-line" data-source-key="helper-zero">        hours = 0</span><span class="code-line" data-source-key="helper-for">        for pile in piles:</span><span class="code-line" data-source-key="helper-add">            hours += (pile + speed - 1) // speed  # ceil(pile / speed)</span><span class="code-line" data-source-key="helper-return">        return hours</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="koko-idea">
+        <h2 id="koko-idea">在答案的取值上二分 / Search the speed values</h2>
+        <p class="section-intro">每一堆用时是 <code>⌈pile / k⌉</code>，k 越大这个数只会变小或不变，所以总用时随 k 单调不增。于是“用时 ≤ h”在速度轴上是一段 False 接一段 True，答案就是第一个 True。被二分的是速度 1…max(piles) 这些取值，不是 piles 的下标，piles 也不需要排序。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>下界 lo = 1</strong><p>速度至少是 1 根/小时，0 没有意义。它可能太慢，所以只是候选的起点，不保证可行。</p></article>
+          <article class="paper-card"><strong>上界 hi = max(piles) 一定可行</strong><p>速度等于最大堆时，每堆都在 1 小时内吃完，总用时等于堆数 n。题目保证 n ≤ h，所以闭区间 [1, max(piles)] 里一定有答案；比它更快也不会再省时间。</p></article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="koko-ends">
+        <h2 id="koko-ends">mid 何时保留、何时排除</h2>
+        <p class="section-intro">lo 和 hi 都是闭区间端点：lo 左边的速度已确认太慢，hi 一直是一个已知可行的速度。每轮只问一个问题：<code>hours_needed(piles, mid) &lt;= h</code>？</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>可行 · hi = mid</strong><p>mid 本身可能就是最小答案，不能丢，所以写 <code>hi = mid</code> 而不是 <code>mid - 1</code>；比 mid 更快的速度都不可能是“最小”的。</p></article>
+          <article class="paper-card"><strong>太慢 · lo = mid + 1</strong><p>mid 不够快，更慢的速度只会更久，连同 mid 一起排除。<code>mid = (lo + hi) // 2</code> 向下取整，只剩两个候选时 mid = lo，两种分支都会让区间变小，不会死循环。</p></article>
+          <article class="paper-card"><strong>向上取整 (pile + speed - 1) // speed</strong><p>一堆 7 根、速度 4：第一小时吃 4，第二小时只剩 3 也要占满一小时，所以是 2 小时。加上 speed − 1 再整除，就是不用浮点数的 ⌈pile / speed⌉。</p></article>
+          <article class="paper-card"><strong>和 Cutting Wood 的区别</strong><p>砍木头找的是最高的可行锯高（最后一个 True），mid 要向上取整；这里找最小的可行速度（第一个 True），mid 向下取整、可行时 <code>hi = mid</code>。</p></article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="koko-cost">
+        <h2 id="koko-cost">复杂度 / Complexity</h2>
+        <div class="card-grid">
+          <article class="paper-card"><strong>Time · O(n log m)</strong><p>m = max(piles)。在 [1, m] 上二分约 log m 轮，每轮 hours_needed 遍历 n 堆一次。</p></article>
+          <article class="paper-card"><strong>Extra space · O(1)</strong><p>只保存 lo、hi、mid 和累加器 hours。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../cutting-wood/">砍木头</a><a href="../find-the-insertion-index/">搜索插入位置</a><a href="../?chapter=binary-search">Binary Search 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const core = window.AlgorithmVisualCore;
+        const root = document.getElementById('koko-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-lines]');
+        const detail = $('[data-detail]');
+        const caseSelect = $('[data-case]');
+        const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        const CASES = {
+          ex1: { piles: [3, 6, 7, 11], h: 8 },
+          ex2: { piles: [30, 11, 23, 4, 20], h: 5 },
+          ex3: { piles: [30, 11, 23, 4, 20], h: 6 }
+        };
+        let piles;
+        let H;
+        let MAX;
+        const ceilDiv = (pile, speed) => Math.floor((pile + speed - 1) / speed);
+        const hoursFor = speed => piles.reduce((sum, pile) => sum + ceilDiv(pile, speed), 0);
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        function setCase(name) {
+          piles = CASES[name].piles;
+          H = CASES[name].h;
+          MAX = Math.max(...piles);
+        }
+
+        function makeFrames(expanded) {
+          const frames = [];
+          const s = {
+            lo: 1, hi: MAX, mid: null, speed: null, perPile: piles.map(() => null), total: null,
+            outcome: null, active: null, history: [], phase: 'search', round: 0, done: false
+          };
+          const emit = (id, label, keys, line, text, invariant) => frames.push({
+            id, round: s.round, stepLabel: label, sourceKeys: keys, line, text,
+            invariant: invariant || `lo 左边的速度都已确认太慢；hi 一直可行；答案在闭区间 [${s.lo}, ${s.hi}] 内。`,
+            state: clone(s)
+          });
+          const list = values => values.join(' + ');
+
+          emit('init', `搜索速度 k ∈ [1, ${MAX}]`, ['init'], `lo, hi = 1, max(piles)  # [1, ${MAX}]`,
+            `答案是一个吃速 k，所以二分的是速度的取值 1…${MAX}，不是 piles 的下标。两端都包含：1 是最慢的合法速度；k = ${MAX} 时每堆 1 小时，共 ${piles.length} 小时 ≤ ${H}，一定可行。`,
+            'lo 和 hi 都是速度值，不是数组下标。');
+
+          while (s.lo < s.hi) {
+            s.round += 1;
+            const r = String(s.round);
+            s.phase = 'search';
+            s.mid = null;
+            s.speed = null;
+            s.active = null;
+            s.perPile = piles.map(() => null);
+            s.total = null;
+            s.outcome = null;
+            emit(r + ':loop', `第 ${s.round} 轮 · ${s.lo} < ${s.hi}`, ['loop'], `while lo < hi:  # ${s.lo} < ${s.hi} → True`,
+              `[${s.lo}, ${s.hi}] 里还有 ${s.hi - s.lo + 1} 个候选速度，没缩成一个，继续。`);
+
+            s.mid = Math.floor((s.lo + s.hi) / 2);
+            s.speed = s.mid;
+            emit(r + ':mid', `第 ${s.round} 轮 · 试 mid = ${s.mid}`, ['mid'], `mid = (${s.lo} + ${s.hi}) // 2 = ${s.mid}`,
+              `试速度 ${s.mid}：每堆按每小时 ${s.mid} 根切成一格一格，每一格就是 1 小时。下取整让 mid 偏向 lo，只剩两个候选时 mid = lo。`);
+
+            s.phase = 'measure';
+            if (expanded) {
+              emit(r + ':call', `mid = ${s.mid} · 调用 hours_needed`, ['check'], `self.hours_needed(piles, ${s.mid})`,
+                `暂停二分，先算出速度 ${s.mid} 吃完所有堆要几小时。`);
+              s.total = 0;
+              emit(r + ':zero', `speed = ${s.mid} · hours = 0`, ['helper-zero'], 'hours = 0',
+                '换了速度就从 0 重新累加，不沿用上一轮的用时。');
+              piles.forEach((pile, i) => {
+                const before = s.total;
+                const cost = ceilDiv(pile, s.mid);
+                s.active = i;
+                s.perPile[i] = cost;
+                s.total += cost;
+                const exact = pile % s.mid === 0;
+                emit(r + ':pile-' + i, `speed = ${s.mid} · piles[${i}] = ${pile} → ${cost} h`, ['helper-for', 'helper-add'],
+                  `hours += (${pile} + ${s.mid} - 1) // ${s.mid}  # ⌈${pile}/${s.mid}⌉ = ${cost}，${before} → ${s.total}`,
+                  exact ? `${pile} 根正好是 ${cost} 个整格，用 ${cost} 小时。` :
+                    `${pile} 根 = ${cost - 1} 个整格 + 剩 ${pile % s.mid} 根；剩下的不满一格也要占 1 小时，所以是 ${cost} 小时。`);
+              });
+              s.active = null;
+              emit(r + ':ret', `speed = ${s.mid} · 共 ${s.total} 小时`, ['helper-return'], `return hours  # ${list(s.perPile)} = ${s.total}`,
+                `${piles.length} 堆加起来要 ${s.total} 小时，回到主函数比较。`);
+            } else {
+              s.perPile = piles.map(pile => ceilDiv(pile, s.mid));
+              s.total = hoursFor(s.mid);
+            }
+            s.outcome = s.total <= H;
+            s.history.push({ mid: s.mid, hours: s.total, ok: s.outcome, after: null });
+            emit(r + ':eval', `mid = ${s.mid} · ${s.total} h ${s.outcome ? '≤' : '>'} ${H}`, ['check'],
+              expanded ? `if ${s.total} <= ${H}:  # ${s.outcome ? 'True' : 'False'}` :
+                `if self.hours_needed(piles, ${s.mid}) <= h:  # ${list(s.perPile)} = ${s.total} ${s.outcome ? '<=' : '>'} ${H} → ${s.outcome ? 'True' : 'False'}`,
+              s.outcome ? `速度 ${s.mid} 用 ${s.total} 小时，不超过 h = ${H}，可行。` : `速度 ${s.mid} 要 ${s.total} 小时，超过 h = ${H}，太慢。`);
+
+            s.phase = 'narrow';
+            if (s.outcome) {
+              s.hi = s.mid;
+              s.history[s.history.length - 1].after = [s.lo, s.hi];
+              emit(r + ':branch', `可行 · hi = ${s.mid}`, ['go-hi'], `hi = mid  # hi = ${s.mid}`,
+                `速度 ${s.mid} 够快，它自己可能就是最小答案，所以保留 mid（hi = mid，不减 1）；更快的速度不可能是“最小”的，排除。新区间 [${s.lo}, ${s.hi}]。`,
+                `mid 可行 → 答案 ≤ ${s.mid}，保留 mid。`);
+            } else {
+              s.lo = s.mid + 1;
+              s.history[s.history.length - 1].after = [s.lo, s.hi];
+              emit(r + ':branch', `太慢 · lo = ${s.lo}`, ['go-lo'], `lo = mid + 1  # ${s.mid} + 1 = ${s.lo}`,
+                `速度 ${s.mid} 太慢；更慢的速度只会更久，连同 mid 一起排除（lo = mid + 1）。新区间 [${s.lo}, ${s.hi}]。`,
+                `mid 不可行 → 答案 > ${s.mid}，mid 被排除。`);
+            }
+          }
+
+          s.phase = 'narrow';
+          s.mid = null;
+          emit('exit', `只剩 k = ${s.lo} · 循环结束`, ['loop'], `while lo < hi:  # ${s.lo} < ${s.hi} → False`,
+            `lo = hi = ${s.lo}，区间只剩一个速度，结束循环。`);
+          s.done = true;
+          s.speed = s.lo;
+          s.perPile = piles.map(pile => ceilDiv(pile, s.lo));
+          s.total = hoursFor(s.lo);
+          s.outcome = true;
+          const slower = s.lo > 1 ? `；速度 ${s.lo - 1} 要 ${hoursFor(s.lo - 1)} 小时 > ${H}，已被排除` : '';
+          emit('done', `答案 k = ${s.lo}`, ['return'], `return lo  # ${s.lo}`,
+            `返回 ${s.lo}：速度 ${s.lo} 用 ${s.total} 小时 ≤ ${H}${slower}，所以 ${s.lo} 是最小可行速度。`,
+            `第一个可行速度：${s.lo}。`);
+          return frames;
+        }
+
+        const scene = core.createSvgScene(svg);
+        const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+        defs.innerHTML = '<pattern id="koko-hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M 0 6 L 6 0" stroke="#8f8f88" stroke-width="1"/></pattern>';
+        svg.prepend(defs);
+        scene.defineMarker('koko-arrow', { fill: '#555', markerWidth: 6, markerHeight: 6, refX: 5, refY: 3 });
+        const motion = core.createMotionController();
+        let geom;
+        let transitionFrom;
+        const rect = (x, y, w, h) => `M ${x} ${y} h ${w} v ${h} h ${-w} Z`;
+
+        function layout() {
+          const width = stage.clientWidth;
+          const baseline = 192;
+          const unit = 140 / MAX;
+          const n = piles.length;
+          const slot = (width - 24) / n;
+          const barW = Math.min(46, slot * 0.5);
+          const bars = piles.map((pile, i) => {
+            const cx = 12 + slot * (i + 0.5);
+            return { cx, x: cx - barW / 2, top: baseline - pile * unit, pile };
+          });
+          const gap = MAX > 20 ? 1 : 3;
+          const cellW = (width - 12 - (MAX - 1) * gap) / MAX;
+          const cells = Array.from({ length: MAX }, (_, i) => {
+            const x = 6 + i * (cellW + gap);
+            return { x, cx: x + cellW / 2 };
+          });
+          geom = { width, baseline, unit, bars, barW, slot, cellW, cells, stripY: 302, cellH: 34 };
+          svg.setAttribute('viewBox', `0 0 ${width} 400`);
+        }
+
+        function draw(state, progress = 1, from = null) {
+          if (!geom || !state) return;
+          const g = geom;
+          const lerp = (a, b) => a + (b - a) * progress;
+          const font = g.width < 520 ? 9 : 11;
+          const cellFor = speed => g.cells[speed - 1];
+          const wide = g.cellW >= 18;
+          scene.update(({ path, text }) => {
+            const label = (id, x, y, value, extra = {}) => text(id, {
+              x, y, fill: '#555', 'font-family': MONO, 'font-size': font, ...extra
+            }, value);
+            label('piles-title', 4, 16, 'piles · 每堆香蕉数', { fill: '#272727', 'font-size': font + 1 });
+            label('speed-status', g.width - 5, 16, state.speed === null ? `h = ${H}` :
+              `${state.done ? '答案' : ''} speed = ${state.speed} · h = ${H}`.trim(), { 'text-anchor': 'end' });
+            path('ground', { d: `M 4 ${g.baseline} H ${g.width - 4}`, stroke: '#333', fill: 'none' });
+
+            g.bars.forEach((b, i) => {
+              const active = state.active === i;
+              path('bar-' + i, { d: rect(b.x, b.top, g.barW, g.baseline - b.top),
+                fill: '#fffdf8', stroke: '#272727', 'stroke-width': active ? 2.4 : 1.3 });
+              // One cell of height `speed` per hour, stacked from the ground up.
+              const speed = state.speed;
+              const count = speed === null ? 0 : ceilDiv(b.pile, speed);
+              const shown = speed !== null && (state.perPile[i] !== null);
+              for (let hour = 0; hour < count; hour += 1) {
+                const low = hour * speed;
+                const high = Math.min(b.pile, low + speed);
+                const yTop = g.baseline - high * g.unit;
+                const yBottom = g.baseline - low * g.unit;
+                const partial = high - low < speed;
+                path(`chunk-${i}-${hour}`, { d: rect(b.x + 1, yTop + 0.5, g.barW - 2, Math.max(0, yBottom - yTop - 1)),
+                  fill: partial ? 'url(#koko-hatch)' : (shown ? '#e9e5d9' : '#f5f2e9'), stroke: 'none' });
+                if (hour > 0) path(`chunk-line-${i}-${hour}`, { d: `M ${b.x} ${yBottom} h ${g.barW}`, stroke: '#555', 'stroke-width': 1, 'stroke-dasharray': '3 2', fill: 'none' });
+                if (yBottom - yTop >= 13) {
+                  label(`chunk-label-${i}-${hour}`, b.cx, (yTop + yBottom) / 2 + 3.5, String(hour + 1), { 'text-anchor': 'middle', 'font-size': 10, fill: '#272727' });
+                }
+              }
+              label('pile-' + i, b.cx, b.top - 6, String(b.pile), { 'text-anchor': 'middle', fill: '#272727', 'font-size': 13 });
+              label('index-' + i, b.cx, g.baseline + 15, `piles[${i}]`, { 'text-anchor': 'middle' });
+              const cost = state.perPile[i];
+              label('cost-' + i, b.cx, g.baseline + 34, cost === null ? '—' : `⌈${b.pile}/${state.speed}⌉=${cost}h`,
+                { 'text-anchor': 'middle', fill: cost === null ? '#777' : '#272727', 'font-size': g.slot < 76 ? 9 : font });
+            });
+
+            path('divider', { d: `M 3 244 H ${g.width - 3}`, stroke: '#b7b7b1', fill: 'none' });
+            label('axis-title', 4, 262, '候选速度 k · 二分的是取值，不是下标', { fill: '#272727', 'font-size': font + 1 });
+            label('range', g.width - 5, 262, `[lo, hi] = [${state.lo}, ${state.hi}]`, { 'text-anchor': 'end' });
+
+            for (let speed = 1; speed <= MAX; speed += 1) {
+              const cell = cellFor(speed);
+              const trial = state.history.find(item => item.mid === speed);
+              const inRange = speed >= state.lo && speed <= state.hi;
+              const wasInRange = !from || (speed >= from.lo && speed <= from.hi);
+              const opacity = lerp(wasInRange ? 1 : 0.35, inRange ? 1 : 0.35);
+              const isAnswer = state.done && speed === state.lo;
+              path('cell-' + speed, { d: rect(cell.x, g.stripY, g.cellW, g.cellH),
+                fill: inRange ? '#f5f2e9' : '#fffdf8', stroke: trial || isAnswer ? '#272727' : '#999',
+                'stroke-width': isAnswer ? 2.4 : trial ? 1.6 : 1, opacity });
+              const showValue = wide || speed === 1 || speed === MAX || speed % 5 === 0;
+              if (showValue) label('value-' + speed, cell.cx, g.stripY + 14, String(speed), { 'text-anchor': 'middle', fill: '#272727', 'font-size': wide ? 11 : 9, opacity });
+              if (trial) label('mark-' + speed, cell.cx, g.stripY + 28, trial.ok ? '✓' : '✗', { 'text-anchor': 'middle', fill: '#272727', 'font-size': 10, opacity });
+            }
+
+            // lo hangs to the left of its cell and hi to the right, so the two
+            // labels never collide even when the speeds are adjacent.
+            const pointer = (role, value, previousValue, y, width, side) => {
+              const cx = lerp(cellFor(previousValue ?? value).cx, cellFor(value).cx);
+              let x = side === 'left' ? cx - width + 5 : side === 'right' ? cx - 5 : cx - width / 2;
+              x = Math.max(2, Math.min(g.width - width - 2, x));
+              path('pointer-' + role, { d: rect(x, y, width, 15), fill: '#fffdf8', stroke: '#555', 'stroke-width': 1.1,
+                'stroke-dasharray': role === 'mid' ? '3 2' : null });
+              label('pointer-label-' + role, x + width / 2, y + 11, role === 'both' ? `lo = hi = ${value}` : `${role} = ${value}`,
+                { 'text-anchor': 'middle', 'font-size': 10, fill: '#272727' });
+              const arrow = role === 'mid' ? `M ${cx} ${y} V ${g.stripY + g.cellH + 4}` : `M ${cx} ${y + 15} V ${g.stripY - 4}`;
+              path('pointer-arrow-' + role, { d: arrow, stroke: '#555', fill: 'none', 'marker-end': 'url(#koko-arrow)' });
+            };
+            if (state.lo === state.hi) pointer('both', state.lo, from && from.lo === from.hi ? from.lo : null, 274, 92, 'center');
+            else {
+              pointer('lo', state.lo, from?.lo, 274, 46, 'left');
+              pointer('hi', state.hi, from?.hi, 274, 46, 'right');
+            }
+            if (state.mid !== null) pointer('mid', state.mid, from?.mid, 352, 52, 'center');
+            label('axis-note', 4, 392, state.done ? `lo = hi = ${state.lo}：最小可行速度` : '✓ 用时 ≤ h · ✗ 用时 > h · 淡色已排除',
+              { fill: state.done ? '#272727' : '#555' });
+          });
+        }
+
+        const trials = $('[data-trials]');
+        let rows = [];
+        function buildRows(count) {
+          rows = Array.from({ length: count }, () => {
+            const row = document.createElement('tr');
+            for (let i = 0; i < 4; i += 1) row.append(document.createElement('td'));
+            return row;
+          });
+          trials.replaceChildren(...rows);
+        }
+
+        function render({ frame, state, step, frames }) {
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-invariant]').textContent = frame.invariant;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          const known = state.perPile.filter(cost => cost !== null);
+          $('[data-sum]').textContent = state.total === null ? 'hours = —' :
+            `hours = ${known.length ? known.join(' + ') : '0'}`;
+          $('[data-total]').textContent = state.total === null ? `h = ${H}` :
+            `${state.total} h ${state.outcome === null ? '· 累加中' : (state.outcome ? `≤ ${H} · 可行` : `> ${H} · 太慢`)}`;
+          rows.forEach((row, i) => {
+            const trial = state.history[i];
+            const values = trial ? [`mid = ${trial.mid}`, `${trial.hours} h`, trial.ok ? 'True' : 'False',
+              trial.after ? `[${trial.after.join(', ')}]` : '待收缩'] : ['—', '—', '—', '—'];
+            [...row.children].forEach((cell, j) => { cell.textContent = values[j]; });
+            row.classList.toggle('is-current', Boolean(trial && state.mid === trial.mid));
+            if (trial) row.children[2].dataset.result = String(trial.ok);
+            else row.children[2].removeAttribute('data-result');
+          });
+          stage.setAttribute('aria-label', `爱吃香蕉的珂珂演示：第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+          draw(state);
+        }
+
+        const trace = core.createTrace({
+          root, cloneState: clone, motion, onRender: render,
+          onBeforeStep: ({ beforeState }) => { motion.cancel(); transitionFrom = beforeState; },
+          onTransition: ({ state }) => {
+            const from = transitionFrom;
+            transitionFrom = null;
+            if (!from || motion.reduced) { draw(state); return; }
+            motion.tween({ duration: 320, update: eased => draw(state, eased, from), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        function install(options) {
+          const frames = makeFrames(detail.checked);
+          buildRows(frames.filter(frame => frame.id.endsWith(':branch')).length);
+          layout();
+          trace.setFrames(frames, options);
+        }
+
+        const params = new URLSearchParams(location.search);
+        if (params.get('case') in CASES) caseSelect.value = params.get('case');
+        detail.checked = params.get('view') === 'detail';
+        setCase(caseSelect.value);
+
+        caseSelect.addEventListener('change', () => {
+          motion.cancel();
+          const url = new URL(location.href);
+          url.searchParams.set('case', caseSelect.value);
+          history.replaceState(history.state, '', url.pathname + url.search);
+          setCase(caseSelect.value);
+          install({ initialStep: 0 });
+        });
+
+        detail.addEventListener('change', () => {
+          motion.cancel();
+          const old = trace.frame;
+          const frames = makeFrames(detail.checked);
+          let index = frames.findIndex(frame => frame.id === old.id);
+          if (detail.checked && old.id.endsWith(':eval')) index = frames.findIndex(frame => frame.id === old.round + ':call');
+          if (index < 0) index = frames.findIndex(frame => frame.id === old.round + ':eval');
+          const url = new URL(location.href);
+          if (detail.checked) url.searchParams.set('view', 'detail');
+          else url.searchParams.delete('view');
+          // Only the query belongs to this page; core owns the step hash.
+          history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+          buildRows(frames.filter(frame => frame.id.endsWith(':branch')).length);
+          trace.setFrames(frames, { initialStep: Math.max(0, index) });
+        });
+
+        new ResizeObserver(() => { motion.cancel(); layout(); draw(trace.state); }).observe(stage);
+        install();
+      })();
+    </script>
+  </body>
+</html>

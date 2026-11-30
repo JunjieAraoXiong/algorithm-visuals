@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Container With Most Water 盛最多水的容器：左右指针从两端出发，面积 = 较矮的柱子 × 宽度，每次移动较矮的一边，O(n) 时间、O(1) 空间。" />
+    <title>Container With Most Water · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-best::after { content: " · best"; color: #272727; }
+      .calls p { margin: 0; color: #999; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="container-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Container With Most Water · 盛最多水的容器</h1></div></header>
+      <p class="problem">Each value in <code>height</code> is a vertical wall standing at its index. Pick two walls so that, together with the ground, they hold the most water, and return that area: the shorter wall times the distance between them.<span lang="zh-CN">示例：height = [1, 8, 6, 2, 5, 4, 8, 3, 7] 输出 49（下标 1 和 8：min(8, 7) × 7）；height = [1, 1] 输出 1。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="盛最多水的容器逐步执行">
+          <label class="settings">示例 <select data-case aria-label="盛水容器示例"><option value="book">示例 1：[1, 8, 6, 2, 5, 4, 8, 3, 7]</option><option value="pair">示例 2：[1, 1]</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="盛水容器执行状态">
+            <svg data-scene viewBox="0 0 560 332" role="img" aria-label="柱子按下标排列，顶部数字是高度；实心浅色矩形是当前 left 与 right 围出的水，虚线矩形是目前最大的 best；虚线浅色柱子已被排除"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>left</dt><dd data-value="left"></dd></div>
+              <div><dt>right</dt><dd data-value="right"></dd></div>
+              <div><dt>height[left]</dt><dd data-value="h-left"></dd></div>
+              <div><dt>height[right]</dt><dd data-value="h-right"></dd></div>
+              <div><dt>width</dt><dd data-value="width"></dd></div>
+              <div><dt>water</dt><dd data-value="water"></dd></div>
+              <div><dt>best</dt><dd data-value="best"></dd></div>
+            </dl>
+            <div class="calls"><strong>检查过的 (left, right)</strong><ol data-history></ol><p data-history-empty>还没有计算面积</p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="container-code-title">
+          <h2 id="container-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def maxArea(self, height: list[int]) -&gt; int:</span><span class="code-line" data-source-key="init">        left, right = 0, len(height) - 1</span><span class="code-line" data-source-key="best-init">        best = 0</span><span class="code-line"> </span><span class="code-line" data-source-key="loop">        while left &lt; right:</span><span class="code-line" data-source-key="width">            width = right - left</span><span class="code-line" data-source-key="water">            water = min(height[left], height[right]) * width</span><span class="code-line" data-source-key="best">            best = max(best, water)</span><span class="code-line"> </span><span class="code-line" data-source-key="compare">            if height[left] &lt; height[right]:</span><span class="code-line" data-source-key="move-left">                left += 1</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="move-right">                right -= 1</span><span class="code-line"> </span><span class="code-line" data-source-key="return">        return best</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="container-idea"><h2 id="container-idea">只移动较矮的一边</h2><p class="section-intro">面积由较矮的柱子决定。设 <code>height[left] &lt; height[right]</code>：left 和区间内任何一根柱子 k 组成的容器，宽度都比现在小，高度也不会超过 <code>height[left]</code>，所以面积不可能超过刚算出的 water。left 能参与的组合已经全部“结算”过了，可以永久排除，left 向内走一步。</p><div class="card-grid"><article class="paper-card"><strong>为什么不移较高的一边</strong><p>如果把 right 向内移，新容器的高度仍被 left 卡住（最多 <code>height[left]</code>），宽度却少了 1，面积只会变小或持平。真正可能变大的唯一希望是换掉那根短板。</p></article><article class="paper-card"><strong>每一步排除一整列组合</strong><p>暴力法检查全部 n(n−1)/2 对。这里每次移动都证明了“被移走的那根柱子与剩下所有柱子的组合都不会更好”，因此循环 n − 1 次就覆盖了所有可能的最优解。</p></article></div></section>
+      <section class="section" aria-labelledby="container-tie"><h2 id="container-tie">两边一样高时</h2><p class="section-intro">代码在 <code>height[left] == height[right]</code> 时走 else，移动 right。这样做是安全的：任何只保留其中一根、另一端换成内部柱子的容器，高度不超过这个共同高度，宽度又更小，所以两根柱子其实都可以排除。先移哪一根都不会错过答案。示例 1 中 (1, 6) 两边都是 8，面积 40，移动 right 之后 left = 1 留着也无妨。</p></section>
+      <section class="section" aria-labelledby="container-cost"><h2 id="container-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n)</strong><p>每轮循环让 right − left 减少 1，从 n − 1 减到 0，总共 n − 1 轮，每轮 O(1)。</p></article><article class="paper-card"><strong>Space · O(1)</strong><p>只用 left、right、width、water、best 几个变量，不需要额外数组或排序。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../shift-zeros-to-the-end/">移动零到末尾</a><a href="../dutch-national-flag/">荷兰国旗问题</a><a href="../?chapter=two-pointers">Two Pointers 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#container-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const cases = { book: [1, 8, 6, 2, 5, 4, 8, 3, 7], pair: [1, 1] };
+        const BASE = 240;
+        const CHART = 176;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const pill = (x, y, w, h) => {
+          const r = 4;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+        let height;
+        let slot;
+        let barWidth;
+        let startX;
+        let unit;
+
+        function setCase(name) {
+          height = cases[name];
+          slot = Math.min(110, 470 / height.length);
+          barWidth = Math.min(26, slot * 0.46);
+          startX = 280 - (height.length * slot) / 2;
+          unit = CHART / Math.max(...height);
+        }
+
+        const cx = index => startX + slot * index + slot / 2;
+
+        function buildFrames() {
+          const n = height.length;
+          const frames = [];
+          const state = { left: null, right: null, best: 0, bestPair: null, width: null, water: null, newBest: false, moved: null, history: [], current: -1, done: false };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, ...extra }) });
+          };
+
+          state.left = 0;
+          state.right = n - 1;
+          add(['init'], `left = 0, right = ${n - 1}`, `left, right = 0, ${n - 1}`, `两个指针放在最外侧的两根柱子上。此时宽度 ${n - 1} 是所有容器里最大的。`);
+          add(['best-init'], 'best = 0', 'best = 0', 'best 记录目前见过的最大面积，还没算过任何容器，先设为 0。');
+
+          while (state.left < state.right) {
+            const l = state.left;
+            const r = state.right;
+            state.width = null;
+            state.water = null;
+            state.moved = null;
+            state.current = -1;
+            add(['loop'], `检查 (${l}, ${r})`, `while ${l} < ${r}:  # True`, `left = ${l} 仍在 right = ${r} 左边，这一对柱子还没算过。`);
+
+            const shorter = Math.min(height[l], height[r]);
+            state.width = r - l;
+            state.water = shorter * state.width;
+            state.history.push({ l, r, water: state.water, move: null });
+            state.current = state.history.length - 1;
+            add(['width', 'water'], `面积 (${l}, ${r}) = ${state.water}`, `water = min(${height[l]}, ${height[r]}) * ${state.width}  # ${state.water}`, `宽度 = ${r} − ${l} = ${state.width}。水面只能涨到较矮那根的高度 ${shorter}，所以 water = ${shorter} × ${state.width} = ${state.water}。`);
+
+            const previous = state.best;
+            const improved = state.water > previous;
+            if (improved) {
+              state.best = state.water;
+              state.bestPair = [l, r];
+            }
+            add(['best'], improved ? `best → ${state.best}` : `best 保持 ${state.best}`, `best = max(${previous}, ${state.water})  # ${state.best}`,
+              improved ? `${state.water} 大于之前的 ${previous}，best 更新为 ${state.water}，虚线框记下这对柱子。` : `${state.water} 不超过 ${previous}，best 不变，虚线框仍是之前的最好容器。`,
+              { newBest: improved });
+
+            const moveLeft = height[l] < height[r];
+            const tie = height[l] === height[r];
+            state.width = null;
+            state.water = null;
+            if (moveLeft) {
+              state.left += 1;
+              state.moved = { side: 'left', from: l };
+              state.history[state.current].move = 'left';
+              add(['compare', 'move-left'], `${height[l]} < ${height[r]} · left → ${state.left}`, `if ${height[l]} < ${height[r]}:  left += 1  # left = ${state.left}`,
+                `左边 ${height[l]} 更矮。下标 ${l} 和区间内任何柱子组合，高度最多 ${height[l]}、宽度更小，都不会超过刚才的 ${shorter * (r - l)}，所以排除下标 ${l}，left 右移。`);
+            } else {
+              state.right -= 1;
+              state.moved = { side: 'right', from: r };
+              state.history[state.current].move = 'right';
+              add(['compare', 'else', 'move-right'], `${height[l]} ${tie ? '==' : '>'} ${height[r]} · right → ${state.right}`, `else:  right -= 1  # ${height[l]} ${tie ? '==' : '>='} ${height[r]}, right = ${state.right}`,
+                tie ? `两边一样高（${height[l]}）。保留任意一根、另一端换成内部柱子，高度不超过 ${height[l]} 而宽度更小，所以哪边都可以排除；代码走 else，排除下标 ${r}，right 左移。`
+                  : `右边 ${height[r]} 更矮。下标 ${r} 和区间内任何柱子组合，高度最多 ${height[r]}、宽度更小，都不会超过刚才的 ${shorter * (r - l)}，所以排除下标 ${r}，right 左移。`);
+            }
+          }
+
+          state.moved = null;
+          state.current = -1;
+          add(['loop'], `left == right`, `while ${state.left} < ${state.right}:  # False`, `left 与 right 在下标 ${state.left} 相遇：一根柱子围不出容器，所有可能的最优组合都已检查或被证明不会更好。`);
+          state.done = true;
+          const [bl, br] = state.bestPair;
+          add(['return'], `返回 ${state.best}`, `return best  # ${state.best}`, `最大面积是下标 ${bl} 和 ${br} 围出的 min(${height[bl]}, ${height[br]}) × ${br - bl} = ${state.best}。`);
+          return frames;
+        }
+
+        function pointerLabel(helpers, id, name, x, y) {
+          const { path, text } = helpers;
+          const w = 46;
+          path(`${id}-tick`, { d: `M${x} 260 V266`, stroke: '#555', 'stroke-width': 1, fill: 'none' });
+          path(`${id}-box`, { d: pill(x - w / 2, y, w, 20), fill: '#fffdf8', stroke: '#555', 'stroke-width': 1 });
+          text(`${id}-text`, { x, y: y + 14, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#272727' }, name);
+        }
+
+        function draw(state, at = {}) {
+          const leftAt = at.left ?? state.left;
+          const rightAt = at.right ?? state.right;
+          const n = height.length;
+          scene.update(helpers => {
+            const { path, text } = helpers;
+
+            // Directly labelled key across the top.
+            path('key-water', { d: box(20, 13, 16, 12), fill: '#e9e5d9', stroke: '#555', 'stroke-width': 1 });
+            text('key-water-text', { x: 42, y: 24, 'font-size': 13, class: 'mono', fill: '#272727' },
+              state.water == null ? 'water = —' : `water = ${Math.min(height[state.left], height[state.right])} × ${state.width} = ${state.water}`);
+            path('key-best', { d: box(262, 13, 16, 12), fill: 'none', stroke: '#272727', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' });
+            text('key-best-text', { x: 284, y: 24, 'font-size': 13, class: 'mono', fill: '#272727' },
+              state.bestPair ? `best = ${state.best} (${state.bestPair[0]}, ${state.bestPair[1]})` : 'best = 0');
+            path('key-out', { d: box(462, 13, 10, 12), fill: '#f8f6f0', stroke: '#b7b7b1', 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+            text('key-out-text', { x: 478, y: 24, 'font-size': 13, fill: '#555' }, '已排除');
+
+            // Current water first, then the best outline on top of it, then the walls.
+            if (state.water != null) {
+              const top = BASE - Math.min(height[state.left], height[state.right]) * unit;
+              path('water', { d: box(cx(state.left), top, cx(state.right) - cx(state.left), BASE - top), fill: '#e9e5d9', stroke: '#555', 'stroke-width': 1 });
+            } else if (state.done && state.bestPair) {
+              // The answer: fill the best container once the loop has finished.
+              const [bl, br] = state.bestPair;
+              const top = BASE - Math.min(height[bl], height[br]) * unit;
+              path('water', { d: box(cx(bl), top, cx(br) - cx(bl), BASE - top), fill: '#e9e5d9', stroke: 'none' });
+            } else {
+              path('water', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+            if (state.bestPair) {
+              const [bl, br] = state.bestPair;
+              const top = BASE - Math.min(height[bl], height[br]) * unit;
+              path('best', { d: box(cx(bl), top, cx(br) - cx(bl), BASE - top), fill: 'none', stroke: '#272727', 'stroke-width': state.newBest || state.done ? 2 : 1.4, 'stroke-dasharray': '6 4', opacity: state.done || state.newBest ? 1 : 0.7 });
+            } else {
+              path('best', { d: 'M0 0', fill: 'none', stroke: 'none' });
+            }
+
+            path('ground', { d: `M${startX} ${BASE} H${startX + slot * n}`, stroke: '#333', 'stroke-width': 1.4, fill: 'none' });
+            height.forEach((value, i) => {
+              const answer = state.done && state.bestPair.includes(i);
+              const active = answer || (!state.done && (i === state.left || i === state.right));
+              const excluded = !answer && (i < state.left || i > state.right);
+              const top = BASE - value * unit;
+              path(`bar-${i}`, {
+                d: box(cx(i) - barWidth / 2, top, barWidth, value * unit),
+                fill: active ? '#555' : excluded ? '#f8f6f0' : '#fffdf8',
+                stroke: active ? '#272727' : excluded ? '#b7b7b1' : '#555',
+                'stroke-width': active ? 1.6 : 1,
+                'stroke-dasharray': excluded ? '3 2' : 'none'
+              });
+              text(`value-${i}`, { x: cx(i), y: top - 6, 'text-anchor': 'middle', 'font-size': 13, fill: excluded ? '#999' : '#272727' }, String(value));
+              text(`index-${i}`, { x: cx(i), y: BASE + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: '#555' }, String(i));
+            });
+
+            // Pointer labels; stack right below left when they meet.
+            const meet = state.left === state.right;
+            pointerLabel(helpers, 'left', 'left', cx(leftAt), 266);
+            pointerLabel(helpers, 'right', 'right', cx(rightAt), meet ? 292 : 266);
+
+            // Width bracket under the pointers while an area is on screen.
+            if (state.water != null) {
+              const a = cx(state.left);
+              const b = cx(state.right);
+              path('width', { d: `M${a} 298 V308 M${a} 303 H${b} M${b} 298 V308`, stroke: '#777', 'stroke-width': 1, fill: 'none' });
+              text('width-text', { x: (a + b) / 2, y: 324, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: '#555' }, `width = ${state.right} − ${state.left} = ${state.width}`);
+            } else {
+              path('width', { d: 'M0 0', fill: 'none', stroke: 'none' });
+              text('width-text', { x: 0, y: 0 }, '');
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="left"]').textContent = state.left == null ? '—' : String(state.left);
+          $('[data-value="right"]').textContent = state.right == null ? '—' : String(state.right);
+          $('[data-value="h-left"]').textContent = state.left == null ? '—' : String(height[state.left]);
+          $('[data-value="h-right"]').textContent = state.right == null ? '—' : String(height[state.right]);
+          $('[data-value="width"]').textContent = state.width == null ? '—' : String(state.width);
+          $('[data-value="water"]').textContent = state.water == null ? '—' : String(state.water);
+          $('[data-value="best"]').textContent = state.bestPair ? `${state.best} · (${state.bestPair[0]}, ${state.bestPair[1]})` : String(state.best);
+          const bestKey = state.bestPair ? state.bestPair.join(',') : '';
+          $('[data-history]').replaceChildren(...state.history.map((item, index) => {
+            const li = document.createElement('li');
+            const move = item.move ? `  → ${item.move === 'left' ? 'left += 1' : 'right -= 1'}` : '';
+            li.textContent = `(${item.l}, ${item.r}) = ${item.water}${move}`;
+            if (index === state.current) {
+              li.className = 'is-current';
+              li.setAttribute('aria-current', 'true');
+            }
+            if (`${item.l},${item.r}` === bestKey) li.classList.add('is-best');
+            return li;
+          }));
+          $('[data-history-empty]').hidden = state.history.length > 0;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || beforeState.left == null || state.left == null) return;
+            const from = { left: beforeState.left, right: beforeState.right };
+            if (from.left === state.left && from.right === state.right) return;
+            if (Math.abs(from.left - state.left) > 1 || Math.abs(from.right - state.right) > 1) return;
+            draw(state, from);
+            motion.tween({
+              duration: 300,
+              update: t => draw(state, { left: from.left + (state.left - from.left) * t, right: from.right + (state.right - from.right) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          setCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        setCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>
