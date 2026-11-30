@@ -191,6 +191,23 @@ fs.appendFileSync(path.join(outputRoot, 'assets', 'theme.css'), themePaletteCss(
 fs.writeFileSync(path.join(outputRoot, 'index.html'), themePage(taggedCatalog, './assets'));
 fs.copyFileSync(path.join(sourceRoot, '.nojekyll'), path.join(outputRoot, '.nojekyll'));
 
+
+// "From idea to code" walkthroughs: check the step data, then inject the shared asset.
+function validateDerivation(slug, html) {
+  const block = /<script type="application\/json" data-derivation-steps>([\s\S]*?)<\/script>/.exec(html);
+  if (!block) fail(`${slug} has data-derivation but no data-derivation-steps JSON`);
+  let steps;
+  try { steps = JSON.parse(block[1]); } catch (error) { fail(`${slug} derivation steps are not valid JSON: ${error.message}`); }
+  if (!Array.isArray(steps) || steps.length < 3) fail(`${slug} derivation needs at least 3 steps`);
+  steps.forEach((step, index) => {
+    if (!['idea', 'choose', 'code', 'test', 'wrap'].includes(step.phase) || !step.title) {
+      fail(`${slug} derivation step ${index + 1} needs a phase (idea/choose/code/test/wrap) and a title`);
+    }
+  });
+  if (!steps.some(step => typeof step.code === 'string')) fail(`${slug} derivation never shows code`);
+  return '<link rel="stylesheet" href="../assets/derivation.css">\n<script src="../assets/derivation.js" defer></script>\n';
+}
+
 for (const question of questions) {
   fs.cpSync(question.sourceDirectory, path.join(outputRoot, question.slug), { recursive: true });
   const page = path.join(outputRoot, question.slug, 'index.html');
@@ -202,7 +219,8 @@ for (const question of questions) {
   <script src="../assets/workbench.js"></script>
 `;
   const readerControls = '<link rel="stylesheet" href="../assets/reader-controls.css">\n<script src="../assets/reader-controls.js" defer></script>\n';
-  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}</head>`));
+  const derivation = lesson.includes('data-derivation') ? validateDerivation(question.slug, lesson) : '';
+  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}${derivation}</head>`));
 }
 
 for (const question of systemDesign) {
