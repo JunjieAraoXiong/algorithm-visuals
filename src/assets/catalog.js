@@ -119,7 +119,7 @@
         if (show) visible++;
       }
       item.section.hidden = visible === 0;
-      item.section.querySelectorAll('.tree-group').forEach(group => {
+      item.section.querySelectorAll('.topic-group').forEach(group => {
         group.hidden = ![...group.querySelectorAll('.card')].some(card => !card.hidden);
       });
       matches += visible;
