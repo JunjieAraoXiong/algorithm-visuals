@@ -121,7 +121,8 @@
     return (hasTag ? 13 : 0) + (hasSub ? 9 : 0);
   }
 
-  function mount({ root, frames, nodes, tree = true, nodeCaptionAll = false, describe }) {
+  function mount(options) {
+    const { root, frames, nodes, tree = true, nodeCaptionAll = false, describe, levelGap: gaps = null } = options;
     const core = window.AlgorithmVisualCore;
     const stage = root.querySelector('[data-stage]');
     const svg = root.querySelector('[data-scene]');
@@ -134,7 +135,7 @@
     let geometry = null;
     let transitionFrom = null;
 
-    function panelHeight(panel, width) {
+    function panelHeight(panel, width, ps = pointerSpace(panel)) {
       if (panel.kind === 'grid') {
         const n = panel.cells.length;
         const size = Math.min(panel.cell || 30, Math.floor(width / panel.cells[0].length));
@@ -151,7 +152,18 @@
         return 18 + rows * 24 + 4;
       }
       if (panel.kind === 'text') return 18 + 18;
-      return 18 + pointerSpace(panel) + 24 + 6;
+      return 18 + ps + 24 + 6;
+    }
+
+    // Size a panel by its tallest version across the whole trace, so growing
+    // chips or a late pointer never push the rest of the stage down mid-trace.
+    function tallest(panel, width, ps) {
+      let height = panelHeight(panel, width, ps);
+      for (const other of frames) {
+        const same = other.state.panels.find(candidate => candidate.label === panel.label && candidate.kind === panel.kind);
+        if (same) height = Math.max(height, panelHeight(same, width, ps));
+      }
+      return height;
     }
 
     function layout(state) {
@@ -167,11 +179,13 @@
       let sideGeom = null;
 
       if (tree) {
-        const sideW = side.length && W >= 560 ? Math.max(...side.map(panel => Math.min(panel.cell || 30, 30) * panel.cells[0].length)) + 24 : 0;
+        // Put side panels (a board) beside the tree whenever the tree keeps at least 28px per leaf.
+        const wantSide = side.length ? Math.max(...side.map(panel => Math.min(panel.cell || 30, 30) * panel.cells[0].length)) + 24 : 0;
+        const sideW = wantSide && (inner - wantSide) / shape.leaves >= 28 ? wantSide : 0;
         const treeW = inner - sideW;
         const slot = treeW / shape.leaves;
         const r = Math.max(9, Math.min(15, slot * 0.34));
-        const levelGap = narrow ? 50 : 58;
+        const levelGap = gaps ? gaps[narrow ? 1 : 0] : (narrow ? 50 : 58);
         const top = y + r + 6;
         const pos = {};
         for (const [id, unit] of Object.entries(shape.unit)) {
@@ -182,7 +196,7 @@
         if (sideW) {
           let sy = y + 4;
           sideGeom = side.map(panel => {
-            const h = panelHeight(panel, sideW - 14);
+            const h = tallest(panel, sideW - 14);
             const g = { x: pad + treeW + 18, y: sy, w: sideW - 18, h };
             sy += h + 8;
             return g;
@@ -211,8 +225,10 @@
           members = [below[index]];
           w = inner;
         }
-        const h = Math.max(...members.map(panel => panelHeight(panel, w)));
-        members.forEach((panel, k) => rows.push({ panel, x: pad + k * (w + gap), y, w, h }));
+        // Members of one group share their pointer room, so their boxes line up.
+        const ps = Math.max(...members.map(pointerSpace));
+        const h = Math.max(...members.map(panel => tallest(panel, w, members.length > 1 ? ps : undefined)));
+        members.forEach((panel, k) => rows.push({ panel, x: pad + k * (w + gap), y, w, h, ps: members.length > 1 ? ps : undefined }));
         y += h + 6;
         index = end;
       }
@@ -268,14 +284,15 @@
         const current = state.cur === node.id;
         const answer = st === 'answer';
         const ghost = st === 'pruned' || st === 'skipped';
+        const dead = st === 'dead';
         const opacity = fresh.has(node.id) ? t : 1;
         const fill = answer ? INK : current ? FOCUS : onPath.has(node.id) ? SOFT : PAPER;
         circle(`n-${node.id}`, {
           cx: p.x, cy: p.y, r: g.r,
           fill,
-          stroke: ghost ? FAINT : answer || current || onPath.has(node.id) ? INK : FAINT,
+          stroke: ghost || (dead && !current) ? FAINT : answer || current || onPath.has(node.id) ? INK : FAINT,
           'stroke-width': answer || current ? 1.8 : 1.2,
-          'stroke-dasharray': ghost ? '3 3' : null,
+          'stroke-dasharray': ghost || dead ? '3 3' : null,
           opacity
         });
         const size = node.label.length > 2 ? g.r * 0.62 : g.r * 0.85;
@@ -291,16 +308,19 @@
           text(`nx-${node.id}`, {
             x: p.x + g.r * 0.75, y: p.y - g.r * 0.55,
             'font-size': geometry.narrow ? 9 : 10,
-            fill: st === 'pruned' ? BAD : MUTED,
+            fill: st === 'pruned' ? BAD : INK,
             'font-family': MONO,
             opacity
           }, st === 'pruned' ? '✕' : '↷');
         }
-        const caption = node.caption && (answer || (nodeCaptionAll && p.leaf) || (current && !parents.has(node.id)));
+        const caption = node.caption && (answer || dead || (nodeCaptionAll && p.leaf) || (current && !parents.has(node.id)));
         if (caption) {
+          // Edges to children leave from below the node, so a parent's caption sits to its right.
+          const beside = parents.has(node.id);
           text(`nc-${node.id}`, {
-            x: p.x, y: p.y + g.r + (current ? 15 : 11),
-            'text-anchor': 'middle',
+            x: beside ? p.x + g.r + (current ? 7 : 3) : p.x,
+            y: beside ? p.y + 3 : p.y + g.r + (current ? 15 : 11),
+            'text-anchor': beside ? 'start' : 'middle',
             'font-size': geometry.narrow ? 7.5 : 8.5,
             fill: answer ? INK : MUTED,
             'font-family': MONO,
@@ -388,7 +408,7 @@
       }
       // 'cells': a row of boxes with optional pointer tags above them.
       const items = panel.items || [];
-      const y = g.y + 18 + pointerSpace(panel);
+      const y = g.y + 18 + (g.ps ?? pointerSpace(panel));
       if (!items.length) {
         path(`${key}-empty`, { d: box(g.x, y, 34, 22), fill: 'none', stroke: FAINT, 'stroke-width': 1.1, 'stroke-dasharray': '4 3' });
         text(`${key}-empty-t`, { x: g.x + 17, y: y + 15, 'text-anchor': 'middle', 'font-size': 10, fill: FAINT, 'font-family': MONO }, panel.empty || '空');

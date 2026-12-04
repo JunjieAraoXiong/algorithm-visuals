@@ -13,7 +13,7 @@
     <main id="n-queens-lab" class="bt-lesson">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>N-Queens · <span lang="zh-CN">N 皇后</span></h1></div></header>
-      <p class="problem">Place <code>n</code> queens on an <code>n × n</code> board so that no two share a row, a column, or a diagonal. Return every such board, drawn as strings with <code>"Q"</code> for a queen and <code>"."</code> for an empty square. Example: <code>n = 4</code> → 2 solutions.<span lang="zh-CN">LeetCode 51。每一行恰好放一个皇后，所以按行搜索，行冲突自然不存在；剩下要判断列和两条对角线。同一条 “\” 对角线上 row − col 相同，同一条 “/” 对角线上 row + col 相同。</span></p>
+      <p class="problem">Place <code>n</code> queens on an <code>n × n</code> board so that no two share a row, a column, or a diagonal. Return every such board, drawn as strings with <code>"Q"</code> for a queen and <code>"."</code> for an empty square. Example: <code>n = 4</code> → 2 solutions.<span lang="zh-CN">LeetCode 51。在 n × n 棋盘上放 n 个皇后，使任意两个皇后不同行、不同列、也不在同一条对角线上，返回所有放法。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="N 皇后回溯演示">
@@ -67,22 +67,22 @@
         const attacked = (r, c) => cols.has(c) || diagonals.has(r - c) || antiDiagonals.has(r + c);
         const why = (r, c) => [cols.has(c) ? `列 ${c}` : '', diagonals.has(r - c) ? `“\\”对角线 ${r - c}` : '', antiDiagonals.has(r + c) ? `“/”对角线 ${r + c}` : ''].filter(Boolean).join('、');
 
-        const grid = (row, focus = null, bad = false) => ({
+        const grid = (row, focus = [], bad = false) => ({
           label: 'board', kind: 'grid', side: true, cell: 30,
           cells: board.map((line, r) => line.map((ch, c) => {
             if (ch === 'Q') return { t: 'Q', s: 'queen' };
-            if (focus && focus[0] === r && focus[1] === c) return { t: bad ? '×' : '', s: bad ? 'bad' : 'try' };
+            if (focus.some(([fr, fc]) => fr === r && fc === c)) return { t: bad ? '×' : '', s: bad ? 'bad' : 'try' };
             if (row !== null && r >= row && attacked(r, c)) return { t: '', s: 'attack' };
             return { t: '' };
           }))
         });
         const sets = () => [
           { label: 'cols', group: 'sets', kind: 'cells', items: sorted(cols).map(v => ({ t: String(v) })), empty: '{}' },
-          { label: 'diagonals（row - col）', group: 'sets', kind: 'cells', items: sorted(diagonals).map(v => ({ t: String(v) })), empty: '{}' },
-          { label: 'anti_diagonals（row + col）', group: 'sets', kind: 'cells', items: sorted(antiDiagonals).map(v => ({ t: String(v) })), empty: '{}' },
-          { label: 'result', kind: 'chips', items: result.map(rows => rows.join(' / ')), empty: '[]' }
+          { label: 'diagonals', group: 'sets', kind: 'cells', items: sorted(diagonals).map(v => ({ t: String(v) })), empty: '{}' },
+          { label: 'anti_diagonals', group: 'sets', kind: 'cells', items: sorted(antiDiagonals).map(v => ({ t: String(v) })), empty: '{}' },
+          { label: 'result', kind: 'chips', items: result.map(rows => rows.join(' ')), empty: '[]' }
         ];
-        const panels = (row, focus, bad) => [grid(row, focus, bad), ...sets()];
+        const panels = (row, focus = [], bad = false) => [grid(row, focus, bad), ...sets()];
 
         rec.frame({ label: '初始化棋盘与三个集合', keys: ['result-init', 'board-init', 'cols-init', 'diag-init', 'anti-init'], phase: '准备',
           line: 'board = 4 × 4 的 "."；cols = diagonals = anti_diagonals = set()',
@@ -93,7 +93,7 @@
           rec.node(id, parentId, { label: parentId === null ? '∅' : col, caption: parentId === null ? '' : `(${row - 1},${col})` });
           rec.frame({ label: `调用 dfs(${row})`, keys: parentId === null ? ['root-call'] : ['recurse'], phase: `dfs(${row})`, cur: id,
             line: parentId === null ? 'dfs(0)  # 从第 0 行开始' : `dfs(row + 1)  # 进入 dfs(${row})`,
-            text: parentId === null ? '棋盘为空，第 0 行的每一列都可以放。' : `第 ${row - 1} 行的皇后放在第 ${col} 列。现在为第 ${row} 行找位置，灰色格子已被前面的皇后攻击。`,
+            text: parentId === null ? '棋盘为空，第 0 行的每一列都可以放。' : row === n ? `第 ${row - 1} 行的皇后放在第 ${col} 列。四行都放好了，row == n。` : `第 ${row - 1} 行的皇后放在第 ${col} 列。现在为第 ${row} 行找位置，灰色格子已被前面的皇后攻击。`,
             panels: panels(row) });
           if (row === n) {
             result.push(board.map(line => line.join('')));
@@ -110,11 +110,10 @@
             if (!skipped.length) return;
             const list = skipped;
             skipped = [];
-            const last = list.at(-1);
             rec.frame({ label: `第 ${row} 行：列 ${list.join('、')} 被攻击，跳过`, keys: ['loop', 'attack-check', 'attack-check-2', 'continue'], phase: '冲突检查', cur: id,
               line: `if col in cols or (row - col) in diagonals or (row + col) in anti_diagonals:  # col = ${list.join(', ')} → continue`,
-              text: list.map(c => `(${row},${c}) 在 ${why(row, c)} 上`).join('；') + '。这些格子会被已有皇后攻击，continue。',
-              panels: panels(row, [row, last], true) });
+              text: list.map(c => `(${row},${c}) 在${why(row, c)}上`).join('；') + '，continue。',
+              panels: panels(row, list.map(c => [row, c]), true) });
           };
           for (let c = 0; c < n; c += 1) {
             if (attacked(row, c)) { skipped.push(c); continue; }
@@ -123,7 +122,7 @@
             cols.add(c); diagonals.add(row - c); antiDiagonals.add(row + c); board[row][c] = 'Q';
             rec.frame({ label: `在 (${row},${c}) 放皇后`, keys: ['loop', 'attack-check', 'attack-check-2', 'add-col', 'add-diag', 'add-anti', 'place'], phase: '选择', cur: id,
               line: `cols.add(${c}); diagonals.add(${row - c}); anti_diagonals.add(${row + c}); board[${row}][${c}] = "Q"`,
-              text: `(${row},${c}) 不在任何被占的列或对角线上。放下皇后，并把列 ${c}、对角线 ${row - c} 和 ${row + c} 标记为已占。`,
+              text: `(${row},${c}) 不在任何被占的列或对角线上。放下皇后，并把列 ${c}、“\\”对角线 ${row - c}、“/”对角线 ${row + c} 标记为已占。`,
               panels: panels(row + 1) });
             dfs(row + 1, `${id}-${c}`, id, c);
             board[row][c] = '.'; cols.delete(c); diagonals.delete(row - c); antiDiagonals.delete(row + c);
