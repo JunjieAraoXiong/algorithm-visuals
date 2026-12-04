@@ -115,6 +115,7 @@
   // Room above a row of cells for index numbers and pointer tags. A panel
   // reserves it whenever its items can carry them, so rows never jump.
   function pointerSpace(panel) {
+    if (panel.kind !== 'cells') return 0;
     const items = panel.items || [];
     const hasTag = items.some(item => 'tag' in item);
     const hasSub = items.some(item => item.sub !== undefined);
@@ -447,7 +448,10 @@
           text(`${key}-s-${index}`, { x: x + w / 2, y: y - 3, 'text-anchor': 'middle', 'font-size': 8, fill: FAINT, 'font-family': MONO }, item.sub);
         }
         if (item.tag) {
-          text(`${key}-tag-${index}`, { x: x + w / 2, y: y - (item.sub !== undefined ? 12 : 4), 'text-anchor': 'middle', 'font-size': 9.5, fill: INK, 'font-family': MONO, 'font-weight': 'bold' }, item.tag);
+          // Keep a pointer label over the first or last cell inside the stage.
+          const tagWidth = textWidth(item.tag, 9.5);
+          const tagX = Math.min(Math.max(x + w / 2, tagWidth / 2 + 2), geometry.W - tagWidth / 2 - 2);
+          text(`${key}-tag-${index}`, { x: tagX, y: y - (item.sub !== undefined ? 12 : 4), 'text-anchor': 'middle', 'font-size': 9.5, fill: INK, 'font-family': MONO, 'font-weight': 'bold' }, item.tag);
         }
         x += w + 5 * squeeze;
       });
