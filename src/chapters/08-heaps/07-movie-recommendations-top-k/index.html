@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Movie Recommendations: Top K 电影推荐：跳过目标和其他类型，用容量为 k 的最小堆保留评分最高的 k 部电影，堆顶是当前保留的最差一部；追问版本先在相似度网络上 BFS 找候选。" />
+    <title>Movie Recommendations: Top K · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      [data-method-code][hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="movies-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Movie Recommendations: Top K · 电影推荐：前 K 部</h1></div></header>
+      <p class="problem">Each movie has a name, a genre and a rating. Given the full list <code>movies</code>, a <code>target</code> movie and <code>k</code>, return the names of up to <code>k</code> other movies in the target's genre, highest rating first, equal ratings ordered by name A to Z. The interview started with a fixed top 3; the follow-up made the count <code>k</code>.<span lang="zh-CN">示例：target 是 Starlight（Sci-Fi），k = 2 时返回 Orion、Eclipse；k = 5 时只有 3 部同类型电影，全部返回。Google 追问：电影之间用相似关系连成网络，能从 target 走到的电影才算相关。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="电影推荐逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="genre" aria-label="同类型 Top K" aria-pressed="true"><span>同类型 Top K</span><small>过滤 · 容量 k 的最小堆</small></button>
+<button type="button" class="method-choice" data-method="network" aria-label="追问：相似度网络" aria-pressed="false"><span>追问：相似度网络</span><small>BFS 找相关电影 · 同一个堆</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="同类型推荐示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="电影推荐执行状态">
+            <svg data-scene viewBox="0 0 600 420" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>k</dt><dd data-value="k"></dd></div>
+              <div><dt>len(heap)</dt><dd data-value="size"></dd></div>
+              <div><dt>heap[0]</dt><dd data-value="root"></dd></div>
+            </dl>
+            <div class="calls"><strong data-side-label>候选</strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="movies-code-title">
+          <h2 id="movies-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="genre" tabindex="0" aria-label="同类型 Top K 的完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from dataclasses import dataclass</span><span class="code-line"> </span><span class="code-line">@dataclass</span><span class="code-line">class Movie:</span><span class="code-line">    name: str</span><span class="code-line">    genre: str</span><span class="code-line">    rating: float</span><span class="code-line"> </span><span class="code-line">class Ranked:</span><span class="code-line">    """Heap entry where smaller means a worse recommendation."""</span><span class="code-line">    def __init__(self, name, rating):</span><span class="code-line">        self.name = name</span><span class="code-line">        self.rating = rating</span><span class="code-line"> </span><span class="code-line" data-source-key="lt">    def __lt__(self, other):</span><span class="code-line" data-source-key="lt-rating">        if self.rating != other.rating:</span><span class="code-line" data-source-key="lt-rating-ret">            return self.rating &lt; other.rating</span><span class="code-line" data-source-key="lt-name">        return self.name &gt; other.name  # same rating: the later name ranks lower</span><span class="code-line"> </span><span class="code-line" data-source-key="sig">def recommend_movies(movies, target, k):</span><span class="code-line" data-source-key="guard">    if k &lt;= 0:</span><span class="code-line" data-source-key="guard-ret">        return []</span><span class="code-line" data-source-key="heap-init">    heap = []  # at most k entries; heap[0] is the worst movie kept</span><span class="code-line" data-source-key="loop">    for movie in movies:</span><span class="code-line" data-source-key="filter">        if movie.name == target.name or movie.genre != target.genre:</span><span class="code-line" data-source-key="skip">            continue</span><span class="code-line" data-source-key="entry">        entry = Ranked(movie.name, movie.rating)</span><span class="code-line" data-source-key="size-check">        if len(heap) &lt; k:</span><span class="code-line" data-source-key="push">            heapq.heappush(heap, entry)</span><span class="code-line" data-source-key="compare">        elif heap[0] &lt; entry:</span><span class="code-line" data-source-key="replace">            heapq.heapreplace(heap, entry)</span><span class="code-line" data-source-key="return">    return [entry.name for entry in sorted(heap, reverse=True)]</span></code></pre>
+          <pre data-code-scroll data-method-code="network" tabindex="0" aria-label="相似度网络版本的完整 Python 实现" hidden><code><span class="code-line">import heapq</span><span class="code-line">from collections import deque</span><span class="code-line"> </span><span class="code-line">class Ranked:</span><span class="code-line">    """Heap entry where smaller means a worse recommendation."""</span><span class="code-line">    def __init__(self, name, rating):</span><span class="code-line">        self.name = name</span><span class="code-line">        self.rating = rating</span><span class="code-line"> </span><span class="code-line" data-source-key="n-lt">    def __lt__(self, other):</span><span class="code-line" data-source-key="n-lt-rating">        if self.rating != other.rating:</span><span class="code-line" data-source-key="n-lt-rating-ret">            return self.rating &lt; other.rating</span><span class="code-line" data-source-key="n-lt-name">        return self.name &gt; other.name  # same rating: the later name ranks lower</span><span class="code-line"> </span><span class="code-line" data-source-key="n-sig">def recommend_related(ratings, similar_pairs, target, k):</span><span class="code-line" data-source-key="n-guard">    if k &lt;= 0:</span><span class="code-line" data-source-key="n-guard-ret">        return []</span><span class="code-line" data-source-key="n-graph">    graph = {name: [] for name in ratings}</span><span class="code-line" data-source-key="n-pairs">    for first, second in similar_pairs:</span><span class="code-line" data-source-key="n-edge-a">        graph[first].append(second)</span><span class="code-line" data-source-key="n-edge-b">        graph[second].append(first)</span><span class="code-line"> </span><span class="code-line" data-source-key="n-heap-init">    heap = []  # same capped min heap as the genre version</span><span class="code-line" data-source-key="n-seen-init">    seen = {target}</span><span class="code-line" data-source-key="n-queue-init">    queue = deque([target])</span><span class="code-line" data-source-key="n-while">    while queue:</span><span class="code-line" data-source-key="n-pop">        name = queue.popleft()</span><span class="code-line" data-source-key="n-for">        for neighbor in graph[name]:</span><span class="code-line" data-source-key="n-seen-check">            if neighbor in seen:</span><span class="code-line" data-source-key="n-skip">                continue</span><span class="code-line" data-source-key="n-seen-add">            seen.add(neighbor)</span><span class="code-line" data-source-key="n-append">            queue.append(neighbor)</span><span class="code-line" data-source-key="n-entry">            entry = Ranked(neighbor, ratings[neighbor])</span><span class="code-line" data-source-key="n-size-check">            if len(heap) &lt; k:</span><span class="code-line" data-source-key="n-push">                heapq.heappush(heap, entry)</span><span class="code-line" data-source-key="n-compare">            elif heap[0] &lt; entry:</span><span class="code-line" data-source-key="n-replace">                heapq.heapreplace(heap, entry)</span><span class="code-line" data-source-key="n-return">    return [entry.name for entry in sorted(heap, reverse=True)]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mv-derive"><h2 id="mv-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the first question: three movies", "say": "Each movie has a `name`, a `genre` and a `rating`. Given a target movie, I return the three highest-rated movies in the target's genre.", "ask": {"q": "Where do the candidates come from, and how do I recognise the target?", "a": "I take the full list `movies` plus `target`. Names are unique, so I skip any movie whose name equals `target.name`, which also covers the target appearing inside `movies`."}, "points": ["I also pin down the output: names, highest rating first, and equal ratings broken by name A to Z, because a tie at the cutoff decides who gets in.", "If fewer than three movies qualify, I return all of them."]}, {"phase": "idea", "title": "The straightforward version: filter, sort, slice", "say": "Keep the same-genre movies other than the target, sort them by rating descending and name ascending, and take the first three.", "code": "@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\ndef recommend_three(movies, target):\n    same_genre = [movie for movie in movies\n                  if movie.name != target.name and movie.genre == target.genre]\n    same_genre.sort(key=lambda movie: (-movie.rating, movie.name))\n    return [movie.name for movie in same_genre[:3]]\n", "codeLabel": "Brute force", "points": ["The key `(-movie.rating, movie.name)` puts high ratings first and breaks ties A to Z in one sort.", "Cost: O(n) to filter plus O(m log m) to sort the m eligible movies, and O(m) extra memory for the copy."]}, {"phase": "idea", "title": "Follow-up: three becomes k", "ask": {"q": "Now the number of recommendations can change. Accept `k` and return the k highest-rated eligible movies. What changes?", "a": "The selection has to work for any `k`, so I'd rather not sort all m eligible movies when I only keep k. And for `k <= 0` I return an empty list."}, "say": "Sorting does O(m log m) work and holds all m candidates, even though only the best k survive. That is the bottleneck when the catalogue is large and k is small.", "points": ["The goal is O(m log k) time and O(k) extra memory, both of which shrink back to O(m) and O(1) when k is the original 3."]}, {"phase": "choose", "title": "How do I keep only the best k?", "say": "I need a structure that tells me, in O(1), the weakest movie I'm currently keeping, so a new candidate only has to beat that one.", "choices": [{"option": "Sort everything and slice", "verdict": "no", "reason": "Correct, but O(m log m) time and O(m) memory for a list where only k entries matter."}, {"option": "Max heap of all candidates, pop k times", "verdict": "no", "reason": "`heapify` is O(m) and k pops cost O(k log m), but it still stores all m candidates."}, {"option": "Min heap capped at k entries", "verdict": "yes", "reason": "`heap[0]` is the worst kept movie, so each candidate costs one O(log k) push or replace and memory stays at k."}]}, {"phase": "choose", "title": "What goes into the heap?", "say": "`heapq` compares entries with `<`, and the worst kept movie must be the smallest entry.", "choices": [{"option": "The `Movie` objects themselves", "verdict": "no", "reason": "A dataclass has no `<` by default, so the second `heappush` raises `TypeError`."}, {"option": "`(-rating, name)` tuples", "verdict": "no", "reason": "That makes the best movie the smallest, which is a max heap of the best, the opposite of what eviction needs."}, {"option": "`(rating, name)` tuples", "verdict": "yes", "reason": "Python compares tuples left to right, so the lowest rating sits at the root."}]}, {"phase": "code", "title": "Write the plan as comments first", "codeLabel": "Python", "fresh": true, "say": "I keep the `Movie` record from before and put a four-line plan under the new signature, so each comment turns into code next.", "code": "import heapq\nfrom dataclasses import dataclass\n\n@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\ndef recommend_movies(movies, target, k):\n    # 1. k <= 0: nothing to recommend\n    # 2. Skip the target itself and movies of other genres\n    # 3. Keep the best k in a min heap whose root is the worst kept\n    # 4. Return the kept movies best first\n"}, {"phase": "code", "title": "Steps 1 and 2: the guard and the filter", "say": "A non-positive `k` returns immediately. Inside the loop I skip the target and every movie of another genre before anything touches the heap.", "notes": [{"match": "if k <= 0", "note": "Without it, `k = 0` would still push one movie, because `len(heap) < 0` is false and `heap[0]` would crash on an empty list."}, {"match": "movie.name == target.name", "note": "Comparing names, not objects, also skips a copy of the target that sits inside `movies`."}], "code": "import heapq\nfrom dataclasses import dataclass\n\n@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\ndef recommend_movies(movies, target, k):\n    if k <= 0:\n        return []\n    heap = []  # at most k entries; heap[0] is the worst movie kept\n    for movie in movies:\n        if movie.name == target.name or movie.genre != target.genre:\n            continue\n    # 3. Keep the best k in a min heap whose root is the worst kept\n    # 4. Return the kept movies best first\n"}, {"phase": "code", "title": "Steps 3 and 4: the capped heap, first draft", "say": "While the heap has fewer than k entries I push. Once it is full, a candidate replaces the root only if it is better than the root.", "notes": [{"match": "elif heap[0] < entry", "note": "`heap[0]` is the worst of the k kept, so beating it is exactly the condition for joining the top k."}, {"match": "heapreplace", "note": "Pop and push in one O(log k) call, so the heap never grows past k."}], "code": "import heapq\nfrom dataclasses import dataclass\n\n@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\ndef recommend_movies(movies, target, k):\n    if k <= 0:\n        return []\n    heap = []  # at most k entries; heap[0] is the worst movie kept\n    for movie in movies:\n        if movie.name == target.name or movie.genre != target.genre:\n            continue\n        entry = (movie.rating, movie.name)\n        if len(heap) < k:\n            heapq.heappush(heap, entry)\n        elif heap[0] < entry:\n            heapq.heapreplace(heap, entry)\n    return [name for rating, name in heap]\n"}, {"phase": "test", "title": "Dry run: the Starlight table, k = 2", "say": "Orion 9.1 is pushed, Blue River is Drama and skipped, Eclipse 8.7 is pushed, and Voyager 7.9 loses to the root Eclipse. The heap holds the right two movies.", "ask": {"q": "What does the function return?", "a": "`['Eclipse', 'Orion']`, because the heap's list is only ordered at the root. The set is right but the order is not, so I sort before returning."}, "focus": ["elif heap[0] < entry", "return [name for rating, name in heap]"]}, {"phase": "code", "title": "Fix: sort the kept movies best first", "say": "Sorting the k survivors in reverse puts the highest rating first and costs only O(k log k).", "notes": [{"match": "sorted(heap, reverse=True)", "note": "Sorting just the k kept entries is cheap next to the O(m log k) scan."}], "code": "import heapq\nfrom dataclasses import dataclass\n\n@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\ndef recommend_movies(movies, target, k):\n    if k <= 0:\n        return []\n    heap = []  # at most k entries; heap[0] is the worst movie kept\n    for movie in movies:\n        if movie.name == target.name or movie.genre != target.genre:\n            continue\n        entry = (movie.rating, movie.name)\n        if len(heap) < k:\n            heapq.heappush(heap, entry)\n        elif heap[0] < entry:\n            heapq.heapreplace(heap, entry)\n    return [name for rating, name in sorted(heap, reverse=True)]\n"}, {"phase": "test", "title": "Dry run: a tie at the cutoff", "say": "Same genre, k = 2: Orion 9.1, Nova 8.7, then Eclipse 8.7. After two pushes the root is `(8.7, 'Nova')`. Eclipse arrives as `(8.7, 'Eclipse')`.", "ask": {"q": "Which 8.7 movie should be recommended, and which one is?", "a": "Eclipse should, since ties go A to Z. But `(8.7, 'Nova') < (8.7, 'Eclipse')` is false, so Eclipse is discarded and Nova stays. The tuple treats the later name as better, which is backwards."}, "focus": ["entry = (movie.rating, movie.name)", "elif heap[0] < entry"], "points": ["The same reversal breaks the final sort: equal ratings would come out Z to A."]}, {"phase": "code", "title": "Fix: define \"worse\" explicitly with `__lt__`", "say": "I want low rating to be small but late name to be small, two directions a plain tuple can't express for strings. A tiny class with `__lt__` states the rule once, and both the heap and the final sort use it.", "notes": [{"match": "return self.name > other.name", "note": "With equal ratings the later name is the worse movie, so it must compare as smaller and sit at the root."}, {"match": "entry = Ranked(", "note": "Names are unique, so two entries are never equal and the order is total."}, {"match": "for entry in sorted(heap, reverse=True)", "note": "`sorted` uses the same `__lt__`, so the output follows the same tie rule."}], "code": "import heapq\nfrom dataclasses import dataclass\n\n@dataclass\nclass Movie:\n    name: str\n    genre: str\n    rating: float\n\nclass Ranked:\n    \"\"\"Heap entry where smaller means a worse recommendation.\"\"\"\n    def __init__(self, name, rating):\n        self.name = name\n        self.rating = rating\n\n    def __lt__(self, other):\n        if self.rating != other.rating:\n            return self.rating < other.rating\n        return self.name > other.name  # same rating: the later name ranks lower\n\ndef recommend_movies(movies, target, k):\n    if k <= 0:\n        return []\n    heap = []  # at most k entries; heap[0] is the worst movie kept\n    for movie in movies:\n        if movie.name == target.name or movie.genre != target.genre:\n            continue\n        entry = Ranked(movie.name, movie.rating)\n        if len(heap) < k:\n            heapq.heappush(heap, entry)\n        elif heap[0] < entry:\n            heapq.heapreplace(heap, entry)\n    return [entry.name for entry in sorted(heap, reverse=True)]\n"}, {"phase": "test", "title": "Edge cases", "say": "With k = 5 on the Starlight table only Orion, Eclipse and Voyager qualify, so the heap never fills and all three come back sorted. `k = 0` returns `[]` from the guard, and a genre with no other movies returns `[]` from an empty heap.", "focus": ["if k <= 0:", "if len(heap) < k:"]}, {"phase": "wrap", "title": "Complexity, and Google's follow-up", "say": "Time is O(n + m log k): every movie is filtered once and each of the m eligible ones costs at most one O(log k) heap operation, plus O(k log k) for the final sort. Extra space is O(k) for the heap.", "ask": {"q": "What if the movies aren't grouped by genre, but connected by similarity links, and related means reachable from the target?", "a": "Then I find the candidates with a BFS from the target over the similarity graph, skipping the target itself, and feed each reached movie into the same size-k heap with the same `Ranked` rule. That costs O(V + E + r log k) for r reachable movies."}, "points": ["Quickselect could pick the top k in average O(m), but it needs all m candidates in memory and the k it returns still need sorting."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="mv-why"><h2 id="mv-why">为什么堆里留下的就是前 k 名</h2><p class="section-intro">不变量：处理完若干部候选电影后，<code>heap</code> 正好是其中最好的 <code>min(k, 已见候选数)</code> 部。新候选如果连 <code>heap[0]</code>（保留者中最差的一部）都比不过，那它也比不过其余 k − 1 部，丢掉它不会错；如果比得过，被挤掉的 <code>heap[0]</code> 现在至少有 k 部比它好，再也不可能回到前 k 名。</p><div class="card-grid"><article class="paper-card"><strong>为什么用最小堆，不用最大堆</strong><p>要淘汰的是“最差的保留者”，所以它必须在堆顶。最大堆的堆顶是最好的一部，每次比较都要找最差的，就退化成扫描整个堆。</p></article><article class="paper-card"><strong>堆的数组不是有序的</strong><p>只有 <code>heap[0]</code> 有保证；<code>heap[1]</code> 和 <code>heap[2]</code> 谁大谁小都可能。所以返回前要对这 k 部再排一次序，代价 O(k log k)。</p></article></div></section>
+      <section class="section" aria-labelledby="mv-network"><h2 id="mv-network">追问：相似度网络里的推荐</h2><p class="section-intro">切换到第二个解法：候选不再由类型决定，而是由相似关系决定。相似是双向、可传递的：A 像 B、B 像 C，那么 C 也和 A 相关。所以候选就是从 <code>target</code> 出发在无向图里能走到的所有电影，正好是 BFS 访问到的节点。<code>seen</code> 一开始就放入 <code>target</code>，它永远不会进堆；每部电影在第一次被发现时进堆比较一次，之后的堆逻辑和同类型版本一字不差。</p><div class="card-grid"><article class="paper-card"><strong>Time · O(V + E + r log k)</strong><p>建图扫描每条边两次；BFS 每个节点出队一次、每条边看两次；r 部可达电影各做一次 O(log k) 的堆操作，最后排序 O(k log k)。</p></article><article class="paper-card"><strong>Space · O(V + E)</strong><p>邻接表占 O(V + E)，<code>seen</code> 和 <code>queue</code> 最多 O(V)，堆只有 O(k)。不在同一连通块的电影（示例 3 的 Up、Coco 之外的部分）根本不会被访问。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../k-most-frequent-strings/">前 K 个高频字符串（容量 k 的堆）</a><a href="../sort-a-k-sorted-array/">K 有序数组排序</a><a href="../number-of-islands/">岛屿数量（BFS）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#movies-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+
+        const STARLIGHT = { name: 'Starlight', genre: 'Sci-Fi', rating: 8.0 };
+        const TABLE = [
+          { name: 'Orion', genre: 'Sci-Fi', rating: 9.1 },
+          { name: 'Blue River', genre: 'Drama', rating: 9.8 },
+          { name: 'Eclipse', genre: 'Sci-Fi', rating: 8.7 },
+          { name: 'Voyager', genre: 'Sci-Fi', rating: 7.9 }
+        ];
+        const TIE = [
+          { name: 'Orion', genre: 'Sci-Fi', rating: 9.1 },
+          { name: 'Nova', genre: 'Sci-Fi', rating: 8.7 },
+          { name: 'Starlight', genre: 'Sci-Fi', rating: 8.0 },
+          { name: 'Blue River', genre: 'Drama', rating: 9.8 },
+          { name: 'Eclipse', genre: 'Sci-Fi', rating: 8.7 }
+        ];
+        const RATINGS = { Arrival: 7.9, Interstellar: 8.7, Inception: 8.8, Tenet: 8.7, Gravity: 7.7, Up: 8.3, Coco: 8.4 };
+        const PAIRS = [['Arrival', 'Interstellar'], ['Interstellar', 'Inception'], ['Inception', 'Tenet'], ['Arrival', 'Gravity'], ['Up', 'Coco']];
+        const POS = { Arrival: [125, 110], Interstellar: [255, 110], Inception: [255, 200], Tenet: [255, 290], Gravity: [60, 200], Up: [60, 300], Coco: [155, 300] };
+        const cases = {
+          k2: { movies: TABLE, target: STARLIGHT, k: 2, expected: ['Orion', 'Eclipse'] },
+          k5: { movies: TABLE, target: STARLIGHT, k: 5, expected: ['Orion', 'Eclipse', 'Voyager'] },
+          tie: { movies: TIE, target: STARLIGHT, k: 2, expected: ['Orion', 'Eclipse'] },
+          arrival: { target: 'Arrival', k: 2, expected: ['Inception', 'Interstellar'] },
+          gravity: { target: 'Gravity', k: 3, expected: ['Inception', 'Interstellar', 'Tenet'] },
+          up: { target: 'Up', k: 3, expected: ['Coco'] }
+        };
+        const METHOD_CASES = {
+          genre: [['k2', '示例 1：Starlight，k = 2'], ['k5', '示例 2：Starlight，k = 5（不足 k 部）'], ['tie', '示例 3：截止处同分 8.7，k = 2']],
+          network: [['arrival', '示例 1：从 Arrival 出发，k = 2'], ['gravity', '示例 2：从 Gravity 出发，k = 3'], ['up', '示例 3：从 Up 出发，k = 3（另一个连通块）']]
+        };
+
+        // Same order as Ranked.__lt__: smaller = worse recommendation.
+        const worse = (a, b) => a.rating !== b.rating ? a.rating < b.rating : a.name > b.name;
+        function siftDown(heap, start, pos) {
+          const item = heap[pos];
+          while (pos > start) {
+            const parentPos = (pos - 1) >> 1;
+            if (!worse(item, heap[parentPos])) break;
+            heap[pos] = heap[parentPos];
+            pos = parentPos;
+          }
+          heap[pos] = item;
+        }
+        function siftUp(heap, pos) {
+          const end = heap.length, start = pos, item = heap[pos];
+          let child = 2 * pos + 1;
+          while (child < end) {
+            const right = child + 1;
+            if (right < end && !worse(heap[child], heap[right])) child = right;
+            heap[pos] = heap[child];
+            pos = child;
+            child = 2 * pos + 1;
+          }
+          heap[pos] = item;
+          siftDown(heap, start, pos);
+        }
+        const heapPush = (heap, item) => { heap.push(item); siftDown(heap, 0, heap.length - 1); };
+        const heapReplace = (heap, item) => { const out = heap[0]; heap[0] = item; siftUp(heap, 0); return out; };
+        const bestFirst = heap => [...heap].sort((a, b) => worse(a, b) ? 1 : worse(b, a) ? -1 : 0).map(entry => entry.name);
+        const fmt = entry => `${entry.name} ${entry.rating.toFixed(1)}`;
+        const list = names => `[${names.map(name => `'${name}'`).join(', ')}]`;
+
+        // One heap decision, shared by both methods. Returns the frame pieces.
+        function decide(state, entry, keys) {
+          const heap = state.heap;
+          if (heap.length < state.k) {
+            heapPush(heap, entry);
+            state.mark[entry.name] = 'kept';
+            return { keys: [keys.size, keys.push], label: `push ${entry.name}`, line: `len(heap) = ${heap.length - 1} < ${state.k}  →  heappush(${fmt(entry)})`,
+              text: `堆还没满（${heap.length - 1} < k = ${state.k}），${entry.name} 直接进堆。现在堆顶 heap[0] 是 ${fmt(heap[0])}，即保留者里最差的一部。` };
+          }
+          const rootEntry = heap[0];
+          const tie = rootEntry.rating === entry.rating;
+          const why = tie ? `评分同为 ${entry.rating.toFixed(1)}，按名字比较：名字靠后的更差。` : '';
+          const lt = [keys.lt, tie ? keys.ltName : keys.ltRating];
+          if (worse(rootEntry, entry)) {
+            heapReplace(heap, entry);
+            state.mark[rootEntry.name] = 'evicted';
+            state.mark[entry.name] = 'kept';
+            return { keys: [keys.size, keys.compare, keys.replace, ...lt], label: `${entry.name} 替换 ${rootEntry.name}`, line: `heap[0] = ${fmt(rootEntry)} < ${fmt(entry)}  →  heapreplace`,
+              text: `堆已满。${why}${entry.name} 比堆顶 ${rootEntry.name} 好，heapreplace 弹出 ${rootEntry.name} 并放入 ${entry.name}，堆大小仍是 ${state.k}。新堆顶是 ${fmt(heap[0])}。` };
+          }
+          state.mark[entry.name] = 'dropped';
+          return { keys: [keys.size, keys.compare, ...lt], label: `${entry.name} 未入选`, line: `heap[0] = ${fmt(rootEntry)} < ${fmt(entry)}  →  False`,
+            text: `堆已满。${why}${entry.name} 没有比堆顶 ${rootEntry.name} 更好，连保留者中最差的都比不过，所以丢掉它，堆不变。` };
+        }
+
+        function buildGenreFrames(config) {
+          const frames = [];
+          const state = { method: 'genre', k: config.k, target: config.target, movies: config.movies, cur: null, entry: null, heap: [], mark: {}, result: null, side: '' };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const t = config.target;
+          state.side = `target = ${t.name} · ${t.genre} · ${t.rating.toFixed(1)}`;
+          add(['sig'], '开始', `recommend_movies(movies, ${t.name}, k=${config.k})`, `目标是 ${t.name}（${t.genre}）。只推荐同为 ${t.genre} 的其他电影，最多 ${config.k} 部。`);
+          add(['guard'], `k = ${config.k} > 0`, `if k <= 0:  # ${config.k} <= 0 → False`, `k 是正数，不需要提前返回空列表。`);
+          add(['heap-init'], 'heap = []', 'heap = []', `堆最多保存 ${config.k} 部电影；堆顶 heap[0] 始终是保留者中最差的一部，方便新候选和它比较。`);
+          const keys = { size: 'size-check', push: 'push', compare: 'compare', replace: 'replace', lt: 'lt', ltName: 'lt-name', ltRating: 'lt-rating-ret' };
+          config.movies.forEach((movie, index) => {
+            state.cur = index;
+            state.entry = null;
+            add(['loop'], `检查 ${movie.name}`, `movie = ${movie.name} · ${movie.genre} · ${movie.rating.toFixed(1)}`, `下一部电影：${movie.name}，类型 ${movie.genre}，评分 ${movie.rating.toFixed(1)}。`);
+            if (movie.name === t.name) {
+              state.mark[movie.name] = 'target';
+              add(['filter', 'skip'], `${movie.name}：跳过（目标）`, `movie.name == target.name  →  continue`, `${movie.name} 就是目标电影本身，不能推荐给自己，跳过。`);
+              return;
+            }
+            if (movie.genre !== t.genre) {
+              state.mark[movie.name] = 'genre';
+              add(['filter', 'skip'], `${movie.name}：跳过（${movie.genre}）`, `'${movie.genre}' != '${t.genre}'  →  continue`, `${movie.name} 评分 ${movie.rating.toFixed(1)} 虽然最高，但类型是 ${movie.genre}，不是 ${t.genre}，跳过。`);
+              return;
+            }
+            state.entry = { name: movie.name, rating: movie.rating };
+            add(['filter', 'entry'], `${movie.name}：候选`, `entry = Ranked('${movie.name}', ${movie.rating.toFixed(1)})`, `${movie.name} 不是目标，类型也相同，包装成 Ranked 条目，准备和堆比较。`);
+            const step = decide(state, state.entry, keys);
+            add(step.keys, step.label, step.line, step.text);
+          });
+          state.cur = null;
+          state.entry = null;
+          state.result = bestFirst(state.heap);
+          add(['return'], `返回 ${list(state.result)}`, `return ${list(state.result)}`, `扫描结束。堆里的 ${state.heap.length} 部按“最好在前”排序（同分按名字 A→Z）后返回：${state.result.join('、')}。${state.heap.length < config.k ? `只有 ${state.heap.length} 部符合条件，少于 k = ${config.k}，全部返回。` : ''}`);
+          return frames;
+        }
+
+        function buildNetworkFrames(config) {
+          const frames = [];
+          const graph = Object.fromEntries(Object.keys(RATINGS).map(name => [name, []]));
+          for (const [first, second] of PAIRS) { graph[first].push(second); graph[second].push(first); }
+          const state = { method: 'network', k: config.k, target: config.target, cur: null, probe: null, entry: null, heap: [], mark: {}, seen: [], queue: [], result: null, built: false, side: '' };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          state.side = `target = ${config.target}`;
+          add(['n-sig'], '开始', `recommend_related(ratings, similar_pairs, '${config.target}', k=${config.k})`, `相关 = 能从 ${config.target} 沿相似关系走到的电影。先建图，再 BFS 找候选。`);
+          add(['n-guard'], `k = ${config.k} > 0`, `if k <= 0:  # False`, 'k 是正数，继续。');
+          state.built = true;
+          add(['n-graph', 'n-pairs', 'n-edge-a', 'n-edge-b'], '建无向图', `graph = {${Object.entries(graph).filter(([, n]) => n.length).slice(0, 2).map(([name, n]) => `${name}: [${n.join(', ')}]`).join(', ')}, …}`, `${PAIRS.length} 对相似关系，每对在两个方向各加一次，所以 A 像 B 也意味着 B 像 A。图中的线就是这些边。`);
+          state.seen = [config.target];
+          state.queue = [config.target];
+          add(['n-heap-init', 'n-seen-init', 'n-queue-init'], 'BFS 初始化', `seen = {'${config.target}'}; queue = ['${config.target}']`, `${config.target} 先放进 seen，这样它永远不会被当成候选进堆；从它开始 BFS。`);
+          const keys = { size: 'n-size-check', push: 'n-push', compare: 'n-compare', replace: 'n-replace', lt: 'n-lt', ltName: 'n-lt-name', ltRating: 'n-lt-rating-ret' };
+          while (state.queue.length) {
+            const name = state.queue.shift();
+            state.cur = name;
+            state.probe = null;
+            state.entry = null;
+            add(['n-while', 'n-pop'], `弹出 ${name}`, `name = queue.popleft()  # ${name}`, `从队头取出 ${name}，检查它的相似电影：${graph[name].join('、')}。`);
+            for (const neighbor of graph[name]) {
+              state.probe = neighbor;
+              state.entry = null;
+              if (state.seen.includes(neighbor)) {
+                add(['n-for', 'n-seen-check', 'n-skip'], `${neighbor} 已见过`, `'${neighbor}' in seen  →  continue`, `${neighbor} 已经在 seen 里（${neighbor === config.target ? '它是目标' : '早就被发现并比较过'}），跳过，避免重复进堆。`);
+                continue;
+              }
+              state.seen.push(neighbor);
+              state.queue.push(neighbor);
+              add(['n-for', 'n-seen-check', 'n-seen-add', 'n-append'], `发现 ${neighbor}`, `seen.add('${neighbor}'); queue.append('${neighbor}')`, `${neighbor} 第一次被发现：它和 ${config.target} 相关。加入 seen 并入队，稍后再从它继续扩展。`);
+              state.entry = { name: neighbor, rating: RATINGS[neighbor] };
+              const step = decide(state, state.entry, keys);
+              add(['n-entry', ...step.keys], step.label, step.line, `评分 ${RATINGS[neighbor].toFixed(1)}。${step.text}`);
+            }
+          }
+          state.cur = null;
+          state.probe = null;
+          state.entry = null;
+          add(['n-while'], '队列为空', 'while queue:  # 空，结束', `BFS 结束：可达的电影都已比较过。${Object.keys(RATINGS).filter(name => !state.seen.includes(name)).join('、')} 不在这个连通块里，从未被访问。`);
+          state.result = bestFirst(state.heap);
+          add(['n-return'], `返回 ${list(state.result)}`, `return ${list(state.result)}`, `堆里的电影按评分从高到低（同分按名字 A→Z）返回：${state.result.join('、')}。${state.heap.length < config.k ? `只有 ${state.heap.length} 部相关电影，少于 k = ${config.k}，全部返回。` : ''}`);
+          return frames;
+        }
+
+        // The scene helper draws paths, text and circles; rectangles become rounded paths.
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+
+        const HEAP_POS = [[470, 92], [405, 172], [535, 172], [370, 252], [460, 252]];
+        function drawHeap(state, el) {
+          const { path, text, rect } = el;
+          text('heap-title', { x: 470, y: 36, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, `heap · 最多 k = ${state.k} 个`);
+          for (let i = 1; i < 5; i += 1) {
+            const [x1, y1] = HEAP_POS[(i - 1) >> 1];
+            const [x2, y2] = HEAP_POS[i];
+            path(`heap-edge-${i}`, { d: `M${x1} ${y1 + 18} L${x2} ${y2 - 18}`, stroke: i < state.heap.length ? MUTED : 'none', 'stroke-width': 1.2, fill: 'none' });
+          }
+          for (let i = 0; i < 5; i += 1) {
+            const [x, y] = HEAP_POS[i];
+            const item = state.heap[i];
+            const show = i < Math.min(state.k, 5);
+            rect(`heap-node-${i}`, { x: x - 46, y: y - 18, width: 92, height: 36, rx: 4, fill: item ? KEPT : 'none', stroke: !show ? 'none' : item ? INK : FAINT, 'stroke-width': i === 0 && item ? 2.2 : 1, 'stroke-dasharray': item ? null : '4 3' });
+            text(`heap-name-${i}`, { x, y: y - 1, 'text-anchor': 'middle', 'font-size': 13, fill: INK }, item ? item.name : '');
+            text(`heap-rating-${i}`, { x, y: y + 13, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, item ? item.rating.toFixed(1) : '');
+            text(`heap-index-${i}`, { x: x + 50, y: y - 12, 'font-size': 10, class: 'mono', fill: MUTED }, show ? `[${i}]` : '');
+          }
+          text('heap-root-note', { x: 470, y: 62, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, state.heap.length ? 'heap[0]：保留者中最差' : '');
+          const [ex, ey] = [470, 322];
+          rect('entry-box', { x: ex - 110, y: ey - 20, width: 220, height: 40, rx: 4, fill: 'none', stroke: state.entry ? DASH : 'none', 'stroke-dasharray': '4 4' });
+          text('entry-text', { x: ex, y: ey + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, state.entry ? `entry = ${fmt(state.entry)}` : '');
+          text('result-text', { x: 300, y: 405, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, state.result ? `返回 ${list(state.result)}` : '');
+        }
+
+        const STATUS = { target: '跳过 · 目标', genre: '跳过 · 类型不同', kept: '在堆中', evicted: '被替换出堆', dropped: '未入选' };
+        function drawGenre(state) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { text, rect } = el;
+            text('target-line', { x: 14, y: 30, 'font-size': 13, class: 'mono', fill: INK }, `target: ${state.target.name} · ${state.target.genre} · ${state.target.rating.toFixed(1)}`);
+            text('col-head', { x: 24, y: 58, 'font-size': 11, fill: MUTED }, 'movies');
+            state.movies.forEach((movie, i) => {
+              const y = 72 + i * 44;
+              const mark = state.mark[movie.name];
+              const active = state.cur === i;
+              rect(`row-focus-${i}`, { x: 10, y: y - 4, width: 300, height: 40, fill: 'none', stroke: active ? DASH : 'none', 'stroke-dasharray': '4 4' });
+              rect(`row-${i}`, { x: 16, y, width: 288, height: 32, rx: 3, fill: mark === 'kept' ? KEPT : PAPER, stroke: mark === 'target' || mark === 'genre' ? FAINT : INK, 'stroke-width': 1, 'stroke-dasharray': mark === 'target' || mark === 'genre' ? '4 3' : null });
+              text(`row-name-${i}`, { x: 26, y: y + 21, 'font-size': 14, fill: mark === 'target' || mark === 'genre' ? MUTED : INK }, movie.name);
+              text(`row-genre-${i}`, { x: 120, y: y + 21, 'font-size': 12, fill: MUTED }, movie.genre);
+              text(`row-rating-${i}`, { x: 180, y: y + 21, 'font-size': 13, class: 'mono', fill: INK }, movie.rating.toFixed(1));
+              text(`row-status-${i}`, { x: 216, y: y + 21, 'font-size': 11, fill: MUTED }, STATUS[mark] || '');
+            });
+            drawHeap(state, el);
+          });
+        }
+
+        function drawNetwork(state) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect } = el;
+            text('target-line', { x: 14, y: 30, 'font-size': 13, class: 'mono', fill: INK }, `target: ${state.target}`);
+            PAIRS.forEach(([a, b], i) => {
+              const [x1, y1] = POS[a];
+              const [x2, y2] = POS[b];
+              const hot = state.cur && state.probe && ((a === state.cur && b === state.probe) || (b === state.cur && a === state.probe));
+              path(`edge-${i}`, { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: state.built ? (hot ? INK : FAINT) : 'none', 'stroke-width': hot ? 2.6 : 1.2, fill: 'none' });
+            });
+            for (const [name, [x, y]] of Object.entries(POS)) {
+              const seen = state.seen.includes(name);
+              const mark = state.mark[name];
+              const isTarget = name === state.target;
+              const active = state.cur === name || state.probe === name;
+              rect(`focus-${name}`, { x: x - 52, y: y - 24, width: 104, height: 48, fill: 'none', stroke: active ? DASH : 'none', 'stroke-dasharray': '4 4' });
+              rect(`node-${name}`, { x: x - 46, y: y - 18, width: 92, height: 36, rx: 4, fill: mark === 'kept' ? KEPT : PAPER, stroke: seen ? INK : FAINT, 'stroke-width': isTarget ? 2.6 : 1, 'stroke-dasharray': seen ? null : '4 3' });
+              text(`name-${name}`, { x, y: y - 1, 'text-anchor': 'middle', 'font-size': 13, fill: seen ? INK : MUTED }, name);
+              text(`rating-${name}`, { x, y: y + 13, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, isTarget ? 'target' : RATINGS[name].toFixed(1));
+            }
+            text('queue-line', { x: 14, y: 352, 'font-size': 12, class: 'mono', fill: INK }, `queue: [${state.queue.join(', ')}]`);
+            text('seen-line', { x: 14, y: 374, 'font-size': 12, class: 'mono', fill: MUTED }, `seen: {${state.seen.join(', ')}}`);
+            drawHeap(state, el);
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          if (state.method === 'network') drawNetwork(state); else drawGenre(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="k"]').textContent = String(state.k);
+          $('[data-value="size"]').textContent = String(state.heap.length);
+          $('[data-value="root"]').textContent = state.heap.length ? fmt(state.heap[0]) : '—';
+          $('[data-side-label]').textContent = state.result ? '结果' : state.method === 'network' ? 'BFS 状态' : '目标';
+          $('[data-side]').textContent = state.result ? list(state.result) : state.method === 'network' ? `当前 ${state.cur || '—'} · 已发现 ${state.seen.length} 部` : state.side;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        let method = 'genre';
+        const install = initial => {
+          motion.cancel();
+          const config = cases[select.value];
+          const frames = method === 'network' ? buildNetworkFrames(config) : buildGenreFrames(config);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const syncCaseUrl = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+        };
+        const useMethod = (value, requestedCase) => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+          select.replaceChildren(...METHOD_CASES[method].map(([key, label]) => new Option(label, key)));
+          select.setAttribute('aria-label', method === 'network' ? '相似度网络示例' : '同类型推荐示例');
+          if (requestedCase && METHOD_CASES[method].some(([key]) => key === requestedCase)) select.value = requestedCase;
+          svg.setAttribute('aria-label', method === 'network'
+            ? '左侧是相似度网络：实线框是已发现的电影，粗框是 target，深色底表示在堆中；右侧是容量为 k 的最小堆，堆顶是保留者中最差的一部'
+            : '左侧是电影列表及每部电影的处理结果；右侧是容量为 k 的最小堆，堆顶是保留者中最差的一部；下方虚线框是正在比较的 entry');
+          syncCaseUrl();
+        };
+        select.addEventListener('change', () => { syncCaseUrl(); install(false); });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'genre', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value, new URLSearchParams(location.search).get('case'));
+        install(true);
+        window.__movieCases = { cases, buildGenreFrames, buildNetworkFrames };
+      })();
+    </script>
+  </body>
+</html>

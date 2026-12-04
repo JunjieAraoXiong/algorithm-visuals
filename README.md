@@ -109,6 +109,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Median of an Integer Stream / 整数流的中位数](https://junjiearaoxiong.github.io/algorithm-visuals/median-of-an-integer-stream/)
 - [Task Scheduler / 任务调度器](https://junjiearaoxiong.github.io/algorithm-visuals/task-scheduler/)
 - [Process Tasks Using Servers / 使用服务器处理任务](https://junjiearaoxiong.github.io/algorithm-visuals/process-tasks-using-servers/)
+- [Movie Recommendations: Top K / 电影推荐：前 K 部](https://junjiearaoxiong.github.io/algorithm-visuals/movie-recommendations-top-k/)
 
 ### 09 · Intervals / 区间
 
@@ -140,6 +141,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Kth Smallest Number in a Binary Search Tree / 二叉搜索树中第 K 小的数](https://junjiearaoxiong.github.io/algorithm-visuals/kth-smallest-number-in-a-binary-search-tree/)
 - [Serialize and Deserialize a Binary Tree / 二叉树的序列化与反序列化](https://junjiearaoxiong.github.io/algorithm-visuals/serialize-and-deserialize-a-binary-tree/)
 - [Path Sum / 路径总和](https://junjiearaoxiong.github.io/algorithm-visuals/path-sum/)
+- [Validate a Tree from a Parent Array / 用父节点数组验证树](https://junjiearaoxiong.github.io/algorithm-visuals/validate-tree-from-parent-array/)
 
 #### BFS / 广度优先
 

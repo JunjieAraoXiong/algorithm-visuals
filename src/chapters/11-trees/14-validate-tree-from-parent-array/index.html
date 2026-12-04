@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Validate a Tree from a Parent Array 用父节点数组验证树：一遍扫描找唯一的根并建立孩子列表，再从根 BFS 计数是否等于 n；追问用三色行走找出无根的环，以最少修改修复成一棵树。" />
+    <title>Validate a Tree from a Parent Array · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      [data-method-code][hidden] { display: none !important; }
+      @media (max-width: 700px) { .state-grid, .card-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main id="vt-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Validate a Tree from a Parent Array · 用父节点数组验证树</h1></div></header>
+      <p class="problem">Nodes are numbered <code>0</code> to <code>n − 1</code>, and <code>parent[i]</code> is the parent of node <code>i</code> (<code>-1</code> means node <code>i</code> is a root). Return <code>True</code> if the array describes exactly one rooted tree containing all <code>n</code> nodes: one root, everything connected, no cycle. An empty array, or any value other than <code>-1</code> and <code>0 … n − 1</code>, returns <code>False</code>.<span lang="zh-CN">示例：[-1, 0, 0, 1, 1] → True；[-1, 2, 1] → False（1 和 2 互为父节点，成环且连不到根）；[-1, -1, 0] → False（两个根）。追问：用最少的修改把数组修成一棵树。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="用父节点数组验证树的逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="validate" aria-label="验证 is_valid_tree" aria-pressed="true"><span>验证 is_valid_tree</span><small>孩子列表 · 从根 BFS 计数</small></button>
+<button type="button" class="method-choice" data-method="repair" aria-label="追问：最少修改修复 repair_tree" aria-pressed="false"><span>追问：最少修改 repair_tree</span><small>三色行走找环 · 接到一个根</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="验证示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="执行状态">
+            <svg data-scene viewBox="0 0 560 420" role="img" aria-label="上方是 parent 数组；下方左侧每个圆圈是一个节点，箭头从孩子指向它的父节点；右侧是变量"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt data-m1-label>node, par</dt><dd data-value="m1"></dd></div>
+              <div><dt data-m2-label>root</dt><dd data-value="m2"></dd></div>
+              <div><dt data-m3-label>visited</dt><dd data-value="m3"></dd></div>
+            </dl>
+            <div class="calls"><strong data-note-label>不变量</strong><p data-note></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="vt-code-title">
+          <h2 id="vt-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="validate" tabindex="0" aria-label="is_valid_tree 完整 Python 实现"><code><span class="code-line">from collections import deque</span><span class="code-line"> </span><span class="code-line" data-source-key="v-sig">def is_valid_tree(parent: list[int]) -&gt; bool:</span><span class="code-line" data-source-key="v-n">    n = len(parent)</span><span class="code-line" data-source-key="v-empty">    if n == 0:</span><span class="code-line" data-source-key="v-empty-ret">        return False</span><span class="code-line" data-source-key="v-root">    root = -1</span><span class="code-line" data-source-key="v-children">    children = [[] for _ in range(n)]</span><span class="code-line" data-source-key="v-loop">    for node, par in enumerate(parent):</span><span class="code-line" data-source-key="v-is-root">        if par == -1:</span><span class="code-line" data-source-key="v-dup">            if root != -1:</span><span class="code-line" data-source-key="v-dup-ret">                return False</span><span class="code-line" data-source-key="v-set-root">            root = node</span><span class="code-line" data-source-key="v-range">        elif 0 &lt;= par &lt; n:</span><span class="code-line" data-source-key="v-append">            children[par].append(node)</span><span class="code-line" data-source-key="v-else">        else:</span><span class="code-line" data-source-key="v-bad-ret">            return False</span><span class="code-line" data-source-key="v-noroot">    if root == -1:</span><span class="code-line" data-source-key="v-noroot-ret">        return False</span><span class="code-line" data-source-key="v-visited">    visited = 1</span><span class="code-line" data-source-key="v-queue">    queue = deque([root])</span><span class="code-line" data-source-key="v-while">    while queue:</span><span class="code-line" data-source-key="v-pop">        node = queue.popleft()</span><span class="code-line" data-source-key="v-for">        for child in children[node]:</span><span class="code-line" data-source-key="v-inc">            visited += 1</span><span class="code-line" data-source-key="v-push">            queue.append(child)</span><span class="code-line" data-source-key="v-ret">    return visited == n</span></code></pre>
+          <pre data-code-scroll data-method-code="repair" hidden tabindex="0" aria-label="repair_tree 完整 Python 实现"><code><span class="code-line" data-source-key="r-sig">def repair_tree(parent: list[int]) -&gt; tuple[int, list[int]]:</span><span class="code-line" data-source-key="r-n">    n = len(parent)</span><span class="code-line" data-source-key="r-roots">    roots = [node for node in range(n) if parent[node] == -1]</span><span class="code-line" data-source-key="r-cycles">    cycle_nodes = []</span><span class="code-line" data-source-key="r-state">    state = [0] * n  # 0 = unseen, 1 = on this walk, 2 = finished</span><span class="code-line" data-source-key="r-for">    for start in range(n):</span><span class="code-line" data-source-key="r-node1">        node = start</span><span class="code-line" data-source-key="r-walk">        while node != -1 and state[node] == 0:</span><span class="code-line" data-source-key="r-mark">            state[node] = 1</span><span class="code-line" data-source-key="r-move">            node = parent[node]</span><span class="code-line" data-source-key="r-check">        if node != -1 and state[node] == 1:</span><span class="code-line" data-source-key="r-found">            cycle_nodes.append(node)</span><span class="code-line" data-source-key="r-node2">        node = start</span><span class="code-line" data-source-key="r-walk2">        while node != -1 and state[node] == 1:</span><span class="code-line" data-source-key="r-done">            state[node] = 2</span><span class="code-line" data-source-key="r-move2">            node = parent[node]</span><span class="code-line" data-source-key="r-copy">    fixed = parent[:]</span><span class="code-line" data-source-key="r-if">    if roots:</span><span class="code-line" data-source-key="r-root">        root = roots[0]</span><span class="code-line" data-source-key="r-attach">        to_attach = roots[1:] + cycle_nodes</span><span class="code-line" data-source-key="r-else">    else:</span><span class="code-line" data-source-key="r-root2">        root = cycle_nodes[0]</span><span class="code-line" data-source-key="r-cut">        fixed[root] = -1</span><span class="code-line" data-source-key="r-attach2">        to_attach = cycle_nodes[1:]</span><span class="code-line" data-source-key="r-loop">    for node in to_attach:</span><span class="code-line" data-source-key="r-set">        fixed[node] = root</span><span class="code-line" data-source-key="r-changes">    changes = len(to_attach) + (0 if roots else 1)</span><span class="code-line" data-source-key="r-ret">    return changes, fixed</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="vt-derive"><h2 id="vt-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the rules", "say": "`parent[i]` is the parent of node `i`, and `-1` marks a root. I return True only if all `n` nodes form one rooted tree: exactly one root, everything connected to it, and no cycle, including a node that is its own parent.", "ask": {"q": "What about an empty array, or a value like `7` or `-2`?", "a": "For this version, an empty array returns False and any value that is neither `-1` nor an index in `0 .. n - 1` returns False. The root may sit at any index, and `[-1]` alone is a valid tree."}}, {"phase": "idea", "title": "Brute force: walk up from every node", "say": "After checking the values and that there is exactly one `-1`, I can start at each node and follow parent pointers. In a tree every walk ends at `-1` within `n` steps; a walk that takes more than `n` steps is stuck in a cycle.", "code": "def is_valid_tree(parent: list[int]) -> bool:\n    n = len(parent)\n    if n == 0 or any(not (p == -1 or 0 <= p < n) for p in parent):\n        return False\n    if parent.count(-1) != 1:\n        return False\n    for node in range(n):\n        current, steps = node, 0\n        while current != -1:\n            current = parent[current]\n            steps += 1\n            if steps > n:\n                return False\n    return True\n", "codeLabel": "Brute force", "points": ["This is O(n²): on a chain `[-1, 0, 1, ..., n - 2]` the walk from the deepest node alone takes `n` steps, and the walks overlap."]}, {"phase": "idea", "title": "The bottleneck, and what makes one pass enough", "say": "Every walk re-climbs ancestors that earlier walks already checked. Instead of going up from every node, I can go down from the root once: the array is a tree exactly when there is one root and a traversal from it reaches all `n` nodes.", "points": ["Going down needs child lists, which I can build in the same pass that finds the root.", "A node on a cycle can never be reached from the root, so the count simply comes up short; I never have to find the cycle itself."]}, {"phase": "choose", "title": "How do I check that everything reaches the root?", "say": "All three options are O(n). I want the one that is easiest to trace on the board and to argue correct.", "choices": [{"option": "Walk parent pointers with visit-state colouring", "verdict": "no", "reason": "Also O(n), but it needs three states and careful handling of a walk that runs into an earlier finished walk, which is easy to get wrong at the board."}, {"option": "Union-find over the `n - 1` edges", "verdict": "no", "reason": "It detects cycles, but it treats edges as undirected and needs a separate component count, so it is more code for the same answer."}, {"option": "Child lists, then BFS from the root counting nodes", "verdict": "yes", "reason": "One loop builds the lists and one BFS counts; the only check at the end is `visited == n`."}]}, {"phase": "choose", "title": "Does the BFS need a visited set?", "say": "Normally BFS on a graph needs one, but here every node has exactly one parent, so it appears in exactly one child list. Going down from the root I can reach each node at most once.", "choices": [{"option": "A `seen` set as in a general graph BFS", "verdict": "no", "reason": "It works, but it guards against revisits that cannot happen and costs another O(n) structure."}, {"option": "Just a counter `visited`", "verdict": "yes", "reason": "Each node is pushed only by its unique parent, and a cycle cannot be entered from the root, so a plain count is exact."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I put the signature and a four-line plan on the board so you can correct the structure before I write any logic.", "code": "from collections import deque\n\ndef is_valid_tree(parent: list[int]) -> bool:\n    # 1. Empty input is not a tree\n    # 2. One pass: record the single root, build child lists, reject bad parents\n    # 3. BFS down from the root, counting the nodes it reaches\n    # 4. Valid exactly when that count is n\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 4: the empty check and the final test", "say": "I handle the agreed rule for `[]` first, and the answer at the end is just whether the BFS count equals `n`.", "notes": [{"match": "if n == 0:", "note": "The later `root == -1` check would also reject `[]`, but stating the rule first keeps the agreed convention visible."}, {"match": "return visited == n", "note": "Any node on a cycle or under a second root is never counted, so the count falls short."}], "code": "from collections import deque\n\ndef is_valid_tree(parent: list[int]) -> bool:\n    n = len(parent)\n    if n == 0:\n        return False\n    # 2. One pass: record the single root, build child lists, reject bad parents\n    # 3. BFS down from the root, counting the nodes it reaches\n    return visited == n\n"}, {"phase": "code", "title": "Step 2: a first draft of the single pass", "say": "For each node, `-1` makes it the root unless I already have one; otherwise I add the node to its parent's child list.", "notes": [{"match": "if root != -1:", "note": "A second `-1` already means two roots, so I can stop right there."}, {"match": "children[par].append(node)", "note": "This draft trusts `par` to be a valid index; I'll test that next."}], "code": "from collections import deque\n\ndef is_valid_tree(parent: list[int]) -> bool:\n    n = len(parent)\n    if n == 0:\n        return False\n    root = -1\n    children = [[] for _ in range(n)]\n    for node, par in enumerate(parent):\n        if par == -1:\n            if root != -1:\n                return False\n            root = node\n        else:\n            children[par].append(node)\n    # 3. BFS down from the root, counting the nodes it reaches\n    return visited == n\n"}, {"phase": "code", "title": "Step 3: BFS down from the root", "say": "If no `-1` was seen there is no root and I stop. Otherwise I start the count at 1 for the root and add one for every child I pop off a list.", "notes": [{"match": "if root == -1:", "note": "All-cycle arrays like `[1, 0]` have no root, and `deque([-1])` would be meaningless."}, {"match": "visited += 1", "note": "Counted when pushed; each node is pushed once, by its only parent."}], "code": "from collections import deque\n\ndef is_valid_tree(parent: list[int]) -> bool:\n    n = len(parent)\n    if n == 0:\n        return False\n    root = -1\n    children = [[] for _ in range(n)]\n    for node, par in enumerate(parent):\n        if par == -1:\n            if root != -1:\n                return False\n            root = node\n        else:\n            children[par].append(node)\n    if root == -1:\n        return False\n    visited = 1\n    queue = deque([root])\n    while queue:\n        node = queue.popleft()\n        for child in children[node]:\n            visited += 1\n            queue.append(child)\n    return visited == n\n"}, {"phase": "test", "title": "Dry run on an invalid index: [-1, 0, -2]", "say": "Node 0 is the root and node 1 goes into `children[0]`. Node 2 has `par = -2`, so the draft runs `children[-2].append(2)`.", "ask": {"q": "What does the draft return for `[-1, 0, -2]`?", "a": "True, which is wrong. In Python `children[-2]` is `children[1]`, so node 2 silently becomes a child of 1 and the BFS counts all 3 nodes. A value like `3` would instead crash with IndexError."}, "focus": ["children[par].append(node)", "return visited == n"]}, {"phase": "code", "title": "Fix: check the range before indexing", "say": "I only append when `0 <= par < n`, and every other value returns False immediately, as we agreed.", "notes": [{"match": "elif 0 <= par < n:", "note": "Python's negative indexing is why this check cannot be skipped: `-2` is a legal list index."}, {"match": "        else:", "note": "Covers both `-2` and values `>= n` with one branch, so neither can reach the indexing line."}], "code": "from collections import deque\n\ndef is_valid_tree(parent: list[int]) -> bool:\n    n = len(parent)\n    if n == 0:\n        return False\n    root = -1\n    children = [[] for _ in range(n)]\n    for node, par in enumerate(parent):\n        if par == -1:\n            if root != -1:\n                return False\n            root = node\n        elif 0 <= par < n:\n            children[par].append(node)\n        else:\n            return False\n    if root == -1:\n        return False\n    visited = 1\n    queue = deque([root])\n    while queue:\n        node = queue.popleft()\n        for child in children[node]:\n            visited += 1\n            queue.append(child)\n    return visited == n\n"}, {"phase": "test", "title": "Dry run on Example 2 and the edge cases", "say": "For `[-1, 2, 1]`, node 0 is the root, `children[2] = [1]` and `children[1] = [2]`. The BFS pops 0, which has no children, so `visited` stays 1 and `1 == 3` is False: the cycle 1 ↔ 2 was never reached.", "points": ["`[-1]` returns True; `[0]` (a self-loop and no root) returns False at `root == -1`; `[-1, -1, 0]` returns False at the second `-1`.", "A self-loop under a valid root, `[-1, 0, 2]`, behaves like the cycle: node 2 sits in its own child list and is never counted."], "focus": ["if root != -1:", "node = queue.popleft()", "return visited == n"]}, {"phase": "wrap", "title": "Complexity, and repairing a broken array", "say": "Time is O(n): one pass builds the lists and the BFS pushes each reachable node once. Space is O(n) for `children` and the queue.", "ask": {"q": "If the array is not a tree, can you fix it with the fewest changed entries?", "a": "Every extra root and every cycle with no root needs at least one change, and one change each is enough: keep one root (or cut one cycle to make one), then point each other root and one node of each other cycle at it. That is `repair_tree` in the second tab, also O(n)."}}, {"phase": "wrap", "title": "Google follow-ups: the root and two colours", "ask": {"q": "Can you return the root instead of True, and then colour every node with one of two colours so each parent and child differ?", "a": "Return `root` when `visited == n` (and -1 otherwise). For the colours, do the same BFS and set `colour[child] = 1 - colour[node]`: colour is depth parity, which always differs between a parent and its child."}, "points": ["Two colours always suffice for a tree because it has no cycle, odd or even; it is still O(n)."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="vt-why"><h2 id="vt-why">为什么“唯一的根 + 计数等于 n”就够了</h2><p class="section-intro">每个非根节点恰好有一个父节点，所以它只出现在一个孩子列表里。从根往下走，一个节点只能经由它唯一的父节点被放进队列，因此 BFS 不需要 visited 集合，计数也不会重复。</p><div class="card-grid"><article class="paper-card"><strong>环永远走不进去</strong><p>如果从根能走进一个环，环上必有一个节点的父节点在环外，可它在环里的前一个节点也是它的父节点：一个节点有两个父节点，不可能。所以环（包括自环 <code>parent[i] = i</code>）上的节点都不会被计数，<code>visited &lt; n</code>。</p></article><article class="paper-card"><strong>计数等于 n 就是一棵树</strong><p>只有一个 <code>-1</code> 时，从根出发能到达的节点都沿着唯一的父指针连回根。全部 n 个都到达，就没有落在环上或第二个根下面的节点，正好是一棵有根树。</p></article></div></section>
+      <section class="section" aria-labelledby="vt-repair"><h2 id="vt-repair">追问：为什么修改次数最少</h2><p class="section-intro">每个节点只有一条父指针，所以把节点按“沿父指针走到哪里”分组：每组要么走到一个根，要么最终绕进一个环（这组里没有根）。设有 r 个根、c 个无根的环。</p><div class="card-grid"><article class="paper-card"><strong>下界：至少 max(r − 1, 0) + c 次，r = 0 时为 c 次</strong><p>修好后只能剩一个根，多出来的 r − 1 个根每个都得改掉自己那一格。每个无根的环在结果里不能再是环，所以环上至少有一格要改；不同的环、不同的根互不重叠，一次修改只能消掉其中一个问题。r = 0 时必须有一格改成 -1 来造出根，这次修改正好也断开了一个环。</p></article><article class="paper-card"><strong>构造：每个问题恰好改一次</strong><p>有根时选第一个根；没有根时把第一个环上找到的节点改成 -1 当根。然后把其余每个根、以及其余每个环上被找到的那个节点，都指向这个根。被改的节点原本挂着的整串节点跟着它接到根下，不会产生新环。三色行走中每个节点只变色两次，总计 O(n) 时间、O(n) 空间。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-provinces/">省份数量（连通分量）</a><a href="../critical-connections-in-a-network/">网络中的关键连接</a><a href="../lowest-common-ancestor/">最近公共祖先</a><a href="../?chapter=trees">Trees 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#vt-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('vt-arrow', { fill: '#272727', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('vt-faint', { fill: '#999', markerWidth: 7, markerHeight: 7 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const SHADE = '#e9e5d9';
+        const SHADE2 = '#d8d8d0';
+        const WARN = '#a3402f';
+        const R = 20;
+
+        const CASES = {
+          ex1: { parent: [-1, 0, 0, 1, 1], pos: [[170, 175], [100, 265], [240, 265], [55, 355], [145, 355]] },
+          ex2: { parent: [-1, 2, 1], pos: [[80, 240], [230, 185], [230, 340]] },
+          ex3: { parent: [-1, -1, 0], pos: [[100, 190], [240, 190], [100, 330]] },
+          self: { parent: [-1, 0, 2], pos: [[110, 190], [110, 330], [245, 260]] },
+          bad: { parent: [-1, 0, -2], pos: [[110, 190], [110, 330], [245, 260]] },
+          r1: { parent: [-1, 2, 1], pos: [[80, 290], [230, 225], [230, 380]] },
+          r2: { parent: [-1, -1, 0], pos: [[100, 230], [240, 230], [100, 370]] },
+          r3: { parent: [1, 0, 3, 2], pos: [[85, 230], [85, 380], [245, 230], [245, 380]] }
+        };
+        const METHOD_CASES = {
+          validate: [['ex1', '示例 1：[-1,0,0,1,1] → True'], ['ex2', '示例 2：[-1,2,1] 环 → False'], ['ex3', '示例 3：[-1,-1,0] 两个根 → False'], ['self', '自环：[-1,0,2] → False'], ['bad', '非法下标：[-1,0,-2] → False']],
+          repair: [['r1', '示例 1：[-1,2,1] → (1, [-1,0,1])'], ['r2', '示例 2：[-1,-1,0] → (1, [-1,0,0])'], ['r3', '示例 3：[1,0,3,2] → (2, [-1,0,0,2])']]
+        };
+        let current = CASES.ex1;
+        const py = value => value === true ? 'True' : value === false ? 'False' : String(value);
+        const list = values => `[${values.join(', ')}]`;
+
+        function buildValidate() {
+          const parent = current.parent;
+          const n = parent.length;
+          const frames = [];
+          const state = { mode: 'validate', parent, cell: null, bad: null, rootNode: -1, read: [], children: null, queue: null, visited: null, counted: [], popped: null, result: null, node: null, par: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          add(['v-sig'], '调用 is_valid_tree', `is_valid_tree(${list(parent)})`, `箭头从孩子指向 parent 里记录的父节点；虚线表示这一格还没读到。`);
+          add(['v-n', 'v-empty'], `n = ${n}`, `n = ${n};  n == 0 → False`, `数组非空，继续。空数组按约定直接返回 False。`);
+          state.children = parent.map(() => []);
+          add(['v-root', 'v-children'], 'root = -1，建空孩子列表', `root = -1;  children = ${list(state.children.map(() => '[]'))}`, `还没见到根。每个节点准备一个空的孩子列表，下面一遍扫描把每个节点放进它父节点的列表。`);
+          for (let node = 0; node < n; node += 1) {
+            const par = parent[node];
+            state.cell = node; state.node = node; state.par = par;
+            if (par === -1) {
+              if (state.rootNode !== -1) {
+                state.bad = node; state.result = false;
+                add(['v-loop', 'v-is-root', 'v-dup', 'v-dup-ret'], `node ${node}：第二个根 → False`, `par == -1 and root == ${state.rootNode}  →  return False`, `node ${node} 也是 -1，可根已经是 ${state.rootNode}。两个根不可能是一棵树，立刻返回 False。`);
+                return frames;
+              }
+              state.rootNode = node; state.read.push(node);
+              add(['v-loop', 'v-is-root', 'v-dup', 'v-set-root'], `node ${node}：root = ${node}`, `par == -1  →  root = ${node}`, `parent[${node}] = -1，这是第一个根，记下 root = ${node}。`);
+            } else if (par >= 0 && par < n) {
+              state.children[par].push(node); state.read.push(node);
+              add(['v-loop', 'v-is-root', 'v-range', 'v-append'], `node ${node}：放进 children[${par}]`, `children[${par}].append(${node})  # ${list(state.children[par])}`, par === node ? `parent[${node}] = ${node}，自己指向自己。它被放进自己的孩子列表，这个自环以后从根永远走不到。` : `${node} 的父节点是 ${par}，于是 ${node} 进入 children[${par}]。箭头变成实线：这条父指针已经读过。`);
+            } else {
+              state.bad = node; state.result = false;
+              add(['v-loop', 'v-is-root', 'v-range', 'v-else', 'v-bad-ret'], `node ${node}：非法父节点 ${par} → False`, `0 <= ${par} < ${n} 不成立  →  return False`, `${par} 既不是 -1 也不在 0…${n - 1} 里，按约定返回 False。先检查范围很重要：Python 里 children[${par}] 会悄悄取到 children[${n + par}]。`);
+              return frames;
+            }
+          }
+          state.cell = null; state.node = null; state.par = null;
+          add(['v-noroot'], `root = ${state.rootNode}`, `root == -1 → ${py(state.rootNode === -1)}`, `扫描结束，恰好一个根 ${state.rootNode}。接下来只需检查从它往下能否到达全部 ${n} 个节点。`);
+          state.visited = 1; state.queue = [state.rootNode]; state.counted = [state.rootNode];
+          add(['v-visited', 'v-queue'], `visited = 1，队列 [${state.rootNode}]`, `visited = 1;  queue = deque([${state.rootNode}])`, `根本身算第 1 个。每个节点只在唯一父节点的列表里，所以不需要 visited 集合，一个计数就够。`);
+          while (state.queue.length) {
+            const node = state.queue.shift();
+            state.popped = node;
+            add(['v-while', 'v-pop', 'v-for'], `弹出 ${node}`, `node = ${node};  children[${node}] = ${list(state.children[node])}`, state.children[node].length ? `弹出 ${node}，接下来把它的 ${state.children[node].length} 个孩子逐个计数并入队。` : `弹出 ${node}，它没有孩子。`);
+            for (const child of state.children[node]) {
+              state.visited += 1; state.queue.push(child); state.counted.push(child);
+              add(['v-for', 'v-inc', 'v-push'], `计数 ${child}：visited = ${state.visited}`, `visited += 1  # ${state.visited};  queue.append(${child})`, `${child} 是 ${node} 的孩子，从根能到达它：visited 变成 ${state.visited}，并入队以便继续往下。`);
+            }
+          }
+          state.popped = null;
+          state.result = state.visited === n;
+          const missing = parent.map((_, i) => i).filter(i => !state.counted.includes(i));
+          add(['v-while', 'v-ret'], `返回 ${py(state.result)}`, `return ${state.visited} == ${n}  # ${py(state.result)}`, state.result ? `队列空了，${n} 个节点全部从根到达，是一棵有根树，返回 True。` : `队列空了，只到达 ${state.visited} 个节点。${list(missing)} 从根走不到（在环上），返回 False。`);
+          return frames;
+        }
+
+        function buildRepair() {
+          const parent = current.parent;
+          const n = parent.length;
+          const frames = [];
+          const state = { mode: 'repair', parent, fixed: null, roots: null, cycles: null, colour: null, walk: null, start: null, cursor: null, finalRoot: null, attach: null, changed: [], result: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          add(['r-sig', 'r-n'], '调用 repair_tree', `repair_tree(${list(parent)});  n = ${n}`, `目标：改动最少的格子，让数组变成一棵树。先找出所有“问题”：多余的根和没有根的环。`);
+          state.roots = parent.map((_, i) => i).filter(i => parent[i] === -1);
+          add(['r-roots'], `roots = ${list(state.roots)}`, `roots = ${list(state.roots)}`, state.roots.length ? `值为 -1 的节点是根：${list(state.roots)}。最后只能留一个。` : '没有任何 -1：至少要改一格造出根。');
+          state.cycles = []; state.colour = Array(n).fill(0);
+          add(['r-cycles', 'r-state'], 'state 全为 0', `cycle_nodes = [];  state = ${list(state.colour)}`, '0 = 还没走过，1 = 在本次行走的路径上，2 = 已确认（终点已知）。');
+          for (let start = 0; start < n; start += 1) {
+            state.start = start; state.cursor = start; state.walk = [];
+            if (state.colour[start] !== 0) {
+              add(['r-for', 'r-node1', 'r-walk'], `start = ${start}：已确认，跳过`, `state[${start}] == ${state.colour[start]}`, `${start} 在之前的行走中已经确认过，这次 while 一步都不走。`);
+              state.walk = null; state.cursor = null;
+              continue;
+            }
+            add(['r-for', 'r-node1'], `start = ${start}`, `node = ${start}`, `从 ${start} 出发沿父指针往上走，路上的节点标成 1。`);
+            let node = start;
+            while (node !== -1 && state.colour[node] === 0) {
+              state.colour[node] = 1; state.walk.push(node);
+              const next = parent[node];
+              state.cursor = next;
+              add(['r-walk', 'r-mark', 'r-move'], `标记 ${node} = 1，走到 ${next}`, `state[${node}] = 1;  node = parent[${node}]  # ${next}`, next === -1 ? `${node} 是根，父指针是 -1，这次行走到头了。` : `${node} 在路径上，接着走到它的父节点 ${next}。`);
+              node = next;
+            }
+            const cycle = node !== -1 && state.colour[node] === 1;
+            if (cycle) {
+              state.cycles.push(node);
+              add(['r-check', 'r-found'], `发现环，入口 ${node}`, `state[${node}] == 1  →  cycle_nodes.append(${node})`, `走回了本次路径上的 ${node}：这是一个环，而且路径上没有根。记下 ${node}，以后改它一格就能断开这个环。`);
+            } else {
+              add(['r-check'], node === -1 ? '走到 -1，没有环' : `遇到已确认的 ${node}`, node === -1 ? 'node == -1  →  不是环' : `state[${node}] == 2  →  不是新环`, node === -1 ? '这条路径终止于一个根，没有新问题。' : `${node} 之前已确认，它的终点（根或已记录的环）已经算过，这条路径不带来新问题。`);
+            }
+            for (const v of state.walk) state.colour[v] = 2;
+            state.cursor = null;
+            add(['r-node2', 'r-walk2', 'r-done', 'r-move2'], `路径 ${list(state.walk)} 标为 2`, `state[${state.walk.join('], state[')}] = 2`, '把这次路径上的节点全部改成 2。每个节点 0→1→2 各一次，总共 O(n)。');
+            state.walk = null;
+          }
+          state.start = null;
+          state.fixed = parent.slice();
+          add(['r-copy'], 'fixed = parent[:]', `fixed = ${list(state.fixed)}`, `问题清单：根 ${list(state.roots)}，无根环的入口 ${list(state.cycles)}。复制一份再修改，不改输入。`);
+          if (state.roots.length) {
+            state.finalRoot = state.roots[0];
+            state.attach = [...state.roots.slice(1), ...state.cycles];
+            add(['r-if', 'r-root', 'r-attach'], `root = ${state.finalRoot}`, `root = ${state.finalRoot};  to_attach = ${list(state.attach)}`, `保留第一个根 ${state.finalRoot}。其余的根和每个环的入口各改一格，指向它。`);
+          } else {
+            state.finalRoot = state.cycles[0];
+            state.fixed[state.finalRoot] = -1; state.changed.push(state.finalRoot);
+            add(['r-if', 'r-else', 'r-root2', 'r-cut'], `root = ${state.finalRoot}，改成 -1`, `root = ${state.finalRoot};  fixed[${state.finalRoot}] = -1`, `没有根，就把第一个环的入口 ${state.finalRoot} 改成 -1：这一次修改同时造出根、断开这个环。`);
+            state.attach = state.cycles.slice(1);
+            add(['r-attach2'], `to_attach = ${list(state.attach)}`, `to_attach = ${list(state.attach)}`, state.attach.length ? `剩下的环入口 ${list(state.attach)} 各改一格。` : '没有别的环了。');
+          }
+          for (const node of state.attach) {
+            state.fixed[node] = state.finalRoot; state.changed.push(node);
+            add(['r-loop', 'r-set'], `fixed[${node}] = ${state.finalRoot}`, `fixed[${node}] = ${state.finalRoot}  # 原来是 ${parent[node]}`, parent[node] === -1 ? `多余的根 ${node} 改为挂在 ${state.finalRoot} 下，它下面的节点跟着它一起接进来。` : `环入口 ${node} 改指向 ${state.finalRoot}：环被断开，环上其余节点经由 ${node} 连到根。`);
+          }
+          const changes = state.attach.length + (state.roots.length ? 0 : 1);
+          state.result = changes;
+          add(['r-changes', 'r-ret'], `返回 (${changes}, ${list(state.fixed)})`, `return ${changes}, ${list(state.fixed)}`, `每个问题恰好改一格，共 ${changes} 次；每个问题又至少需要一次修改，所以 ${changes} 是最少的。`);
+          return frames;
+        }
+
+        function edgePath(from, to, curved) {
+          const [x1, y1] = current.pos[from];
+          const [x2, y2] = current.pos[to];
+          const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+          const ux = dx / len, uy = dy / len;
+          if (!curved) return `M${x1 + ux * R} ${y1 + uy * R} L${x2 - ux * (R + 3)} ${y2 - uy * (R + 3)}`;
+          const nx = -uy * 22, ny = ux * 22;
+          const sx = x1 + ux * R + nx * 0.45, sy = y1 + uy * R + ny * 0.45;
+          const ex = x2 - ux * (R + 3) + nx * 0.45, ey = y2 - uy * (R + 3) + ny * 0.45;
+          return `M${sx} ${sy} Q${(x1 + x2) / 2 + nx} ${(y1 + y2) / 2 + ny} ${ex} ${ey}`;
+        }
+
+        function draw(state) {
+          const parent = state.parent;
+          const n = parent.length;
+          const pointers = state.fixed || parent;
+          const CW = 54, AX = 70;
+          scene.update(({ path, text, circle }) => {
+            const rows = [['parent', parent, 24]];
+            if (state.fixed) rows.push(['fixed', state.fixed, 92]);
+            text('idx-label', { x: 8, y: 18, 'font-size': 11, class: 'mono', fill: MUTED }, 'i');
+            for (let i = 0; i < n; i += 1) text(`idx-${i}`, { x: AX + i * CW + CW / 2, y: 18, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(i));
+            for (const [name, values, y] of rows) {
+              text(`row-${name}`, { x: 8, y: y + 26, 'font-size': 13, class: 'mono', fill: INK }, name);
+              values.forEach((value, i) => {
+                const x = AX + i * CW;
+                const focus = (name === 'parent' && (state.cell === i || state.start === i)) || (name === 'fixed' && state.changed.includes(i));
+                const bad = name === 'parent' && state.bad === i;
+                path(`cell-${name}-${i}`, { d: `M${x} ${y + 4} H${x + CW} V${y + 42} H${x} Z`, fill: name === 'fixed' && state.changed.includes(i) ? SHADE : PAPER, stroke: bad ? WARN : focus ? INK : FAINT, 'stroke-width': bad || focus ? 2.2 : 1, 'stroke-dasharray': name === 'fixed' && state.changed.includes(i) ? '4 3' : null });
+                text(`val-${name}-${i}`, { x: x + CW / 2, y: y + 29, 'text-anchor': 'middle', 'font-size': 16, class: 'mono', fill: bad ? WARN : INK }, String(value));
+              });
+            }
+            const top = state.mode === 'repair' ? 158 : 100;
+            text('graph-label', { x: 8, y: top, 'font-size': 12, fill: MUTED }, state.fixed ? '图：fixed 的父指针（孩子 → 父）' : '图：孩子 → 父节点');
+            // Edges first so circles sit on top.
+            for (let i = 0; i < n; i += 1) {
+              const p = pointers[i];
+              if (p === -1 || p < 0 || p >= n) continue;
+              let solid = true;
+              if (state.mode === 'validate') solid = state.read.includes(i);
+              const marker = solid ? 'url(#vt-arrow)' : 'url(#vt-faint)';
+              const stroke = solid ? INK : FAINT;
+              const changed = state.mode === 'repair' && state.changed.includes(i);
+              if (p === i) {
+                const [x, y] = current.pos[i];
+                path(`edge-${i}`, { d: `M${x + 12} ${y - 16} C${x + 40} ${y - 62}, ${x + 72} ${y - 10}, ${x + R + 2} ${y + 4}`, fill: 'none', stroke, 'stroke-width': 1.5, 'stroke-dasharray': solid ? null : '4 3', 'marker-end': marker });
+              } else {
+                const curved = pointers[p] === i;
+                path(`edge-${i}`, { d: edgePath(i, p, curved), fill: 'none', stroke, 'stroke-width': changed ? 2.8 : 1.5, 'stroke-dasharray': solid ? null : '4 3', 'marker-end': marker });
+              }
+            }
+            for (let i = 0; i < n; i += 1) {
+              const [x, y] = current.pos[i];
+              let fill = PAPER, stroke = INK, dash = null, width = 1.4;
+              if (state.mode === 'validate') {
+                if (state.counted.includes(i)) fill = SHADE;
+                if (state.popped === i) width = 3;
+                if (state.bad === i) stroke = WARN, width = 2.4;
+              } else if (state.colour) {
+                const c = state.colour[i];
+                if (c === 1) { fill = SHADE; dash = '4 3'; width = 2; }
+                if (c === 2) fill = SHADE2;
+                if (state.cursor === i) width = 3;
+              }
+              const isRoot = state.mode === 'validate' ? state.rootNode === i : state.finalRoot === i;
+              if (isRoot) circle(`ring-${i}`, { cx: x, cy: y, r: R + 5, fill: 'none', stroke: INK, 'stroke-width': 1.2 });
+              circle(`node-${i}`, { cx: x, cy: y, r: R, fill, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+              text(`node-label-${i}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(i));
+              const p = pointers[i];
+              let tag = '';
+              if (p === -1) tag = isRoot ? 'root' : '-1';
+              else if (p < -1 || p >= n) tag = `→ ${p} ?`;
+              if (state.mode === 'repair' && state.cycles && state.cycles.includes(i)) tag = tag ? `${tag} · 环入口` : '环入口';
+              if (tag) text(`tag-${i}`, { x, y: y - R - 9, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: (p < -1 || p >= n) ? WARN : MUTED }, tag);
+            }
+            // Right-hand variable panel.
+            const PX = 340;
+            const lines = [];
+            if (state.mode === 'validate') {
+              if (state.children) state.children.forEach((kids, i) => lines.push([`children[${i}]`, list(kids)]));
+              if (state.queue) lines.push(['queue', list(state.queue)]);
+              if (state.visited !== null) lines.push(['visited', `${state.visited} / ${n}`]);
+              if (state.result !== null) lines.push(['return', py(state.result)]);
+            } else {
+              if (state.roots) lines.push(['roots', list(state.roots)]);
+              if (state.colour) lines.push(['state', list(state.colour)]);
+              if (state.cycles) lines.push(['cycle_nodes', list(state.cycles)]);
+              if (state.walk) lines.push(['本次路径', list(state.walk)]);
+              if (state.finalRoot !== null) lines.push(['root', String(state.finalRoot)]);
+              if (state.attach) lines.push(['to_attach', list(state.attach)]);
+              if (state.result !== null) lines.push(['changes', String(state.result)]);
+            }
+            const y0 = top + 12;
+            lines.forEach(([label, value], k) => {
+              text(`var-l-${k}`, { x: PX, y: y0 + k * 25, 'font-size': 13, class: 'mono', fill: MUTED }, label);
+              text(`var-v-${k}`, { x: PX + 108, y: y0 + k * 25, 'font-size': 13, class: 'mono', fill: INK }, value);
+            });
+          });
+          svg.setAttribute('viewBox', `0 0 560 ${state.mode === 'repair' ? 420 : 390}`);
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const n = state.parent.length;
+          if (state.mode === 'validate') {
+            $('[data-note-label]').textContent = '不变量';
+            $('[data-value="m1"]').textContent = state.node === null ? '—' : `${state.node}, ${state.par}`;
+            $('[data-value="m2"]').textContent = String(state.rootNode);
+            $('[data-value="m3"]').textContent = state.visited === null ? '—' : `${state.visited} / ${n}`;
+            $('[data-note]').textContent = state.visited === null
+              ? '每个非根节点只进入它父节点的那一个孩子列表。'
+              : '从根往下，每个节点只能经由唯一的父节点入队一次；环上的节点永远不会被计数。';
+          } else {
+            $('[data-value="m1"]').textContent = state.start === null ? '—' : `${state.start}, ${state.cursor === null ? '—' : state.cursor}`;
+            $('[data-value="m2"]').textContent = state.finalRoot === null ? '—' : String(state.finalRoot);
+            $('[data-value="m3"]').textContent = state.cycles ? list(state.cycles) : '—';
+            $('[data-note-label]').textContent = state.fixed ? '为什么最少' : '三色行走';
+            $('[data-note]').textContent = state.fixed
+              ? '每个多余的根、每个无根的环恰好改一格；它们互不重叠，每个都至少要改一格。'
+              : '状态 1 的节点在本次路径上；走回状态 1 的节点就是发现了一个没有根的环。';
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        let method = 'validate';
+        const install = initial => {
+          current = CASES[select.value];
+          motion.cancel();
+          const frames = method === 'repair' ? buildRepair() : buildValidate();
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const useMethod = (value, requestedCase) => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+          select.replaceChildren(...METHOD_CASES[method].map(([key, label]) => new Option(label, key)));
+          select.setAttribute('aria-label', method === 'repair' ? '修复示例' : '验证示例');
+          if (requestedCase && METHOD_CASES[method].some(([key]) => key === requestedCase)) select.value = requestedCase;
+          const repair = method === 'repair';
+          $('[data-m1-label]').textContent = repair ? 'start, node' : 'node, par';
+          $('[data-m2-label]').textContent = 'root';
+          $('[data-m3-label]').textContent = repair ? 'cycle_nodes' : 'visited';
+          $('[data-note-label]').textContent = repair ? '为什么最少' : '不变量';
+          svg.setAttribute('aria-label', repair
+            ? '上方是 parent 与修复后的 fixed 数组；下方圆圈是节点，箭头从孩子指向父节点，虚线圆圈表示在本次行走路径上，深色表示已确认；右侧是变量'
+            : '上方是 parent 数组；下方圆圈是节点，箭头从孩子指向父节点，虚线箭头表示还没读到，浅色圆圈表示已从根计数；右侧是孩子列表、队列和 visited');
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'validate', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value, new URLSearchParams(location.search).get('case'));
+        install(true);
+      })();
+    </script>
+  </body>
+</html>

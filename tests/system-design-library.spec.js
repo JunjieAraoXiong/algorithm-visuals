@@ -52,7 +52,7 @@ test('the complete system design collection opens working lessons without mixing
     await expect(page.locator('[data-step-select] option')).not.toHaveCount(0);
     await expect(page.locator('a.back-link[href="../"]')).toBeVisible();
     await page.locator('a.back-link[href="../"]').click();
-    await expect(page.locator('.card:visible')).toHaveCount(117);
+    await expect(page.locator('.card:visible')).toHaveCount(119);
   }
   expect(errors).toEqual([]);
 });
@@ -86,7 +86,7 @@ test('both catalogs and the initial teaching state remain available without Java
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('[data-system-design]')).toHaveCount(lessons.length);
-  await expect(page.locator('.card')).toHaveCount(117);
+  await expect(page.locator('.card')).toHaveCount(119);
   for (const slug of lessons) {
     await page.goto(`/${slug}/`);
     await expect(page.locator('h1')).toBeVisible();
