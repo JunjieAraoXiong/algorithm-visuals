@@ -47,3 +47,26 @@ test('standard technique names find questions across the book chapters', async (
   await expect(page.locator('.card:visible')).toHaveCount(1);
   await expect(page.locator('.card:visible')).toHaveAttribute('href', './maximums-of-sliding-window/');
 });
+
+test('company and topic tag filters combine, persist in the URL, and clear', async ({ page }) => {
+  await page.goto('/');
+  const design = page.locator('.tag-filter[data-tag="design"]');
+  const google = page.locator('.tag-filter[data-tag="google"]');
+  await expect(page.locator('.card[href="./lru-cache/"] .chip-company')).toHaveText(/Google/);
+  await design.click();
+  await expect(design).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.card:visible')).toHaveCount(14);
+  await expect(page.locator('.card[href="./lru-cache/"]')).toBeVisible();
+  await google.click();
+  await expect(page).toHaveURL(/tags=design%2Cgoogle/);
+  await expect(page.locator('.card:visible')).toHaveCount(13);
+  await expect(page.locator('.card[href="./serialize-and-deserialize-a-binary-tree/"]')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.card:visible')).toHaveCount(13);
+  await expect(google).toHaveAttribute('aria-pressed', 'true');
+  await design.click();
+  await google.click();
+  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await page.getByRole('searchbox').fill('设计数据结构');
+  await expect(page.locator('.card[href="./design-hashmap/"]')).toBeVisible();
+});

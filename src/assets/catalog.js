@@ -21,6 +21,10 @@
   });
   let chapter = '';
   let query = '';
+  let selectedTags = [];
+  const filterBar = document.querySelector('[data-tag-filters]');
+  const tagButtons = [...filterBar.querySelectorAll('.tag-filter')];
+  const knownTags = new Set(tagButtons.map(button => button.dataset.tag));
   let topic = 'algorithms';
 
   document.querySelector('.catalog-tabs').setAttribute('role', 'tablist');
@@ -88,6 +92,7 @@
     if (topic !== 'algorithms') url.searchParams.set('topic', topic); else url.searchParams.delete('topic');
     if (chapter) url.searchParams.set('chapter', chapter); else url.searchParams.delete('chapter');
     if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
+    if (selectedTags.length) url.searchParams.set('tags', selectedTags.join(',')); else url.searchParams.delete('tags');
     url.hash = '';
     if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url);
   }
@@ -114,7 +119,9 @@
       for (const card of item.cards) {
         const aliases = card.querySelector('[data-search-aliases]')?.dataset.searchAliases || '';
         const text = `${item.terms} ${card.textContent} ${aliases}`.toLocaleLowerCase();
-        const show = (!chapter || chapter === item.slug) && words.every(word => text.includes(word));
+        const cardTags = (card.querySelector('[data-tags]')?.dataset.tags || '').split(' ');
+        const show = (!chapter || chapter === item.slug) && words.every(word => text.includes(word))
+          && selectedTags.every(tag => cardTags.includes(tag));
         card.hidden = !show;
         if (show) visible++;
       }
@@ -127,7 +134,8 @@
     }
     const selected = chapters.find(c => c.slug === chapter);
     title.textContent = selected ? selected.name : '全部图解';
-    count.textContent = query ? `找到 ${matches} 个图解` : `${matches} 个图解 / ${shownChapters} 个章节`;
+    count.textContent = query || selectedTags.length ? `找到 ${matches} 个图解` : `${matches} 个图解 / ${shownChapters} 个章节`;
+    for (const button of tagButtons) button.setAttribute('aria-pressed', String(selectedTags.includes(button.dataset.tag)));
     nav.querySelectorAll('a').forEach(link => {
       if (link.dataset.chapter === chapter) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -142,16 +150,33 @@
     const requested = params.get('chapter');
     chapter = chapters.some(c => c.slug === requested) ? requested : '';
     query = params.get('q') || '';
+    selectedTags = (params.get('tags') || '').split(',').filter(tag => knownTags.has(tag));
     input.value = query;
     render();
   }
   document.querySelector('.catalog-search').addEventListener('submit', event => event.preventDefault());
   input.addEventListener('input', () => { query = input.value.trim(); syncURL(); render(); });
   document.querySelector('#clear-filters').addEventListener('click', () => {
-    chapter = ''; query = ''; input.value = ''; syncURL(true); render(); input.focus();
+    chapter = ''; query = ''; selectedTags = []; input.value = ''; syncURL(true); render(); input.focus();
+  });
+  for (const button of tagButtons) {
+    button.addEventListener('click', () => {
+      const tag = button.dataset.tag;
+      selectedTags = selectedTags.includes(tag) ? selectedTags.filter(other => other !== tag) : [...selectedTags, tag];
+      syncURL(true);
+      render();
+    });
+  }
+  const more = filterBar.querySelector('.tag-more');
+  more.addEventListener('click', () => {
+    const expanded = more.getAttribute('aria-expanded') !== 'true';
+    more.setAttribute('aria-expanded', String(expanded));
+    filterBar.classList.toggle('expanded', expanded);
+    more.textContent = expanded ? more.dataset.less : more.dataset.more;
   });
   window.addEventListener('popstate', readURL);
   sidebar.hidden = false;
   document.querySelector('.catalog-toolbar').hidden = false;
+  filterBar.hidden = false;
   readURL();
 })();
