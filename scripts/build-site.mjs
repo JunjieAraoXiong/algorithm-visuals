@@ -100,13 +100,16 @@ sameMembers(systemDesignDirectories, systemDesign.map(question => question.direc
   'system design source directories must exactly match src/questions.json');
 
 for (const question of questions) {
-  if (!Array.isArray(question.tags) || question.tags.length < 1 || question.tags.length > 3 ||
+  // Topic tags describe the technique (1–3); company tags (kind "company")
+  // say where the question is asked and do not count toward that limit.
+  const topicTags = Array.isArray(question.tags) ? question.tags.filter(id => registry.tags?.[id]?.kind !== 'company') : [];
+  if (!Array.isArray(question.tags) || topicTags.length < 1 || topicTags.length > 3 ||
       new Set(question.tags).size !== question.tags.length) {
-    fail(`${question.slug} must have 1–3 unique tags`);
+    fail(`${question.slug} must have 1–3 unique topic tags`);
   }
   for (const id of question.tags) {
     const tag = registry.tags?.[id];
-    if (!tag?.title || !tag?.titleZh || !Array.isArray(tag.aliases)) {
+    if (!tag?.title || !tag?.titleZh || !Array.isArray(tag.aliases) || (tag.kind && tag.kind !== 'company')) {
       fail(`${question.slug} has an unknown or incomplete tag: ${id}`);
     }
   }
@@ -163,12 +166,37 @@ for (const { tag, slug } of systemDesignCards) {
 const tagSlots = [...catalog.matchAll(/data-question-tags="([^"]+)"/g)].map(match => match[1]);
 sameMembers(tagSlots, slugs, 'catalog tag slots must exactly match src/questions.json');
 const questionsBySlug = new Map(questions.map(question => [question.slug, question]));
-const taggedCatalog = catalog.replace(/<span class="chips" data-question-tags="([^"]+)"><\/span>/g,
-  (_, slug) => {
-    const tags = questionsBySlug.get(slug).tags.map(id => registry.tags[id]);
-    const aliases = tags.flatMap(tag => tag.aliases).join(' ');
-    const chips = tags.map(tag => `<span class="chip">${escapeHtml(tag.title)} / ${escapeHtml(tag.titleZh)}</span>`).join('');
-    return `<span class="chips" data-search-aliases="${escapeHtml(aliases)}">${chips}</span>`;
+const isCompany = id => registry.tags[id].kind === 'company';
+// Topic pills first, then company pills, as on LeetCode's problem list.
+const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(isCompany)];
+const tagLabel = tag => `${escapeHtml(tag.title)}<span lang="zh-CN">${escapeHtml(tag.titleZh)}</span>`;
+const tagCounts = new Map();
+for (const question of questions) {
+  for (const id of question.tags) tagCounts.set(id, (tagCounts.get(id) || 0) + 1);
+}
+function tagFilterButton(id, extra) {
+  const classes = ['tag-filter', isCompany(id) ? 'tag-company' : '', extra ? 'tag-extra' : ''].filter(Boolean).join(' ');
+  return `<button type="button" class="${classes}" data-tag="${id}" aria-pressed="false">${tagLabel(registry.tags[id])}<span class="tag-count">${tagCounts.get(id)}</span></button>`;
+}
+const byCount = (a, b) => tagCounts.get(b) - tagCounts.get(a) || registry.tags[a].title.localeCompare(registry.tags[b].title);
+const companyIds = [...tagCounts.keys()].filter(isCompany).sort(byCount);
+const topicIds = [...tagCounts.keys()].filter(id => !isCompany(id)).sort(byCount);
+const visibleTopics = 12;
+const tagFilters = `<div class="tag-filters" data-tag-filters hidden>
+        <div class="tag-row" role="group" aria-labelledby="company-filter-label"><span class="tag-row-label" id="company-filter-label">Companies<span lang="zh-CN">公司</span></span>${companyIds.map(id => tagFilterButton(id, false)).join('')}</div>
+        <div class="tag-row" role="group" aria-labelledby="topic-filter-label"><span class="tag-row-label" id="topic-filter-label">Topics<span lang="zh-CN">主题</span></span>${topicIds.map((id, index) => tagFilterButton(id, index >= visibleTopics)).join('')}<button type="button" class="tag-more" aria-expanded="false" data-more="展开全部 ${topicIds.length} 个主题" data-less="收起">展开全部 ${topicIds.length} 个主题</button></div>
+      </div>`;
+if (!catalog.includes('<div class="tag-filters" data-tag-filters hidden></div>')) {
+  fail('src/index.html must contain the tag filter slot');
+}
+const taggedCatalog = catalog
+  .replace('<div class="tag-filters" data-tag-filters hidden></div>', () => tagFilters)
+  .replace(/<span class="difficulty">(Easy|Medium|Hard)/g, (_, level) => `<span class="difficulty" data-level="${level.toLowerCase()}">${level}`)
+  .replace(/<span class="chips" data-question-tags="([^"]+)"><\/span>/g, (_, slug) => {
+    const ids = orderedTags(questionsBySlug.get(slug).tags);
+    const aliases = ids.flatMap(id => registry.tags[id].aliases).join(' ');
+    const chips = ids.map(id => `<span class="chip${isCompany(id) ? ' chip-company' : ''}">${tagLabel(registry.tags[id])}</span>`).join('');
+    return `<span class="chips" data-tags="${ids.join(' ')}" data-search-aliases="${escapeHtml(aliases)}">${chips}</span>`;
   });
 
 const readme = readText(path.join(repositoryRoot, 'README.md'));
