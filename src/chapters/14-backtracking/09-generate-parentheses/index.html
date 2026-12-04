@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Generate Parentheses (LeetCode 22) 括号生成：只构建能变成合法串的前缀，open_count &lt; n 时加左括号，close_count &lt; open_count 时加右括号。" />
+    <title>Generate Parentheses · 括号生成 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="generate-parentheses-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Generate Parentheses · <span lang="zh-CN">括号生成</span></h1></div></header>
+      <p class="problem">Given <code>n</code> pairs of parentheses, write a function to generate all combinations of well-formed parentheses. Example: <code>n = 3</code> → <code>["((()))", "(()())", "(())()", "()(())", "()()()"]</code>.<span lang="zh-CN">LeetCode 22。给定 n 对括号，返回所有长度为 2n 的合法括号串。先生成全部 2²ⁿ 个串再筛选可行但浪费；更好的是只构建“还能变成合法串”的前缀。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="括号生成回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="括号生成回溯演示">
+            <svg data-scene role="img" aria-label="上方是递归树，节点里是刚加入的括号，实心节点是长度 2n 的合法串；下方是 open_count、close_count、path 和 result。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="generate-parentheses-lab-code-title">
+          <h2 id="generate-parentheses-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def generateParenthesis(self, n: int) -&gt; list[str]:</span><span class="code-line">        """</span><span class="code-line">        Return every well-formed string of n pairs of parentheses.</span><span class="code-line"> </span><span class="code-line">        Time:  O(4^n / sqrt(n)), the nth Catalan number of answers with an</span><span class="code-line">               O(n) join for each.</span><span class="code-line">        Space: O(n) extra for path and the recursion stack.</span><span class="code-line">        """</span><span class="code-line">        # Part 1: Shared state</span><span class="code-line" data-source-key="result-init">        result = []</span><span class="code-line" data-source-key="path-init">        path = []</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(open_count: int, close_count: int) -&gt; None:</span><span class="code-line">            # Part 2: Base case, all 2n characters placed.</span><span class="code-line" data-source-key="base-check">            if len(path) == 2 * n:</span><span class="code-line" data-source-key="record">                result.append("".join(path))</span><span class="code-line" data-source-key="base-return">                return</span><span class="code-line"> </span><span class="code-line">            # Part 3: Add "(" while some are still unused.</span><span class="code-line" data-source-key="open-check">            if open_count &lt; n:</span><span class="code-line" data-source-key="open-append">                path.append("(")</span><span class="code-line" data-source-key="open-call">                dfs(open_count + 1, close_count)</span><span class="code-line" data-source-key="open-pop">                path.pop()</span><span class="code-line"> </span><span class="code-line">            # Part 4: Add ")" only if it closes an unmatched "(".</span><span class="code-line" data-source-key="close-check">            if close_count &lt; open_count:</span><span class="code-line" data-source-key="close-append">                path.append(")")</span><span class="code-line" data-source-key="close-call">                dfs(open_count, close_count + 1)</span><span class="code-line" data-source-key="close-pop">                path.pop()</span><span class="code-line"> </span><span class="code-line">        # Part 5: Start with nothing used.</span><span class="code-line" data-source-key="root-call">        dfs(0, 0)</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="paren-idea">
+        <h2 id="paren-idea">两条规则保证每个前缀都合法</h2>
+        <p class="section-intro">从左到右构建字符串，每一步最多两个选择。<code>open_count &lt; n</code>：左括号总共只有 n 个可用。<code>close_count &lt; open_count</code>：右括号必须有一个还没配对的左括号在它前面。只要两条规则都满足，任何前缀都能补成合法串，所以树上没有死路：每一片叶子都是答案。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>两个 if，不是 if / else</strong><p>同一个前缀可能两个括号都能加，比如 "((" 既能再加 "(" 也能加 ")"。两个分支要依次都探索，所以是两个独立的 if，各自 append → 递归 → pop。</p></article>
+          <article class="paper-card"><strong>计数是参数，path 是共享状态</strong><p><code>open_count</code> 和 <code>close_count</code> 作为参数传下去，每层有自己的值，不需要撤销；<code>path</code> 是共享列表，所以每个分支后都要 pop。</p></article>
+          <article class="paper-card"><strong>为什么到 2n 就一定合法</strong><p>长度 2n 时 open_count ≤ n 且 close_count ≤ open_count，又因为 open + close = 2n，只能是 open = close = n，且任何前缀右括号都不多于左括号。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>答案数是第 n 个卡特兰数，约 4ⁿ / n^1.5，每个 join 是 O(n)，时间 O(4ⁿ / √n)。递归深度 2n + 1，额外空间 O(n)。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../valid-parenthesis-expression/">有效括号表达式</a><a href="../subsets/">子集</a><a href="../palindrome-partitioning/">分割回文串</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const n = 3;
+        const rec = BT.recorder();
+        const result = [];
+        const path = [];
+        const str = () => path.join('') || '""';
+
+        const panels = (openCount, closeCount, focus = '') => [
+          { label: '计数（参数，每层独立）', kind: 'cells', items: openCount === null ? [] : [
+            { t: `open_count = ${openCount} / ${n}`, s: focus === 'open' ? 'hot' : focus === 'open-bad' ? 'bad' : '' },
+            { t: `close_count = ${closeCount}`, s: focus === 'close' ? 'hot' : focus === 'close-bad' ? 'bad' : '' }
+          ], empty: '—' },
+          { label: `path（长度目标 2n = ${2 * n}）`, kind: 'cells', stack: true, items: path.map(ch => ({ t: ch })) },
+          { label: 'result', kind: 'chips', items: result.map(value => `"${value}"`), empty: '[]' }
+        ];
+
+        rec.frame({ label: '初始化 result 与 path', keys: ['result-init', 'path-init'], phase: '准备',
+          line: 'result = []; path = []  # n = 3',
+          text: 'n = 3：要构建长度 6 的合法括号串。path 是当前前缀，左右括号的计数作为参数传给每一层。',
+          panels: panels(null, null) });
+
+        function dfs(openCount, closeCount, id, parentId, via) {
+          rec.node(id, parentId, { label: path.length ? path.at(-1) : '∅', caption: path.join('') });
+          rec.frame({ label: `调用 dfs(${openCount}, ${closeCount})，path = ${str()}`,
+            keys: parentId === null ? ['root-call'] : [via === '(' ? 'open-call' : 'close-call'],
+            phase: `dfs(${openCount}, ${closeCount})`, cur: id,
+            line: parentId === null ? 'dfs(0, 0)' : via === '(' ? `dfs(open_count + 1, close_count)  # dfs(${openCount}, ${closeCount})` : `dfs(open_count, close_count + 1)  # dfs(${openCount}, ${closeCount})`,
+            text: parentId === null ? '还没有放任何括号。' : `加了 "${via}"，前缀变为 ${str()}：左括号用了 ${openCount} 个，右括号用了 ${closeCount} 个。`,
+            panels: panels(openCount, closeCount) });
+          if (path.length === 2 * n) {
+            result.push(path.join(''));
+            rec.mark(id, 'answer');
+            rec.frame({ label: `长度 6，保存 "${path.join('')}"`, keys: ['base-check', 'record', 'base-return'], phase: '保存', cur: id,
+              line: `if len(path) == 2 * n:  # 6 == 6；result.append("${path.join('')}")；return`,
+              text: `6 个字符都放好了。两条规则一路保证了合法，直接保存（第 ${result.length} 个）。`,
+              panels: panels(openCount, closeCount) });
+            return;
+          }
+          if (openCount < n) {
+            path.push('(');
+            rec.frame({ label: `open_count ${openCount} < ${n}：加 "("`, keys: ['base-check', 'open-check', 'open-append'], phase: '加左括号', cur: id,
+              line: `if open_count < n:  # ${openCount} < ${n} → path.append("(")`,
+              text: `长度 ${path.length - 1} 还不到 6。左括号还剩 ${n - openCount} 个可用，加一个，前缀变为 ${str()}。`,
+              panels: panels(openCount, closeCount, 'open') });
+            dfs(openCount + 1, closeCount, id + 'o', id, '(');
+            path.pop();
+            rec.frame({ label: `撤销 "("：path = ${str()}`, keys: ['open-pop'], phase: '撤销', cur: id,
+              line: `path.pop()  # path = ${str()}`,
+              text: `以 ${path.join('')}( 开头的串都找完了，弹出 "("，再看能不能加 ")"。`,
+              panels: panels(openCount, closeCount) });
+          } else {
+            rec.frame({ label: `open_count == ${n}：不能再加 "("`, keys: ['base-check', 'open-check'], phase: '左括号用完', cur: id,
+              line: `if open_count < n:  # ${openCount} < ${n} → False`,
+              text: `${n} 个左括号都用了，这一层只能考虑 ")"。`,
+              panels: panels(openCount, closeCount, 'open-bad') });
+          }
+          if (closeCount < openCount) {
+            path.push(')');
+            rec.frame({ label: `close_count ${closeCount} < ${openCount}：加 ")"`, keys: ['close-check', 'close-append'], phase: '加右括号', cur: id,
+              line: `if close_count < open_count:  # ${closeCount} < ${openCount} → path.append(")")`,
+              text: `还有 ${openCount - closeCount} 个左括号没配对，加 ")" 合法，前缀变为 ${str()}。`,
+              panels: panels(openCount, closeCount, 'close') });
+            dfs(openCount, closeCount + 1, id + 'c', id, ')');
+            path.pop();
+            rec.frame({ label: `撤销 ")"：path = ${str()}`, keys: ['close-pop'], phase: '撤销', cur: id,
+              line: `path.pop()  # path = ${str()}`,
+              text: `两个选择都探索过了，dfs(${openCount}, ${closeCount}) 返回上一层。`,
+              panels: panels(openCount, closeCount) });
+          } else {
+            rec.frame({ label: `close_count == open_count：不能加 ")"`, keys: ['close-check'], phase: '没有可配对的 "("', cur: id,
+              line: `if close_count < open_count:  # ${closeCount} < ${openCount} → False`,
+              text: `左右括号一样多，此时加 ")" 会出现没有配对的右括号，前缀就不可能合法了。dfs(${openCount}, ${closeCount}) 返回。`,
+              panels: panels(openCount, closeCount, 'close-bad') });
+          }
+        }
+
+        dfs(0, 0, 'r', null, '');
+        rec.frame({ label: `return result：${result.length} 个`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return result  # ${result.map(value => `"${value}"`).join(', ')}`,
+          text: '5 个合法串，等于第 3 个卡特兰数。树上没有一条死路：两条规则让每个前缀都能补全。',
+          panels: panels(null, null) });
+
+        BT.mount({ root: document.getElementById('generate-parentheses-lab'), frames: rec.frames, nodes: rec.nodes, describe: '括号生成回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

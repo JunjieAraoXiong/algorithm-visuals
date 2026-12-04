@@ -173,8 +173,18 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 ### 14 · Backtracking / 回溯
 
+- [Subsets / 子集](https://junjiearaoxiong.github.io/algorithm-visuals/subsets/)
+- [Combinations / 组合](https://junjiearaoxiong.github.io/algorithm-visuals/combinations/)
+- [Permutations / 全排列](https://junjiearaoxiong.github.io/algorithm-visuals/permutations/)
 - [Combinations of a Sum / 组合总和](https://junjiearaoxiong.github.io/algorithm-visuals/combinations-of-a-sum/)
 - [Phone Keypad Combinations / 电话号码字母组合](https://junjiearaoxiong.github.io/algorithm-visuals/phone-keypad-combinations/)
+- [Subsets II / 子集 II](https://junjiearaoxiong.github.io/algorithm-visuals/subsets-ii/)
+- [Combination Sum II / 组合总和 II](https://junjiearaoxiong.github.io/algorithm-visuals/combination-sum-ii/)
+- [Permutations II / 全排列 II](https://junjiearaoxiong.github.io/algorithm-visuals/permutations-ii/)
+- [Generate Parentheses / 括号生成](https://junjiearaoxiong.github.io/algorithm-visuals/generate-parentheses/)
+- [Palindrome Partitioning / 分割回文串](https://junjiearaoxiong.github.io/algorithm-visuals/palindrome-partitioning/)
+- [N-Queens / N 皇后](https://junjiearaoxiong.github.io/algorithm-visuals/n-queens/)
+- [Sudoku Solver / 解数独](https://junjiearaoxiong.github.io/algorithm-visuals/sudoku-solver/)
 
 ### 15 · Dynamic Programming / 动态规划
 

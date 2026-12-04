@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Subsets II (LeetCode 90) 子集 II：先排序，再在同一层跳过与前一个相同的候选，避免重复子集。" />
+    <title>Subsets II · 子集 II · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="subsets-ii-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Subsets II · <span lang="zh-CN">子集 II</span></h1></div></header>
+      <p class="problem">Given an integer array <code>nums</code> that may contain duplicates, return all possible subsets. The solution set must not contain duplicate subsets. Example: <code>nums = [2, 1, 2]</code> → <code>[[], [1], [1,2], [1,2,2], [2], [2,2]]</code>.<span lang="zh-CN">LeetCode 90。数组里可能有重复值。同一个子集里可以有多个相同的值，但同一个子集不能输出两次：两个 2 选哪一个组成 [1, 2]，结果都一样，只能算一次。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="子集 II回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="子集 II回溯演示">
+            <svg data-scene role="img" aria-label="上方是递归树，每个节点都保存一个子集，虚线节点是同一层被跳过的重复分支；下方是排序后的 nums、start 与 i、path 和 res。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="subsets-ii-lab-code-title">
+          <h2 id="subsets-ii-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line" data-source-key="func">    def subsetsWithDup(self, nums: list[int]) -&gt; list[list[int]]:</span><span class="code-line" data-source-key="sort">        nums.sort()</span><span class="code-line" data-source-key="res-init">        res = []</span><span class="code-line" data-source-key="path-init">        path = []</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(start):</span><span class="code-line"> </span><span class="code-line">            # ┌── RECORD CURRENT SUBSET ──────────</span><span class="code-line" data-source-key="record">            res.append(path.copy())</span><span class="code-line">            # └───────────────────────────────────</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">            # ┌── EXPLORE ALL POSSIBLE CHOICES ───</span><span class="code-line" data-source-key="loop">            for i in range(start, len(nums)):</span><span class="code-line"> </span><span class="code-line">                # Skip duplicates at the same level.</span><span class="code-line" data-source-key="dup-check">                if i &gt; start and nums[i] == nums[i - 1]:</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line"> </span><span class="code-line">                # Make decision.</span><span class="code-line" data-source-key="append">                path.append(nums[i])</span><span class="code-line"> </span><span class="code-line">                # Explore.</span><span class="code-line" data-source-key="recurse">                dfs(i + 1)</span><span class="code-line"> </span><span class="code-line">                # Undo decision.</span><span class="code-line" data-source-key="pop">                path.pop()</span><span class="code-line">            # └───────────────────────────────────</span><span class="code-line"> </span><span class="code-line" data-source-key="root-call">        dfs(0)</span><span class="code-line" data-source-key="return">        return res</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="sub2-idea">
+        <h2 id="sub2-idea">跳过的是重复分支，不是重复元素</h2>
+        <p class="section-intro">for 循环里的每一轮，是在回答“path 的下一个元素选谁”。同一次调用里（同一层），如果 <code>nums[i]</code> 和前一个候选值相同，那么前一个候选已经探索过以这个值开头的所有延续，再选一次只会长出一模一样的子树。排序把相同的值放在一起，<code>nums[i] == nums[i - 1]</code> 才能一眼识别。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>为什么是 i &gt; start 而不是 i &gt; 0</strong><p><code>i == start</code> 是这一层的第一个候选，它前面的 <code>nums[i - 1]</code> 属于上一层、已经在 path 里，不是兄弟分支。图中 [1, 2] 再选第二个 2 得到 [1, 2, 2]：这一步 i == start，必须允许，否则就丢掉了含两个 2 的子集。</p></article>
+          <article class="paper-card"><strong>每个节点都保存</strong><p>子集没有长度或和的要求，任何时刻的 path 都是合法子集，所以一进入 <code>dfs</code> 就保存。没有显式的终止条件：start == len(nums) 时循环为空，函数自然返回。</p></article>
+          <article class="paper-card"><strong>排序的另一个作用</strong><p>排序后每个子集内部都是非递减的，[2, 1] 和 [1, 2] 只可能以 [1, 2] 的形式出现。重复的值必须相邻，跳过条件才只需要比较前一个。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>最坏（全不相同）时有 2ⁿ 个子集，每个复制 O(n)，时间 O(n·2ⁿ)；排序 O(n log n) 不占主导。额外空间 O(n)，不计输出。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../subsets/">子集</a><a href="../combination-sum-ii/">组合总和 II（同样的去重）</a><a href="../permutations-ii/">全排列 II</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const original = [2, 1, 2];
+        const nums = original.slice();
+        const rec = BT.recorder();
+        const res = [];
+        const path = [];
+        const show = values => `[${values.join(', ')}]`;
+
+        const panels = (start, i, bad = false) => [
+          { label: 'nums（排序后；start 是本层起点，i 是本轮候选）', kind: 'cells', items: nums.map((value, k) => {
+            const tags = [k === start ? 'start' : '', k === i ? 'i' : ''].filter(Boolean).join('/');
+            return { t: String(value), sub: k, tag: tags, s: k === i ? (bad ? 'bad' : 'hot') : start !== null && k < start ? 'dim' : '' };
+          }) },
+          { label: 'path', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })) },
+          { label: 'res', kind: 'chips', items: res.map(show), empty: '[]' }
+        ];
+
+        rec.frame({ label: '输入 [2, 1, 2]', keys: ['func'], phase: '题面',
+          line: 'nums = [2, 1, 2]  # 两个 2 值相同',
+          text: '有两个 2。如果不处理，[1, 2] 会因为“选第一个 2”和“选第二个 2”各出现一次。',
+          panels: [{ label: 'nums（原始顺序）', kind: 'cells', items: original.map((value, k) => ({ t: String(value), sub: k })) }] });
+        nums.sort((a, b) => a - b);
+        rec.frame({ label: '排序：[1, 2, 2]', keys: ['sort', 'res-init', 'path-init'], phase: '准备',
+          line: 'nums.sort()  # [1, 2, 2]；res = []；path = []',
+          text: '排序让相同的值相邻，这样只需比较 nums[i] 和 nums[i - 1] 就能发现重复候选。',
+          panels: panels(null, null) });
+
+        function dfs(start, id, parentId) {
+          rec.node(id, parentId, { label: path.length ? path.at(-1) : '∅', caption: show(path) });
+          rec.frame({ label: `调用 dfs(${start})，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : ['recurse'],
+            phase: `dfs(${start})`, cur: id,
+            line: parentId === null ? 'dfs(0)' : `dfs(i + 1)  # 进入 dfs(${start})`,
+            text: parentId === null ? '从下标 0、空 path 开始。' : `path = ${show(path)}，接下来只能从下标 ${start} 往后选。`,
+            panels: panels(start, null) });
+          res.push(path.slice());
+          rec.mark(id, 'answer');
+          rec.frame({ label: `保存 ${show(path)}`, keys: ['record'], phase: '保存子集', cur: id,
+            line: `res.append(path.copy())  # 保存 ${show(path)}`,
+            text: `每个 path 都是合法子集，一进入就保存（第 ${res.length} 个）。`,
+            panels: panels(start, null) });
+          for (let i = start; i < nums.length; i += 1) {
+            if (i > start && nums[i] === nums[i - 1]) {
+              const ghost = `${id}-${i}`;
+              rec.node(ghost, id, { label: nums[i], caption: '' });
+              rec.mark(ghost, 'skipped');
+              rec.frame({ label: `i = ${i}：同层重复的 ${nums[i]}，跳过`, keys: ['loop', 'dup-check', 'continue'], phase: '同层去重', cur: id,
+                line: `if ${i} > ${start} and nums[${i}] == nums[${i - 1}]:  # ${nums[i]} == ${nums[i - 1]} → continue`,
+                text: `在 dfs(${start}) 这一层，上一轮已经选过值 ${nums[i]} 并探索完它的整棵子树。再选一个值相同的 ${nums[i]} 只会得到一模一样的子集，所以这条分支（虚线）不进入。`,
+                panels: panels(start, i, true) });
+              continue;
+            }
+            path.push(nums[i]);
+            const allowedDup = i === start && i > 0 && nums[i] === nums[i - 1];
+            rec.frame({ label: `i = ${i}：选 ${nums[i]}`, keys: ['loop', 'dup-check', 'append'], phase: `dfs(${start}) 的循环`, cur: id,
+              line: `if ${i} > ${start} and ...  # False；path.append(${nums[i]})  # path = ${show(path)}`,
+              text: allowedDup
+                ? `i == start，nums[${i}] 是这一层的第一个候选。它与 nums[${i - 1}] 值相同，但 nums[${i - 1}] 已经在 path 里（上一层选的），不是兄弟分支，所以允许：这样才能得到含两个 ${nums[i]} 的子集。`
+                : `选 nums[${i}] = ${nums[i]}，path 变为 ${show(path)}，然后递归 dfs(${i + 1})。`,
+              panels: panels(start, i) });
+            dfs(i + 1, `${id}-${i}`, id);
+            path.pop();
+            rec.frame({ label: `撤销 ${nums[i]}：path = ${show(path)}`, keys: ['pop'], phase: '撤销选择', cur: id,
+              line: `path.pop()  # path = ${show(path)}`,
+              text: `以 ${show([...path, nums[i]])} 开头的子集都已保存，pop 恢复 path，进入下一轮循环。`,
+              panels: panels(start, i) });
+          }
+          rec.frame({ label: `dfs(${start}) 返回`, keys: ['loop'], phase: '返回', cur: id,
+            line: `for i in range(${start}, 3):  # 循环结束`,
+            text: start >= nums.length
+              ? `start = ${start} 已到末尾，循环一次都不执行，函数自然返回——这就是本题的“终止条件”。`
+              : `下标 ${start} 之后的候选都处理完了，返回上一层。`,
+            panels: panels(start, null) });
+        }
+
+        dfs(0, 'r', null);
+        rec.frame({ label: `return res：${res.length} 个子集`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return res  # ${res.map(show).join(', ')}`,
+          text: '6 个不重复的子集。两条虚线分支被跳过，[1, 2] 和 [2] 各只出现一次。',
+          panels: panels(null, null) });
+
+        BT.mount({ root: document.getElementById('subsets-ii-lab'), frames: rec.frames, nodes: rec.nodes, describe: '子集 II 回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

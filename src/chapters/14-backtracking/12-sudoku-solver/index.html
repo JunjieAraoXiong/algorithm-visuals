@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Sudoku Solver (LeetCode 37) 解数独：用行、列、宫三组集合记录已有数字，按顺序填空格；子调用返回 True 就保留答案，失败才撤销。" />
+    <title>Sudoku Solver · 解数独 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="sudoku-solver-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Sudoku Solver · <span lang="zh-CN">解数独</span></h1></div></header>
+      <p class="problem">Fill the empty cells (<code>"."</code>) of a 9 × 9 Sudoku board in place so that every row, column, and 3 × 3 box contains the digits 1 to 9 exactly once. The puzzle has exactly one solution. The example board below has five empty cells.<span lang="zh-CN">LeetCode 37。和 N 皇后同一个思路：为每一行、每一列、每个宫各建一个集合，检查是 O(1)。不同之处是只要第一个解：子调用返回 True 时立刻返回，不做撤销，棋盘保持填好的状态。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="解数独回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="解数独回溯演示">
+            <svg data-scene role="img" aria-label="上方是 9 × 9 棋盘，浅色是题目给出的数字，加粗是填入的数字，虚线框是正在尝试的格子；下方是空格列表与下标 k，以及当前格子所在行、列、宫的集合。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="sudoku-solver-lab-code-title">
+          <h2 id="sudoku-solver-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def solveSudoku(self, board: list[list[str]]) -&gt; None:</span><span class="code-line">        """</span><span class="code-line">        Fill `board` in place. Assumes the puzzle has exactly one solution.</span><span class="code-line"> </span><span class="code-line">        Time:  O(9^m) worst case, where m is the number of empty cells.</span><span class="code-line">        Space: O(m) for the empty-cell list and the recursion stack.</span><span class="code-line">        """</span><span class="code-line">        # Part 1: Record the given digits and collect the empty cells.</span><span class="code-line" data-source-key="rows-init">        rows = [set() for _ in range(9)]</span><span class="code-line" data-source-key="cols-init">        cols = [set() for _ in range(9)]</span><span class="code-line" data-source-key="boxes-init">        boxes = [set() for _ in range(9)]   # box id = (r // 3) * 3 + c // 3</span><span class="code-line" data-source-key="empty-init">        empty = []</span><span class="code-line" data-source-key="scan-r">        for r in range(9):</span><span class="code-line" data-source-key="scan-c">            for c in range(9):</span><span class="code-line" data-source-key="scan-ch">                ch = board[r][c]</span><span class="code-line" data-source-key="scan-empty">                if ch == ".":</span><span class="code-line" data-source-key="scan-append">                    empty.append((r, c))</span><span class="code-line" data-source-key="scan-else">                else:</span><span class="code-line" data-source-key="scan-row">                    rows[r].add(ch)</span><span class="code-line" data-source-key="scan-col">                    cols[c].add(ch)</span><span class="code-line" data-source-key="scan-box">                    boxes[(r // 3) * 3 + c // 3].add(ch)</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(k: int) -&gt; bool:</span><span class="code-line">            # Part 2: Base case, every empty cell is filled.</span><span class="code-line" data-source-key="base-check">            if k == len(empty):</span><span class="code-line" data-source-key="base-true">                return True</span><span class="code-line"> </span><span class="code-line" data-source-key="cell">            r, c = empty[k]</span><span class="code-line" data-source-key="box-id">            b = (r // 3) * 3 + c // 3</span><span class="code-line"> </span><span class="code-line">            # Part 3: Try each digit that fits this cell.</span><span class="code-line" data-source-key="loop">            for ch in "123456789":</span><span class="code-line" data-source-key="conflict">                if ch in rows[r] or ch in cols[c] or ch in boxes[b]:</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line">                # 3a. Choose: write the digit and mark it in three sets.</span><span class="code-line" data-source-key="write">                board[r][c] = ch</span><span class="code-line" data-source-key="add-row">                rows[r].add(ch)</span><span class="code-line" data-source-key="add-col">                cols[c].add(ch)</span><span class="code-line" data-source-key="add-box">                boxes[b].add(ch)</span><span class="code-line">                # 3b. Explore. Solved below means solved here: stop and keep it.</span><span class="code-line" data-source-key="recurse">                if dfs(k + 1):</span><span class="code-line" data-source-key="return-true">                    return True</span><span class="code-line">                # 3c. Unchoose: this digit led nowhere.</span><span class="code-line" data-source-key="erase">                board[r][c] = "."</span><span class="code-line" data-source-key="remove-row">                rows[r].remove(ch)</span><span class="code-line" data-source-key="remove-col">                cols[c].remove(ch)</span><span class="code-line" data-source-key="remove-box">                boxes[b].remove(ch)</span><span class="code-line"> </span><span class="code-line">            # Part 4: No digit fits, so an earlier choice was wrong.</span><span class="code-line" data-source-key="return-false">            return False</span><span class="code-line"> </span><span class="code-line" data-source-key="root-call">        dfs(0)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="sudoku-idea">
+        <h2 id="sudoku-idea">只要第一个解：返回值决定要不要撤销</h2>
+        <p class="section-intro">N 皇后要找出所有解，所以每个分支结束都撤销。数独只要一个解，<code>dfs</code> 返回 bool：子调用返回 True 表示后面的空格全部填好了，这一层立刻 <code>return True</code>，不撤销，填好的数字留在 board 上；只有子调用返回 False，才说明这个数字走不通，需要擦掉再试下一个。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>宫的编号</strong><p><code>(r // 3) * 3 + c // 3</code> 把 9 个宫按从左到右、从上到下编为 0 到 8：<code>r // 3</code> 是第几行宫，乘 3 后加上 <code>c // 3</code> 这一行宫里的第几个。</p></article>
+          <article class="paper-card"><strong>提前收集空格</strong><p>先把所有 "." 的坐标放进 <code>empty</code>，<code>dfs(k)</code> 只负责第 k 个空格。这样不用每层都重新扫描 81 个格子去找下一个空格。</p></article>
+          <article class="paper-card"><strong>False 向上传递</strong><p>某个格子 9 个数字都放不下，说明更早的某个选择错了。<code>return False</code> 让上一层擦掉它的数字，换下一个候选。演示中 (0,5) 先试的 2 局部合法，却让后面的格子无解，于是被擦掉换成 8。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>m 个空格，每个最多试 9 个数字，最坏 O(9ᵐ)；集合检查让真实题目只走极小的一部分。额外空间 O(m)：空格列表和最多 m + 1 层的递归栈。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../n-queens/">N 皇后（同样的集合检查）</a><a href="../word-search/">单词搜索</a><a href="../permutations/">全排列</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const solution = ['534678912', '672195348', '198342567', '859761423', '426853791', '713924856', '961537284', '287419635', '345286179'];
+        const holes = [[0, 5], [0, 8], [1, 4], [1, 8], [2, 5]];
+        const board = solution.map(line => [...line]);
+        holes.forEach(([r, c]) => { board[r][c] = '.'; });
+        const given = board.map(line => line.map(ch => ch !== '.'));
+        const rec = BT.recorder();
+        const rows = Array.from({ length: 9 }, () => new Set());
+        const cols = Array.from({ length: 9 }, () => new Set());
+        const boxes = Array.from({ length: 9 }, () => new Set());
+        const empty = [];
+        const boxOf = (r, c) => Math.floor(r / 3) * 3 + Math.floor(c / 3);
+        const sorted = set => [...set].sort();
+
+        const panels = (k, focus = null, digit = '', bad = false) => {
+          const cell = k !== null && k < empty.length ? empty[k] : null;
+          const list = [
+            { label: 'board', kind: 'grid', box: 3, cell: 26, cells: board.map((line, r) => line.map((ch, c) => {
+              if (focus && focus[0] === r && focus[1] === c) return { t: digit, s: bad ? 'bad' : digit ? 'new' : 'try' };
+              if (ch === '.') return { t: '' };
+              return { t: ch, s: given[r][c] ? 'given' : 'fill' };
+            })) },
+            { label: 'empty（k 是正在填的空格）', kind: 'cells', items: empty.map(([r, c], index) => ({ t: `(${r},${c})`, tag: index === k ? 'k' : '', s: index === k ? 'hot' : k !== null && index < k ? 'dim' : '' })), empty: '[]' }
+          ];
+          if (cell) {
+            const [r, c] = cell;
+            const b = boxOf(r, c);
+            const hit = set => digit && set.has(digit) && bad;
+            list.push(
+              { group: 'sets', label: `rows[${r}]`, kind: 'cells', items: sorted(rows[r]).map(v => ({ t: v, s: hit(rows[r]) && v === digit ? 'bad' : '' })) },
+              { group: 'sets', label: `cols[${c}]`, kind: 'cells', items: sorted(cols[c]).map(v => ({ t: v, s: hit(cols[c]) && v === digit ? 'bad' : '' })) },
+              { group: 'sets', label: `boxes[${b}]`, kind: 'cells', items: sorted(boxes[b]).map(v => ({ t: v, s: hit(boxes[b]) && v === digit ? 'bad' : '' })) }
+            );
+          }
+          return list;
+        };
+
+        rec.frame({ label: '题目：5 个空格', keys: ['rows-init', 'cols-init', 'boxes-init', 'empty-init'], phase: '准备',
+          line: 'rows = cols = boxes = [set() × 9]; empty = []',
+          text: '浅色数字是题目给出的。先为 9 行、9 列、9 个宫各建一个集合，记录已经出现的数字。',
+          panels: panels(null) });
+        for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
+          const ch = board[r][c];
+          if (ch === '.') empty.push([r, c]);
+          else { rows[r].add(ch); cols[c].add(ch); boxes[boxOf(r, c)].add(ch); }
+        }
+        rec.frame({ label: '扫描棋盘：记录数字、收集空格', keys: ['scan-r', 'scan-c', 'scan-ch', 'scan-empty', 'scan-append', 'scan-else', 'scan-row', 'scan-col', 'scan-box'], phase: '准备',
+          line: `for r, c: "." → empty.append；否则加入 rows[r]、cols[c]、boxes[b]  # empty = ${empty.map(([r, c]) => `(${r},${c})`).join(', ')}`,
+          text: '扫描 81 个格子：数字放进对应的三个集合，空格按从上到下、从左到右的顺序放进 empty。dfs(k) 只负责填 empty[k]。',
+          panels: panels(null) });
+
+        function dfs(k, caller) {
+          if (k === empty.length) {
+            rec.frame({ label: `k == ${k}：全部填完`, keys: ['base-check', 'base-true'], phase: `dfs(${k})`,
+              line: `if k == len(empty):  # ${k} == ${empty.length} → return True`,
+              text: '所有空格都有了数字，且每次填入都通过了三个集合的检查。返回 True，这个 True 会一路传回最上层。',
+              panels: panels(k) });
+            return true;
+          }
+          const [r, c] = empty[k];
+          const b = boxOf(r, c);
+          rec.frame({ label: `调用 dfs(${k})：格子 (${r},${c})`, keys: caller === null ? ['root-call'] : ['recurse'], phase: `dfs(${k})`,
+            line: `dfs(${k})  # r, c = (${r}, ${c}); b = ${b}`,
+            text: k === 0 ? `从第一个空格 (${r},${c}) 开始，它在第 ${b} 个宫。` : `前 ${k} 个空格已暂时填好，现在填第 ${k} 个空格 (${r},${c})，它在第 ${b} 个宫。`,
+            panels: panels(k, [r, c]) });
+          let blocked = [];
+          const flush = () => {
+            if (!blocked.length) return;
+            const list = blocked;
+            blocked = [];
+            const reason = d => [rows[r].has(d) ? `第 ${r} 行` : '', cols[c].has(d) ? `第 ${c} 列` : '', boxes[b].has(d) ? `第 ${b} 宫` : ''].filter(Boolean).join('、');
+            rec.frame({ label: `(${r},${c})：${list.join('、')} 冲突，跳过`, keys: ['loop', 'conflict', 'continue'], phase: '冲突检查',
+              line: `if ch in rows[${r}] or ch in cols[${c}] or ch in boxes[${b}]:  # ch = ${list.join(', ')} → continue`,
+              text: list.map(d => `${d} 已在${reason(d)}`).join('；') + '，都不能放。',
+              panels: panels(k, [r, c], list.at(-1), true) });
+          };
+          for (const ch of '123456789') {
+            if (rows[r].has(ch) || cols[c].has(ch) || boxes[b].has(ch)) { blocked.push(ch); continue; }
+            flush();
+            board[r][c] = ch; rows[r].add(ch); cols[c].add(ch); boxes[b].add(ch);
+            rec.frame({ label: `(${r},${c}) 填 ${ch}`, keys: ['loop', 'conflict', 'write', 'add-row', 'add-col', 'add-box'], phase: '选择',
+              line: `board[${r}][${c}] = "${ch}"; rows[${r}].add; cols[${c}].add; boxes[${b}].add`,
+              text: `${ch} 不在第 ${r} 行、第 ${c} 列和第 ${b} 宫里，暂时填入，并记到三个集合中。接下来看剩下的空格能否填完。`,
+              panels: panels(k, [r, c], ch) });
+            if (dfs(k + 1, k)) {
+              rec.frame({ label: `dfs(${k + 1}) 返回 True：保留 ${ch}`, keys: ['recurse', 'return-true'], phase: `dfs(${k}) 成功`,
+                line: `if dfs(k + 1):  # True → return True`,
+                text: `后面的空格都填好了，所以 (${r},${c}) = ${ch} 就是正确答案。直接返回 True，不撤销，board 保持填好的状态。`,
+                panels: panels(k, [r, c], ch) });
+              return true;
+            }
+            board[r][c] = '.'; rows[r].delete(ch); cols[c].delete(ch); boxes[b].delete(ch);
+            rec.frame({ label: `dfs(${k + 1}) 失败：擦掉 ${ch}`, keys: ['erase', 'remove-row', 'remove-col', 'remove-box'], phase: '撤销选择',
+              line: `board[${r}][${c}] = "."; rows[${r}].remove("${ch}"); cols[${c}].remove; boxes[${b}].remove`,
+              text: `在 (${r},${c}) 填 ${ch} 后，后面的某个空格无数可填。这个 ${ch} 是错的：擦掉它并从三个集合中移除，继续试下一个数字。`,
+              panels: panels(k, [r, c]) });
+          }
+          flush();
+          rec.frame({ label: `(${r},${c}) 无数可填：return False`, keys: ['return-false'], phase: '回溯',
+            line: 'return False  # 9 个数字都试过',
+            text: `(${r},${c}) 填不了任何数字，说明前面某个空格的选择错了。返回 False，让上一层擦掉它的数字换下一个。`,
+            panels: panels(k, [r, c]) });
+          return false;
+        }
+
+        dfs(0, null);
+        rec.frame({ label: '数独解完', keys: ['root-call'], phase: '完成',
+          line: 'dfs(0)  # True，board 已原地填好',
+          text: '5 个空格全部填好，每一行、每一列、每个宫都恰好包含 1 到 9。函数没有返回值，答案就是被原地修改的 board。',
+          panels: panels(null) });
+
+        BT.mount({ root: document.getElementById('sudoku-solver-lab'), frames: rec.frames, nodes: rec.nodes, tree: false, describe: '解数独回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

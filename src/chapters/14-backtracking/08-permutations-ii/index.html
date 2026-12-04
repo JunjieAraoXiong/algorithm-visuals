@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Permutations II (LeetCode 47) 全排列 II：用 Counter 按值选择，每个位置每个不同的值只试一次，回溯时把计数加回去。" />
+    <title>Permutations II · 全排列 II · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="permutations-ii-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Permutations II · <span lang="zh-CN">全排列 II</span></h1></div></header>
+      <p class="problem">Given a collection of numbers <code>nums</code> that might contain duplicates, return all possible unique permutations in any order. Example: <code>nums = [1, 1, 2]</code> → <code>[[1, 1, 2], [1, 2, 1], [2, 1, 1]]</code>.<span lang="zh-CN">LeetCode 47。数组可能有重复值，每个不同的排列只输出一次。重复的来源是：两个相等的值（不同下标）被轮流放进同一个位置。按“值”而不是按“下标”选择，就从源头避免了这件事。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="全排列 II回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="全排列 II回溯演示">
+            <svg data-scene role="img" aria-label="上方是递归树，每层填一个位置，实心节点是完整排列；下方是 count 计数表、path 和 result。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="permutations-ii-lab-code-title">
+          <h2 id="permutations-ii-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import Counter</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="func">    def permuteUnique(self, nums: list[int]) -&gt; list[list[int]]:</span><span class="code-line">        """</span><span class="code-line">        Return every distinct permutation of `nums`, which may contain duplicates.</span><span class="code-line"> </span><span class="code-line">        Time:  O(n * n!) worst case (all values distinct).</span><span class="code-line">        Space: O(n) extra for path, count, and the recursion stack.</span><span class="code-line">        """</span><span class="code-line">        # Part 1: Shared state</span><span class="code-line" data-source-key="count-init">        count = Counter(nums)   # value -&gt; copies still available</span><span class="code-line" data-source-key="result-init">        result = []</span><span class="code-line" data-source-key="path-init">        path = []</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs() -&gt; None:</span><span class="code-line">            # Part 2: Base case, every slot is filled.</span><span class="code-line" data-source-key="base-check">            if len(path) == len(nums):</span><span class="code-line" data-source-key="record">                result.append(path.copy())</span><span class="code-line" data-source-key="base-return">                return</span><span class="code-line"> </span><span class="code-line">            # Part 3: Try each DISTINCT value that still has a copy left.</span><span class="code-line" data-source-key="loop">            for value in count:</span><span class="code-line" data-source-key="zero-check">                if count[value] == 0:</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line" data-source-key="take">                count[value] -= 1       # 3a. choose one copy of value</span><span class="code-line" data-source-key="append">                path.append(value)</span><span class="code-line" data-source-key="recurse">                dfs()                   # 3b. fill the remaining slots</span><span class="code-line" data-source-key="pop">                path.pop()              # 3c. unchoose, return the copy</span><span class="code-line" data-source-key="give-back">                count[value] += 1</span><span class="code-line"> </span><span class="code-line">        # Part 4: Start with an empty path.</span><span class="code-line" data-source-key="root-call">        dfs()</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="perm2-idea">
+        <h2 id="perm2-idea">按值选择，而不是按下标</h2>
+        <p class="section-intro">Permutations 的循环遍历下标：nums = [1, 1, 2] 时，第 0 位放“第一个 1”和放“第二个 1”会长出两棵完全相同的子树。这里循环遍历 <code>count</code> 的键，即不同的值：每个位置上，值 1 只被尝试一次，自然不会产生重复。<code>count[value]</code> 记录这个值还剩几份可以用。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>选择与撤销都是计数</strong><p>选择：<code>count[value] -= 1</code> 并 append；撤销：pop 并 <code>count[value] += 1</code>。计数为 0 的值这一层不能再选，continue。</p></article>
+          <article class="paper-card"><strong>为什么不会漏</strong><p>同一个值的多份副本本来就不可区分。[1, 1, 2] 中第 0 位放 1 之后，count[1] 仍是 1，第 1 位还能再放 1，所以 [1, 1, 2] 不会丢。</p></article>
+          <article class="paper-card"><strong>另一种写法</strong><p>排序后保留 used 数组，当 <code>nums[i] == nums[i - 1]</code> 且 <code>used[i - 1]</code> 为 False 时跳过。效果相同，但条件更难在面试中讲清楚。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>全部不同时就是 n! 个叶子，每个复制 O(n)，时间 O(n·n!)；有重复值只会让树更小。额外空间 O(n)。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../permutations/">全排列</a><a href="../subsets-ii/">子集 II</a><a href="../combination-sum-ii/">组合总和 II</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const nums = [1, 1, 2];
+        const n = nums.length;
+        const count = new Map();
+        const rec = BT.recorder();
+        const result = [];
+        const path = [];
+        const show = values => `[${values.join(', ')}]`;
+
+        const panels = (value = null, bad = false) => [
+          { label: 'count（值: 剩余份数）', kind: 'cells', items: [...count].map(([key, copies]) => ({ t: `${key}: ${copies}`, tag: key === value ? 'value' : '', s: key === value ? (bad ? 'bad' : 'hot') : copies === 0 ? 'dim' : '' })) },
+          { label: 'path', kind: 'cells', stack: true, items: path.map(item => ({ t: String(item) })) },
+          { label: 'result', kind: 'chips', items: result.map(show), empty: '[]' }
+        ];
+
+        rec.frame({ label: '输入 [1, 1, 2]', keys: ['func'], phase: '题面',
+          line: 'nums = [1, 1, 2]',
+          text: '两个 1 不可区分。若按下标选择，第 0 位放“第一个 1”和“第二个 1”会得到相同的排列。',
+          panels: [{ label: 'nums', kind: 'cells', items: nums.map((value, k) => ({ t: String(value), sub: k })) }, { label: 'path', kind: 'cells', items: [] }, { label: 'result', kind: 'chips', items: [], empty: '[]' }] });
+        for (const value of nums) count.set(value, (count.get(value) || 0) + 1);
+        rec.frame({ label: 'count = {1: 2, 2: 1}', keys: ['count-init', 'result-init', 'path-init'], phase: '准备',
+          line: 'count = Counter(nums)  # {1: 2, 2: 1}',
+          text: '把数组压缩成“不同的值 → 份数”。循环只遍历 2 个不同的值，而不是 3 个下标。',
+          panels: panels() });
+
+        function dfs(id, parentId) {
+          rec.node(id, parentId, { label: path.length ? path.at(-1) : '∅', caption: show(path) });
+          rec.frame({ label: `调用 dfs()，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : ['recurse'],
+            phase: `填第 ${path.length} 个位置`, cur: id,
+            line: parentId === null ? 'dfs()' : `dfs()  # path = ${show(path)}`,
+            text: parentId === null ? '从空 path 开始，决定第 0 位。' : `第 ${path.length - 1} 位放了 ${path.at(-1)}，去填第 ${path.length} 位。`,
+            panels: panels() });
+          if (path.length === n) {
+            result.push(path.slice());
+            rec.mark(id, 'answer');
+            rec.frame({ label: `填满，保存 ${show(path)}`, keys: ['base-check', 'record', 'base-return'], phase: '保存排列', cur: id,
+              line: `if len(path) == len(nums):  # True；result.append(${show(path)})；return`,
+              text: `3 个位置都填好了，保存 ${show(path)}（第 ${result.length} 个）。`,
+              panels: panels() });
+            return;
+          }
+          for (const value of count.keys()) {
+            if (count.get(value) === 0) {
+              rec.frame({ label: `值 ${value} 已用完，跳过`, keys: ['loop', 'zero-check', 'continue'], phase: '没有剩余', cur: id,
+                line: `if count[${value}] == 0:  # True → continue`,
+                text: `值 ${value} 的所有份数都已在 path 里，这个位置不能再放它。`,
+                panels: panels(value, true) });
+              continue;
+            }
+            count.set(value, count.get(value) - 1);
+            path.push(value);
+            rec.frame({ label: `第 ${path.length - 1} 位放 ${value}`, keys: ['loop', 'zero-check', 'take', 'append'], phase: '选择', cur: id,
+              line: `count[${value}] -= 1; path.append(${value})  # path = ${show(path)}`,
+              text: `值 ${value} 还有剩余，取一份放进 path，count[${value}] 变为 ${count.get(value)}。在这一层，值 ${value} 只会被尝试这一次。`,
+              panels: panels(value) });
+            dfs(`${id}-${value}`, id);
+            path.pop();
+            count.set(value, count.get(value) + 1);
+            rec.frame({ label: `撤销 ${value}：path = ${show(path)}`, keys: ['pop', 'give-back'], phase: '撤销选择', cur: id,
+              line: `path.pop(); count[${value}] += 1  # count[${value}] = ${count.get(value)}`,
+              text: `以 ${show([...path, value])} 开头的排列都找完了。弹出 ${value}，把这一份还回 count。`,
+              panels: panels(value) });
+          }
+        }
+
+        dfs('r', null);
+        rec.frame({ label: `return result：${result.length} 个排列`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return result  # ${result.map(show).join(', ')}`,
+          text: '3 个不同的排列，各出现一次。按下标选择的 Permutations 会产生 3! = 6 个结果，其中一半重复。',
+          panels: panels() });
+
+        BT.mount({ root: document.getElementById('permutations-ii-lab'), frames: rec.frames, nodes: rec.nodes, describe: '全排列 II 回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

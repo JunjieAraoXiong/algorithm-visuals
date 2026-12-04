@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Subsets (LeetCode 78) 子集：每个元素选或不选，回溯 DFS 逐步构建 path，叶子处保存副本。" />
+    <title>Subsets · 子集 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="subsets-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Subsets · <span lang="zh-CN">子集</span></h1></div></header>
+      <p class="problem">Given an array of distinct integers <code>nums</code>, return every possible subset, including the empty subset. The subsets may be in any order, and none may repeat. Example: <code>nums = [1, 2, 3]</code> → 8 subsets.<span lang="zh-CN">LeetCode 78。给定互不相同的整数数组，返回所有子集（含空集），不能重复。每个元素只有两种选择：放进子集或不放，所以 n 个元素共有 2ⁿ 个子集。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="子集回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="子集回溯演示">
+            <svg data-scene role="img" aria-label="上方是选或不选的递归树，实心节点是已保存的子集；下方是 nums 与下标 i、当前 path 和 res。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="subsets-lab-code-title">
+          <h2 id="subsets-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def subsets(self, nums: list[int]) -&gt; list[list[int]]:</span><span class="code-line" data-source-key="res-init">        res = []   # Stores all completed subsets</span><span class="code-line" data-source-key="path-init">        path = []  # The subset we are currently building</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(i):</span><span class="code-line">            # i is the index of the next element to decide on.</span><span class="code-line">            # All indices before i have already been decided.</span><span class="code-line"> </span><span class="code-line">            # Base case: we have decided on every element.</span><span class="code-line" data-source-key="base-check">            if i == len(nums):</span><span class="code-line" data-source-key="record">                res.append(path.copy())  # Save a snapshot</span><span class="code-line" data-source-key="base-return">                return  # End this branch; no value to return</span><span class="code-line"> </span><span class="code-line">            # Choice 1: Include nums[i]</span><span class="code-line" data-source-key="include">            path.append(nums[i])</span><span class="code-line" data-source-key="include-call">            dfs(i + 1)  # Explore all subsets with nums[i]</span><span class="code-line"> </span><span class="code-line">            # Undo the decision after the include branch finishes.</span><span class="code-line" data-source-key="pop">            path.pop()  # Restore path before exploring exclusion</span><span class="code-line"> </span><span class="code-line">            # Choice 2: Exclude nums[i]</span><span class="code-line" data-source-key="exclude-call">            dfs(i + 1)  # Move on without adding nums[i]</span><span class="code-line"> </span><span class="code-line" data-source-key="root-call">        dfs(0)  # Start from the first index with an empty path</span><span class="code-line" data-source-key="return">        return res</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="subsets-idea">
+        <h2 id="subsets-idea">每个下标一次二选一</h2>
+        <p class="section-intro"><code>dfs(i)</code> 只负责一个问题：<code>nums[i]</code> 放不放进 <code>path</code>？下标 i 之前的元素都已决定，i 之后的交给更深的调用。两种选择各递归一次，所以递归树是一棵满二叉树：深度 n，叶子 2ⁿ 个，每个叶子对应一种“选/不选”序列，也就对应唯一的子集。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>为什么要 path.copy()</strong><p><code>path</code> 只有一份，之后的 append / pop 会继续修改它。直接 <code>res.append(path)</code> 存的是同一个列表的引用，搜索结束时 path 被 pop 空，res 里就全是 <code>[]</code>。元素是整数，浅拷贝就够了。</p></article>
+          <article class="paper-card"><strong>为什么“不选”之后不用 pop</strong><p>不选 <code>nums[i]</code> 时没有改动 path，所以没有东西要撤销。每次调用都保持同一个约定：返回时 path 与进入时完全一样。</p></article>
+          <article class="paper-card"><strong>return 只结束当前调用</strong><p>叶子处的 <code>return</code> 不会结束整个搜索，只是回到父调用。父调用从 <code>dfs(i + 1)</code> 的下一行继续：要么 pop，要么已经执行完返回到更上一层。</p></article>
+          <article class="paper-card"><strong>没有剪枝</strong><p>每个叶子都是合法子集，所以每条分支都要走到底。这也是复杂度无法再降的原因：输出本身就有 2ⁿ 个子集。</p></article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="subsets-cost">
+        <h2 id="subsets-cost">复杂度与其他写法</h2>
+        <p class="section-intro">时间 Θ(n·2ⁿ)：递归树有 2ⁿ⁺¹ − 1 个节点，每个叶子复制 path，所有子集的元素总数是 n·2ⁿ⁻¹。额外空间 O(n)：递归栈最多 n + 1 层，path 最多 n 个元素；输出本身另占 Θ(n·2ⁿ)。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>for 循环写法</strong><p>进入 <code>dfs(start)</code> 就保存 path，再从 start 开始枚举下一个要加入的元素。这种写法在 Combinations、Subsets II 中更好改：改保存条件，或跳过同层重复。</p></article>
+          <article class="paper-card"><strong>迭代与位掩码</strong><p>迭代：从 <code>[[]]</code> 开始，每个元素把已有子集都复制一份再加上它。位掩码：0 到 2ⁿ − 1 的每个整数，第 j 位为 1 表示选 nums[j]。复杂度相同，但不像回溯那样能直接加约束和剪枝。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../combinations/">组合（固定长度的子集）</a><a href="../subsets-ii/">子集 II（有重复元素）</a><a href="../permutations/">全排列</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const nums = [1, 2, 3];
+        const n = nums.length;
+        const rec = BT.recorder();
+        const res = [];
+        const path = [];
+        const show = values => `[${values.join(', ')}]`;
+
+        const panels = i => [
+          { label: 'nums 与下标 i', kind: 'cells', items: [
+            ...nums.map((value, k) => ({ t: String(value), sub: k, tag: k === i ? 'i' : '', s: k === i ? 'hot' : i !== null && k < i ? 'dim' : '' })),
+            ...(i === n ? [{ t: '·', sub: n, tag: 'i', s: 'dim' }] : [])
+          ] },
+          { label: 'path（当前子集）', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })) },
+          { label: 'res', kind: 'chips', items: res.map(show), empty: '[]' }
+        ];
+
+        rec.frame({ label: '初始化 res 与 path', keys: ['res-init', 'path-init'], phase: '准备',
+          line: 'res = []; path = []',
+          text: 'res 收集所有完成的子集；path 是正在构建的子集，整个搜索只用这一个列表，靠 append / pop 维护。nums = [1, 2, 3]，答案应有 2³ = 8 个子集。',
+          panels: panels(null) });
+
+        function dfs(i, id, parentId, how) {
+          rec.node(id, parentId, { label: path.length ? path.join('') : '∅', edge: how, caption: show(path) });
+          rec.frame({ label: `调用 dfs(${i})，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : [how.startsWith('+') ? 'include-call' : 'exclude-call'],
+            phase: `dfs(${i})`, cur: id,
+            line: parentId === null ? 'dfs(0)  # i = 0, path = []' : `dfs(i + 1)  # 进入 dfs(${i})`,
+            text: parentId === null
+              ? '从下标 0、空 path 出发。递归树的根是“还没有做任何决定”。'
+              : how.startsWith('+')
+                ? `已选 nums[${i - 1}] = ${nums[i - 1]}，进入 dfs(${i}) 决定下一个元素。树上新节点表示 path = ${show(path)}。`
+                : `不选 nums[${i - 1}] = ${nums[i - 1]}，path 不变，同样进入 dfs(${i}) 决定下一个元素。`,
+            panels: panels(i) });
+          if (i === n) {
+            rec.frame({ label: `i == ${n}：所有元素已决定`, keys: ['base-check'], phase: '终止检查', cur: id,
+              line: `if i == len(nums):  # ${i} == ${n} → True`,
+              text: `i 已越过最后一个下标，每个元素都做了选或不选的决定，path = ${show(path)} 就是一个完整子集。`,
+              panels: panels(i) });
+            res.push(path.slice());
+            rec.mark(id, 'answer');
+            rec.frame({ label: `保存 ${show(path)}，return`, keys: ['record', 'base-return'], phase: '保存子集', cur: id,
+              line: `res.append(path.copy())  # 保存 ${show(path)}；return`,
+              text: `把 path 的副本放进 res（第 ${res.length} 个，共 ${2 ** n} 个），节点涂实。return 只结束这次调用，回到父调用继续。`,
+              panels: panels(i) });
+            return;
+          }
+          rec.frame({ label: `i = ${i} < ${n}，继续决定`, keys: ['base-check'], phase: '终止检查', cur: id,
+            line: `if i == len(nums):  # ${i} != ${n} → False`,
+            text: `还有元素没决定。现在决定 nums[${i}] = ${nums[i]}：先“选”，再“不选”。`,
+            panels: panels(i) });
+          path.push(nums[i]);
+          rec.frame({ label: `选 ${nums[i]}：path = ${show(path)}`, keys: ['include'], phase: '选择 1：选', cur: id,
+            line: `path.append(nums[${i}])  # path = ${show(path)}`,
+            text: `做出选择：把 ${nums[i]} 压入 path。接下来的 dfs(${i + 1}) 会探索所有包含 ${nums[i]} 的子集。`,
+            panels: panels(i) });
+          dfs(i + 1, id + 'I', id, `+${nums[i]}`);
+          path.pop();
+          rec.frame({ label: `撤销 ${nums[i]}：path = ${show(path)}`, keys: ['pop'], phase: '撤销选择', cur: id,
+            line: `path.pop()  # 弹出 ${nums[i]}，path = ${show(path)}`,
+            text: `“选 ${nums[i]}”这一整支已经走完。pop 把 path 恢复成进入 dfs(${i}) 时的样子，才能干净地探索“不选”分支。`,
+            panels: panels(i) });
+          dfs(i + 1, id + 'E', id, '不选');
+          rec.frame({ label: `dfs(${i}) 两个分支都完成`, keys: ['exclude-call'], phase: '返回', cur: id,
+            line: `dfs(i + 1)  # 不选分支返回，dfs(${i}) 结束`,
+            text: `“不选 ${nums[i]}”分支也返回了。这次调用没有改动过 path 之外的状态，且 path 已与进入时相同，函数结束，回到上一层。`,
+            panels: panels(i) });
+        }
+
+        dfs(0, 'r', null, '');
+        rec.frame({ label: `return res：${res.length} 个子集`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return res  # ${res.map(show).join(', ')}`,
+          text: `整棵树走完，8 个叶子各保存一次，没有重复：每个子集恰好对应一条选/不选路径。path 又回到了 []。`,
+          panels: panels(null) });
+
+        BT.mount({ root: document.getElementById('subsets-lab'), frames: rec.frames, nodes: rec.nodes, describe: '子集回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Palindrome Partitioning (LeetCode 131) 分割回文串：从 start 开始枚举下一段的终点 end，只有 s[start..end] 是回文时才继续切剩下的部分。" />
+    <title>Palindrome Partitioning · 分割回文串 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="palindrome-partitioning-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Palindrome Partitioning · <span lang="zh-CN">分割回文串</span></h1></div></header>
+      <p class="problem">Given a string <code>s</code>, partition <code>s</code> such that every substring of the partition is a palindrome. Return all possible palindrome partitionings. Example: <code>s = "aab"</code> → <code>[["a","a","b"], ["aa","b"]]</code>.<span lang="zh-CN">LeetCode 131。把字符串切成若干段，每一段都必须是回文，返回所有切法。递归的每一层决定“下一段在哪里结束”。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="分割回文串回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="分割回文串回溯演示">
+            <svg data-scene role="img" aria-label="上方是递归树，节点里是刚切下的一段，实心节点是切完整个字符串的方案，✕ 是不是回文而被跳过的段；下方是字符串与 start、end，path 和 result。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="palindrome-partitioning-lab-code-title">
+          <h2 id="palindrome-partitioning-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def partition(self, s: str) -&gt; list[list[str]]:</span><span class="code-line">        """</span><span class="code-line">        Return every way to split `s` into palindromic pieces.</span><span class="code-line"> </span><span class="code-line">        Time:  O(n * 2^n), up to 2^(n-1) splits, each with O(n) checks and copies.</span><span class="code-line">        Space: O(n) extra for path and the recursion stack.</span><span class="code-line">        """</span><span class="code-line">        # Part 1: Shared state</span><span class="code-line" data-source-key="result-init">        result = []</span><span class="code-line" data-source-key="path-init">        path = []   # pieces cut so far</span><span class="code-line"> </span><span class="code-line" data-source-key="pal-def">        def is_palindrome(left: int, right: int) -&gt; bool:</span><span class="code-line">            # Two pointers moving inward over s[left..right], both inclusive.</span><span class="code-line" data-source-key="pal-loop">            while left &lt; right:</span><span class="code-line" data-source-key="pal-compare">                if s[left] != s[right]:</span><span class="code-line" data-source-key="pal-false">                    return False</span><span class="code-line" data-source-key="pal-left">                left += 1</span><span class="code-line" data-source-key="pal-right">                right -= 1</span><span class="code-line" data-source-key="pal-true">            return True</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs(start: int) -&gt; None:</span><span class="code-line">            # Part 2: Base case, nothing left to split.</span><span class="code-line" data-source-key="base-check">            if start == len(s):</span><span class="code-line" data-source-key="record">                result.append(path.copy())</span><span class="code-line" data-source-key="base-return">                return</span><span class="code-line"> </span><span class="code-line">            # Part 3: Try every end for the next piece s[start..end].</span><span class="code-line" data-source-key="loop">            for end in range(start, len(s)):</span><span class="code-line">                # 3a. Prune: the piece must be a palindrome.</span><span class="code-line" data-source-key="pal-check">                if not is_palindrome(start, end):</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line" data-source-key="append">                path.append(s[start:end + 1])   # 3b. choose the piece</span><span class="code-line" data-source-key="recurse">                dfs(end + 1)                    # 3c. split the rest after it</span><span class="code-line" data-source-key="pop">                path.pop()                      # 3d. unchoose</span><span class="code-line"> </span><span class="code-line">        # Part 4: Split the whole string.</span><span class="code-line" data-source-key="root-call">        dfs(0)</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="pal-idea">
+        <h2 id="pal-idea">每一层切下一段</h2>
+        <p class="section-intro"><code>dfs(start)</code> 表示 <code>s[:start]</code> 已经切好，放在 path 里；现在要决定下一段 <code>s[start..end]</code> 在哪里结束。end 从 start 开始逐个尝试：这一段是回文才放进 path，然后递归切 <code>end + 1</code> 之后的部分。start 到达末尾就说明整串切完了。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>剪枝发生在递归之前</strong><p>不是回文的段直接 continue，它后面的所有切法都不会被探索。图中 "aab" 和 "ab" 两段就是这样被跳过的（✕）。</p></article>
+          <article class="paper-card"><strong>is_palindrome 用两个指针</strong><p>left、right 从两端向中间移动，遇到不同的字符就返回 False。两个下标都是闭区间，所以 <code>s[start..end]</code> 对应切片 <code>s[start:end + 1]</code>。</p></article>
+          <article class="paper-card"><strong>可选优化</strong><p>同一段可能被反复检查。可以先用 DP 预计算 <code>pal[i][j]</code>：<code>s[i] == s[j]</code> 且 <code>pal[i + 1][j - 1]</code>，O(n²) 后每次检查 O(1)。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>长度 n 的串有 n − 1 个缝，每个缝切或不切，最多 2ⁿ⁻¹ 种切法，每种的检查与复制是 O(n)，最坏（如 "aaaa"）O(n·2ⁿ)。额外空间 O(n)。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../longest-palindromic-substring/">最长回文子串</a><a href="../combinations/">组合</a><a href="../generate-parentheses/">括号生成</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const s = 'aab';
+        const rec = BT.recorder();
+        const result = [];
+        const path = [];
+        const show = values => `[${values.map(value => `"${value}"`).join(', ')}]`;
+        const isPalindrome = (left, right) => {
+          while (left < right) {
+            if (s[left] !== s[right]) return false;
+            left += 1;
+            right -= 1;
+          }
+          return true;
+        };
+
+        const panels = (start, end, mark = '') => [
+          { label: 's（start 是这一段的开头，end 是候选终点）', kind: 'cells', items: [...s].map((ch, k) => {
+            const tags = [k === start ? 'start' : '', k === end ? 'end' : ''].filter(Boolean).join('/');
+            const inPiece = end !== null && start !== null && k >= start && k <= end;
+            return { t: ch, sub: k, tag: tags, s: inPiece ? (mark || 'hot') : start !== null && k < start ? 'dim' : '' };
+          }) },
+          { label: 'path（已切下的段）', kind: 'cells', stack: true, items: path.map(piece => ({ t: `"${piece}"` })) },
+          { label: 'result', kind: 'chips', items: result.map(show), empty: '[]' }
+        ];
+
+        rec.frame({ label: '初始化 result 与 path', keys: ['result-init', 'path-init'], phase: '准备',
+          line: 'result = []; path = []  # s = "aab"',
+          text: 'path 存已经切下的段。还没有切，start 从 0 开始。',
+          panels: panels(null, null) });
+
+        function dfs(start, id, parentId) {
+          rec.node(id, parentId, { label: path.length ? path.at(-1) : '∅', caption: show(path) });
+          rec.frame({ label: `调用 dfs(${start})，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : ['recurse'],
+            phase: `dfs(${start})`, cur: id,
+            line: parentId === null ? 'dfs(0)' : `dfs(end + 1)  # dfs(${start})`,
+            text: parentId === null ? '整个 "aab" 都还没切。' : `切下了 "${path.at(-1)}"，剩下 "${s.slice(start)}" 从下标 ${start} 开始继续切。`,
+            panels: panels(start, null) });
+          if (start === s.length) {
+            result.push(path.slice());
+            rec.mark(id, 'answer');
+            rec.frame({ label: `start == 3，保存 ${show(path)}`, keys: ['base-check', 'record', 'base-return'], phase: '保存方案', cur: id,
+              line: `if start == len(s):  # 3 == 3；result.append(path.copy())；return`,
+              text: `整个字符串都切完了，每一段都检查过是回文，保存 ${show(path)}。`,
+              panels: panels(start, null) });
+            return;
+          }
+          for (let end = start; end < s.length; end += 1) {
+            const piece = s.slice(start, end + 1);
+            if (!isPalindrome(start, end)) {
+              const ghost = `${id}-${end}`;
+              rec.node(ghost, id, { label: piece });
+              rec.mark(ghost, 'pruned');
+              rec.frame({ label: `"${piece}" 不是回文，跳过`, keys: ['loop', 'pal-check', 'continue'], phase: '剪枝', cur: id,
+                line: `if not is_palindrome(${start}, ${end}):  # "${piece}" → continue`,
+                text: `s[${start}..${end}] = "${piece}"：两端 '${s[start]}' 与 '${s[end]}' 不同，不是回文。这一段不能切，以它开头的所有切法都不用探索。`,
+                panels: panels(start, end, 'bad') });
+              continue;
+            }
+            path.push(piece);
+            rec.frame({ label: `"${piece}" 是回文，切下`, keys: ['loop', 'pal-check', 'append'], phase: `dfs(${start}) 的循环`, cur: id,
+              line: `is_palindrome(${start}, ${end}) → True; path.append("${piece}")`,
+              text: `s[${start}..${end}] = "${piece}" 是回文，作为下一段放进 path，然后去切 "${s.slice(end + 1)}"${end + 1 === s.length ? '（已经没有剩余）' : ''}。`,
+              panels: panels(start, end) });
+            dfs(end + 1, `${id}-${end}`, id);
+            path.pop();
+            rec.frame({ label: `撤销 "${piece}"`, keys: ['pop'], phase: '撤销选择', cur: id,
+              line: `path.pop()  # path = ${show(path)}`,
+              text: `以 "${piece}" 为这一段的切法都找完了，pop 后尝试更长的一段。`,
+              panels: panels(start, end) });
+          }
+        }
+
+        dfs(0, 'r', null);
+        rec.frame({ label: `return result：${result.length} 种切法`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return result  # ${result.map(show).join(', ')}`,
+          text: '两种切法。"ab" 和 "aab" 在检查时就被排除，没有进入递归。',
+          panels: panels(null, null) });
+
+        BT.mount({ root: document.getElementById('palindrome-partitioning-lab'), frames: rec.frames, nodes: rec.nodes, describe: '分割回文串回溯演示' });
+      })();
+    </script>
+  </body>
+</html>

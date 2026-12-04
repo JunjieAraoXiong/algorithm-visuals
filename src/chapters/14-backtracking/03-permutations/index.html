@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Permutations (LeetCode 46) 全排列：每一层填一个位置，used 数组记录已放入 path 的下标，回溯时同时恢复 path 与 used。" />
+    <title>Permutations · 全排列 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <link rel="stylesheet" href="../assets/backtrack-lesson.css" />
+  </head>
+  <body>
+    <main id="permutations-lab" class="bt-lesson">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Permutations · <span lang="zh-CN">全排列</span></h1></div></header>
+      <p class="problem">Given an array <code>nums</code> of distinct integers, return all the possible permutations in any order. <code>[1, 2, 3]</code> and <code>[1, 3, 2]</code> are different answers. Example: <code>nums = [1, 2, 3]</code> → 6 permutations.<span lang="zh-CN">LeetCode 46。给定互不相同的整数数组，返回它们的所有排列。顺序有意义：第一个位置有 n 种选择，第二个有 n − 1 种……共 n! 个排列。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="全排列回溯演示">
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count aria-live="polite"></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="全排列回溯演示">
+            <svg data-scene role="img" aria-label="上方是递归树，每层填一个位置，实心节点是完整排列；下方是 nums 与 used、path 和 result。"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="permutations-lab-code-title">
+          <h2 id="permutations-lab-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class Solution:</span><span class="code-line">    def permute(self, nums: list[int]) -&gt; list[list[int]]:</span><span class="code-line">        """</span><span class="code-line">        Return every permutation of `nums`, a list of distinct integers.</span><span class="code-line"> </span><span class="code-line">        Time:  O(n * n!), n! permutations and an O(n) copy for each.</span><span class="code-line">        Space: O(n) extra for path, used, and the recursion stack.</span><span class="code-line">        """</span><span class="code-line">        # Part 1: Shared state</span><span class="code-line" data-source-key="result-init">        result = []</span><span class="code-line" data-source-key="path-init">        path = []</span><span class="code-line" data-source-key="used-init">        used = [False] * len(nums)   # used[i] is True while nums[i] is in path</span><span class="code-line"> </span><span class="code-line" data-source-key="dfs-def">        def dfs() -&gt; None:</span><span class="code-line">            # Part 2: Base case, every slot is filled.</span><span class="code-line" data-source-key="base-check">            if len(path) == len(nums):</span><span class="code-line" data-source-key="record">                result.append(path.copy())</span><span class="code-line" data-source-key="base-return">                return</span><span class="code-line"> </span><span class="code-line">            # Part 3: Try every element not placed yet.</span><span class="code-line">            # The loop starts at 0 each time because order matters.</span><span class="code-line" data-source-key="loop">            for i in range(len(nums)):</span><span class="code-line" data-source-key="used-check">                if used[i]:</span><span class="code-line" data-source-key="continue">                    continue</span><span class="code-line" data-source-key="mark">                used[i] = True          # 3a. choose nums[i] for this slot</span><span class="code-line" data-source-key="append">                path.append(nums[i])</span><span class="code-line" data-source-key="recurse">                dfs()                   # 3b. fill the remaining slots</span><span class="code-line" data-source-key="pop">                path.pop()              # 3c. unchoose, and free nums[i]</span><span class="code-line" data-source-key="unmark">                used[i] = False         #     for other orderings</span><span class="code-line"> </span><span class="code-line">        # Part 4: Start with an empty path.</span><span class="code-line" data-source-key="root-call">        dfs()</span><span class="code-line" data-source-key="return">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="perm-idea">
+        <h2 id="perm-idea">一层填一个位置</h2>
+        <p class="section-intro">把答案看成 n 个空位，从左到右逐个填。第 d 层决定第 d 个位置放谁：任何还没放进 <code>path</code> 的元素都可以。和组合不同，循环每次都从 0 开始，因为 [2, 1] 和 [1, 2] 是两个不同的排列。<code>used[i]</code> 回答“nums[i] 现在在不在 path 里”，检查是 O(1)。</p>
+        <div class="card-grid">
+          <article class="paper-card"><strong>两份状态一起撤销</strong><p>选择时改了两处：<code>used[i] = True</code> 和 <code>path.append</code>。撤销时也要两处都恢复：<code>path.pop()</code> 和 <code>used[i] = False</code>。漏掉后者，nums[i] 就永远不能出现在后面的排列里。</p></article>
+          <article class="paper-card"><strong>为什么不用 start</strong><p>组合用 start 防止“换个顺序再来一遍”；排列恰恰需要所有顺序。用 used 只排除“同一个元素用两次”，不排除先后顺序不同。</p></article>
+          <article class="paper-card"><strong>跳过 used 的元素</strong><p>图里看不到的“分支”就是被 <code>continue</code> 跳过的已用下标：深度 d 的节点循环 n 次，其中 d 次直接跳过，只剩 n − d 个子节点。</p></article>
+          <article class="paper-card"><strong>复杂度</strong><p>叶子共 n! 个，每个复制 path 需要 O(n)，时间 O(n·n!)。额外空间 O(n)：path、used 和递归栈都不超过 n。</p></article>
+        </div>
+      </section>
+
+      <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../permutations-ii/">全排列 II（有重复元素）</a><a href="../subsets/">子集</a><a href="../n-queens/">N 皇后</a><a href="../">全部题目</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/backtrack-lesson.js"></script>
+    <script>
+      (() => {
+        const BT = window.BacktrackLesson;
+        const nums = [1, 2, 3];
+        const n = nums.length;
+        const rec = BT.recorder();
+        const result = [];
+        const path = [];
+        const used = new Array(n).fill(false);
+        const show = values => `[${values.join(', ')}]`;
+
+        const panels = (i, bad = false) => [
+          { label: 'nums（i 是本轮下标）', kind: 'cells', items: nums.map((value, k) => ({ t: String(value), sub: k, tag: k === i ? 'i' : '', s: k === i ? (bad ? 'bad' : 'hot') : '' })) },
+          { label: 'used', kind: 'cells', items: used.map((flag, k) => ({ t: flag ? 'T' : 'F', s: flag ? 'hot' : 'dim' })) },
+          { label: 'path（已填的位置）', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })) },
+          { label: 'result', kind: 'chips', items: result.map(show), empty: '[]' }
+        ];
+
+        rec.frame({ label: '初始化 result、path、used', keys: ['result-init', 'path-init', 'used-init'], phase: '准备',
+          line: 'result = []; path = []; used = [False] * 3',
+          text: 'used[i] 记录 nums[i] 此刻是否在 path 里。全部为 False：一个位置都还没填。',
+          panels: panels(null) });
+
+        function dfs(id, parentId) {
+          rec.node(id, parentId, { label: path.length ? path.at(-1) : '∅', caption: show(path) });
+          rec.frame({ label: `调用 dfs()，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : ['recurse'],
+            phase: `填第 ${path.length} 个位置`, cur: id,
+            line: parentId === null ? 'dfs()  # path = []' : `dfs()  # path = ${show(path)}`,
+            text: parentId === null
+              ? '从空 path 开始，先决定第 0 个位置放谁。'
+              : `第 ${path.length - 1} 个位置放了 ${path.at(-1)}，递归去填第 ${path.length} 个位置。`,
+            panels: panels(null) });
+          if (path.length === n) {
+            result.push(path.slice());
+            rec.mark(id, 'answer');
+            rec.frame({ label: `位置填满，保存 ${show(path)}`, keys: ['base-check', 'record', 'base-return'], phase: '保存排列', cur: id,
+              line: `if len(path) == len(nums):  # 3 == 3；result.append(path.copy())；return`,
+              text: `3 个位置都填好了，保存 ${show(path)}（第 ${result.length} 个，共 3! = 6 个），然后返回。`,
+              panels: panels(null) });
+            return;
+          }
+          rec.frame({ label: `len(path) = ${path.length} < ${n}`, keys: ['base-check'], phase: '终止检查', cur: id,
+            line: `if len(path) == len(nums):  # ${path.length} != ${n} → False`,
+            text: `还有位置没填。循环从 i = 0 开始，尝试每个还没用过的元素。`,
+            panels: panels(null) });
+          for (let i = 0; i < n; i += 1) {
+            if (used[i]) {
+              rec.frame({ label: `i = ${i}：${nums[i]} 已在 path 中，跳过`, keys: ['used-check', 'continue'], phase: '跳过已用', cur: id,
+                line: `if used[${i}]:  # True → continue`,
+                text: `nums[${i}] = ${nums[i]} 已经放在 path 里了，同一个元素不能用两次，continue 看下一个下标。`,
+                panels: panels(i, true) });
+              continue;
+            }
+            used[i] = true;
+            path.push(nums[i]);
+            rec.frame({ label: `i = ${i}：把 ${nums[i]} 放进第 ${path.length - 1} 位`, keys: ['used-check', 'mark', 'append'], phase: '选择', cur: id,
+              line: `used[${i}] = True; path.append(${nums[i]})  # path = ${show(path)}`,
+              text: `nums[${i}] = ${nums[i]} 没被用过：标记 used[${i}]，并把它放进 path。两处状态都改了，回溯时两处都要恢复。`,
+              panels: panels(i) });
+            dfs(`${id}-${i}`, id);
+            path.pop();
+            used[i] = false;
+            rec.frame({ label: `撤销 ${nums[i]}：path = ${show(path)}`, keys: ['pop', 'unmark'], phase: '撤销选择', cur: id,
+              line: `path.pop(); used[${i}] = False  # path = ${show(path)}`,
+              text: `以 ${show([...path, nums[i]])} 开头的排列都找完了。弹出 ${nums[i]} 并把 used[${i}] 改回 False，让它能出现在别的排列的这个位置之后。`,
+              panels: panels(i) });
+          }
+        }
+
+        dfs('r', null);
+        rec.frame({ label: `return result：${result.length} 个排列`, keys: ['return'], phase: '完成', cur: 'r',
+          line: `return result  # ${result.map(show).join(', ')}`,
+          text: '6 个叶子对应 3! = 6 个排列。path 为空，used 全部恢复为 False。',
+          panels: panels(null) });
+
+        BT.mount({ root: document.getElementById('permutations-lab'), frames: rec.frames, nodes: rec.nodes, describe: '全排列回溯演示' });
+      })();
+    </script>
+  </body>
+</html>
