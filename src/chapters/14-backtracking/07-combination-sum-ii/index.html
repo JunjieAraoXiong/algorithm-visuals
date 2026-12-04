@@ -13,7 +13,7 @@
     <main id="combination-sum-ii-lab" class="bt-lesson">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Combination Sum II · <span lang="zh-CN">组合总和 II</span></h1></div></header>
-      <p class="problem">Given a collection of candidate numbers <code>candidates</code> (which may contain duplicates) and a <code>target</code>, return all unique combinations where the chosen numbers sum to <code>target</code>. Each number may only be used once in a combination. Example: <code>candidates = [2, 5, 2, 1, 2], target = 5</code> → <code>[[1, 2, 2], [5]]</code>.<span lang="zh-CN">LeetCode 40。候选数可能重复，每个元素最多用一次，结果不能有重复组合。它是两道已学题目的组合：Combination Sum 的 remaining 与 break 剪枝，加上 Subsets II 的同层去重；新变化只有递归时传 i + 1。</span></p>
+      <p class="problem">Given a collection of candidate numbers <code>candidates</code> (which may contain duplicates) and a <code>target</code>, return all unique combinations where the chosen numbers sum to <code>target</code>. Each number may only be used once in a combination. Example: <code>candidates = [2, 5, 2, 1, 2], target = 5</code> → <code>[[1, 2, 2], [5]]</code>.<span lang="zh-CN">LeetCode 40。候选数可能重复，每个元素最多用一次，结果不能有重复组合。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="组合总和 II回溯演示">
@@ -25,7 +25,7 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="组合总和 II回溯演示">
-            <svg data-scene role="img" aria-label="上方是递归树，节点里是剩余的 remaining，实心节点是和为 target 的组合，↷ 是同层跳过的重复值，✕ 是 break 剪掉的分支；下方是排序后的 candidates、path 和 result。"></svg>
+            <svg data-scene role="img" aria-label="上方是递归树，节点里是剩余的 remaining，实心节点是和为 target 的组合，标 ↷ 的 +值 是同层跳过的重复值，标 ✕ 的 +值 是 break 剪掉的分支；下方是排序后的 candidates、path 和 result。"></svg>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
         </section>
@@ -39,7 +39,7 @@
 
       <section class="section" aria-labelledby="cs2-idea">
         <h2 id="cs2-idea">三处改动，各管一件事</h2>
-        <p class="section-intro">节点里的数字是 <code>remaining</code>：还差多少凑到 target。它降到 0 就保存 path；循环中遇到比 remaining 大的数就 break。排序同时服务于两个剪枝：重复值相邻，大数在后。</p>
+        <p class="section-intro">它是两道已学题目的组合：Combination Sum 的 <code>remaining</code> 与 break 剪枝，加上 Subsets II 的同层去重；新变化只有递归时传 <code>i + 1</code>。</p>
         <div class="card-grid">
           <article class="paper-card"><strong>i + 1：每个元素只用一次</strong><p>Combination Sum 递归传 <code>i</code>，同一个数可以再选；这里传 <code>i + 1</code>，下标 i 用过就不再出现。但值相同的另一个元素（另一个下标）仍可以选，所以 [1, 2, 2] 合法。</p></article>
           <article class="paper-card"><strong>↷ 同层去重</strong><p>与 Subsets II 完全相同：<code>i &gt; start</code> 且与前一个值相等，说明这一层已经用这个值开过一条分支，再开只会得到重复组合。去重检查放在 break 之前，被跳过的元素不会被误判。</p></article>
@@ -69,14 +69,17 @@
             const tags = [k === start ? 'start' : '', k === i ? 'i' : ''].filter(Boolean).join('/');
             return { t: String(value), sub: k, tag: tags, s: k === i ? (mark || 'hot') : start !== null && k < start ? 'dim' : '' };
           }) },
-          { label: 'path', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })) },
-          { label: 'result', kind: 'chips', items: result.map(show), empty: '[]' }
+          ...tail()
+        ];
+        const tail = () => [
+          { label: 'path', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })), group: 'state' },
+          { label: 'result', kind: 'chips', items: result.map(show), empty: '[]', group: 'state' }
         ];
 
         rec.frame({ label: '输入与 target', keys: ['func'], phase: '题面',
           line: 'candidates = [2, 5, 2, 1, 2], target = 5',
           text: '有三个 2。每个元素最多用一次，但不同下标上的 2 可以同时出现在一个组合里。',
-          panels: [{ label: 'candidates（原始顺序）', kind: 'cells', items: original.map((value, k) => ({ t: String(value), sub: k })) }] });
+          panels: [{ label: 'candidates（原始顺序）', kind: 'cells', items: original.map((value, k) => ({ t: String(value), sub: k, tag: '' })) }, ...tail()] });
         candidates.sort((a, b) => a - b);
         rec.frame({ label: '排序：[1, 2, 2, 2, 5]', keys: ['sort', 'result-init', 'path-init'], phase: '准备',
           line: 'candidates.sort()  # [1, 2, 2, 2, 5]；result = []；path = []',
@@ -89,8 +92,10 @@
             phase: `dfs(${start}, ${remaining})`, cur: id,
             line: parentId === null ? 'dfs(0, target)  # remaining = 5' : `dfs(i + 1, remaining - num)  # dfs(${start}, ${remaining})`,
             text: parentId === null
-              ? '从下标 0 出发，还差 5。'
-              : `选了 ${path.at(-1)}，还差 ${remaining}。下一个数只能从下标 ${start} 往后选（i + 1：刚用的元素不能再用）。`,
+              ? '树上每个节点里的数是 remaining（还差多少）。从下标 0 出发，remaining = 5。'
+              : remaining === 0
+                ? `选了 ${path.at(-1)}，还差 0：path 的和正好等于 target。`
+                : `选了 ${path.at(-1)}，还差 ${remaining}。下一个数只能从下标 ${start} 往后选（i + 1：刚用的元素不能再用）。`,
             panels: panels(start, null, '', remaining) });
           if (remaining === 0) {
             result.push(path.slice());
@@ -104,7 +109,7 @@
           for (let i = start; i < candidates.length; i += 1) {
             if (i > start && candidates[i] === candidates[i - 1]) {
               const ghost = `${id}-${i}`;
-              rec.node(ghost, id, { label: candidates[i] });
+              rec.node(ghost, id, { label: `+${candidates[i]}` });
               rec.mark(ghost, 'skipped');
               rec.frame({ label: `i = ${i}：同层重复的 ${candidates[i]}，跳过`, keys: ['loop', 'dup-check', 'continue'], phase: '同层去重', cur: id,
                 line: `if ${i} > ${start} and candidates[${i}] == candidates[${i - 1}]:  # continue`,
@@ -115,7 +120,7 @@
             const num = candidates[i];
             if (num > remaining) {
               const ghost = `${id}-${i}`;
-              rec.node(ghost, id, { label: num });
+              rec.node(ghost, id, { label: `+${num}` });
               rec.mark(ghost, 'pruned');
               rec.frame({ label: `i = ${i}：${num} > ${remaining}，break`, keys: ['num', 'big-check', 'break'], phase: 'break 剪枝', cur: id,
                 line: `num = ${num}; if num > remaining:  # ${num} > ${remaining} → break`,
@@ -124,17 +129,20 @@
               break;
             }
             path.push(num);
-            rec.frame({ label: `i = ${i}：选 ${num}`, keys: ['num', 'big-check', 'append'], phase: `dfs(${start}, ${remaining}) 的循环`, cur: id,
-              line: `num = ${num}; ${num} <= ${remaining}; path.append(${num})  # path = ${show(path)}`,
-              text: i === start && i > 0 && candidates[i] === candidates[i - 1]
-                ? `i == start：值与前一个相同，但前一个是上一层选进 path 的，不是兄弟分支，所以可以选。选 ${num} 后还差 ${remaining - num}。`
+            const sameAsParent = i === start && i > 0 && candidates[i] === candidates[i - 1];
+            rec.frame({ label: `i = ${i}：选 ${num}`, keys: sameAsParent ? ['dup-check', 'num', 'big-check', 'append'] : ['num', 'big-check', 'append'], phase: `dfs(${start}, ${remaining}) 的循环`, cur: id,
+              line: `${sameAsParent ? `if ${i} > ${start} and …:  # False（i == start）；` : ''}num = ${num}; ${num} <= ${remaining}; path.append(${num})  # path = ${show(path)}`,
+              text: sameAsParent
+                ? `i == start：前一个 ${num} 是上一层选进 path 的，不是兄弟分支，可以选。选 ${num} 后还差 ${remaining - num}。`
                 : `${num} 不超过还差的 ${remaining}，选它，path = ${show(path)}，还差 ${remaining - num}。`,
               panels: panels(start, i, '', remaining) });
             dfs(i + 1, remaining - num, `${id}-${i}`, id, `+${num}`);
             path.pop();
             rec.frame({ label: `撤销 ${num}：path = ${show(path)}`, keys: ['pop'], phase: '撤销选择', cur: id,
               line: `path.pop()  # path = ${show(path)}`,
-              text: `以 ${show([...path, num])} 开头的分支都探索完了，pop 后试下一个候选。`,
+              text: i === candidates.length - 1
+                ? `以 ${show([...path, num])} 开头的分支都探索完了。${num} 是最后一个候选，pop 后循环结束，dfs(${start}, ${remaining}) 返回。`
+                : `以 ${show([...path, num])} 开头的分支都探索完了，pop 后试下一个候选。`,
               panels: panels(start, i, '', remaining) });
           }
         }

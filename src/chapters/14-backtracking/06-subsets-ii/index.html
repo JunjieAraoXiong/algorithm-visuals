@@ -13,7 +13,7 @@
     <main id="subsets-ii-lab" class="bt-lesson">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Subsets II · <span lang="zh-CN">子集 II</span></h1></div></header>
-      <p class="problem">Given an integer array <code>nums</code> that may contain duplicates, return all possible subsets. The solution set must not contain duplicate subsets. Example: <code>nums = [2, 1, 2]</code> → <code>[[], [1], [1,2], [1,2,2], [2], [2,2]]</code>.<span lang="zh-CN">LeetCode 90。数组里可能有重复值。同一个子集里可以有多个相同的值，但同一个子集不能输出两次：两个 2 选哪一个组成 [1, 2]，结果都一样，只能算一次。</span></p>
+      <p class="problem">Given an integer array <code>nums</code> that may contain duplicates, return all possible subsets. The solution set must not contain duplicate subsets. Example: <code>nums = [2, 1, 2]</code> → <code>[[], [1], [1,2], [1,2,2], [2], [2,2]]</code>.<span lang="zh-CN">LeetCode 90。两个 2 选哪一个组成 [1, 2]，结果都一样，只能算一次。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="子集 II回溯演示">
@@ -64,18 +64,22 @@
         const show = values => `[${values.join(', ')}]`;
 
         const panels = (start, i, bad = false) => [
-          { label: 'nums（排序后；start 是本层起点，i 是本轮候选）', kind: 'cells', items: nums.map((value, k) => {
+          { label: 'nums（排序后）', kind: 'cells', group: 'top', items: nums.map((value, k) => {
             const tags = [k === start ? 'start' : '', k === i ? 'i' : ''].filter(Boolean).join('/');
             return { t: String(value), sub: k, tag: tags, s: k === i ? (bad ? 'bad' : 'hot') : start !== null && k < start ? 'dim' : '' };
           }) },
-          { label: 'path', kind: 'cells', stack: true, items: path.map(value => ({ t: String(value) })) },
+          { label: 'path', kind: 'cells', group: 'top', stack: true, items: path.map(value => ({ t: String(value) })) },
           { label: 'res', kind: 'chips', items: res.map(show), empty: '[]' }
         ];
 
         rec.frame({ label: '输入 [2, 1, 2]', keys: ['func'], phase: '题面',
           line: 'nums = [2, 1, 2]  # 两个 2 值相同',
           text: '有两个 2。如果不处理，[1, 2] 会因为“选第一个 2”和“选第二个 2”各出现一次。',
-          panels: [{ label: 'nums（原始顺序）', kind: 'cells', items: original.map((value, k) => ({ t: String(value), sub: k })) }] });
+          panels: [
+            { label: 'nums（原始顺序）', kind: 'cells', group: 'top', items: original.map((value, k) => ({ t: String(value), sub: k, tag: '' })) },
+            { label: 'path', kind: 'cells', group: 'top', stack: true, items: [] },
+            { label: 'res', kind: 'chips', items: [], empty: '[]' }
+          ] });
         nums.sort((a, b) => a - b);
         rec.frame({ label: '排序：[1, 2, 2]', keys: ['sort', 'res-init', 'path-init'], phase: '准备',
           line: 'nums.sort()  # [1, 2, 2]；res = []；path = []',
@@ -87,7 +91,11 @@
           rec.frame({ label: `调用 dfs(${start})，path = ${show(path)}`, keys: parentId === null ? ['root-call'] : ['recurse'],
             phase: `dfs(${start})`, cur: id,
             line: parentId === null ? 'dfs(0)' : `dfs(i + 1)  # 进入 dfs(${start})`,
-            text: parentId === null ? '从下标 0、空 path 开始。' : `path = ${show(path)}，接下来只能从下标 ${start} 往后选。`,
+            text: parentId === null
+              ? '从下标 0、空 path 开始。'
+              : start === nums.length
+                ? `path = ${show(path)}，下标已到末尾，没有候选可选。`
+                : `path = ${show(path)}，接下来只能从下标 ${start} 往后选。`,
             panels: panels(start, null) });
           res.push(path.slice());
           rec.mark(id, 'answer');
@@ -125,7 +133,9 @@
             line: `for i in range(${start}, 3):  # 循环结束`,
             text: start >= nums.length
               ? `start = ${start} 已到末尾，循环一次都不执行，函数自然返回——这就是本题的“终止条件”。`
-              : `下标 ${start} 之后的候选都处理完了，返回上一层。`,
+              : parentId === null
+                ? `下标 ${start} 之后的候选都处理完了，最外层调用结束，回到主函数执行 return res。`
+                : `下标 ${start} 之后的候选都处理完了，返回上一层。`,
             panels: panels(start, null) });
         }
 

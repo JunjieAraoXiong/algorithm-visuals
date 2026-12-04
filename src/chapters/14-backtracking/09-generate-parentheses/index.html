@@ -13,7 +13,7 @@
     <main id="generate-parentheses-lab" class="bt-lesson">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Generate Parentheses · <span lang="zh-CN">括号生成</span></h1></div></header>
-      <p class="problem">Given <code>n</code> pairs of parentheses, write a function to generate all combinations of well-formed parentheses. Example: <code>n = 3</code> → <code>["((()))", "(()())", "(())()", "()(())", "()()()"]</code>.<span lang="zh-CN">LeetCode 22。给定 n 对括号，返回所有长度为 2n 的合法括号串。先生成全部 2²ⁿ 个串再筛选可行但浪费；更好的是只构建“还能变成合法串”的前缀。</span></p>
+      <p class="problem">Given <code>n</code> pairs of parentheses, write a function to generate all combinations of well-formed parentheses. Example: <code>n = 3</code> → <code>["((()))", "(()())", "(())()", "()(())", "()()()"]</code>.<span lang="zh-CN">LeetCode 22。给定 n 对括号，返回所有长度为 2n 的合法括号串。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="括号生成回溯演示">
@@ -25,7 +25,7 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="括号生成回溯演示">
-            <svg data-scene role="img" aria-label="上方是递归树，节点里是刚加入的括号，实心节点是长度 2n 的合法串；下方是 open_count、close_count、path 和 result。"></svg>
+            <svg data-scene role="img" aria-label="上方是递归树，节点里是刚加入的括号，实心叶子是长度 2n 的合法串，完整的串写在它下方；树下是 open_count、close_count 和 path。"></svg>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
         </section>
@@ -62,14 +62,16 @@
         const path = [];
         const str = () => path.join('') || '""';
 
-        const panels = (openCount, closeCount, focus = '') => [
+        const panels = (openCount, closeCount, focus = '') => {
+          const f = focus.split(' ');
+          return [
           { label: '计数（参数，每层独立）', kind: 'cells', items: openCount === null ? [] : [
-            { t: `open_count = ${openCount} / ${n}`, s: focus === 'open' ? 'hot' : focus === 'open-bad' ? 'bad' : '' },
-            { t: `close_count = ${closeCount}`, s: focus === 'close' ? 'hot' : focus === 'close-bad' ? 'bad' : '' }
+            { t: `open_count = ${openCount} / ${n}`, s: f.includes('open') ? 'hot' : f.includes('open-bad') ? 'bad' : '' },
+            { t: `close_count = ${closeCount}`, s: f.includes('close') ? 'hot' : f.includes('close-bad') ? 'bad' : '' }
           ], empty: '—' },
-          { label: `path（长度目标 2n = ${2 * n}）`, kind: 'cells', stack: true, items: path.map(ch => ({ t: ch })) },
-          { label: 'result', kind: 'chips', items: result.map(value => `"${value}"`), empty: '[]' }
-        ];
+          { label: `path（长度目标 2n = ${2 * n}）`, kind: 'cells', stack: true, items: path.map(ch => ({ t: ch })) }
+          ];
+        };
 
         rec.frame({ label: '初始化 result 与 path', keys: ['result-init', 'path-init'], phase: '准备',
           line: 'result = []; path = []  # n = 3',
@@ -82,7 +84,7 @@
             keys: parentId === null ? ['root-call'] : [via === '(' ? 'open-call' : 'close-call'],
             phase: `dfs(${openCount}, ${closeCount})`, cur: id,
             line: parentId === null ? 'dfs(0, 0)' : via === '(' ? `dfs(open_count + 1, close_count)  # dfs(${openCount}, ${closeCount})` : `dfs(open_count, close_count + 1)  # dfs(${openCount}, ${closeCount})`,
-            text: parentId === null ? '还没有放任何括号。' : `加了 "${via}"，前缀变为 ${str()}：左括号用了 ${openCount} 个，右括号用了 ${closeCount} 个。`,
+            text: parentId === null ? '节点里是这一步加入的括号；实心叶子下方是完整的串。还没有放任何括号。' : `加了 "${via}"，前缀变为 ${str()}：左括号用了 ${openCount} 个，右括号用了 ${closeCount} 个。`,
             panels: panels(openCount, closeCount) });
           if (path.length === 2 * n) {
             result.push(path.join(''));
@@ -105,28 +107,28 @@
               line: `path.pop()  # path = ${str()}`,
               text: `以 ${path.join('')}( 开头的串都找完了，弹出 "("，再看能不能加 ")"。`,
               panels: panels(openCount, closeCount) });
-          } else {
-            rec.frame({ label: `open_count == ${n}：不能再加 "("`, keys: ['base-check', 'open-check'], phase: '左括号用完', cur: id,
-              line: `if open_count < n:  # ${openCount} < ${n} → False`,
-              text: `${n} 个左括号都用了，这一层只能考虑 ")"。`,
-              panels: panels(openCount, closeCount, 'open-bad') });
           }
           if (closeCount < openCount) {
             path.push(')');
-            rec.frame({ label: `close_count ${closeCount} < ${openCount}：加 ")"`, keys: ['close-check', 'close-append'], phase: '加右括号', cur: id,
-              line: `if close_count < open_count:  # ${closeCount} < ${openCount} → path.append(")")`,
-              text: `还有 ${openCount - closeCount} 个左括号没配对，加 ")" 合法，前缀变为 ${str()}。`,
-              panels: panels(openCount, closeCount, 'close') });
+            const openDone = openCount === n;
+            rec.frame({ label: openDone ? `左括号用完，只能加 ")"` : `close_count ${closeCount} < ${openCount}：加 ")"`,
+              keys: openDone ? ['base-check', 'open-check', 'close-check', 'close-append'] : ['close-check', 'close-append'],
+              phase: openDone ? '左括号用完，加右括号' : '加右括号', cur: id,
+              line: `${openDone ? `if open_count < n:  # ${openCount} < ${n} → False；` : ''}if close_count < open_count:  # ${closeCount} < ${openCount} → path.append(")")`,
+              text: openDone
+                ? `"(" 已用完，不能再加；${openCount - closeCount} 个 "(" 待配对，加 ")"。`
+                : `还有 ${openCount - closeCount} 个左括号没配对，加 ")" 合法，前缀变为 ${str()}。`,
+              panels: panels(openCount, closeCount, openDone ? 'open-bad close' : 'close') });
             dfs(openCount, closeCount + 1, id + 'c', id, ')');
             path.pop();
             rec.frame({ label: `撤销 ")"：path = ${str()}`, keys: ['close-pop'], phase: '撤销', cur: id,
               line: `path.pop()  # path = ${str()}`,
-              text: `两个选择都探索过了，dfs(${openCount}, ${closeCount}) 返回上一层。`,
+              text: `${openCount < n ? '"(" 和 ")" 两个分支' : '左括号已用完，唯一的 ")" 分支'}都探索完了，dfs(${openCount}, ${closeCount}) ${parentId === null ? '返回主函数' : '返回上一层'}。`,
               panels: panels(openCount, closeCount) });
           } else {
             rec.frame({ label: `close_count == open_count：不能加 ")"`, keys: ['close-check'], phase: '没有可配对的 "("', cur: id,
               line: `if close_count < open_count:  # ${closeCount} < ${openCount} → False`,
-              text: `左右括号一样多，此时加 ")" 会出现没有配对的右括号，前缀就不可能合法了。dfs(${openCount}, ${closeCount}) 返回。`,
+              text: `左右括号一样多，此时加 ")" 会出现没有配对的右括号，前缀就不可能合法了。dfs(${openCount}, ${closeCount}) ${parentId === null ? '返回主函数' : '返回'}。`,
               panels: panels(openCount, closeCount, 'close-bad') });
           }
         }
@@ -137,7 +139,7 @@
           text: '5 个合法串，等于第 3 个卡特兰数。树上没有一条死路：两条规则让每个前缀都能补全。',
           panels: panels(null, null) });
 
-        BT.mount({ root: document.getElementById('generate-parentheses-lab'), frames: rec.frames, nodes: rec.nodes, describe: '括号生成回溯演示' });
+        BT.mount({ root: document.getElementById('generate-parentheses-lab'), frames: rec.frames, nodes: rec.nodes, levelGap: [42, 36], describe: '括号生成回溯演示' });
       })();
     </script>
   </body>

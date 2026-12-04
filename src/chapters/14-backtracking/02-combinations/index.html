@@ -44,7 +44,7 @@
           <article class="paper-card"><strong>不变式</strong><p>进入 <code>dfs(start)</code> 时：path 中的数互不相同且严格递增，都小于 start，长度不超过 k。递归调用会改变具体状态，但这几条关系一直成立。</p></article>
           <article class="paper-card"><strong>为什么传 i + 1 而不是 start + 1</strong><p>剩下的搜索范围由“实际选了谁”决定。选了 3 之后，下一个数必须大于 3；如果传 <code>start + 1</code>，就可能再选到 2，得到 [3, 2] 这种重复的逆序组合。</p></article>
           <article class="paper-card"><strong>range(start, n + 1)</strong><p>候选是整数本身，不是数组下标，所以直接 <code>append(i)</code>。Python 的 range 不含终点，写 <code>n + 1</code> 才能取到 n。</p></article>
-          <article class="paper-card"><strong>白走的分支</strong><p>图中节点 4 没有子节点：path = [4] 时只剩 0 个数可选，凑不满 k = 2。这条分支进去了，什么也没得到。下面的剪枝就是在循环上界里提前排除这种情况。</p></article>
+          <article class="paper-card"><strong>白走的分支</strong><p>图中虚线节点 4：path = [4] 时只剩 0 个数可选，凑不满 k = 2。这条分支进去了，什么也没得到。下面的剪枝就是在循环上界里提前排除这种情况。</p></article>
         </div>
       </section>
 
@@ -90,7 +90,9 @@
             line: parentId === null ? 'dfs(1)  # 最小的候选是整数 1' : `dfs(i + 1)  # 进入 dfs(${start})`,
             text: parentId === null
               ? '从 1 开始：一个数都没选，所有整数都可用。'
-              : `选了 ${path.at(-1)} 之后，下一个数只能从 ${start} 开始选，保证 path 严格递增、不会重复。`,
+              : path.length === k
+                ? `选了 ${path.at(-1)} 之后 path 已有 k 个数，进入 dfs(${start}) 会先命中终止检查。`
+                : `选了 ${path.at(-1)} 之后，下一个数只能从 ${start} 开始选，保证 path 严格递增、不会重复。`,
             panels: panels(start, null) });
           if (path.length === k) {
             rec.frame({ label: `len(path) == ${k}，保存`, keys: ['base-check'], phase: '终止检查', cur: id,
@@ -107,7 +109,9 @@
           }
           rec.frame({ label: `len(path) = ${path.length} < ${k}`, keys: ['base-check'], phase: '终止检查', cur: id,
             line: `if len(path) == k:  # ${path.length} != ${k} → False`,
-            text: `还差 ${k - path.length} 个数。for 循环会从 ${start} 到 ${n} 逐个尝试作为下一个数。`,
+            text: start > n
+              ? `还差 ${k - path.length} 个数，但 start = ${start} 已超过 n = ${n}，没有数可选。`
+              : `还差 ${k - path.length} 个数。for 循环会从 ${start} 到 ${n} 逐个尝试作为下一个数。`,
             panels: panels(start, null) });
           let tried = false;
           for (let i = start; i <= n; i += 1) {
@@ -128,7 +132,9 @@
           rec.frame({ label: `dfs(${start}) 循环结束`, keys: ['loop'], phase: '返回', cur: id,
             line: tried ? `for i in range(${start}, ${n + 1}):  # 候选用完` : `for i in range(${start}, ${n + 1}):  # 空范围，一次都不执行`,
             text: tried
-              ? `${start} 到 ${n} 都试过了，dfs(${start}) 返回，回到上一层。`
+              ? (parentId === null
+                ? `${start} 到 ${n} 都试过了，最外层调用结束，回到主函数执行 return res。`
+                : `${start} 到 ${n} 都试过了，dfs(${start}) 返回，回到上一层。`)
               : `range(${start}, ${n + 1}) 是空的：path = ${show(path)} 后面已没有可选的数，长度凑不到 k。这条分支没有产出，直接返回——这正是剪枝要提前排除的情况。`,
             panels: panels(start, null) });
         }
