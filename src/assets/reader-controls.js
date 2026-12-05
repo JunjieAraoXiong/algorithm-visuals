@@ -17,8 +17,11 @@
         const fits = bottom - top <= scroller.clientHeight;
         const visibleBottom = fits ? bottom : lines[0].getBoundingClientRect().bottom + offset;
         if (top < scroller.scrollTop || visibleBottom > scroller.scrollTop + scroller.clientHeight) {
-          const room = fits ? Math.max(0, (scroller.clientHeight - (bottom - top)) / 2) : 0;
-          scroller.scrollTo({top: Math.max(0, top - room), behavior: 'auto'});
+          const margin = fits ? Math.min(scroller.clientHeight * .25, 72) : 0;
+          const target = top < scroller.scrollTop || !fits
+            ? top - margin
+            : Math.min(bottom + margin - scroller.clientHeight, top - margin);
+          scroller.scrollTo({top: Math.max(0, target), behavior: 'auto'});
         }
       };
       const schedule = () => {

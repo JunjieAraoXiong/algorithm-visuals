@@ -312,7 +312,12 @@
       const top = Math.min(...lineRects.map(rect => rect.top)) + contentOffset;
       const bottom = Math.max(...lineRects.map(rect => rect.bottom)) + contentOffset;
       if (top < codeScroll.scrollTop || bottom > codeScroll.scrollTop + codeScroll.clientHeight) {
-        const targetTop = Math.max(0, top - Math.max(0, (codeScroll.clientHeight - (bottom - top)) / 2));
+        // Move only as far as needed, keeping a few lines of context, so the
+        // reader's place in the program does not jump to the centre each time.
+        const margin = Math.min(codeScroll.clientHeight * .25, 72);
+        const targetTop = Math.max(0, top < codeScroll.scrollTop
+          ? top - margin
+          : Math.min(bottom + margin - codeScroll.clientHeight, top - margin));
         const reducedMotion = motion?.reduced ?? window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         codeScroll.scrollTo({top: targetTop, behavior: reducedMotion ? 'auto' : 'smooth'});
       }
