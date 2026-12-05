@@ -72,14 +72,17 @@ test('every guide keeps readable dark diagrams and usable trace controls in its 
       const back = document.querySelector('a.back-link[href="../"]');
       const theme = document.querySelector('[data-theme-toggle]');
       const workspace = document.querySelector('[data-learning-layout]');
+      const animation = workspace.querySelector('[data-animation-panel]') || workspace;
       const titleBox = title.getBoundingClientRect();
       const backBox = back.getBoundingClientRect();
       const themeBox = theme.getBoundingClientRect();
       return {
         sharedNavigationRow: Math.abs((backBox.top + backBox.bottom) / 2 - (themeBox.top + themeBox.bottom) / 2) <= 2,
         titleBelowNavigation: titleBox.top >= Math.max(backBox.bottom, themeBox.bottom),
-        titleAboveWorkspace: titleBox.bottom <= workspace.getBoundingClientRect().top + 1,
-        titleOutsideAnimation: !workspace.contains(title)
+        // The title may sit in the workspace's left column, above the diagram,
+        // so the complete code can use the full height of the right column.
+        titleAboveWorkspace: titleBox.bottom <= animation.getBoundingClientRect().top + 1,
+        titleOutsideAnimation: !animation.contains(title)
       };
     });
     expect(header, `${slug}: navigation and heading compete with the animation`).toEqual({
