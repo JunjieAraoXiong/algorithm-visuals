@@ -45,7 +45,7 @@
     bar.setAttribute('aria-labelledby', 'progress-panel-title');
     const levels = [['easy', 'Easy', '简单'], ['medium', 'Medium', '中等'], ['hard', 'Hard', '困难']];
     const zhOf = button => button.querySelector('[lang]')?.textContent || '';
-    const scopes = companyButtons.map(button => `<button type="button" class="progress-scope" data-progress-scope="${button.dataset.tag}" aria-pressed="false">${nameOf(button)}<span lang="zh-CN">${zhOf(button)}</span><span class="segment-count" data-scope-count="${button.dataset.tag}"></span></button>`).join('');
+    const scopes = companyButtons.map(button => `<button type="button" class="progress-scope" data-progress-scope="${button.dataset.tag}" aria-pressed="false">${nameOf(button)}${zhOf(button) ? `<span lang="zh-CN">${zhOf(button)}</span>` : ''}<span class="segment-count" data-scope-count="${button.dataset.tag}"></span></button>`).join('');
     bar.innerHTML = `
       ${companyIds.length ? `<div class="progress-scopes" role="group" aria-label="题单 · Question set"><span class="progress-scopes-label">题单<span lang="en">Question set</span></span><button type="button" class="progress-scope" data-progress-scope="" aria-pressed="true">全部题目<span lang="en">All</span><span class="segment-count" data-scope-count=""></span></button>${scopes}</div>` : ''}
       <div class="progress-ring" aria-hidden="true">
