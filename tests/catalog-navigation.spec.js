@@ -1,8 +1,14 @@
 const { test, expect } = require('@playwright/test');
+const registry = require('../src/questions.json');
+
+// Counts follow the registry so adding a question does not break these checks.
+const questions = registry.chapters.flatMap(chapter => chapter.questions);
+const TOTAL = questions.length;
+const tagged = (...ids) => questions.filter(question => ids.every(id => question.tags.includes(id))).length;
 
 test('chapter and search state survives reload and browser navigation', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
   await page.locator('.chapter-link[data-chapter="linked-lists"]').click();
   await expect(page.locator('.card:visible')).toHaveCount(10);
   await page.getByRole('searchbox', { name: '搜索题目或模式' }).fill('递归');
@@ -11,14 +17,14 @@ test('chapter and search state survives reload and browser navigation', async ({
   await expect(page.getByRole('searchbox')).toHaveValue('递归');
   await expect(page.locator('.card:visible')).toHaveCount(1);
   await page.goBack();
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
 });
 
 test('an empty search can recover, and matching questions navigate to working guides', async ({ page }) => {
   await page.goto('/?q=not-a-real-algorithm');
   await expect(page.getByRole('heading', { name: '没有找到匹配的图解' })).toBeVisible();
   await page.getByRole('button', { name: '清除筛选' }).click();
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
   await page.getByRole('searchbox').fill('invert');
   await page.locator('.card:visible').click();
   const next = page.locator('[data-action="next"]:visible').first();
@@ -30,7 +36,7 @@ test('the complete catalog remains usable without JavaScript', async ({ browser,
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
   await page.locator('.card[href="./reverse-linked-list/"]').click();
   await expect(page).toHaveURL(/\/reverse-linked-list\//);
   await context.close();
@@ -55,18 +61,18 @@ test('company and topic tag filters combine, persist in the URL, and clear', asy
   await expect(page.locator('.card[href="./lru-cache/"] .chip-company')).toHaveText(/Google/);
   await design.click();
   await expect(design).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.card:visible')).toHaveCount(14);
+  await expect(page.locator('.card:visible')).toHaveCount(tagged('design'));
   await expect(page.locator('.card[href="./lru-cache/"]')).toBeVisible();
   await google.click();
   await expect(page).toHaveURL(/tags=design%2Cgoogle/);
-  await expect(page.locator('.card:visible')).toHaveCount(13);
+  await expect(page.locator('.card:visible')).toHaveCount(tagged('design', 'google'));
   await expect(page.locator('.card[href="./serialize-and-deserialize-a-binary-tree/"]')).toBeHidden();
   await page.reload();
-  await expect(page.locator('.card:visible')).toHaveCount(13);
+  await expect(page.locator('.card:visible')).toHaveCount(tagged('design', 'google'));
   await expect(google).toHaveAttribute('aria-pressed', 'true');
   await design.click();
   await google.click();
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
   await page.getByRole('searchbox').fill('设计数据结构');
   await expect(page.locator('.card[href="./design-hashmap/"]')).toBeVisible();
 });
@@ -84,7 +90,7 @@ test('lesson pages mark completion and review, and the catalog filters by them',
   await page.locator('[data-progress="review"]').click();
 
   await page.goto('/');
-  await expect(page.locator('[data-progress-summary]')).toHaveText('已完成 1 / 129');
+  await expect(page.locator('[data-progress-summary]')).toHaveText(`已完成 1 / ${TOTAL}`);
   await expect(page.locator('.card[href="./subsets/"] .card-badge-done')).toBeVisible();
   await page.locator('[data-progress-filter="review"]').click();
   await expect(page).toHaveURL(/progress=review/);
@@ -92,9 +98,9 @@ test('lesson pages mark completion and review, and the catalog filters by them',
   await page.locator('[data-progress-filter="done"]').click();
   await expect(page.locator('.card:visible')).toHaveCount(1);
   await page.locator('[data-progress-filter="todo"]').click();
-  await expect(page.locator('.card:visible')).toHaveCount(128);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL - 1);
   await page.locator('[data-progress-filter="todo"]').click();
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
 
   await page.goto('/subsets/');
   await page.locator('[data-progress="done"]').click();
@@ -113,7 +119,7 @@ test('progress can switch to a company question set, in step with the company fi
   const chip = page.locator('.tag-company[data-tag="google"]');
   const total = Number(await chip.locator('.tag-count').textContent());
   expect(total).toBeGreaterThan(0);
-  await expect(summary).toHaveText('已完成 2 / 129');
+  await expect(summary).toHaveText(`已完成 2 / ${TOTAL}`);
   await expect(google).toContainText(`1/${total}`);
 
   await google.click();
@@ -129,7 +135,7 @@ test('progress can switch to a company question set, in step with the company fi
 
   await page.locator('[data-progress-scope=""]').click();
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
-  await expect(summary).toHaveText('已完成 2 / 129');
+  await expect(summary).toHaveText(`已完成 2 / ${TOTAL}`);
   await expect(page.locator('.card:visible')).toHaveCount(2);
 
   // Picking the company chip in the filters switches the progress view too.
