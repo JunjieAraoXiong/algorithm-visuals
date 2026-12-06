@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Merging Communities 合并社区：用并查集（Union-Find）维护社区。每个社区是一棵指向代表的 parent 树；按大小合并把小社区挂到大社区的代表下，find 递归返回时做路径压缩。" />
+    <title>Merging Communities · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .ops, .stack { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .ops strong, .stack strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .ops ol { margin: 0; padding: 0; list-style: none; font: 12px/1.65 monospace; }
+      .ops li { display: flex; gap: 6px; color: #999; overflow-wrap: anywhere; }
+      .ops li::before { content: ""; flex: none; width: 1.2em; }
+      .ops li.is-done { color: #555; }
+      .ops li.is-done::before { content: "✓"; }
+      .ops li.is-current { color: #272727; font-weight: 700; }
+      .ops li.is-current::before { content: "▸"; }
+      .ops li.is-quick::after { content: "（快速）"; color: #999; font-weight: 400; }
+      .ops .output { margin: 6px 0 0; padding-top: 5px; border-top: 1px dashed #b7b7b1; color: #272727; font: 12px/1.5 monospace; }
+      .stack ol { display: flex; flex-direction: column-reverse; gap: 3px; margin: 0; padding: 0; list-style: none; font: 12px/1.4 monospace; }
+      .stack li { padding: 2px 6px; border: 1px solid #b7b7b1; overflow-wrap: anywhere; }
+      .stack li:last-child { border-color: #272727; }
+      .stack .empty { color: #999; border-style: dashed; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="communities-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Merging Communities · 合并社区</h1></div></header>
+      <p class="problem">There are n people numbered 0 to n − 1, each initially in a separate community. When two people from different communities connect, their communities merge. Implement <code>connect(x, y)</code> and <code>get_community_size(x)</code>, which returns the size of x's community.<span lang="zh-CN">示例：n = 5，依次 connect(0, 1)、connect(1, 2)、get_community_size(3)、get_community_size(0)、connect(3, 4)、get_community_size(4)，输出 [1, 3, 2]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="合并社区逐步执行">
+          <label class="settings">示例 <select data-case aria-label="合并社区示例"><option value="book">示例 1：书中例子（输出 [1, 3, 2]）</option><option value="compress">示例 2：路径压缩（深链 0→1→3→7）</option><option value="size">示例 3：按大小合并（6 人社区 vs 2 人社区）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="合并社区执行状态">
+            <svg data-scene viewBox="0 0 620 400" role="img" aria-label="上方是每个人的 parent 指针树：黑色箭头是存储的 parent[i]，代表（根）画一个指向自己的小环；灰色标签 rep_x、rep_y、x 是变量引用；下方是 parent 与 size 数组"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <div class="ops"><strong>调用序列</strong><ol data-ops></ol><p class="output" data-output></p></div>
+            <div class="stack"><strong>调用栈（顶部是当前调用）</strong><ol data-stack></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="communities-code-title">
+          <h2 id="communities-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class UnionFind:</span><span class="code-line" data-source-key="uf-init-def">    def __init__(self, size: int):</span><span class="code-line" data-source-key="uf-parent">        self.parent = [i for i in range(size)]</span><span class="code-line" data-source-key="uf-size">        self.size = [1] * size</span><span class="code-line"> </span><span class="code-line" data-source-key="union-def">    def union(self, x: int, y: int) -&gt; None:</span><span class="code-line" data-source-key="union-reps">        rep_x, rep_y = self.find(x), self.find(y)</span><span class="code-line" data-source-key="union-diff">        if rep_x != rep_y:</span><span class="code-line">            # If 'rep_x' represents a larger community, connect</span><span class="code-line">            # 'rep_y's community to it.</span><span class="code-line" data-source-key="size-cmp">            if self.size[rep_x] &gt; self.size[rep_y]:</span><span class="code-line" data-source-key="link-y">                self.parent[rep_y] = rep_x</span><span class="code-line" data-source-key="grow-x">                self.size[rep_x] += self.size[rep_y]</span><span class="code-line">            # Otherwise, connect 'rep_x's community to 'rep_y'.</span><span class="code-line" data-source-key="else">            else:</span><span class="code-line" data-source-key="link-x">                self.parent[rep_x] = rep_y</span><span class="code-line" data-source-key="grow-y">                self.size[rep_y] += self.size[rep_x]</span><span class="code-line"> </span><span class="code-line" data-source-key="find-def">    def find(self, x: int) -&gt; int:</span><span class="code-line" data-source-key="find-check">        if x == self.parent[x]:</span><span class="code-line" data-source-key="find-base">            return x</span><span class="code-line">        # Path compression.</span><span class="code-line" data-source-key="find-compress">        self.parent[x] = self.find(self.parent[x])</span><span class="code-line" data-source-key="find-return">        return self.parent[x]</span><span class="code-line"> </span><span class="code-line" data-source-key="getsize-def">    def get_size(self, x: int) -&gt; int:</span><span class="code-line" data-source-key="getsize-return">        return self.size[self.find(x)]</span><span class="code-line"> </span><span class="code-line">class MergingCommunities:</span><span class="code-line" data-source-key="mc-init-def">    def __init__(self, n: int):</span><span class="code-line" data-source-key="mc-init">        self.uf = UnionFind(n)</span><span class="code-line"> </span><span class="code-line" data-source-key="connect-def">    def connect(self, x: int, y: int) -&gt; None:</span><span class="code-line" data-source-key="connect-body">        self.uf.union(x, y)</span><span class="code-line"> </span><span class="code-line" data-source-key="gcs-def">    def get_community_size(self, x: int) -&gt; int:</span><span class="code-line" data-source-key="gcs-body">        return self.uf.get_size(x)</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="mc-rep"><h2 id="mc-rep">代表与父节点</h2><p class="section-intro">每个社区是一棵树，所有人沿 <code>parent</code> 指针最终走到同一个人——这个社区的代表（根），它满足 <code>parent[x] == x</code>。两个人在同一社区，当且仅当 <code>find</code> 返回的代表相同；社区人数记在代表的 <code>size</code> 上。</p><div class="card-grid"><article class="paper-card"><strong>parent ≠ 代表</strong><p>示例 2 在查询前，<code>parent[0] = 1</code>，但 0 的代表是 7：父节点只是 0 存的那一个指针，代表要沿 0 → 1 → 3 → 7 一直走到根才知道。</p></article><article class="paper-card"><strong>只合并代表，不改每个人</strong><p>合并时如果把第二个社区的每个人都改成指向新代表，要改 size 次。只改一条：<code>parent[rep_y] = rep_x</code>（或反过来），第二个社区的人都会间接走到新代表，合并本身只花 O(1)。只有代表的 <code>size</code> 会被读取，被挂上去的旧代表的 <code>size</code> 不再更新，图中显示为浅色。</p></article></div></section>
+      <section class="section" aria-labelledby="mc-size"><h2 id="mc-size">按大小合并</h2><p class="section-intro">把一个代表挂到另一个代表下，被挂的那一整个社区里每个人到代表的距离都加 1。所以让小社区挂到大社区下，受影响的人更少。代码在 <code>size[rep_x] &gt; size[rep_y]</code> 时把 rep_y 挂到 rep_x 下，否则（包括两边一样大）把 rep_x 挂到 rep_y 下。</p><div class="card-grid"><article class="paper-card"><strong>示例 3：connect(7, 3)</strong><p>rep_x = 6（2 人），rep_y = 0（6 人）。2 &gt; 6 不成立，走 else：<code>parent[6] = 0</code>，只有 6、7 两人离代表远了一层。若反过来把 0 挂到 6 下，就是 6 个人各远一层。</p></article><article class="paper-card"><strong>树高不超过 log₂ n</strong><p>一个人离代表变远一层，只会发生在他的社区被挂到一个不比它小的社区下，于是他所在社区的人数至少翻倍。人数最多翻倍 log₂ n 次，所以没有路径压缩时树高也不超过 log₂ n。示例 2 正是用一样大的社区两两合并，才合法地造出深度 3 的链（8 = 2³ 人）。</p></article></div></section>
+      <section class="section" aria-labelledby="mc-compress"><h2 id="mc-compress">路径压缩与复杂度</h2><p class="section-intro"><code>find(x)</code> 递归到代表后，把同一个代表一路返回；每一层返回时执行 <code>self.parent[x] = self.find(self.parent[x])</code>，让路径上的每个人都直接指向代表。只有这次 find 走过的路径被压平，例如示例 2 中 2 仍指向 3。</p><div class="card-grid"><article class="paper-card"><strong>时间</strong><p>构造 <code>UnionFind(n)</code> 要初始化两个长度为 n 的数组，O(n)。同时使用按大小合并和路径压缩后，<code>find</code> 均摊 O(1)；<code>union</code> 调用两次 find，<code>get_size</code> 调用一次，所以 <code>connect</code> 与 <code>get_community_size</code> 都是均摊 O(1)。严格写是 O(α(n))，α 是反阿克曼函数，增长极慢但不是严格常数。</p></article><article class="paper-card"><strong>空间</strong><p><code>parent</code> 和 <code>size</code> 两个数组，O(n)。<code>find</code> 的递归栈深度等于路径长度：按大小合并保证不超过 log₂ n，路径压缩让后续调用越来越短，均摊为 O(1)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-provinces/">省份数量（并查集计数连通块）</a><a href="../connect-the-dots/">连接所有点（Kruskal + 并查集）</a><a href="../lru-cache/">LRU 缓存（设计题）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#communities-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('mc-parent', { fill: '#333', markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('mc-ref', { fill: '#777', markerWidth: 5, markerHeight: 5 });
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const MARK = '#e9e5d9';
+
+        const W = 620;
+        const R = 17;
+        const TOP = 82;
+        const LEVEL = 74;
+        const SLOT = 60;
+        const TREE_GAP = 16;
+        const CELL = 44;
+        const CELL_H = 28;
+
+        const cases = {
+          book: {
+            n: 5,
+            calls: [['connect', 0, 1], ['connect', 1, 2], ['size', 3], ['size', 0], ['connect', 3, 4], ['size', 4]]
+          },
+          compress: {
+            n: 8,
+            calls: [
+              ['connect', 0, 1, 'quick'], ['connect', 2, 3, 'quick'], ['connect', 1, 3, 'quick'],
+              ['connect', 4, 5, 'quick'], ['connect', 6, 7, 'quick'], ['connect', 5, 7, 'quick'], ['connect', 3, 7, 'quick'],
+              ['size', 0], ['size', 4]
+            ]
+          },
+          size: {
+            n: 8,
+            calls: [
+              ['connect', 1, 0, 'quick'], ['connect', 0, 2, 'quick'], ['connect', 0, 3, 'quick'], ['connect', 0, 4, 'quick'],
+              ['connect', 0, 5, 'quick'], ['connect', 7, 6, 'quick'],
+              ['connect', 7, 3], ['size', 7]
+            ]
+          }
+        };
+        let current = cases.book;
+        let height = 400;
+
+        const callText = ([kind, a, b]) => (kind === 'connect' ? `connect(${a}, ${b})` : `get_community_size(${a})`);
+
+        // Forest layout: every representative on the top row, members below their parent.
+        function layoutFor(parent) {
+          const n = parent.length;
+          const children = Array.from({ length: n }, () => []);
+          const roots = [];
+          for (let i = 0; i < n; i += 1) {
+            if (parent[i] === i) roots.push(i);
+            else children[parent[i]].push(i);
+          }
+          const width = node => (children[node].length ? children[node].reduce((sum, child) => sum + width(child), 0) : 1);
+          const total = roots.reduce((sum, r) => sum + width(r) * SLOT, 0) + TREE_GAP * (roots.length - 1);
+          const positions = Array(n);
+          const place = (node, left, depth) => {
+            const span = width(node) * SLOT;
+            positions[node] = [left + span / 2, TOP + depth * LEVEL];
+            let cursor = left;
+            for (const child of children[node]) {
+              place(child, cursor, depth + 1);
+              cursor += width(child) * SLOT;
+            }
+          };
+          let left = (W - total) / 2;
+          for (const r of roots) {
+            place(r, left, 0);
+            left += width(r) * SLOT + TREE_GAP;
+          }
+          return positions.map(([x, y]) => [Math.round(x * 10) / 10, y]);
+        }
+
+        // Execute a JavaScript port of the book's classes and record a frame at each meaningful line.
+        function buildFrames({ n, calls }) {
+          const frames = [];
+          const st = {
+            parent: Array.from({ length: n }, (_, i) => i), size: Array(n).fill(1), layout: null,
+            ops: calls.map(call => ({ text: callText(call), quick: call[3] === 'quick', status: 'pending', result: null })),
+            outputs: [], stack: [], path: [], cursor: null, args: [], roles: {}, changed: [], sizeRead: null, done: false
+          };
+          let quiet = false;
+          let log = [];
+          const emit = (keys, label, line, text) => {
+            if (quiet) return;
+            st.layout = layoutFor(st.parent);
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(st) });
+            st.changed = [];
+          };
+
+          emit(['mc-init-def', 'mc-init', 'uf-init-def', 'uf-parent', 'uf-size'], `MergingCommunities(${n})`,
+            `self.uf = UnionFind(${n})  # parent = [${st.parent.join(', ')}], size = [${st.size.join(', ')}]`,
+            `${n} 个人各自是一个社区：parent[i] = i，每个人都是自己社区的代表（小环表示指向自己）；size 全是 1。`);
+
+          function find(x, caller) {
+            const top = st.path.length === 0;
+            const extra = top ? [caller.key] : [];
+            st.stack.push(`find(${x})`);
+            st.path.push(x);
+            st.cursor = x;
+            const finish = rep => {
+              if (top) { st.roles[caller.role] = rep; if (caller.role === 'found') st.roles.foundLabel = caller.label; }
+              return top ? `；${caller.label} = ${rep}` : '';
+            };
+            if (x === st.parent[x]) {
+              const tail = finish(x);
+              emit([...extra, 'find-check', 'find-base'], `find(${x}) → ${x}`,
+                `x == self.parent[x]  # ${x} == ${x}，return ${x}`,
+                `parent[${x}] == ${x}：${x} 指向自己，是代表，直接返回 ${x}${tail}。`);
+            } else {
+              const p = st.parent[x];
+              emit([...extra, 'find-check', 'find-compress'], `find(${x}) → find(${p})`,
+                `self.find(self.parent[${x}])  # parent[${x}] = ${p}`,
+                `parent[${x}] = ${p} ≠ ${x}，${x} 不是代表。先递归调用 find(${p})，等它返回代表，再改写 parent[${x}]。`);
+              const rep = find(p, caller);
+              st.cursor = x;
+              const before = st.parent[x];
+              st.parent[x] = rep;
+              if (before !== rep) {
+                st.changed = [`parent-${x}`];
+                log.push(`parent[${x}]: ${before} → ${rep}`);
+              }
+              const tail = finish(rep);
+              emit([...extra, 'find-compress', 'find-return'], before !== rep ? `parent[${x}] = ${rep} · 压缩` : `parent[${x}] = ${rep} · 不变`,
+                `self.parent[${x}] = ${rep}  # find(${p}) 返回 ${rep}；return ${rep}`,
+                before !== rep
+                  ? `find(${p}) 返回代表 ${rep}。路径压缩：parent[${x}] 从 ${before} 改成 ${rep}，${x} 直接指向代表；然后返回 ${rep}${tail}。`
+                  : `find(${p}) 返回 ${rep}。parent[${x}] 本来就是 ${rep}，赋值后不变；返回 ${rep}${tail}。`);
+            }
+            const rep = st.parent[x] === x ? x : st.parent[x];
+            st.stack.pop();
+            st.path.pop();
+            st.cursor = st.path.length ? st.path.at(-1) : null;
+            return rep;
+          }
+
+          function union(x, y) {
+            st.stack.push(`union(${x}, ${y})`);
+            const repX = find(x, { key: 'union-reps', role: 'repX', label: 'rep_x' });
+            const repY = find(y, { key: 'union-reps', role: 'repY', label: 'rep_y' });
+            if (repX === repY) {
+              emit(['union-diff'], `rep_x == rep_y · 不合并`, `rep_x != rep_y  # ${repX} != ${repY} 为 False`,
+                `rep_x 和 rep_y 都是 ${repX}：${x} 和 ${y} 已在同一社区，什么都不改。`);
+              log.push('同一社区，不改');
+            } else if (st.size[repX] > st.size[repY]) {
+              emit(['union-diff', 'size-cmp'], `size[${repX}] > size[${repY}]`,
+                `self.size[rep_x] > self.size[rep_y]  # ${st.size[repX]} > ${st.size[repY]}`,
+                `代表不同，需要合并。rep_x = ${repX} 的社区有 ${st.size[repX]} 人，比 rep_y = ${repY} 的 ${st.size[repY]} 人多，把小社区挂到 rep_x 下。`);
+              st.parent[repY] = repX;
+              st.changed = [`parent-${repY}`];
+              emit(['link-y'], `parent[${repY}] = ${repX}`, `self.parent[rep_y] = rep_x  # parent[${repY}] = ${repX}`,
+                `只改一条指针：代表 ${repY} 指向 ${repX}。${repY} 社区里的人不用改，沿 parent 走都会到达 ${repX}。`);
+              st.size[repX] += st.size[repY];
+              st.changed = [`size-${repX}`];
+              emit(['grow-x'], `size[${repX}] = ${st.size[repX]}`, `self.size[rep_x] += self.size[rep_y]  # size[${repX}] = ${st.size[repX]}`,
+                `新社区的人数记在代表 ${repX} 上：size[${repX}] = ${st.size[repX]}。size[${repY}] 以后不会再被读取。`);
+              log.push(`parent[${repY}] = ${repX}，size[${repX}] = ${st.size[repX]}`);
+            } else {
+              const tie = st.size[repX] === st.size[repY];
+              emit(['union-diff', 'size-cmp', 'else'], `size[${repX}] ≤ size[${repY}] · else`,
+                `self.size[rep_x] > self.size[rep_y]  # ${st.size[repX]} > ${st.size[repY]} 为 False → else`,
+                tie
+                  ? `代表不同，需要合并。两边都是 ${st.size[repX]} 人，${st.size[repX]} > ${st.size[repY]} 不成立，走 else：把 rep_x = ${repX} 挂到 rep_y = ${repY} 下。`
+                  : `代表不同，需要合并。rep_x = ${repX} 的社区只有 ${st.size[repX]} 人，rep_y = ${repY} 有 ${st.size[repY]} 人，走 else：小社区 ${repX} 挂到大社区 ${repY} 下。`);
+              st.parent[repX] = repY;
+              st.changed = [`parent-${repX}`];
+              emit(['link-x'], `parent[${repX}] = ${repY}`, `self.parent[rep_x] = rep_y  # parent[${repX}] = ${repY}`,
+                `只改一条指针：代表 ${repX} 指向 ${repY}。${repX} 社区里的人不用改，沿 parent 走都会到达 ${repY}。`);
+              st.size[repY] += st.size[repX];
+              st.changed = [`size-${repY}`];
+              emit(['grow-y'], `size[${repY}] = ${st.size[repY]}`, `self.size[rep_y] += self.size[rep_x]  # size[${repY}] = ${st.size[repY]}`,
+                `新社区的人数记在代表 ${repY} 上：size[${repY}] = ${st.size[repY]}。size[${repX}] 以后不会再被读取。`);
+              log.push(`parent[${repX}] = ${repY}，size[${repY}] = ${st.size[repY]}`);
+            }
+            st.stack.pop();
+            return [repX, repY];
+          }
+
+          calls.forEach((call, index) => {
+            const [kind, a, b, mode] = call;
+            const op = st.ops[index];
+            op.status = 'current';
+            st.args = kind === 'connect' ? [a, b] : [a];
+            st.roles = {};
+            st.sizeRead = null;
+            log = [];
+            if (kind === 'connect') {
+              quiet = mode === 'quick';
+              st.stack = [`connect(${a}, ${b})`];
+              emit(['connect-def', 'connect-body'], `connect(${a}, ${b})`, `self.uf.union(${a}, ${b})`,
+                `connect(${a}, ${b}) 只做一件事：调用 union(${a}, ${b})。union 先用 find 找出两人各自的代表。`);
+              const [repX, repY] = union(a, b);
+              quiet = false;
+              st.stack = [];
+              op.status = 'done';
+              if (mode === 'quick') {
+                // Quick setup calls still run the real code above; only their finished result is shown.
+                const linked = st.parent[repX] === repY ? repX : repY;
+                st.changed = repX === repY ? [] : [`parent-${linked}`, `size-${st.parent[linked]}`];
+                st.roles = {};
+                emit(['connect-def', 'connect-body'], `connect(${a}, ${b}) · 快速`,
+                  `self.uf.union(${a}, ${b})  # rep_x = ${repX}, rep_y = ${repY}`,
+                  `快速执行 connect(${a}, ${b})：rep_x = ${repX}，rep_y = ${repY}；${log.join('；')}。`);
+              }
+            } else {
+              st.stack = [`get_community_size(${a})`];
+              emit(['gcs-def', 'gcs-body'], `get_community_size(${a})`, `return self.uf.get_size(${a})`,
+                `get_community_size(${a}) 调用 get_size(${a})：先用 find(${a}) 找到代表，再读代表的 size。`);
+              st.stack.push(`get_size(${a})`);
+              const rep = find(a, { key: 'getsize-return', role: 'found', label: `find(${a})` });
+              st.sizeRead = rep;
+              op.status = 'done';
+              op.result = st.size[rep];
+              st.outputs.push(st.size[rep]);
+              emit(['getsize-return'], `size[${rep}] = ${st.size[rep]}`, `return self.size[${rep}]  # ${st.size[rep]}`,
+                `代表 ${rep} 的 size 是 ${st.size[rep]}，所以 get_community_size(${a}) 返回 ${st.size[rep]}。${log.length ? '这次 find 顺便压平了路径。' : ''}`);
+              st.stack = [];
+            }
+          });
+          st.args = [];
+          st.roles = {};
+          st.sizeRead = null;
+          st.cursor = null;
+          st.done = true;
+          emit(['gcs-body'], `输出 [${st.outputs.join(', ')}]`, `# 输出 [${st.outputs.join(', ')}]`,
+            `全部调用结束，get_community_size 依次返回 ${st.outputs.join('、')}，输出 [${st.outputs.join(', ')}]。`);
+          return frames;
+        }
+
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const ring = (x, y, r) => `M${x - r} ${y} A${r} ${r} 0 1 0 ${x + r} ${y} A${r} ${r} 0 1 0 ${x - r} ${y} Z`;
+        const hidden = { d: 'M0 0', fill: 'none', stroke: 'none' };
+        const fmt = value => value.toFixed(1);
+
+        // A parent arrow is straight unless it would pass close to another person; then it bends.
+        function linkPath(P, child, target) {
+          const [x1, y1] = P[child];
+          const [x2, y2] = P[target];
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const length = Math.hypot(dx, dy) || 1;
+          const nx = dy / length;
+          const ny = -dx / length;
+          const options = [0, 1, -1].map(side => {
+            const bend = side * Math.min(0.32 * length, 64);
+            const cx = (x1 + x2) / 2 + nx * bend;
+            const cy = (y1 + y2) / 2 + ny * bend;
+            let clearance = Infinity;
+            for (let t = 0.15; t <= 0.86; t += 0.05) {
+              const px = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t ** 2 * x2;
+              const py = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t ** 2 * y2;
+              P.forEach(([x, y], node) => {
+                if (node !== child && node !== target) clearance = Math.min(clearance, Math.hypot(px - x, py - y));
+              });
+            }
+            return { cx, cy, clearance };
+          });
+          const pick = options.find(option => option.clearance >= R + 9)
+            || options.reduce((best, option) => (option.clearance > best.clearance ? option : best));
+          const trim = (px, py, qx, qy, r) => {
+            const d = Math.hypot(qx - px, qy - py) || 1;
+            return [px + (qx - px) / d * r, py + (qy - py) / d * r];
+          };
+          const [sx, sy] = trim(x1, y1, pick.cx, pick.cy, R + 1);
+          const [ex, ey] = trim(x2, y2, pick.cx, pick.cy, R + 4);
+          return `M${fmt(sx)} ${fmt(sy)} Q${fmt(pick.cx)} ${fmt(pick.cy)} ${fmt(ex)} ${fmt(ey)}`;
+        }
+
+        const segmentDistance = (px, py, ax, ay, bx, by) => {
+          const dx = bx - ax;
+          const dy = by - ay;
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+          return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+        };
+
+        // parent[x] == x: a small loop on the upper left that returns into the same circle.
+        const selfLoop = (x, y) => `M${fmt(x - 16)} ${fmt(y - 6)} C${fmt(x - 52)} ${fmt(y - 14)} ${fmt(x - 18)} ${fmt(y - 52)} ${fmt(x - 6.5)} ${fmt(y - 19.5)}`;
+
+        function draw(state, P) {
+          const n = state.parent.length;
+          const changed = new Set(state.changed);
+          const onPath = new Set(state.path);
+          const args = new Set(state.args);
+          const arrayTop = height - 2 * CELL_H - 26;
+          const AX = (W - n * CELL) / 2 + 26;
+          scene.update(({ path, text }) => {
+            const tag = (id, x, y, label, anchor) => {
+              if (!label) {
+                path(`${id}-bg`, hidden); text(id, { x: 0, y: 0, fill: 'none' }, ''); path(`${id}-ref`, hidden);
+                return;
+              }
+              const width = label.length * 6.8 + 10;
+              path(`${id}-bg`, { d: `M${fmt(x - width / 2)} ${fmt(y - 12)} h${fmt(width)} v17 h${fmt(-width)} Z`, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text(id, { x: fmt(x), y: fmt(y), 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }, label);
+              path(`${id}-ref`, anchor ? { d: `M${fmt(anchor[0])} ${fmt(anchor[1])} L${fmt(anchor[2])} ${fmt(anchor[3])}`, fill: 'none', stroke: DASH, 'stroke-width': 1, 'marker-end': 'url(#mc-ref)' } : hidden);
+            };
+
+            // Stored links first so circles sit on top of the arrow ends.
+            for (let i = 0; i < n; i += 1) {
+              const [x, y] = P[i];
+              const fresh = changed.has(`parent-${i}`);
+              const d = state.parent[i] === i ? selfLoop(x, y) : linkPath(P, i, state.parent[i]);
+              path(`link-${i}`, { d, fill: 'none', stroke: fresh ? INK : LINK, 'stroke-width': fresh ? 2.6 : 1.4, 'marker-end': 'url(#mc-parent)' });
+            }
+            for (let i = 0; i < n; i += 1) {
+              const [x, y] = P[i];
+              const isCursor = state.cursor === i;
+              path(`trail-${i}`, onPath.has(i)
+                ? { d: ring(x, y, R + 6), fill: 'none', stroke: isCursor ? INK : FAINT, 'stroke-width': isCursor ? 1.5 : 1.1, 'stroke-dasharray': isCursor ? '4 3' : '2 3' }
+                : hidden);
+              path(`node-${i}`, { d: ring(x, y, R), fill: args.has(i) ? MARK : PAPER, stroke: INK, 'stroke-width': args.has(i) ? 2.2 : 1.3 });
+              text(`num-${i}`, { x: fmt(x), y: fmt(y + 6), 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(i));
+            }
+
+            // Variable labels: rep_x / rep_y / find(x) above-right of the representative, x beside the current find call.
+            const roles = {};
+            const add = (node, label) => { if (node != null) (roles[node] ||= []).push(label); };
+            add(state.roles.repX, 'rep_x');
+            add(state.roles.repY, 'rep_y');
+            add(state.roles.found, state.roles.foundLabel);
+            for (let i = 0; i < n; i += 1) {
+              const [x, y] = P[i];
+              const label = roles[i] ? roles[i].join(' = ') : '';
+              // A representative that was just attached below another keeps its label off the new parent arrow.
+              if (state.parent[i] === i) tag(`role-${i}`, x + 22, y - 44, label, [x + 17, y - 31, x + 8, y - R - 4]);
+              else tag(`role-${i}`, x + 42, y - 32, label, [x + 26, y - 19, x + 14, y - 13]);
+              if (state.cursor !== i) { tag(`cursor-${i}`, 0, 0, '', null); continue; }
+              // Put x in whichever corner beside the person stays farthest from arrows and other people.
+              const spots = state.parent[i] === i ? [[x + 30, y - 20]] : [[x + 29, y - 18], [x - 29, y - 18], [x + 29, y + 31], [x - 29, y + 31]];
+              const room = ([sx, sy]) => {
+                const cy = sy - 4;
+                let best = Infinity;
+                P.forEach(([px, py], j) => {
+                  if (j !== i) best = Math.min(best, Math.hypot(px - sx, py - cy) - R);
+                  if (state.parent[j] !== j) best = Math.min(best, segmentDistance(sx, cy, px, py, ...P[state.parent[j]]));
+                });
+                return best;
+              };
+              const [tx, ty] = spots.reduce((bestSpot, spot) => (room(spot) > room(bestSpot) + 0.5 ? spot : bestSpot));
+              tag(`cursor-${i}`, tx, ty, 'x', null);
+            }
+
+            // parent / size arrays.
+            text('arr-i', { x: AX - 10, y: arrayTop - 7, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
+            text('arr-parent', { x: AX - 10, y: arrayTop + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'parent');
+            text('arr-size', { x: AX - 10, y: arrayTop + CELL_H + 6 + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'size');
+            for (let i = 0; i < n; i += 1) {
+              const x = AX + i * CELL;
+              const isRoot = state.parent[i] === i;
+              text(`idx-${i}`, { x: x + CELL / 2, y: arrayTop - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(i));
+              const parentNew = changed.has(`parent-${i}`);
+              path(`pbox-${i}`, { d: box(x, arrayTop, CELL, CELL_H), fill: parentNew ? MARK : PAPER, stroke: parentNew ? INK : MUTED, 'stroke-width': parentNew ? 2.2 : 1 });
+              text(`pval-${i}`, { x: x + CELL / 2, y: arrayTop + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(state.parent[i]));
+              const sizeNew = changed.has(`size-${i}`);
+              const read = state.sizeRead === i;
+              const sy = arrayTop + CELL_H + 6;
+              path(`sbox-${i}`, { d: box(x, sy, CELL, CELL_H), fill: sizeNew || read ? MARK : PAPER, stroke: sizeNew || read ? INK : isRoot ? MUTED : RULE, 'stroke-width': sizeNew || read ? 2.2 : 1 });
+              text(`sval-${i}`, { x: x + CELL / 2, y: sy + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: isRoot ? INK : FAINT }, String(state.size[i]));
+            }
+            text('tree-note', { x: 14, y: arrayTop - 24, 'font-size': 11, fill: MUTED }, '黑色箭头：parent[i] · 小环：parent[i] == i（代表）· 浅色 size：已不是代表');
+          });
+        }
+
+        const ops = $('[data-ops]');
+        const stack = $('[data-stack]');
+        function render({ frame, state, step, frames }) {
+          draw(state, state.layout);
+          $('[data-phase]').textContent = frame.stepLabel;
+          ops.replaceChildren(...state.ops.map(op => {
+            const item = document.createElement('li');
+            item.textContent = op.result == null ? op.text : `${op.text} → ${op.result}`;
+            item.className = `is-${op.status}${op.quick ? ' is-quick' : ''}`;
+            if (op.status === 'current') item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-output]').textContent = `输出 [${state.outputs.join(', ')}]`;
+          const entries = state.stack.length ? state.stack : [state.done ? '（全部调用已返回）' : '（空）'];
+          stack.replaceChildren(...entries.map(entry => {
+            const item = document.createElement('li');
+            item.textContent = entry;
+            if (!state.stack.length) item.className = 'empty';
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          // People move only when a parent pointer changes; slide them to their new tree positions.
+          onTransition: ({ state, beforeState }) => {
+            const from = beforeState?.layout;
+            const to = state.layout;
+            if (!from || from.length !== to.length || motion.reduced) return;
+            if (from.every(([x, y], i) => x === to[i][0] && y === to[i][1])) return;
+            motion.tween({
+              duration: 420,
+              update: t => draw(state, to.map(([x, y], i) => [from[i][0] + (x - from[i][0]) * t, from[i][1] + (y - from[i][1]) * t])),
+              complete: () => draw(state, to)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const install = (options = {}) => {
+          current = cases[select.value];
+          const frames = buildFrames(current);
+          const deepest = Math.max(...frames.map(frame => Math.max(...frame.state.layout.map(([, y]) => y))));
+          height = Math.round(deepest + R + 54 + 2 * CELL_H + 26 + 10);
+          svg.setAttribute('viewBox', `0 0 ${W} ${height}`);
+          motion.cancel();
+          trace.setFrames(frames, options);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install({ initialStep: 0 });
+        });
+        install();
+      })();
+    </script>
+  </body>
+</html>

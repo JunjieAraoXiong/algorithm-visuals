@@ -174,6 +174,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Path with Maximum Probability / 概率最大的路径](https://junjiearaoxiong.github.io/algorithm-visuals/path-with-maximum-probability/)
 - [Critical Connections in a Network / 查找集群内的关键连接](https://junjiearaoxiong.github.io/algorithm-visuals/critical-connections-in-a-network/)
 - [Shortest Path With At Most K Consecutive Identical Characters / 最多 K 个连续相同字符的最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path-with-at-most-k-consecutive-identical-characters/)
+- [Merging Communities / 合并社区](https://junjiearaoxiong.github.io/algorithm-visuals/merging-communities/)
 
 ### 14 · Backtracking / 回溯
 
