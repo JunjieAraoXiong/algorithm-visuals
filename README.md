@@ -170,6 +170,9 @@ Source folders are ordered for repository browsing. The build keeps the public U
 - [Path with Maximum Probability / 概率最大的路径](https://junjiearaoxiong.github.io/algorithm-visuals/path-with-maximum-probability/)
 - [Critical Connections in a Network / 查找集群内的关键连接](https://junjiearaoxiong.github.io/algorithm-visuals/critical-connections-in-a-network/)
 - [Shortest Path With At Most K Consecutive Identical Characters / 最多 K 个连续相同字符的最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path-with-at-most-k-consecutive-identical-characters/)
+- [Shortest Transformation Sequence / 最短转换序列](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-transformation-sequence/)
+- [Merging Communities / 合并社区](https://junjiearaoxiong.github.io/algorithm-visuals/merging-communities/)
+- [Prerequisites / 先修课程](https://junjiearaoxiong.github.io/algorithm-visuals/prerequisites/)
 
 ### 14 · Backtracking / 回溯
 
