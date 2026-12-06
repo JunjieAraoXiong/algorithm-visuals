@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const ALGORITHM_COUNT = require('../src/questions.json').chapters.flatMap(chapter => chapter.questions).length;
 
 const lessons = [
   'design-fundamentals',
@@ -88,7 +89,7 @@ test('both catalogs and the initial teaching state remain available without Java
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('[data-system-design]')).toHaveCount(lessons.length);
-  await expect(page.locator('.card')).toHaveCount(129);
+  await expect(page.locator('.card')).toHaveCount(ALGORITHM_COUNT);
   for (const slug of lessons) {
     await page.goto(`/${slug}/`);
     await expect(page.locator('h1')).toBeVisible();

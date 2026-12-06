@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const ALGORITHM_COUNT = require('../src/questions.json').chapters.flatMap(chapter => chapter.questions).length;
 const fs = require('node:fs/promises');
 
 test.beforeEach(async ({ page }) => {
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the system design collection opens its own walkthrough and rewinding removes newly added components', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.card:visible')).toHaveCount(129);
+  await expect(page.locator('.card:visible')).toHaveCount(ALGORITHM_COUNT);
   await page.getByRole('tab', { name: 'System Design 系统设计' }).click();
   await expect(page.locator('.card:visible')).toHaveCount(0);
   await page.locator('[data-system-design="design-url-shortener"]').click();
