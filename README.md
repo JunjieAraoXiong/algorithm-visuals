@@ -22,7 +22,7 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 ### Company question sets
 
-Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive the Companies filter and the 题单 / Question set switch in the catalog's progress panel. Google, Meta and Amazon are registered. To add questions to a company's set, append its id to each question's `tags`, e.g. `"tags": ["two-pointers", "google", "meta"]`. A company appears in the catalog once at least one question carries its tag. To add another company, register a new tag with `"kind": "company"`; no code changes are needed.
+Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive the Companies filter and the 题单 / Question set switch in the catalog's progress panel. Google, Meta, Amazon, Databricks and Mercor are registered. To add questions to a company's set, append its id to each question's `tags`, e.g. `"tags": ["two-pointers", "google", "meta"]`. A company appears in the catalog once at least one question carries its tag. To add another company, register a new tag with `"kind": "company"`; no code changes are needed.
 
 ## Visuals
 
