@@ -25,6 +25,12 @@
   const filterBar = document.querySelector('[data-tag-filters]');
   const tagButtons = [...filterBar.querySelectorAll('.tag-filter')];
   const knownTags = new Set(tagButtons.map(button => button.dataset.tag));
+  // Company tags (Google, …) come from the filter bar, so a company added to the
+  // registry shows up in the progress switch with no change here.
+  const companyButtons = tagButtons.filter(button => button.classList.contains('tag-company'));
+  const companyIds = companyButtons.map(button => button.dataset.tag);
+  const nameOf = button => [...button.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim();
+  const cardTagsOf = card => (card.querySelector('[data-tags]')?.dataset.tags || '').split(' ');
   let topic = 'algorithms';
   // Personal progress (progress.js): '', 'todo', 'done' or 'review'.
   const progress = window.AlgorithmProgress;
@@ -38,7 +44,10 @@
     bar.className = 'progress-panel';
     bar.setAttribute('aria-labelledby', 'progress-panel-title');
     const levels = [['easy', 'Easy', '简单'], ['medium', 'Medium', '中等'], ['hard', 'Hard', '困难']];
+    const zhOf = button => button.querySelector('[lang]')?.textContent || '';
+    const scopes = companyButtons.map(button => `<button type="button" class="progress-scope" data-progress-scope="${button.dataset.tag}" aria-pressed="false">${nameOf(button)}<span lang="zh-CN">${zhOf(button)}</span><span class="segment-count" data-scope-count="${button.dataset.tag}"></span></button>`).join('');
     bar.innerHTML = `
+      ${companyIds.length ? `<div class="progress-scopes" role="group" aria-label="题单 · Question set"><span class="progress-scopes-label">题单<span lang="en">Question set</span></span><button type="button" class="progress-scope" data-progress-scope="" aria-pressed="true">全部题目<span lang="en">All</span><span class="segment-count" data-scope-count=""></span></button>${scopes}</div>` : ''}
       <div class="progress-ring" aria-hidden="true">
         <svg viewBox="0 0 40 40"><circle class="ring-track" cx="20" cy="20" r="17" pathLength="100"/><circle class="ring-value" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="0 100"/></svg>
         <span class="ring-label"><strong data-progress-ring-count>0</strong><span data-progress-ring-total>/0</span><small data-progress-ring-percent>0%</small></span>
@@ -65,6 +74,16 @@
       button.addEventListener('click', () => {
         const mode = button.dataset.progressFilter;
         progressMode = progressMode === mode ? '' : mode;
+        syncURL(true);
+        render();
+      });
+    }
+    for (const button of bar.querySelectorAll('[data-progress-scope]')) {
+      button.addEventListener('click', () => {
+        // One company at a time; picking "All" clears the company filter.
+        const id = button.dataset.progressScope;
+        selectedTags = selectedTags.filter(tag => !companyIds.includes(tag));
+        if (id) selectedTags.push(id);
         syncURL(true);
         render();
       });
@@ -103,7 +122,11 @@
       const target = card.querySelector('.chips') || card.querySelector('.design-card-type') || card;
       target.prepend(badges);
     }
-    const slugs = new Set(allCards.map(slugOf));
+    // The stats follow the selected company list (all questions when none is picked).
+    const scopeTags = selectedTags.filter(tag => companyIds.includes(tag));
+    const inScope = card => scopeTags.every(tag => cardTagsOf(card).includes(tag));
+    const scopeCards = allCards.filter(inScope);
+    const slugs = new Set(scopeCards.map(slugOf));
     const doneCount = Object.keys(record.done).filter(slug => slugs.has(slug)).length;
     const reviewCount = Object.keys(record.review).filter(slug => slugs.has(slug)).length;
     const percent = slugs.size ? Math.round(doneCount / slugs.size * 100) : 0;
@@ -112,13 +135,21 @@
     set('[data-progress-count="todo"]', slugs.size - doneCount);
     set('[data-progress-count="done"]', doneCount);
     set('[data-progress-count="review"]', reviewCount);
-    set('[data-progress-summary]', `已完成 ${doneCount} / ${slugs.size}`);
+    const scopeName = scopeTags.map(tag => nameOf(companyButtons.find(button => button.dataset.tag === tag))).join(' + ');
+    set('[data-progress-summary]', scopeName ? `${scopeName} 题单 · 已完成 ${doneCount} / ${slugs.size}` : `已完成 ${doneCount} / ${slugs.size}`);
+    const solvedIn = cards => cards.filter(card => record.done[slugOf(card)]).length;
+    for (const button of progressBar.querySelectorAll('[data-progress-scope]')) {
+      const id = button.dataset.progressScope;
+      const cards = id ? allCards.filter(card => cardTagsOf(card).includes(id)) : allCards;
+      button.setAttribute('aria-pressed', String(id ? scopeTags.length === 1 && scopeTags[0] === id : !scopeTags.length));
+      button.querySelector('[data-scope-count]').textContent = `${solvedIn(cards)}/${cards.length}`;
+    }
     set('[data-progress-ring-count]', doneCount);
     set('[data-progress-ring-total]', `/${slugs.size}`);
     set('[data-progress-ring-percent]', `${percent}%`);
     progressBar.querySelector('.ring-value').setAttribute('stroke-dasharray', `${slugs.size ? doneCount / slugs.size * 100 : 0} 100`);
     for (const level of ['easy', 'medium', 'hard']) {
-      const cards = allCards.filter(card => card.querySelector(`.difficulty[data-level="${level}"]`));
+      const cards = scopeCards.filter(card => card.querySelector(`.difficulty[data-level="${level}"]`));
       const solved = cards.filter(card => record.done[slugOf(card)]).length;
       set(`[data-level-count="${level}"]`, `${solved} / ${cards.length}`);
       progressBar.querySelector(`[data-level-bar="${level}"]`).style.width = `${cards.length ? solved / cards.length * 100 : 0}%`;
@@ -230,7 +261,7 @@
       for (const card of item.cards) {
         const aliases = card.querySelector('[data-search-aliases]')?.dataset.searchAliases || '';
         const text = `${item.terms} ${card.textContent} ${aliases}`.toLocaleLowerCase();
-        const cardTags = (card.querySelector('[data-tags]')?.dataset.tags || '').split(' ');
+        const cardTags = cardTagsOf(card);
         const show = (!chapter || chapter === item.slug) && words.every(word => text.includes(word))
           && selectedTags.every(tag => cardTags.includes(tag)) && progressMatch(card, record);
         card.hidden = !show;

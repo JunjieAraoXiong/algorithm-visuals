@@ -102,6 +102,50 @@ test('lesson pages mark completion and review, and the catalog filters by them',
   await expect(page.locator('.card:visible')).toHaveCount(0);
 });
 
+test('progress can switch to a company question set, in step with the company filter', async ({ page }) => {
+  for (const slug of ['shift-zeros-to-the-end', 'palindromic-linked-list']) {
+    await page.goto(`/${slug}/`);
+    await page.locator('[data-progress="done"]').click();
+  }
+  await page.goto('/');
+  const summary = page.locator('[data-progress-summary]');
+  const google = page.locator('[data-progress-scope="google"]');
+  const chip = page.locator('.tag-company[data-tag="google"]');
+  const total = Number(await chip.locator('.tag-count').textContent());
+  expect(total).toBeGreaterThan(0);
+  await expect(summary).toHaveText('已完成 2 / 129');
+  await expect(google).toContainText(`1/${total}`);
+
+  await google.click();
+  await expect(page).toHaveURL(/tags=google/);
+  await expect(google).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(summary).toHaveText(`Google 题单 · 已完成 1 / ${total}`);
+  await expect(page.locator('[data-progress-ring-total]')).toHaveText(`/${total}`);
+  await expect(page.locator('.card:visible')).toHaveCount(total);
+  await page.locator('[data-progress-filter="done"]').click();
+  await expect(page.locator('.card:visible')).toHaveCount(1);
+  await expect(page.locator('.card[href="./shift-zeros-to-the-end/"]')).toBeVisible();
+
+  await page.locator('[data-progress-scope=""]').click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  await expect(summary).toHaveText('已完成 2 / 129');
+  await expect(page.locator('.card:visible')).toHaveCount(2);
+
+  // Picking the company chip in the filters switches the progress view too.
+  await chip.click();
+  await expect(google).toHaveAttribute('aria-pressed', 'true');
+  await expect(summary).toHaveText(`Google 题单 · 已完成 1 / ${total}`);
+});
+
+test('the catalog stacks into one column on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const width = await page.locator('.catalog-content').evaluate(element => element.getBoundingClientRect().width);
+  expect(width).toBeGreaterThan(300);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test('back to the catalog returns to the chapter and scroll position the reader left', async ({ page }) => {
   await page.goto('/?chapter=backtracking');
   const card = page.locator('.card[href="./n-queens/"]');
