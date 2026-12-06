@@ -183,8 +183,8 @@ const companyIds = [...tagCounts.keys()].filter(isCompany).sort(byCount);
 const topicIds = [...tagCounts.keys()].filter(id => !isCompany(id)).sort(byCount);
 const visibleTopics = 12;
 const tagFilters = `<div class="tag-filters" data-tag-filters hidden>
-        <div class="tag-row" role="group" aria-labelledby="company-filter-label"><span class="tag-row-label" id="company-filter-label">Companies<span lang="zh-CN">公司</span></span>${companyIds.map(id => tagFilterButton(id, false)).join('')}</div>
-        <div class="tag-row" role="group" aria-labelledby="topic-filter-label"><span class="tag-row-label" id="topic-filter-label">Topics<span lang="zh-CN">主题</span></span>${topicIds.map((id, index) => tagFilterButton(id, index >= visibleTopics)).join('')}<button type="button" class="tag-more" aria-expanded="false" data-more="展开全部 ${topicIds.length} 个主题" data-less="收起">展开全部 ${topicIds.length} 个主题</button></div>
+        <div class="tag-row" role="group" aria-labelledby="company-filter-label"><span class="tag-row-label" id="company-filter-label">Companies<span lang="zh-CN">公司</span></span><div class="tag-list">${companyIds.map(id => tagFilterButton(id, false)).join('')}</div></div>
+        <div class="tag-row" role="group" aria-labelledby="topic-filter-label"><span class="tag-row-label" id="topic-filter-label">Topics<span lang="zh-CN">主题</span></span><div class="tag-list">${topicIds.map((id, index) => tagFilterButton(id, index >= visibleTopics)).join('')}<button type="button" class="tag-more" aria-expanded="false" data-more="展开全部 ${topicIds.length} 个主题" data-less="收起">展开全部 ${topicIds.length} 个主题</button></div></div>
       </div>`;
 if (!catalog.includes('<div class="tag-filters" data-tag-filters hidden></div>')) {
   fail('src/index.html must contain the tag filter slot');

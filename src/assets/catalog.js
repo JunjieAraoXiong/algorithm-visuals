@@ -34,20 +34,37 @@
   const progressBar = progress && buildProgressBar();
 
   function buildProgressBar() {
-    const bar = document.createElement('div');
-    bar.className = 'progress-bar';
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', '我的进度');
-    bar.innerHTML = `<span class="tag-row-label">My progress<span lang="zh-CN">我的进度</span></span>
-      <button type="button" class="tag-filter progress-filter" data-progress-filter="todo" aria-pressed="false">未完成<span class="tag-count" data-progress-count="todo"></span></button>
-      <button type="button" class="tag-filter progress-filter" data-progress-filter="done" aria-pressed="false">✓ 已完成<span class="tag-count" data-progress-count="done"></span></button>
-      <button type="button" class="tag-filter progress-filter" data-progress-filter="review" aria-pressed="false">★ 复习列表<span class="tag-count" data-progress-count="review"></span></button>
-      <span class="progress-meter"><meter min="0" max="1" value="0" aria-label="完成比例"></meter><span data-progress-summary></span></span>
-      <span class="progress-tools"><button type="button" data-progress-export title="下载进度文件，在其他设备上导入">导出</button><button type="button" data-progress-import title="导入之前导出的进度文件（合并，不会删除）">导入</button><input type="file" accept="application/json,.json" hidden data-progress-file></span>`;
-    filterBar.after(bar);
+    const bar = document.createElement('section');
+    bar.className = 'progress-panel';
+    bar.setAttribute('aria-labelledby', 'progress-panel-title');
+    const levels = [['easy', 'Easy', '简单'], ['medium', 'Medium', '中等'], ['hard', 'Hard', '困难']];
+    bar.innerHTML = `
+      <div class="progress-ring" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><circle class="ring-track" cx="20" cy="20" r="17" pathLength="100"/><circle class="ring-value" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="0 100"/></svg>
+        <span class="ring-label"><strong data-progress-ring-count>0</strong><span data-progress-ring-total>/0</span><small data-progress-ring-percent>0%</small></span>
+      </div>
+      <div class="progress-overview">
+        <h3 id="progress-panel-title" class="progress-title">My progress<span lang="zh-CN">我的进度</span></h3>
+        <p class="progress-summary" data-progress-summary></p>
+        <div class="progress-levels">${levels.map(([key, en, zh]) => `
+          <div class="progress-level" data-level="${key}"><span class="level-name">${en}<span lang="zh-CN">${zh}</span></span><span class="level-count" data-level-count="${key}"></span><span class="level-bar"><span data-level-bar="${key}"></span></span></div>`).join('')}
+        </div>
+      </div>
+      <div class="progress-side">
+        <div class="progress-segments" role="group" aria-label="按进度筛选">
+          <button type="button" class="progress-segment" data-progress-filter="" aria-pressed="true">全部<span class="segment-count" data-progress-count="all"></span></button>
+          <button type="button" class="progress-segment" data-progress-filter="todo" aria-pressed="false">未完成<span class="segment-count" data-progress-count="todo"></span></button>
+          <button type="button" class="progress-segment" data-progress-filter="done" aria-pressed="false"><span aria-hidden="true">✓</span>已完成<span class="segment-count" data-progress-count="done"></span></button>
+          <button type="button" class="progress-segment segment-review" data-progress-filter="review" aria-pressed="false"><span aria-hidden="true">★</span>复习<span class="segment-count" data-progress-count="review"></span></button>
+        </div>
+        <p class="progress-hint">在题目页点 <b>标记完成</b> 或 <b>加入复习</b>；进度保存在本浏览器。</p>
+        <div class="progress-tools"><button type="button" data-progress-export title="下载进度文件，在其他设备上导入">导出进度</button><span aria-hidden="true">·</span><button type="button" data-progress-import title="导入之前导出的进度文件（合并，不会删除）">导入</button><input type="file" accept="application/json,.json" hidden data-progress-file></div>
+      </div>`;
+    document.querySelector('.catalog-toolbar').after(bar);
     for (const button of bar.querySelectorAll('[data-progress-filter]')) {
       button.addEventListener('click', () => {
-        progressMode = progressMode === button.dataset.progressFilter ? '' : button.dataset.progressFilter;
+        const mode = button.dataset.progressFilter;
+        progressMode = progressMode === mode ? '' : mode;
         syncURL(true);
         render();
       });
@@ -89,11 +106,23 @@
     const slugs = new Set(allCards.map(slugOf));
     const doneCount = Object.keys(record.done).filter(slug => slugs.has(slug)).length;
     const reviewCount = Object.keys(record.review).filter(slug => slugs.has(slug)).length;
-    progressBar.querySelector('[data-progress-count="todo"]').textContent = slugs.size - doneCount;
-    progressBar.querySelector('[data-progress-count="done"]').textContent = doneCount;
-    progressBar.querySelector('[data-progress-count="review"]').textContent = reviewCount;
-    progressBar.querySelector('meter').value = slugs.size ? doneCount / slugs.size : 0;
-    progressBar.querySelector('[data-progress-summary]').textContent = `已完成 ${doneCount} / ${slugs.size}`;
+    const percent = slugs.size ? Math.round(doneCount / slugs.size * 100) : 0;
+    const set = (selector, text) => { progressBar.querySelector(selector).textContent = text; };
+    set('[data-progress-count="all"]', slugs.size);
+    set('[data-progress-count="todo"]', slugs.size - doneCount);
+    set('[data-progress-count="done"]', doneCount);
+    set('[data-progress-count="review"]', reviewCount);
+    set('[data-progress-summary]', `已完成 ${doneCount} / ${slugs.size}`);
+    set('[data-progress-ring-count]', doneCount);
+    set('[data-progress-ring-total]', `/${slugs.size}`);
+    set('[data-progress-ring-percent]', `${percent}%`);
+    progressBar.querySelector('.ring-value').setAttribute('stroke-dasharray', `${slugs.size ? doneCount / slugs.size * 100 : 0} 100`);
+    for (const level of ['easy', 'medium', 'hard']) {
+      const cards = allCards.filter(card => card.querySelector(`.difficulty[data-level="${level}"]`));
+      const solved = cards.filter(card => record.done[slugOf(card)]).length;
+      set(`[data-level-count="${level}"]`, `${solved} / ${cards.length}`);
+      progressBar.querySelector(`[data-level-bar="${level}"]`).style.width = `${cards.length ? solved / cards.length * 100 : 0}%`;
+    }
     for (const button of progressBar.querySelectorAll('[data-progress-filter]')) {
       button.setAttribute('aria-pressed', String(button.dataset.progressFilter === progressMode));
     }
