@@ -90,9 +90,9 @@
         </figure>
       </div>
       <div class="derivation-transport">
-        <button type="button" data-derive="previous">← 上一步</button>
+        <button type="button" data-derive="previous" aria-label="思路上一步 · Previous walkthrough step">← 上一步</button>
         <output aria-live="polite"></output>
-        <button type="button" data-derive="next">下一步 →</button>
+        <button type="button" data-derive="next" aria-label="思路下一步 · Next walkthrough step">下一步 →</button>
       </div>`;
     source.after(body);
 
