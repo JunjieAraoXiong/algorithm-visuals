@@ -90,10 +90,66 @@
     layout.prepend(head);
     layout.classList.add('av-has-head');
     layouts.add(layout);
+    codeHead(layout.querySelector(':scope > [data-code-panel]'));
     size(layout);
   }
 
   const MIN_CODE_FONT = 11;
+  // Reader's own code size (px), shared by every lesson; null = fit automatically.
+  const ZOOM_KEY = 'algorithm-visuals:code-zoom';
+  const ZOOM_MIN = 10;
+  const ZOOM_MAX = 22;
+  let codeZoom = null;
+  try { codeZoom = Number(localStorage.getItem(ZOOM_KEY)) || null; } catch { /* storage blocked */ }
+
+  function setZoom(px) {
+    codeZoom = px === null ? null : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(px * 2) / 2));
+    try {
+      if (codeZoom === null) localStorage.removeItem(ZOOM_KEY);
+      else localStorage.setItem(ZOOM_KEY, String(codeZoom));
+    } catch { /* storage blocked */ }
+    layouts.forEach(fitCode);
+  }
+
+  // The code panel's heading row: title, zoom buttons and (if any) step link.
+  function codeHead(panel) {
+    const heading = panel?.querySelector(':scope > h2, :scope > h3, :scope > .av-code-head > :is(h2, h3)');
+    if (!heading) return null;
+    let head = heading.closest('.av-code-head');
+    if (!head) {
+      head = document.createElement('div');
+      head.className = 'av-code-head';
+      heading.before(head);
+      head.append(heading);
+    }
+    if (!head.querySelector('.av-zoom')) {
+      const zoom = document.createElement('div');
+      zoom.className = 'av-zoom';
+      zoom.setAttribute('role', 'group');
+      zoom.setAttribute('aria-label', '代码字号');
+      zoom.innerHTML = '<button type="button" data-zoom="out" aria-label="缩小代码" title="缩小代码">A−</button>'
+        + '<button type="button" data-zoom="in" aria-label="放大代码" title="放大代码">A+</button>'
+        + '<button type="button" data-zoom="auto" title="自动适配：尽量完整显示代码">自动</button>';
+      zoom.addEventListener('click', event => {
+        const button = event.target.closest('[data-zoom]');
+        if (!button) return;
+        const scroller = panel.querySelector('[data-code-scroll]');
+        const current = parseFloat(getComputedStyle(scroller).fontSize);
+        if (button.dataset.zoom === 'auto') setZoom(null);
+        else setZoom(current + (button.dataset.zoom === 'in' ? 1 : -1));
+      });
+      heading.after(zoom);
+    }
+    return head;
+  }
+
+  function paintZoom(layout) {
+    for (const zoom of layout.querySelectorAll('.av-zoom')) {
+      zoom.querySelector('[data-zoom="auto"]').setAttribute('aria-pressed', String(codeZoom === null));
+      zoom.querySelector('[data-zoom="out"]').disabled = codeZoom !== null && codeZoom <= ZOOM_MIN;
+      zoom.querySelector('[data-zoom="in"]').disabled = codeZoom !== null && codeZoom >= ZOOM_MAX;
+    }
+  }
   // Shrink the code font, half a pixel at a time and never below 11px, when
   // that lets the whole program fit without scrolling. Programs that still
   // do not fit keep the normal size and scroll.
@@ -122,6 +178,11 @@
     const scroller = layout.querySelector(':scope > :is(.av-code, [data-code-panel]) [data-code-scroll]');
     if (!scroller) return;
     hangLines(scroller);
+    paintZoom(layout);
+    if (codeZoom !== null) {
+      layout.style.setProperty('--av-code-size', `${codeZoom}px`);
+      return;
+    }
     layout.style.removeProperty('--av-code-size');
     if (!scroller.clientHeight || scroller.scrollHeight <= scroller.clientHeight + 1) return;
     const base = parseFloat(getComputedStyle(scroller).fontSize);
@@ -186,12 +247,8 @@
 
     // The step link sits beside the code heading, so the step row stays one line.
     const copyLink = options.querySelector('[data-action="copy-link"]');
-    if (codeHeading && copyLink) {
-      const head = document.createElement('div');
-      head.className = 'av-code-head';
-      codeHeading.before(head);
-      head.append(codeHeading, copyLink);
-    }
+    const head = codeHead(code);
+    if (head && copyLink) head.append(copyLink);
     if (!layout.closest('#lru-lab')) {
       for (const setting of animation.querySelectorAll('.settings, .method-controls, .tree-cases, .tree-shortcuts')) {
         if (!options.contains(setting)) options.append(setting);
