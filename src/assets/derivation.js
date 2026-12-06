@@ -204,8 +204,15 @@
         else button.removeAttribute('aria-current');
         button.classList.toggle('is-done', i < index);
       });
-      el('[data-derive="previous"]').disabled = index === 0;
-      el('[data-derive="next"]').disabled = index === steps.length - 1;
+      const previous = el('[data-derive="previous"]');
+      const next = el('[data-derive="next"]');
+      // A focused button that becomes disabled drops focus to <body>, which
+      // would end keyboard stepping; hand focus to the other button first.
+      const active = document.activeElement;
+      previous.disabled = index === 0;
+      next.disabled = index === steps.length - 1;
+      if (active === previous && previous.disabled) next.focus();
+      else if (active === next && next.disabled) previous.focus();
       el('.derivation-transport output').textContent = `步骤 ${index + 1} / ${steps.length}`;
     }
 
