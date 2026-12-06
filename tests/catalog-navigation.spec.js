@@ -70,3 +70,48 @@ test('company and topic tag filters combine, persist in the URL, and clear', asy
   await page.getByRole('searchbox').fill('设计数据结构');
   await expect(page.locator('.card[href="./design-hashmap/"]')).toBeVisible();
 });
+
+test('lesson pages mark completion and review, and the catalog filters by them', async ({ page }) => {
+  await page.goto('/subsets/');
+  const done = page.locator('[data-progress="done"]');
+  const review = page.locator('[data-progress="review"]');
+  await expect(done).toHaveAttribute('aria-pressed', 'false');
+  await done.click();
+  await review.click();
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
+  await expect(review).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/n-queens/');
+  await page.locator('[data-progress="review"]').click();
+
+  await page.goto('/');
+  await expect(page.locator('[data-progress-summary]')).toHaveText('已完成 1 / 129');
+  await expect(page.locator('.card[href="./subsets/"] .card-badge-done')).toBeVisible();
+  await page.locator('[data-progress-filter="review"]').click();
+  await expect(page).toHaveURL(/progress=review/);
+  await expect(page.locator('.card:visible')).toHaveCount(2);
+  await page.locator('[data-progress-filter="done"]').click();
+  await expect(page.locator('.card:visible')).toHaveCount(1);
+  await page.locator('[data-progress-filter="todo"]').click();
+  await expect(page.locator('.card:visible')).toHaveCount(128);
+  await page.locator('[data-progress-filter="todo"]').click();
+  await expect(page.locator('.card:visible')).toHaveCount(129);
+
+  await page.goto('/subsets/');
+  await page.locator('[data-progress="done"]').click();
+  await page.goto('/?progress=done');
+  await expect(page.locator('.card:visible')).toHaveCount(0);
+});
+
+test('back to the catalog returns to the chapter and scroll position the reader left', async ({ page }) => {
+  await page.goto('/?chapter=backtracking');
+  const card = page.locator('.card[href="./n-queens/"]');
+  await card.scrollIntoViewIfNeeded();
+  const left = await page.evaluate(() => scrollY);
+  expect(left).toBeGreaterThan(300);
+  await card.click();
+  await expect(page).toHaveURL(/\/n-queens\//);
+  await page.locator('a.back-link').click();
+  await expect(page).toHaveURL(/\?chapter=backtracking$/);
+  await expect(page.locator('.card:visible')).toHaveCount(12);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(left);
+});

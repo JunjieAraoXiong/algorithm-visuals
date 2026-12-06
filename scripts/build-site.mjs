@@ -216,7 +216,10 @@ for (const asset of ['visual.css', 'guide.css']) {
   fs.writeFileSync(path.join(outputRoot, 'assets', asset), themeColors(readText(path.join(sourceRoot, 'assets', asset))));
 }
 fs.appendFileSync(path.join(outputRoot, 'assets', 'theme.css'), themePaletteCss());
-fs.writeFileSync(path.join(outputRoot, 'index.html'), themePage(taggedCatalog, './assets'));
+// Completion checklist and review list (stored in the reader's browser), and
+// back links that return to the catalog view the reader left.
+const progressAssets = assetPath => `<link rel="stylesheet" href="${assetPath}/progress.css">\n<script src="${assetPath}/progress.js"></script>\n<script src="${assetPath}/return.js"></script>\n`;
+fs.writeFileSync(path.join(outputRoot, 'index.html'), themePage(taggedCatalog, './assets').replace('</head>', `${progressAssets('./assets')}</head>`));
 fs.copyFileSync(path.join(sourceRoot, '.nojekyll'), path.join(outputRoot, '.nojekyll'));
 
 
@@ -240,7 +243,10 @@ for (const question of questions) {
   fs.cpSync(question.sourceDirectory, path.join(outputRoot, question.slug), { recursive: true });
   const page = path.join(outputRoot, question.slug, 'index.html');
   const lesson = themePage(readText(page), '../assets');
-  const workbench = question.slug === 'lowest-common-ancestor' ? '' : `
+  // LCA keeps its own stylesheet; the script only moves its title beside the code.
+  const workbench = question.slug === 'lowest-common-ancestor' ? `
+  <script src="../assets/workbench.js"></script>
+` : `
   <link rel="stylesheet" href="../assets/workbench.css">
   <script src="../assets/workbench-tree.js"></script>
   <script src="../assets/workbench-legacy.js"></script>
@@ -248,13 +254,13 @@ for (const question of questions) {
 `;
   const readerControls = '<link rel="stylesheet" href="../assets/reader-controls.css">\n<script src="../assets/reader-controls.js" defer></script>\n';
   const derivation = lesson.includes('data-derivation') ? validateDerivation(question.slug, lesson) : '';
-  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}${derivation}</head>`));
+  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}${derivation}${progressAssets('../assets')}</head>`));
 }
 
 for (const question of systemDesign) {
   fs.cpSync(question.sourceDirectory, path.join(outputRoot, question.slug), { recursive: true });
   const page = path.join(outputRoot, question.slug, 'index.html');
-  fs.writeFileSync(page, themePage(readText(page), '../assets'));
+  fs.writeFileSync(page, themePage(readText(page), '../assets').replace('</head>', `${progressAssets('../assets')}</head>`));
 }
 
 validateOutputLinks([

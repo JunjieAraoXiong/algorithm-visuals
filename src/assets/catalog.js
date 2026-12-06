@@ -26,6 +26,86 @@
   const tagButtons = [...filterBar.querySelectorAll('.tag-filter')];
   const knownTags = new Set(tagButtons.map(button => button.dataset.tag));
   let topic = 'algorithms';
+  // Personal progress (progress.js): '', 'todo', 'done' or 'review'.
+  const progress = window.AlgorithmProgress;
+  const progressModes = ['todo', 'done', 'review'];
+  let progressMode = '';
+  const slugOf = card => (card.getAttribute('href') || '').replace(/^\.\//, '').replace(/\/$/, '');
+  const progressBar = progress && buildProgressBar();
+
+  function buildProgressBar() {
+    const bar = document.createElement('div');
+    bar.className = 'progress-bar';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', '我的进度');
+    bar.innerHTML = `<span class="tag-row-label">My progress<span lang="zh-CN">我的进度</span></span>
+      <button type="button" class="tag-filter progress-filter" data-progress-filter="todo" aria-pressed="false">未完成<span class="tag-count" data-progress-count="todo"></span></button>
+      <button type="button" class="tag-filter progress-filter" data-progress-filter="done" aria-pressed="false">✓ 已完成<span class="tag-count" data-progress-count="done"></span></button>
+      <button type="button" class="tag-filter progress-filter" data-progress-filter="review" aria-pressed="false">★ 复习列表<span class="tag-count" data-progress-count="review"></span></button>
+      <span class="progress-meter"><meter min="0" max="1" value="0" aria-label="完成比例"></meter><span data-progress-summary></span></span>
+      <span class="progress-tools"><button type="button" data-progress-export title="下载进度文件，在其他设备上导入">导出</button><button type="button" data-progress-import title="导入之前导出的进度文件（合并，不会删除）">导入</button><input type="file" accept="application/json,.json" hidden data-progress-file></span>`;
+    filterBar.after(bar);
+    for (const button of bar.querySelectorAll('[data-progress-filter]')) {
+      button.addEventListener('click', () => {
+        progressMode = progressMode === button.dataset.progressFilter ? '' : button.dataset.progressFilter;
+        syncURL(true);
+        render();
+      });
+    }
+    bar.querySelector('[data-progress-export]').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([progress.exportText()], { type: 'application/json' }));
+      link.download = `algorithm-visuals-progress-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+    const file = bar.querySelector('[data-progress-file]');
+    bar.querySelector('[data-progress-import]').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      try { progress.merge(JSON.parse(await file.files[0].text())); }
+      catch { alert('无法读取这个进度文件。'); }
+      file.value = '';
+    });
+    progress.onChange(() => render());
+    return bar;
+  }
+
+  function paintProgress(record) {
+    const allCards = chapters.flatMap(c => c.cards);
+    for (const card of [...allCards, ...document.querySelectorAll('.design-card')]) {
+      const slug = slugOf(card);
+      const done = Boolean(record.done[slug]);
+      const review = Boolean(record.review[slug]);
+      card.classList.toggle('is-done', done);
+      card.querySelector('.card-badges')?.remove();
+      if (!done && !review) continue;
+      const badges = document.createElement('span');
+      badges.className = 'card-badges';
+      if (done) badges.insertAdjacentHTML('beforeend', `<span class="card-badge card-badge-done" title="完成于 ${record.done[slug]}">✓ 已完成</span>`);
+      if (review) badges.insertAdjacentHTML('beforeend', `<span class="card-badge card-badge-review" title="加入于 ${record.review[slug]}">★ 复习</span>`);
+      const target = card.querySelector('.chips') || card.querySelector('.design-card-type') || card;
+      target.prepend(badges);
+    }
+    const slugs = new Set(allCards.map(slugOf));
+    const doneCount = Object.keys(record.done).filter(slug => slugs.has(slug)).length;
+    const reviewCount = Object.keys(record.review).filter(slug => slugs.has(slug)).length;
+    progressBar.querySelector('[data-progress-count="todo"]').textContent = slugs.size - doneCount;
+    progressBar.querySelector('[data-progress-count="done"]').textContent = doneCount;
+    progressBar.querySelector('[data-progress-count="review"]').textContent = reviewCount;
+    progressBar.querySelector('meter').value = slugs.size ? doneCount / slugs.size : 0;
+    progressBar.querySelector('[data-progress-summary]').textContent = `已完成 ${doneCount} / ${slugs.size}`;
+    for (const button of progressBar.querySelectorAll('[data-progress-filter]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.progressFilter === progressMode));
+    }
+  }
+
+  function progressMatch(card, record) {
+    if (!progressMode) return true;
+    const slug = slugOf(card);
+    if (progressMode === 'done') return Boolean(record.done[slug]);
+    if (progressMode === 'todo') return !record.done[slug];
+    return Boolean(record.review[slug]);
+  }
 
   document.querySelector('.catalog-tabs').setAttribute('role', 'tablist');
   for (const [index, tab] of tabs.entries()) {
@@ -93,6 +173,7 @@
     if (chapter) url.searchParams.set('chapter', chapter); else url.searchParams.delete('chapter');
     if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
     if (selectedTags.length) url.searchParams.set('tags', selectedTags.join(',')); else url.searchParams.delete('tags');
+    if (progressMode) url.searchParams.set('progress', progressMode); else url.searchParams.delete('progress');
     url.hash = '';
     if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url);
   }
@@ -114,6 +195,7 @@
     let matches = 0;
     let shownChapters = 0;
     const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const record = progress ? progress.read() : { done: {}, review: {} };
     for (const item of chapters) {
       let visible = 0;
       for (const card of item.cards) {
@@ -121,7 +203,7 @@
         const text = `${item.terms} ${card.textContent} ${aliases}`.toLocaleLowerCase();
         const cardTags = (card.querySelector('[data-tags]')?.dataset.tags || '').split(' ');
         const show = (!chapter || chapter === item.slug) && words.every(word => text.includes(word))
-          && selectedTags.every(tag => cardTags.includes(tag));
+          && selectedTags.every(tag => cardTags.includes(tag)) && progressMatch(card, record);
         card.hidden = !show;
         if (show) visible++;
       }
@@ -134,7 +216,8 @@
     }
     const selected = chapters.find(c => c.slug === chapter);
     title.textContent = selected ? selected.name : '全部图解';
-    count.textContent = query || selectedTags.length ? `找到 ${matches} 个图解` : `${matches} 个图解 / ${shownChapters} 个章节`;
+    if (progressBar) paintProgress(record);
+    count.textContent = query || selectedTags.length || progressMode ? `找到 ${matches} 个图解` : `${matches} 个图解 / ${shownChapters} 个章节`;
     for (const button of tagButtons) button.setAttribute('aria-pressed', String(selectedTags.includes(button.dataset.tag)));
     nav.querySelectorAll('a').forEach(link => {
       if (link.dataset.chapter === chapter) link.setAttribute('aria-current', 'page');
@@ -151,13 +234,14 @@
     chapter = chapters.some(c => c.slug === requested) ? requested : '';
     query = params.get('q') || '';
     selectedTags = (params.get('tags') || '').split(',').filter(tag => knownTags.has(tag));
+    progressMode = progress && progressModes.includes(params.get('progress')) ? params.get('progress') : '';
     input.value = query;
     render();
   }
   document.querySelector('.catalog-search').addEventListener('submit', event => event.preventDefault());
   input.addEventListener('input', () => { query = input.value.trim(); syncURL(); render(); });
   document.querySelector('#clear-filters').addEventListener('click', () => {
-    chapter = ''; query = ''; selectedTags = []; input.value = ''; syncURL(true); render(); input.focus();
+    chapter = ''; query = ''; selectedTags = []; progressMode = ''; input.value = ''; syncURL(true); render(); input.focus();
   });
   for (const button of tagButtons) {
     button.addEventListener('click', () => {

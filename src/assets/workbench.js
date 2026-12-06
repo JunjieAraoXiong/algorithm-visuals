@@ -7,7 +7,7 @@
   function stylePage() {
     const main = document.querySelector('main');
     const layout = main?.querySelector('.av-workbench');
-    if (!layout) return;
+    if (!layout) return placeLcaHeading(main);
     const title = main.querySelector('h1');
     let heading = title?.closest('header, .heading, .topline, .lab-head');
     if (heading && layout.contains(heading)) {
@@ -21,7 +21,9 @@
     for (const intro of main.querySelectorAll('.problem, .subtitle, .lede, .intro')) {
       if (!layout.contains(intro)) intro.classList.add('av-page-intro');
     }
-    if (heading) placeHeading(main, layout, heading);
+    // Pages whose title has no wrapper move the bare <h1>.
+    const head = heading || (title?.parentElement === main ? title : null);
+    if (head) placeHeading(main, layout, head);
     // Keep the original teaching nodes and anchors; group their heading and
     // opening paragraph beside the remaining explanation, as on the LCA page.
     for (const section of main.querySelectorAll('.section, .lab-reasoning, .reasoning, .doc-section, .explanation, .notes, .reason')) {
@@ -53,7 +55,7 @@
     if (container.parentElement !== main || heading.parentElement !== main) return;
     const moving = [heading];
     for (let node = heading.nextElementSibling; node && node !== container; node = node.nextElementSibling) {
-      if (!node.classList.contains('av-page-intro')) return;
+      if (!node.matches('.av-page-intro, .example-io')) return;
       moving.push(node);
     }
     for (let node = layout; node !== container; node = node.parentElement) {
@@ -67,6 +69,27 @@
     heading.classList.remove('av-heading-before-workspace');
     layout.prepend(head);
     layout.classList.add('av-has-head');
+    size(layout);
+  }
+
+  // The LCA lesson keeps its own layout (its workspace is the animation
+  // panel), but its title moves into the left column the same way.
+  function placeLcaHeading(main) {
+    const layout = main?.querySelector(':scope > [data-learning-layout]');
+    if (!layout?.querySelector(':scope > .lca-controls') || layout.querySelector(':scope > .av-workbench-head')) return;
+    const title = main.querySelector(':scope > h1');
+    if (!title) return;
+    const moving = [title];
+    for (let node = title.nextElementSibling; node && node !== layout; node = node.nextElementSibling) {
+      if (!node.matches('.problem')) return;
+      moving.push(node);
+    }
+    const head = document.createElement('div');
+    head.className = 'av-workbench-head';
+    head.append(...moving);
+    layout.prepend(head);
+    layout.classList.add('av-has-head');
+    layouts.add(layout);
     size(layout);
   }
 
@@ -96,7 +119,7 @@
   }
 
   function fitCode(layout) {
-    const scroller = layout.querySelector(':scope > .av-code [data-code-scroll]');
+    const scroller = layout.querySelector(':scope > :is(.av-code, [data-code-panel]) [data-code-scroll]');
     if (!scroller) return;
     hangLines(scroller);
     layout.style.removeProperty('--av-code-size');

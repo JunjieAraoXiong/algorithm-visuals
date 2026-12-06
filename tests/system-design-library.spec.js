@@ -52,7 +52,9 @@ test('the complete system design collection opens working lessons without mixing
     await expect(page.locator('[data-step-select] option')).not.toHaveCount(0);
     await expect(page.locator('a.back-link[href="../"]')).toBeVisible();
     await page.locator('a.back-link[href="../"]').click();
-    await expect(page.locator('.card:visible')).toHaveCount(129);
+    // Back returns to the System Design tab the lesson was opened from.
+    await expect(page).toHaveURL(/\?topic=system-design$/);
+    await expect(page.locator('[data-system-design]:visible')).toHaveCount(lessons.length);
   }
   expect(errors).toEqual([]);
 });

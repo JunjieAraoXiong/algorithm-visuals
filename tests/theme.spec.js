@@ -72,7 +72,7 @@ test('every guide keeps readable dark diagrams and usable trace controls in its 
       const back = document.querySelector('a.back-link[href="../"]');
       const theme = document.querySelector('[data-theme-toggle]');
       const workspace = document.querySelector('[data-learning-layout]');
-      const animation = workspace.querySelector('[data-animation-panel]') || workspace;
+      const animation = workspace.querySelector('[data-animation-panel], .animation-panel') || workspace;
       const titleBox = title.getBoundingClientRect();
       const backBox = back.getBoundingClientRect();
       const themeBox = theme.getBoundingClientRect();
