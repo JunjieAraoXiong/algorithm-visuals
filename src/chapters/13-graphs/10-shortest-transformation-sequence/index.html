@@ -29,7 +29,7 @@
     <main id="ladder-lab">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Shortest Transformation Sequence · 最短转换序列</h1></div></header>
-      <p class="problem">Given two words, start and end, and a dictionary, return the length of the shortest transformation sequence from start to end. Each word in the sequence differs from the previous word by exactly one letter, and every word must be in the dictionary. Return 0 if no such sequence exists.<span lang="zh-CN">每次只改一个字母，且每个词都要在字典里；求从 start 到 end 的最短序列包含几个词，不存在则返回 0。示例：start = "red"，end = "hit"，dictionary = ["red", "bed", "hat", "rod", "rad", "rat", "hit", "bad", "bat"]，red → rad → rat → hat → hit，返回 5。</span></p>
+      <p class="problem">从 start 变到 end，每次只改一个字母，且序列中的每个词都必须在 dictionary 里；返回最短转换序列包含的词数，不存在则返回 0。<span>示例：start = "red"，end = "hit"，dictionary = ["red", "bed", "hat", "rod", "rad", "rat", "hit", "bad", "bat"] → red → rad → rat → hat → hit，返回 5。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="最短转换序列逐步执行">
@@ -46,7 +46,7 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="最短转换序列执行状态">
-            <svg data-scene viewBox="0 0 570 530" role="img" aria-label="左侧是单词图：相差一个字母的词之间有一条细线，箭头表示该词第一次被谁发现；右侧是队列、visited 与层数变量；下方是当前词逐位替换字母生成邻居的过程"></svg>
+            <svg data-scene viewBox="0 0 570 440" role="img" aria-label="左侧是单词图：相差一个字母的词之间有一条细线，箭头表示该词第一次被谁发现；右侧是队列、visited 与层数变量；下方是当前词逐位替换字母生成邻居的过程"></svg>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
         </section>
@@ -100,8 +100,8 @@
         };
         // Stable node positions, arranged like the textbook figure.
         const POS = {
-          red: [191, 44], bed: [76, 112], rad: [186, 122], rod: [301, 122],
-          bad: [76, 196], rat: [301, 204], bat: [76, 280], hat: [301, 288], hit: [301, 362]
+          red: [191, 38], bed: [76, 94], rad: [186, 100], rod: [301, 100],
+          bad: [76, 156], rat: [301, 160], bat: [76, 216], hat: [301, 220], hit: [301, 274]
         };
         const TAG_SIDE = { red: 'right', bed: 'left', rad: 'below', rod: 'right', bad: 'left', rat: 'right', bat: 'left', hat: 'right', hit: 'right' };
         const R = 20;
@@ -140,15 +140,17 @@
 
         const STATUS_TEXT = { add: '✓ 入队', visited: '✗ 已访问', self: '✗ 自身', meet: '★ 对方已访问' };
 
-        function describeHits(col, visitedName, levelOf) {
+        // Short, because the neighbour strip under the graph lists every hit.
+        function describeHits(col, levelOf) {
           const parts = col.hits.map(({ word, status }) => ({
-            add: `${word} 在字典且不在 ${visitedName} → 加入 ${visitedName} 并入队${levelOf ? `（${levelOf(word)}）` : ''}`,
-            visited: `${word} 已在 ${visitedName} 中，跳过`,
-            self: `${word} 是当前词自身，已访问，跳过`,
-            meet: `${word} 已在另一侧的 visited 中 → 两边相遇，return True`
+            add: `${word} 入队（${levelOf(word)}）`,
+            visited: `${word} 已访问`,
+            self: `${word} 是自身`,
+            meet: `${word} 已被另一侧访问`
           })[status]);
-          return parts.length ? parts.join('；') : '没有一个在 dictionary_set 中';
+          return parts.length ? parts.join('，') : '无一在字典中';
         }
+        const FIRST_ADD_NOTE = '新箭头表示第一次发现，虚线圈表示在队列中。';
 
         /* ---------- basic level-order BFS ---------- */
         function buildBfs(example) {
@@ -165,7 +167,7 @@
 
           S.built = true;
           add(['b-dict'], 'dictionary_set = set(dictionary)', `dictionary_set = set(dictionary)  # ${dictionary.length} 个词`,
-            `把字典的 ${dictionary.length} 个词放进哈希集合，之后判断一个候选词在不在字典里只要 O(1)。每个词是图上的一个节点；只差一个字母的词之间有一条边，但这些边不会被存下来。`);
+            `${dictionary.length} 个词放进哈希集合，O(1) 判断候选词是否在字典里。只差一个字母的词之间有边（图中细线），但不存邻接表，邻居现场生成。`);
           if (!dictSet.has(start) || !dictSet.has(end)) {
             const who = !dictSet.has(end) ? `end = ${q(end)}` : `start = ${q(start)}`;
             add(['b-check'], `${who} 不在字典`, `${who} not in dictionary_set  # True`,
@@ -187,6 +189,7 @@
           }
           add(['b-same'], 'start != end', `if start == end:  # ${q(start)} != ${q(end)}`, 'start 与 end 不同，至少要变换一次，开始 BFS。');
 
+          let noted = false;
           S.queue = [start];
           S.visited = { [start]: 0 };
           S.dist = 0;
@@ -199,7 +202,7 @@
             S.curr = null;
             S.gen = null;
             add(['b-while', 'b-for-level'], `第 dist = ${S.dist} 层 · ${size} 个词`, `for _ in range(len(queue)):  # len(queue) = ${size}`,
-              `队列非空。此刻队列里恰好是 dist = ${S.dist} 这一层的全部 ${size} 个词：${list(S.queue)}。range(len(queue)) 先把层大小固定为 ${size}，本层新加入的词要到下一层才处理。`);
+              `dist = ${S.dist} 这一层有 ${size} 个词：${list(S.queue)}。先固定层大小，本层新入队的词留到下一层处理。`);
             for (let k = 0; k < size; k += 1) {
               const word = S.queue.shift();
               S.curr = word;
@@ -207,16 +210,16 @@
               S.gen = { word, cols: [], i: null };
               if (word === end) {
                 add(['b-pop', 'b-if-end'], `popleft → ${word} == end`, `curr_word = queue.popleft()  # ${q(word)} == end`,
-                  `取出 ${word}，正是 end。BFS 按层推进，第一次弹出 end 时走的就是最少的步数：dist = ${S.dist}。`);
+                  `取出 ${word}，正是 end。按层推进，第一次弹出 end 时步数最少：dist = ${S.dist}。`);
                 S.result = S.dist + 1;
                 S.path = chain(S.parent, end).reverse();
                 S.resultLine = `return dist + 1  # ${S.dist} + 1 = ${S.result}`;
                 add(['b-ret-dist'], `return ${S.result}`, S.resultLine,
-                  `dist = ${S.dist} 是从 ${start} 到 ${end} 的变换次数（边数）。题目要的是序列中的词数，要把起点也算上，所以返回 ${S.result}。沿“第一次发现”的箭头倒推，得到 ${S.path.join(' → ')}。`);
+                  `dist = ${S.dist} 是变换次数（边数），加上起点才是词数，返回 ${S.result}。沿箭头倒推：${S.path.join(' → ')}。`);
                 return frames;
               }
-              add(['b-pop', 'b-if-end'], `popleft → ${word}`, `curr_word = queue.popleft()  # ${q(word)}；${q(word)} == ${q(end)} 为 False`,
-                `从队头取出 ${word}（本层第 ${k + 1} / ${size} 个）。它不是 end，接下来逐位替换字母，生成它的邻居。`);
+              add(['b-pop', 'b-if-end'], `popleft → ${word}`, `curr_word = queue.popleft()  # ${q(word)} != end`,
+                `取出 ${word}（本层第 ${k + 1} / ${size} 个，图中粗边框）。不是 end，开始逐位生成邻居。`);
               for (let i = 0; i < word.length; i += 1) {
                 const col = scanPosition(word, i, next => {
                   if (!dictSet.has(next)) return null;
@@ -232,9 +235,10 @@
                 const added = col.hits.filter(hit => hit.status === 'add');
                 const probes = col.hits.filter(hit => hit.status !== 'self').map(hit => ({ to: hit.word, status: hit.status }));
                 const keys = ['b-for-i', 'b-for-c', 'b-next', 'b-if-add', 'b-if-add2', ...(added.length ? ['b-add', 'b-append'] : [])];
-                const found = col.hits.length ? col.hits.map(hit => hit.word).join('、') + ' 在字典中' : '没有候选在字典中';
-                add(keys, `${word} · i = ${i} · ${col.pattern}`, `next_word = curr_word[:${i}] + c + curr_word[${i + 1}:]  # ${col.pattern}：${found}`,
-                  `把第 ${i} 位换成 a–z，得到 26 个候选（${col.pattern}）。${describeHits(col, 'visited', w => `dist=${S.visited[w]}`)}。其余 ${26 - col.hits.length} 个不在字典，直接跳过。`,
+                const note = added.length && !noted ? FIRST_ADD_NOTE : '';
+                if (note) noted = true;
+                add(keys, `${word} · i = ${i} · ${col.pattern}`, `next_word = curr_word[:${i}] + c + curr_word[${i + 1}:]  # ${col.pattern}`,
+                  `第 ${i} 位换成 a–z（${col.pattern}）：${describeHits(col, w => `dist=${S.visited[w]}`)}；其余 ${26 - col.hits.length} 个不在字典。${note}`,
                   { probes });
               }
             }
@@ -244,13 +248,13 @@
             S.dist += 1;
             add(['b-dist-inc'], `dist = ${S.dist}`, `dist += 1  # ${S.dist}`,
               S.queue.length
-                ? `dist = ${S.dist - 1} 这一层处理完毕。队列中的 ${S.queue.length} 个词（${list(S.queue)}）都离 start ${S.dist} 步，构成下一层。`
+                ? `dist = ${S.dist - 1} 这一层处理完。队列中的 ${list(S.queue)} 离 start ${S.dist} 步，构成下一层。`
                 : `dist = ${S.dist - 1} 这一层处理完毕，但没有发现任何新词，队列已空。`);
           }
           S.result = 0;
           S.resultLine = 'return 0  # 队列已空，从未弹出 end';
           add(['b-while', 'b-ret-none'], 'return 0', 'while queue:  # 队列为空 → return 0',
-            `队列空了也没有弹出 ${end}：从 ${start} 能到达的 ${Object.keys(S.visited).length} 个词都访问过了，${end} 不在其中，所以不存在转换序列。`);
+            `队列已空仍未弹出 ${end}：能到达的 ${Object.keys(S.visited).length} 个词都访问过了，不存在转换序列。`);
           return frames;
         }
 
@@ -273,7 +277,7 @@
 
           S.built = true;
           add(['o-dict'], 'dictionary_set = set(dictionary)', `dictionary_set = set(dictionary)  # ${dictionary.length} 个词`,
-            `把字典的 ${dictionary.length} 个词放进哈希集合，判断候选词是否在字典里只要 O(1)。`);
+            `${dictionary.length} 个词放进哈希集合，O(1) 判断候选词是否在字典里。图中细线连接只差一个字母的词，不存邻接表。`);
           if (!dictSet.has(start) || !dictSet.has(end)) {
             const who = !dictSet.has(end) ? `end = ${q(end)}` : `start = ${q(start)}`;
             add(['o-check'], `${who} 不在字典`, `${who} not in dictionary_set  # True`,
@@ -295,14 +299,15 @@
           }
           add(['o-same'], 'start != end', `if start == end:  # ${q(start)} != ${q(end)}`, 'start 与 end 不同，准备从两头同时搜索。');
 
+          let noted = false;
           S.sQueue = [start];
           S.sVisited = { [start]: 0 };
           S.eQueue = [end];
           S.eVisited = { [end]: 0 };
           S.levelStart = 0;
           S.levelEnd = 0;
-          add(['o-sq', 'o-sv', 'o-eq', 'o-ev', 'o-levels'], '初始化两侧队列与 visited', `start_queue = deque([${q(start)}]); end_queue = deque([${q(end)}]); level_start = level_end = 0`,
-            `start 一侧从 ${start} 出发，end 一侧从 ${end} 出发，各有自己的队列和 visited。图上 S·k、E·k 分别表示被 start / end 一侧在第 k 层发现。`);
+          add(['o-sq', 'o-sv', 'o-eq', 'o-ev', 'o-levels'], '初始化两侧队列与 visited', `start_queue = deque([${q(start)}]); end_queue = deque([${q(end)}])`,
+            `两侧各有队列和 visited，level_start = level_end = 0。图中 S·k / E·k：被 start / end 一侧在第 k 层发现。`);
 
           function explore(side) {
             const n = names(side);
@@ -314,15 +319,15 @@
             S.side = side;
             S.level = { size, done: 0 };
             add(['o-def1', 'o-def2', 'o-alpha', 'o-for-level'], `explore_level(${n.queue}) · ${size} 个词`,
-              `explore_level(${n.queue}, ${n.visited}, ${n.other}, dictionary_set)  # len(queue) = ${size}`,
-              `进入 explore_level，${n.dir}这一层有 ${size} 个词：${list(queue)}。这里的 visited 是 ${n.visited}，other_visited 是 ${n.other}。`);
+              `explore_level(${n.queue}, ${n.visited}, ${n.other}, …)`,
+              `${n.dir}这一层有 ${size} 个词：${list(queue)}。visited = ${n.visited}，other_visited = ${n.other}。`);
             for (let k = 0; k < size; k += 1) {
               const word = queue.shift();
               S.curr = word;
               S.level.done = k + 1;
               S.gen = { word, cols: [], i: null, side };
-              add(['o-pop'], `${n.tag} · popleft → ${word}`, `current_word = queue.popleft()  # ${q(word)}（${n.queue}）`,
-                `从 ${n.queue} 取出 ${word}（本层第 ${k + 1} / ${size} 个），逐位生成它的邻居。`);
+              add(['o-pop'], `${n.tag} · popleft → ${word}`, `current_word = queue.popleft()  # ${q(word)}`,
+                `从 ${n.queue} 取出 ${word}（本层第 ${k + 1} / ${size} 个，图中粗边框），逐位生成邻居。`);
               for (let i = 0; i < word.length; i += 1) {
                 const col = scanPosition(word, i, next => {
                   if (next in other) return 'meet';
@@ -337,28 +342,29 @@
                 S.gen.cols.push(col);
                 S.gen.i = i;
                 const probes = col.hits.filter(hit => hit.status !== 'self').map(hit => ({ to: hit.word, status: hit.status }));
-                const found = col.hits.length ? col.hits.map(hit => hit.word).join('、') : '无';
-                if (col.stopped) {
+                                if (col.stopped) {
                   const met = col.hits.at(-1).word;
                   S.meet = { from: word, to: met };
                   add(['o-for-i', 'o-for-c', 'o-next', 'o-if-other', 'o-ret-true'], `${n.tag} · ${word} · ${col.pattern} → 相遇于 ${met}`,
-                    `if next_word in other_visited:  # ${q(met)} in ${n.other} → return True`,
-                    `第 ${i} 位（${col.pattern}）：${describeHits(col, n.visited, w => `${n.tag}·${visited[w]}`)}。${word} 与 ${met} 只差一个字母，而 ${met} 已被另一侧访问，两次搜索连通了。`,
+                    `if next_word in other_visited:  # ${q(met)} → return True`,
+                    `第 ${i} 位（${col.pattern}）：${describeHits(col, w => `${n.tag}·${visited[w]}`)}。${met} 已在 ${n.other} 中，两次搜索相遇。`,
                     { probes });
                   return true;
                 }
                 const added = col.hits.some(hit => hit.status === 'add');
+                const note = added && !noted ? FIRST_ADD_NOTE : '';
+                if (note) noted = true;
                 const keys = ['o-for-i', 'o-for-c', 'o-next', 'o-if-other', 'o-if-add', 'o-if-add2', ...(added ? ['o-add', 'o-append'] : [])];
-                add(keys, `${n.tag} · ${word} · i = ${i} · ${col.pattern}`, `next_word = current_word[:${i}] + c + current_word[${i + 1}:]  # ${col.pattern}：${found}`,
-                  `把第 ${i} 位换成 a–z（${col.pattern}）。每个候选先查是否在 ${n.other}：都不在。${describeHits(col, n.visited, w => `${n.tag}·${visited[w]}`)}。其余 ${26 - col.hits.length} 个不在字典。`,
+                add(keys, `${n.tag} · ${word} · i = ${i} · ${col.pattern}`, `next_word = current_word[:${i}] + c + current_word[${i + 1}:]`,
+                  `第 ${i} 位换成 a–z（${col.pattern}）：都不在 ${n.other}；${describeHits(col, w => `${n.tag}·${visited[w]}`)}；其余 ${26 - col.hits.length} 个不在字典。${note}`,
                   { probes });
               }
             }
             S.curr = null;
             S.gen = null;
-            add(['o-ret-false'], `${n.tag} · return False`, `return False  # ${n.queue} = [${queue.join(', ')}]`,
+            add(['o-ret-false'], `${n.tag} · return False`, 'return False',
               queue.length
-                ? `${n.dir}这一层处理完，没有碰到另一侧访问过的词。${n.queue} 现在是下一层：${list(queue)}。`
+                ? `${n.dir}这一层没碰到另一侧访问过的词。${n.queue} 是下一层：${list(queue)}。`
                 : `${n.dir}这一层处理完，没有发现任何新词，${n.queue} 已空。`);
             S.side = null;
             S.level = null;
@@ -379,7 +385,7 @@
             S.level = null;
             const keys = side === 's' ? ['o-call-s1', 'o-call-s2', 'o-call-s3', 'o-ret-s'] : ['o-call-e1', 'o-call-e2', 'o-call-e3', 'o-ret-e'];
             add(keys, `return ${S.result}`, S.resultLine,
-              `explore_level(${n.queue}, …) 返回 True。start 一侧走了 level_start = ${S.levelStart} 层，end 一侧走了 level_end = ${S.levelEnd} 层，中间再加相遇的那一步，序列共 ${S.result} 个词：${S.path.join(' → ')}。`);
+              `explore_level 返回 True。两侧各走 ${S.levelStart}、${S.levelEnd} 层，加上相遇的一步，共 ${S.result} 个词：${S.path.join(' → ')}。`);
           }
 
           while (S.sQueue.length && S.eQueue.length) {
@@ -395,8 +401,8 @@
           const emptySide = S.sQueue.length ? 'end_queue' : 'start_queue';
           S.result = 0;
           S.resultLine = `return 0  # ${emptySide} 为空`;
-          add(['o-while', 'o-ret-none'], 'return 0', `while start_queue and end_queue:  # ${emptySide} 为空 → return 0`,
-            `${emptySide} 已空：这一侧能到达的词都访问完了，仍没有碰到另一侧，两边不可能相遇，返回 0。`);
+          add(['o-while', 'o-ret-none'], 'return 0', `while start_queue and end_queue:  # ${emptySide} 为空`,
+            `${emptySide} 已空：这一侧能到达的词都访问完了，两边不可能相遇，返回 0。`);
           return frames;
         }
 
@@ -530,66 +536,56 @@
               text('v2-label', { x: X + 116, y: 28, 'font-size': 12, class: 'mono', fill: MUTED }, 'level_end');
               path('v2-box', { d: box(X + 116, 36, 64, 40), fill: PAPER, stroke: INK, 'stroke-width': state.side === 'e' ? 2.4 : 1.2 });
               text('v2-value', { x: X + 148, y: 64, 'text-anchor': 'middle', 'font-size': 22, class: 'mono', fill: state.levelEnd == null ? FAINT : INK }, state.levelEnd == null ? '—' : String(state.levelEnd));
-              text('q1-label', { x: X, y: 100, 'font-size': 12, class: 'mono', fill: state.side === 's' ? INK : MUTED }, `${state.side === 's' ? '▸ ' : ''}start_queue (S)${state.sQueue.length ? '' : '：空'}`);
-              drawQueue(text, path, 'q1', X, 106, state.sQueue, START_SHADE, 30);
-              text('q2-label', { x: X, y: 156, 'font-size': 12, class: 'mono', fill: state.side === 'e' ? INK : MUTED }, `${state.side === 'e' ? '▸ ' : ''}end_queue (E)${state.eQueue.length ? '' : '：空'}`);
-              drawQueue(text, path, 'q2', X, 162, state.eQueue, END_SHADE, 30);
+              text('q1-label', { x: X, y: 96, 'font-size': 12, class: 'mono', fill: state.side === 's' ? INK : MUTED }, `${state.side === 's' ? '▸ ' : ''}start_queue (S)${state.sQueue.length ? '' : '：空'}`);
+              drawQueue(text, path, 'q1', X, 102, state.sQueue, START_SHADE, 28);
+              text('q2-label', { x: X, y: 146, 'font-size': 12, class: 'mono', fill: state.side === 'e' ? INK : MUTED }, `${state.side === 'e' ? '▸ ' : ''}end_queue (E)${state.eQueue.length ? '' : '：空'}`);
+              drawQueue(text, path, 'q2', X, 152, state.eQueue, END_SHADE, 28);
               const sWords = Object.keys(state.sVisited);
               const eWords = Object.keys(state.eVisited);
-              text('s1-label', { x: X, y: 214, 'font-size': 12, class: 'mono', fill: MUTED }, `start_visited（${sWords.length}）`);
+              text('s1-label', { x: X, y: 198, 'font-size': 12, class: 'mono', fill: MUTED }, `start_visited（${sWords.length}）`);
               wrapWords(sWords, 5).concat(['', '']).slice(0, 2).forEach((line, i) => {
-                text(`s1-line-${i}`, { x: X, y: 232 + i * 16, 'font-size': 13, class: 'mono', fill: INK }, line);
+                text(`s1-line-${i}`, { x: X, y: 215 + i * 15, 'font-size': 13, class: 'mono', fill: INK }, line);
               });
-              text('s2-label', { x: X, y: 272, 'font-size': 12, class: 'mono', fill: MUTED }, `end_visited（${eWords.length}）`);
+              text('s2-label', { x: X, y: 250, 'font-size': 12, class: 'mono', fill: MUTED }, `end_visited（${eWords.length}）`);
               wrapWords(eWords, 5).concat(['', '']).slice(0, 2).forEach((line, i) => {
-                text(`s2-line-${i}`, { x: X, y: 290 + i * 16, 'font-size': 13, class: 'mono', fill: INK }, line);
+                text(`s2-line-${i}`, { x: X, y: 267 + i * 15, 'font-size': 13, class: 'mono', fill: INK }, line);
               });
             }
-            const keyLines = [
-              '细线：只差一个字母（现场生成）',
-              '箭头：该词第一次被谁发现',
-              '虚线圈：在队列中等待',
-              `粗边框：${bi ? 'current_word' : 'curr_word'}`,
-              ...(bi ? ['S·k / E·k：start / end 侧第 k 层'] : [])
-            ];
-            const keyTop = bi ? 324 : 312;
-            for (let i = 0; i < 5; i += 1) {
-              text(`key-${i}`, { x: X, y: keyTop + i * 16, 'font-size': 11, fill: keyLines[i] ? MUTED : 'none' }, keyLines[i] || '');
-            }
+            text('key', { x: X, y: 300, 'font-size': 11, fill: MUTED }, '箭头＝首次发现 · 虚线圈＝排队中');
 
             /* Bottom: neighbour generation for the current word, or the result. */
-            path('gen-rule', { d: 'M14 398 H556', stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            path('gen-rule', { d: 'M14 310 H556', stroke: RULE, 'stroke-width': 1, fill: 'none' });
             const gen = state.gen;
             const COLS = 3;
             if (state.result != null) {
-              text('gen-head', { x: 24, y: 426, 'font-size': 15, class: 'mono', fill: INK }, state.resultLine);
-              text('gen-sub', { x: 24, y: 452, 'font-size': 13, fill: INK }, state.path && state.path.length > 1 ? `最短转换序列：${state.path.join(' → ')}（${state.path.length} 个词）` : state.result === 1 ? `序列只有 ${start} 一个词` : `${start} 无法变换到 ${end}`);
-              text('gen-note', { x: 24, y: 474, 'font-size': 11, fill: MUTED }, state.path && state.path.length > 1 ? '代码只返回长度；路径沿粗箭头回溯得到' : '');
+              text('gen-head', { x: 24, y: 338, 'font-size': 15, class: 'mono', fill: INK }, state.resultLine);
+              text('gen-sub', { x: 24, y: 364, 'font-size': 13, fill: INK }, state.path && state.path.length > 1 ? `最短转换序列：${state.path.join(' → ')}（${state.path.length} 个词）` : state.result === 1 ? `序列只有 ${start} 一个词` : `${start} 无法变换到 ${end}`);
+              text('gen-note', { x: 24, y: 386, 'font-size': 11, fill: MUTED }, state.path && state.path.length > 1 ? '代码只返回长度；路径沿粗箭头回溯得到' : '');
             } else if (gen) {
               const n = bi ? (gen.side === 's' ? 'start 方向 · other_visited = end_visited' : 'end 方向 · other_visited = start_visited') : '';
-              text('gen-head', { x: 24, y: 420, 'font-size': 13, class: 'mono', fill: INK }, `${bi ? 'current_word' : 'curr_word'} = "${gen.word}"`);
-              text('gen-sub', { x: bi ? 210 : 200, y: 420, 'font-size': 11, fill: MUTED }, bi ? n : '逐位换成 a–z，查 dictionary_set');
+              text('gen-head', { x: 24, y: 332, 'font-size': 13, class: 'mono', fill: INK }, `${bi ? 'current_word' : 'curr_word'} = "${gen.word}"`);
+              text('gen-sub', { x: bi ? 210 : 200, y: 332, 'font-size': 11, fill: MUTED }, bi ? n : '逐位换成 a–z，查 dictionary_set');
               text('gen-note', { x: 0, y: 0, fill: 'none' }, '');
             } else {
-              text('gen-head', { x: 24, y: 420, 'font-size': 12, fill: MUTED }, '生成邻居：把当前词的每一位依次换成 a–z，再查 dictionary_set');
-              text('gen-sub', { x: 24, y: 444, 'font-size': 11, class: 'mono', fill: MUTED }, `dictionary = [${dictionary.join(', ')}]`);
-              text('gen-note', { x: 24, y: 464, 'font-size': 11, class: 'mono', fill: MUTED }, `start = "${start}", end = "${end}"`);
+              text('gen-head', { x: 24, y: 332, 'font-size': 12, fill: MUTED }, '生成邻居：把当前词的每一位依次换成 a–z，再查 dictionary_set');
+              text('gen-sub', { x: 24, y: 356, 'font-size': 11, class: 'mono', fill: MUTED }, `dictionary = [${dictionary.join(', ')}]`);
+              text('gen-note', { x: 24, y: 376, 'font-size': 11, class: 'mono', fill: MUTED }, `start = "${start}", end = "${end}"`);
             }
             for (let i = 0; i < COLS; i += 1) {
               const x0 = 22 + i * 182;
               const col = state.result == null && gen ? gen.cols[i] : null;
               const pending = state.result == null && gen && !col;
               const active = col && gen.i === i;
-              path(`col-box-${i}`, active ? { d: box(x0 - 8, 430, 176, 94), fill: 'none', stroke: MUTED, 'stroke-width': 1, 'stroke-dasharray': '4 3' } : hidden);
+              path(`col-box-${i}`, active ? { d: box(x0 - 8, 342, 176, 94), fill: 'none', stroke: MUTED, 'stroke-width': 1, 'stroke-dasharray': '4 3' } : hidden);
               const pattern = gen ? `${gen.word.slice(0, i)}_${gen.word.slice(i + 1)}` : '';
-              text(`col-head-${i}`, { x: x0, y: 448, 'font-size': 13, class: 'mono', fill: col ? INK : pending ? FAINT : 'none' }, gen && state.result == null ? `i = ${i}   ${pattern}` : '');
+              text(`col-head-${i}`, { x: x0, y: 360, 'font-size': 13, class: 'mono', fill: col ? INK : pending ? FAINT : 'none' }, gen && state.result == null ? `i = ${i}   ${pattern}` : '');
               for (let j = 0; j < 3; j += 1) {
                 const hit = col && col.hits[j];
-                text(`col-hit-${i}-${j}`, { x: x0, y: 467 + j * 16, 'font-size': 13, class: 'mono', fill: hit ? INK : 'none' }, hit ? `${hit.c} → ${hit.word}` : '');
-                text(`col-status-${i}-${j}`, { x: x0 + 78, y: 467 + j * 16, 'font-size': 12, fill: hit ? (hit.status === 'add' || hit.status === 'meet' ? INK : MUTED) : 'none' }, hit ? STATUS_TEXT[hit.status] : '');
+                text(`col-hit-${i}-${j}`, { x: x0, y: 379 + j * 16, 'font-size': 13, class: 'mono', fill: hit ? INK : 'none' }, hit ? `${hit.c} → ${hit.word}` : '');
+                text(`col-status-${i}-${j}`, { x: x0 + 78, y: 379 + j * 16, 'font-size': 12, fill: hit ? (hit.status === 'add' || hit.status === 'meet' ? INK : MUTED) : 'none' }, hit ? STATUS_TEXT[hit.status] : '');
               }
               const rest = col ? (col.stopped ? 'return True，不再检查' : `其余 ${26 - col.hits.length} 个不在字典`) : '';
-              text(`col-rest-${i}`, { x: x0, y: 467 + Math.min(col ? col.hits.length : 0, 3) * 16, 'font-size': 11, fill: col ? MUTED : 'none' }, rest);
+              text(`col-rest-${i}`, { x: x0, y: 379 + Math.min(col ? col.hits.length : 0, 3) * 16, 'font-size': 11, fill: col ? MUTED : 'none' }, rest);
             }
           });
         }
