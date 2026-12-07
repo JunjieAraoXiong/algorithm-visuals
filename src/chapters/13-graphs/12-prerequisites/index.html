@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Prerequisites 先修课程：把先修关系画成有向图，用 Kahn 拓扑排序反复修掉入度为 0 的课程；修完的课程数等于 n 才说明没有环、能修完所有课。" />
+    <title>Prerequisites · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .adjacency, .order { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .adjacency strong, .order strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .adjacency p, .order p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .adjacency .seen { color: #999; }
+      .adjacency .now { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .order .note { margin-top: 4px; font-family: Arial, Helvetica, sans-serif; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="prerequisites-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Prerequisites · 先修课程</h1></div></header>
+      <p class="problem">Given n courses labeled 0 to n − 1 and an array of prerequisite pairs, determine if it is possible to enroll in all courses. A pair [a, b] means course a must be taken before course b.<span lang="zh-CN">示例：n = 3，prerequisites = [[0,1],[1,2],[2,1]]，返回 False：课程 1 要先修 2，课程 2 又要先修 1，互相等待。约束：任意 [a, b] 中 a ≠ b。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="先修课程逐步执行">
+          <label class="settings">示例 <select data-case aria-label="先修课程示例"><option value="acyclic">n = 6，无环（返回 True）</option><option value="cyclic">n = 6，再加 [5,2] 成环（返回 False）</option><option value="three">n = 3，1 ⇄ 2 成环（返回 False）</option><option value="two">n = 2，[[0,1],[1,0]] 互为先修（返回 False）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="先修课程执行状态">
+            <svg data-scene viewBox="0 0 560 458" role="img" aria-label="上方是课程有向图：边 a → b 表示 a 要先于 b 修，节点右上角的小数字是入度；已出队的课程变淡并划掉。下方依次是 in_degrees 数组、queue（划线的格子已经出队）和 enrolled_courses 计数"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <div class="adjacency"><strong>graph（灰 = 已减过入度，下划线 = 当前）</strong><p data-adjacency></p></div>
+            <div class="order"><strong>出队顺序（拓扑序）</strong><p data-order></p><p class="note" data-order-note></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="prerequisites-code-title">
+          <h2 id="prerequisites-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from collections import defaultdict, deque</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line" data-source-key="def">def prerequisites(n: int, prerequisites: List[List[int]]) -&gt; bool:</span><span class="code-line" data-source-key="graph">    graph = defaultdict(list)</span><span class="code-line" data-source-key="in-degrees">    in_degrees = [0] * n</span><span class="code-line">    # Represent the graph as an adjacency list and record the in-</span><span class="code-line">    # degree of each course.</span><span class="code-line" data-source-key="for-pair">    for prerequisite, course in prerequisites:</span><span class="code-line" data-source-key="append-edge">        graph[prerequisite].append(course)</span><span class="code-line" data-source-key="inc">        in_degrees[course] += 1</span><span class="code-line" data-source-key="queue">    queue = deque()</span><span class="code-line">    # Add all courses with an in-degree of 0 to the queue.</span><span class="code-line" data-source-key="for-i">    for i in range(n):</span><span class="code-line" data-source-key="if-zero">        if in_degrees[i] == 0:</span><span class="code-line" data-source-key="enqueue-i">            queue.append(i)</span><span class="code-line" data-source-key="enrolled-init">    enrolled_courses = 0</span><span class="code-line">    # Perform topological sort.</span><span class="code-line" data-source-key="while">    while queue:</span><span class="code-line" data-source-key="popleft">        node = queue.popleft()</span><span class="code-line" data-source-key="enroll">        enrolled_courses += 1</span><span class="code-line" data-source-key="for-neighbor">        for neighbor in graph[node]:</span><span class="code-line" data-source-key="dec">            in_degrees[neighbor] -= 1</span><span class="code-line">            # If the in-degree of a neighboring course becomes 0, add</span><span class="code-line">            # it to the queue.</span><span class="code-line" data-source-key="if-neighbor-zero">            if in_degrees[neighbor] == 0:</span><span class="code-line" data-source-key="enqueue-neighbor">                queue.append(neighbor)</span><span class="code-line">    # Return true if we've successfully enrolled in all courses.</span><span class="code-line" data-source-key="return">    return enrolled_courses == n</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="pq-cycle"><h2 id="pq-cycle">有环就修不完</h2><p class="section-intro">把每门课画成一个节点，[a, b] 画成边 a → b。如果顺着箭头能绕回起点，环上的每门课都要先修环上的另一门，谁也开不了头；反过来，没有环时总能找到一门不需要先修课的课程先修掉，再从图里删去它，剩下的图仍然无环，可以一直做下去。所以能修完所有课程，当且仅当这张有向图没有环。</p><div class="card-grid"><article class="paper-card"><strong>入度 in_degrees[b]</strong><p>指向 b 的边数，也就是 b 还没修的先修课门数。入度为 0 的课程现在就能修。修完一门课，等于删掉它的所有出边，每个邻居的入度减 1。</p></article><article class="paper-card"><strong>拓扑序</strong><p>把所有节点排成一列，使每条边 u → v 中 u 都排在 v 前面。Kahn 算法的出队顺序就是一个拓扑序：一门课入队时，它的先修课都已经出队。拓扑序不唯一，例如无环示例里 0 和 3 谁先都行。</p></article><article class="paper-card"><strong>Kahn 为什么能发现环</strong><p>环上的每个节点至少有一条入边来自环上的另一个节点，而那个节点要等它自己的入度变 0 才会出队。环上没有谁能第一个出队，所以它们的入度永远 &gt; 0，也不会入队。队列空了而 <code>enrolled_courses &lt; n</code>，就说明剩下的课程卡在环上或依赖环。</p></article><article class="paper-card"><strong>复杂度：时间 O(n + e)，空间 O(n + e)</strong><p>e 是先修对的个数。建图遍历每个 pair 一次，O(e)；检查每门课的入度找起点，O(n)；每门课最多入队、出队一次，每条边最多让入度减一次，O(n + e)。邻接表占 O(n + e)，<code>in_degrees</code> 和队列各占 O(n)。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../number-of-provinces/">省份数量（图的连通分量）</a><a href="../critical-connections-in-a-network/">查找集群内的关键连接（DFS）</a><a href="../number-of-islands/">岛屿数量（BFS / DFS）</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#prerequisites-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const STRUCT = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const FADED = '#c9c5ba';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const QUEUED_FILL = '#e9e5d9';
+        const DONE_FILL = '#f0eee6';
+        const GLOW = '#e5e3dc';
+        const CHANGED = '#d8d8d0';
+        const CYCLE = '#a3402f';
+        scene.defineMarker('pq-edge', { fill: STRUCT, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('pq-hot', { fill: INK, markerWidth: 5, markerHeight: 5 });
+        scene.defineMarker('pq-faded', { fill: FADED, markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('pq-cycle', { fill: CYCLE, markerWidth: 5, markerHeight: 5 });
+        scene.defineMarker('pq-ref', { fill: MUTED, markerWidth: 6, markerHeight: 6 });
+
+        // Positions follow the textbook layout: 0 and 3 on the left, 1 and 2 in the
+        // middle, then 4 and 5. `slot` is where a variable label sits; `deg` places
+        // the in-degree number (dx, dy, anchor), top-right unless an edge is there.
+        const sixPos = [[90, 76], [230, 76], [230, 205], [90, 205], [350, 140], [470, 140]];
+        const sixSlot = ['above', 'above', 'below', 'below', 'above', 'above'];
+        const sixDeg = [null, null, [0, -26, 'middle'], null, null, null];
+        const cases = {
+          acyclic: {
+            n: 6, pairs: [[0, 1], [0, 2], [3, 2], [1, 4], [2, 4], [4, 5]],
+            pos: sixPos, slot: sixSlot, deg: sixDeg, curves: {}
+          },
+          cyclic: {
+            n: 6, pairs: [[0, 1], [0, 2], [3, 2], [1, 4], [2, 4], [4, 5], [5, 2]],
+            pos: sixPos, slot: sixSlot, deg: sixDeg,
+            curves: { '5-2': { c1: [470, 248], c2: [322, 250] } }
+          },
+          three: {
+            n: 3, pairs: [[0, 1], [1, 2], [2, 1]],
+            pos: [[140, 150], [300, 76], [300, 205]], slot: ['above', 'above', 'below'],
+            deg: [null, null, [25, 5, 'start']], curves: {}
+          },
+          two: {
+            n: 2, pairs: [[0, 1], [1, 0]],
+            pos: [[170, 140], [390, 140]], slot: ['above', 'above'],
+            deg: [[-14, -16, 'end'], null], curves: {}
+          }
+        };
+        const R = 19;
+        const AX = 112;
+        const CW = 56;
+        const IY = 304;
+        const QY = 356;
+        const EY = 414;
+        const EX = 150;
+        const CH = 32;
+        let data;
+
+        const edgeId = (a, b) => `${a}-${b}`;
+        const list = items => `[${items.join(', ')}]`;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const rounded = (cx, cy, w, h, r = 4) => {
+          const x = cx - w / 2; const y = cy - h / 2;
+          return `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+        };
+
+        // Edges among the courses left at the end that lie on a cycle: u → v where
+        // v can reach u again without leaving the remaining courses.
+        function findCycle(pairs, remaining) {
+          const rest = new Set(remaining);
+          const inner = pairs.filter(([a, b]) => rest.has(a) && rest.has(b));
+          const reaches = (from, to) => {
+            const seen = new Set([from]);
+            const stack = [from];
+            while (stack.length) {
+              const v = stack.pop();
+              if (v === to) return true;
+              for (const [a, b] of inner) if (a === v && !seen.has(b)) { seen.add(b); stack.push(b); }
+            }
+            return false;
+          };
+          const edges = inner.filter(([a, b]) => reaches(b, a));
+          const onCycle = new Set(edges.flat());
+          let walk = [];
+          if (edges.length) {
+            let v = edges[0][0];
+            const seen = new Set();
+            while (!seen.has(v)) { seen.add(v); walk.push(v); v = edges.find(([a]) => a === v)[1]; }
+            walk = walk.slice(walk.indexOf(v));
+            walk.push(v);
+          }
+          return { edges: edges.map(([a, b]) => edgeId(a, b)), nodes: [...onCycle], walk, stuck: remaining.filter(v => !onCycle.has(v)) };
+        }
+
+        // A direct port of prerequisites() that records a frame at each meaningful line.
+        function buildFrames() {
+          const { n, pairs } = data;
+          const frames = [];
+          const state = {
+            started: true, edges: [], graph: [], inDeg: Array(n).fill(0), queueMade: false, queue: [], head: 0,
+            enrolled: null, popped: [], consumed: [], vars: {}, change: null, cursor: null, result: null, cycle: null
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...state, change: null, cursor: null, ...extra }) });
+          };
+          const graphRow = key => {
+            let row = state.graph.find(([k]) => k === key);
+            if (!row) { row = [key, []]; state.graph.push(row); }
+            return row[1];
+          };
+
+          add(['def', 'graph', 'in-degrees'], '建空图', `graph = defaultdict(list); in_degrees = [0] * ${n}`,
+            `${n} 门课程编号 0 到 ${n - 1}。graph[a] 记下“修完 a 才能修的课”，in_degrees[b] 记下 b 还差几门先修课，开始都是 0。`);
+
+          for (const [prerequisite, course] of pairs) {
+            graphRow(prerequisite).push(course);
+            const old = state.inDeg[course];
+            state.inDeg[course] += 1;
+            state.edges.push([prerequisite, course]);
+            state.vars = { prerequisite, course };
+            add(['for-pair', 'append-edge', 'inc'], `[${prerequisite}, ${course}]：${prerequisite} → ${course}`,
+              `graph[${prerequisite}].append(${course}); in_degrees[${course}] += 1  # ${old} → ${old + 1}`,
+              `${prerequisite} 要先于 ${course} 修，画一条边 ${prerequisite} → ${course}。graph[${prerequisite}] 记下 ${course}；${course} 多了一门先修课，入度 ${old} → ${old + 1}。`,
+              { change: { edge: edgeId(prerequisite, course), cell: course, from: old, to: old + 1 } });
+          }
+
+          state.queueMade = true;
+          for (let i = 0; i < n; i += 1) {
+            state.vars = { i };
+            const keys = [...(i === 0 ? ['queue'] : []), 'for-i', 'if-zero'];
+            const intro = i === 0 ? 'queue = deque() 先建空队列。' : '';
+            const degree = state.inDeg[i];
+            if (degree === 0) {
+              state.queue.push(i);
+              add([...keys, 'enqueue-i'], `i = ${i}：入度 0，入队`, `in_degrees[${i}] == 0  # True → queue.append(${i})`,
+                `${intro}课程 ${i} 没有先修课，现在就能修，放进队列。`, { change: { read: i, enq: state.queue.length - 1 } });
+            } else {
+              add(keys, `i = ${i}：入度 ${degree}`, `in_degrees[${i}] == 0  # False，in_degrees[${i}] = ${degree}`,
+                `${intro}课程 ${i} 还有 ${degree} 门先修课没修，暂时不能入队。`, { change: { read: i } });
+            }
+          }
+
+          state.vars = {};
+          state.enrolled = 0;
+          add(['enrolled-init'], '开始拓扑排序', 'enrolled_courses = 0',
+            state.queue.length
+              ? `起点是入度为 0 的课程 ${list(state.queue)}。enrolled_courses 统计已经修完的课程数。`
+              : '队列是空的：每门课都至少有一门先修课，一门也开不了头。enrolled_courses 统计已经修完的课程数。');
+
+          while (state.head < state.queue.length) {
+            const node = state.queue[state.head];
+            state.head += 1;
+            state.enrolled += 1;
+            state.popped.push(node);
+            state.vars = { node };
+            const neighbors = graphRow(node).slice();
+            add(['while', 'popleft', 'enroll'], `出队 ${node}`, `node = queue.popleft()  # ${node}; enrolled_courses += 1  # ${state.enrolled}`,
+              `队首 ${node} 的先修课都修完了，修它：enrolled_courses = ${state.enrolled}。${neighbors.length
+                ? `接着删去它的出边 ${neighbors.map(v => `${node} → ${v}`).join('、')}，逐个给邻居减入度。`
+                : `graph[${node}] 为空，没有课程以 ${node} 为先修课，for 循环不执行。`}`,
+              { change: { popped: node } });
+
+            neighbors.forEach((neighbor, index) => {
+              const old = state.inDeg[neighbor];
+              state.inDeg[neighbor] -= 1;
+              state.consumed.push(edgeId(node, neighbor));
+              state.vars = { node, neighbor };
+              const now = state.inDeg[neighbor];
+              const cursor = { node, index };
+              const change = { edge: edgeId(node, neighbor), cell: neighbor, from: old, to: now };
+              if (now > 0) {
+                add(['for-neighbor', 'dec', 'if-neighbor-zero'], `${node} → ${neighbor}：入度 ${old}→${now}`,
+                  `in_degrees[${neighbor}] -= 1  # ${old} → ${now}，不为 0`,
+                  `${node} 已修完，${neighbor} 少了一门先修课，入度 ${old} → ${now}。仍不为 0，还要等别的先修课，不入队。`,
+                  { change, cursor });
+              } else {
+                add(['for-neighbor', 'dec'], `${node} → ${neighbor}：入度 ${old}→${now}`,
+                  `in_degrees[${neighbor}] -= 1  # ${old} → ${now}`,
+                  `${node} 已修完，${neighbor} 少了一门先修课，入度 ${old} → ${now}。`, { change, cursor });
+                state.queue.push(neighbor);
+                add(['if-neighbor-zero', 'enqueue-neighbor'], `${neighbor} 入队`, `in_degrees[${neighbor}] == 0  # True → queue.append(${neighbor})`,
+                  `${neighbor} 的先修课全部修完，可以修了，放到队尾。`,
+                  { change: { read: neighbor, enq: state.queue.length - 1 }, cursor });
+              }
+            });
+          }
+
+          state.vars = {};
+          state.result = state.enrolled === n;
+          if (state.result) {
+            add(['while', 'return'], 'return True', `return enrolled_courses == n  # ${state.enrolled} == ${n} → True`,
+              `队列空了，${n} 门课全部修完。出队顺序 ${list(state.popped)} 就是一个拓扑序：每条边 a → b 中 a 都排在 b 前面。`);
+          } else {
+            const remaining = [...Array(n).keys()].filter(v => !state.popped.includes(v));
+            state.cycle = findCycle(pairs, remaining);
+            const { walk, stuck } = state.cycle;
+            add(['while', 'return'], 'return False · 有环', `return enrolled_courses == n  # ${state.enrolled} == ${n} → False`,
+              `队列空了，但只修了 ${state.enrolled} 门。剩下的 ${remaining.join('、')} 入度都 > 0。${walk.join(' → ')} 构成环：环上每门课都在等环上的上一门，入度永远降不到 0，谁也进不了队列${stuck.length ? `；${stuck.join('、')} 依赖环上的课程，也被卡住` : ''}。所以不能修完所有课程。`);
+          }
+          return frames;
+        }
+
+        // Straight edge, a bowed pair for a ⇄ b, or a custom cubic curve.
+        function edgeGeometry(a, b) {
+          const { pos, curves, pairs } = data;
+          const [x1, y1] = pos[a];
+          const [x2, y2] = pos[b];
+          const custom = curves[edgeId(a, b)];
+          if (custom) {
+            const unit = (px, py, qx, qy) => { const l = Math.hypot(qx - px, qy - py); return [(qx - px) / l, (qy - py) / l]; };
+            const [sx, sy] = unit(x1, y1, ...custom.c1);
+            const [ex, ey] = unit(x2, y2, ...custom.c2);
+            return { d: `M${x1 + sx * R} ${y1 + sy * R} C${custom.c1.join(' ')} ${custom.c2.join(' ')} ${x2 + ex * (R + 3)} ${y2 + ey * (R + 3)}` };
+          }
+          const length = Math.hypot(x2 - x1, y2 - y1);
+          const ux = (x2 - x1) / length;
+          const uy = (y2 - y1) / length;
+          if (pairs.some(([p, q]) => p === b && q === a)) {
+            const nx = -uy; const ny = ux;
+            const c = Math.cos(Math.PI / 6); const s = Math.sin(Math.PI / 6);
+            const sx = x1 + R * (ux * c + nx * s); const sy = y1 + R * (uy * c + ny * s);
+            const ex = x2 + (R + 3) * (-ux * c + nx * s); const ey = y2 + (R + 3) * (-uy * c + ny * s);
+            const mx = (x1 + x2) / 2 + nx * 26; const my = (y1 + y2) / 2 + ny * 26;
+            return { d: `M${sx} ${sy} Q${mx} ${my} ${ex} ${ey}` };
+          }
+          return { d: `M${x1 + ux * R} ${y1 + uy * R} L${x2 - ux * (R + 3)} ${y2 - uy * (R + 3)}` };
+        }
+
+        function slotPoint(v) {
+          const [x, y] = data.pos[v];
+          return data.slot[v] === 'above' ? { x, y: y - 58, tipY: y - R - 3, side: 'above' } : { x, y: y + 58, tipY: y + R + 3, side: 'below' };
+        }
+
+        function draw(state, offsets = {}) {
+          const { n, pos, deg } = data;
+          const queued = new Set(state.queue.slice(state.head));
+          const popped = new Set(state.popped);
+          const consumed = new Set(state.consumed);
+          const change = state.change || {};
+          const cycleEdges = new Set(state.cycle ? state.cycle.edges : []);
+          const remaining = state.result === false ? new Set([...Array(n).keys()].filter(v => !popped.has(v))) : new Set();
+          scene.update(({ path, text, circle }) => {
+            for (const [a, b] of state.edges) {
+              const id = edgeId(a, b);
+              const { d } = edgeGeometry(a, b);
+              const hot = change.edge === id;
+              path(`glow-${id}`, { d, fill: 'none', stroke: hot ? GLOW : 'none', 'stroke-width': 13, 'stroke-linecap': 'round' });
+            }
+            for (const [a, b] of state.edges) {
+              const id = edgeId(a, b);
+              const { d } = edgeGeometry(a, b);
+              const hot = change.edge === id;
+              const style = cycleEdges.has(id)
+                ? { stroke: CYCLE, 'stroke-width': 2.6, 'marker-end': 'url(#pq-cycle)' }
+                : hot ? { stroke: INK, 'stroke-width': 2.8, 'marker-end': 'url(#pq-hot)' }
+                  : consumed.has(id) ? { stroke: FADED, 'stroke-width': 1.3, 'marker-end': 'url(#pq-faded)' }
+                    : { stroke: STRUCT, 'stroke-width': 1.6, 'marker-end': 'url(#pq-edge)' };
+              path(`edge-${id}`, { d, fill: 'none', ...style });
+            }
+
+            for (let v = 0; v < n; v += 1) {
+              const [x, y] = pos[v];
+              const done = popped.has(v);
+              const stuck = remaining.has(v);
+              const fill = done ? DONE_FILL : queued.has(v) ? QUEUED_FILL : PAPER;
+              const stroke = stuck ? CYCLE : done ? FADED : INK;
+              circle(`node-${v}`, { cx: x, cy: y, r: R, fill, stroke, 'stroke-width': stuck ? 2.4 : change.popped === v ? 2.6 : 1.4 });
+              text(`node-id-${v}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: done ? FAINT : INK }, String(v));
+              path(`strike-${v}`, { d: `M${x - 12} ${y + 12} L${x + 12} ${y - 12}`, fill: 'none', stroke: done ? FAINT : 'none', 'stroke-width': 1.4 });
+              const [dx, dy, anchor] = deg[v] || [14, -16, 'start'];
+              const hit = change.cell === v && change.from != null;
+              text(`deg-${v}`, {
+                x: x + dx, y: y + dy, 'text-anchor': anchor, 'font-size': 13, class: 'mono',
+                fill: hit ? INK : done ? FADED : stuck ? CYCLE : MUTED, 'font-weight': hit ? 700 : 400
+              }, hit ? `${change.from}→${change.to}` : String(state.inDeg[v]));
+            }
+
+            // Variable labels with short gray references to their course.
+            for (const name of ['prerequisite', 'course', 'i', 'node', 'neighbor']) {
+              if (!(name in state.vars)) continue;
+              const target = slotPoint(state.vars[name]);
+              const at = offsets[name] || target;
+              const width = name.length * 7.9 + 14;
+              const boxEdge = target.side === 'above' ? at.y + 11 : at.y - 11;
+              path(`var-box-${name}`, { d: rounded(at.x, at.y, width, 22), fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text(`var-text-${name}`, { x: at.x, y: at.y + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, name);
+              const tipX = at.x;
+              const tipY = offsets[name] ? at.tipY : target.tipY;
+              path(`var-ref-${name}`, { d: `M${at.x} ${boxEdge} L${tipX} ${tipY}`, fill: 'none', stroke: MUTED, 'stroke-width': 1, 'marker-end': 'url(#pq-ref)' });
+            }
+
+            // in_degrees, queue and enrolled_courses as indexed cells.
+            for (let i = 0; i < n; i += 1) {
+              text(`idx-${i}`, { x: AX + i * CW + CW / 2, y: IY - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, String(i));
+              const hit = change.cell === i;
+              const read = change.read === i;
+              path(`deg-cell-${i}`, {
+                d: box(AX + i * CW, IY, CW, CH), fill: hit ? CHANGED : PAPER, stroke: hit || read ? INK : RULE,
+                'stroke-width': hit ? 1.6 : read ? 1.4 : 1, 'stroke-dasharray': read ? '4 3' : 'none'
+              });
+              const value = hit && change.from != null ? `${change.from}→${change.to}` : String(state.inDeg[i]);
+              text(`deg-val-${i}`, { x: AX + i * CW + CW / 2, y: IY + CH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: popped.has(i) ? FAINT : INK }, value);
+            }
+            text('deg-label', { x: AX - 10, y: IY + CH / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'in_degrees');
+
+            text('queue-label', { x: AX - 10, y: QY + CH / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: state.queueMade ? MUTED : FAINT }, 'queue');
+            for (let i = 0; i < n; i += 1) {
+              const item = state.queue[i];
+              const used = item != null;
+              const gone = used && i < state.head;
+              const hit = change.enq === i;
+              const x = AX + i * CW;
+              path(`q-cell-${i}`, {
+                d: box(x, QY, CW, CH), fill: hit ? CHANGED : PAPER,
+                stroke: hit ? INK : used && !gone ? INK : RULE, 'stroke-width': hit ? 1.6 : 1, 'stroke-dasharray': used ? 'none' : '3 3'
+              });
+              text(`q-val-${i}`, { x: x + CW / 2, y: QY + CH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: gone ? FAINT : INK }, used ? String(item) : '');
+              path(`q-strike-${i}`, { d: `M${x + CW / 2 - 11} ${QY + CH / 2} H${x + CW / 2 + 11}`, fill: 'none', stroke: gone ? FAINT : 'none', 'stroke-width': 1.4 });
+            }
+            const front = state.head < state.queue.length ? state.head : null;
+            text('q-front', { x: front == null ? AX : AX + front * CW + CW / 2, y: QY + CH + 14, 'text-anchor': front == null ? 'start' : 'middle', 'font-size': 12, class: 'mono', fill: front == null && !state.queueMade ? 'none' : MUTED },
+              front == null ? (state.queueMade && state.enrolled != null ? '队列为空' : '') : '↑ 队首');
+            text('q-note', { x: AX + n * CW + 10, y: QY + CH / 2 + 4, 'font-size': 12, fill: state.head ? MUTED : 'none' }, '划线 = 已出队');
+
+            text('enrolled-label', { x: EX - 10, y: EY + CH / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: state.enrolled == null ? FAINT : MUTED }, 'enrolled_courses');
+            const bumped = change.popped != null;
+            path('enrolled-cell', { d: box(EX, EY, CW, CH), fill: bumped ? CHANGED : PAPER, stroke: bumped ? INK : state.enrolled == null ? RULE : INK, 'stroke-width': bumped ? 1.6 : 1, 'stroke-dasharray': state.enrolled == null ? '3 3' : 'none' });
+            text('enrolled-val', { x: EX + CW / 2, y: EY + CH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, state.enrolled == null ? '' : String(state.enrolled));
+            const verdict = state.result == null ? '' : `== n (${n}) → ${state.result ? 'True' : 'False'}`;
+            text('enrolled-verdict', { x: EX + CW + 12, y: EY + CH / 2 + 5, 'font-size': 14, class: 'mono', fill: state.result === false ? CYCLE : INK }, verdict);
+          });
+        }
+
+        function renderSide(state) {
+          const adjacency = $('[data-adjacency]');
+          adjacency.replaceChildren();
+          if (!state.graph.length) {
+            adjacency.textContent = '{}';
+          } else {
+            const consumed = new Set(state.consumed);
+            state.graph.forEach(([key, neighbors]) => {
+              const row = document.createElement('span');
+              row.style.display = 'block';
+              row.append(`${key}: [`);
+              neighbors.forEach((u, index) => {
+                const item = document.createElement('span');
+                const now = state.cursor && state.cursor.node === key && state.cursor.index === index;
+                item.className = now ? 'now' : consumed.has(edgeId(key, u)) ? 'seen' : '';
+                item.textContent = String(u);
+                if (index) row.append(', ');
+                row.append(item);
+              });
+              row.append(']');
+              adjacency.append(row);
+            });
+          }
+          $('[data-order]').textContent = state.popped.length ? state.popped.join(' → ') : '—';
+          let note = '';
+          if (state.result === true) note = `${data.n} 门课全部出队，这就是一个可行的修课顺序。`;
+          else if (state.result === false) note = `只出队 ${state.popped.length} / ${data.n} 门，剩下的卡在环上。`;
+          $('[data-order-note]').textContent = note;
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          renderSide(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        // Slide a variable label and its short reference to the new course when
+        // it stays on the same row; a label that changes rows simply reappears.
+        function transition({ beforeState, state }) {
+          const moving = Object.keys(state.vars).filter(name => name in beforeState.vars
+            && beforeState.vars[name] !== state.vars[name]
+            && slotPoint(beforeState.vars[name]).side === slotPoint(state.vars[name]).side);
+          if (!moving.length) return;
+          motion.tween({
+            duration: 260,
+            update: t => {
+              const offsets = {};
+              for (const name of moving) {
+                const from = slotPoint(beforeState.vars[name]);
+                const to = slotPoint(state.vars[name]);
+                offsets[name] = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, tipY: from.tipY + (to.tipY - from.tipY) * t, side: to.side };
+              }
+              draw(state, offsets);
+            },
+            complete: () => draw(state)
+          });
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onTransition: transition,
+          onBeforeStep: () => motion.cancel(),
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          data = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        data = cases[select.value];
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>

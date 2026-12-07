@@ -176,6 +176,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Shortest Path With At Most K Consecutive Identical Characters / 最多 K 个连续相同字符的最短路径](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-path-with-at-most-k-consecutive-identical-characters/)
 - [Merging Communities / 合并社区](https://junjiearaoxiong.github.io/algorithm-visuals/merging-communities/)
 - [Shortest Transformation Sequence / 最短转换序列](https://junjiearaoxiong.github.io/algorithm-visuals/shortest-transformation-sequence/)
+- [Prerequisites / 先修课程](https://junjiearaoxiong.github.io/algorithm-visuals/prerequisites/)
 
 ### 14 · Backtracking / 回溯
 
