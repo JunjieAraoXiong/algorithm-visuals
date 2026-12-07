@@ -1,12 +1,653 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Work in progress</title>
-</head>
-<body>
-  <a href="../">← Algo Visual / 返回目录</a>
-  <p>Stub: replace with the full visual.</p>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Shortest Transformation Sequence 最短转换序列：把单词看成图的节点、相差一个字母的词之间连边，用逐层 BFS 求 start 到 end 的最短路径；邻居现场生成，不建邻接表；再用双向逐层 BFS 让两次搜索在中间相遇。" />
+    <title>Shortest Transformation Sequence · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 570px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="ladder-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Shortest Transformation Sequence · 最短转换序列</h1></div></header>
+      <p class="problem">从 start 变到 end，每次只改一个字母，且序列中的每个词都必须在 dictionary 里；返回最短转换序列包含的词数，不存在则返回 0。<span>示例：start = "red"，end = "hit"，dictionary = ["red", "bed", "hat", "rod", "rad", "rat", "hit", "bad", "bat"] → red → rad → rat → hat → hit，返回 5。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最短转换序列逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="bfs" aria-label="逐层 BFS" aria-pressed="true"><span>逐层 BFS</span><small>从 start 一层层向外</small></button>
+<button type="button" class="method-choice" data-method="bidirectional" aria-label="优化：双向逐层 BFS" aria-pressed="false"><span>优化：双向逐层 BFS</span><small>start、end 两头交替，相遇即停</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="最短转换序列示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最短转换序列执行状态">
+            <svg data-scene viewBox="0 0 570 440" role="img" aria-label="左侧是单词图：相差一个字母的词之间有一条细线，箭头表示该词第一次被谁发现；右侧是队列、visited 与层数变量；下方是当前词逐位替换字母生成邻居的过程"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="ladder-code-title">
+          <h2 id="ladder-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="逐层 BFS 的完整 Python 实现"><code data-method-code="bfs" data-code-label="逐层 BFS 的完整 Python 实现"><span class="code-line" data-line-number="1">from collections import deque</span><span class="code-line" data-line-number="2">from typing import List</span><span class="code-line" data-line-number="3"></span><span class="code-line" data-line-number="4">def shortest_transformation_sequence(start: str, end: str,</span><span class="code-line" data-line-number="5">                                     dictionary: List[str]) -&gt; int:</span><span class="code-line" data-line-number="6" data-source-key="b-dict">    dictionary_set = set(dictionary)</span><span class="code-line" data-line-number="7" data-source-key="b-check">    if start not in dictionary_set or end not in dictionary_set:</span><span class="code-line" data-line-number="8" data-source-key="b-ret-missing">        return 0</span><span class="code-line" data-line-number="9" data-source-key="b-same">    if start == end:</span><span class="code-line" data-line-number="10" data-source-key="b-ret-same">        return 1</span><span class="code-line" data-line-number="11" data-source-key="b-alpha">    lower_case_alphabet = 'abcdefghijklmnopqrstuvwxyz'</span><span class="code-line" data-line-number="12" data-source-key="b-queue">    queue = deque([start])</span><span class="code-line" data-line-number="13" data-source-key="b-visited">    visited = set([start])</span><span class="code-line" data-line-number="14" data-source-key="b-dist">    dist = 0</span><span class="code-line" data-line-number="15">    # Use level-order traversal to find the shortest path from the</span><span class="code-line" data-line-number="16">    # start word to the end word.</span><span class="code-line" data-line-number="17" data-source-key="b-while">    while queue:</span><span class="code-line" data-line-number="18" data-source-key="b-for-level">        for _ in range(len(queue)):</span><span class="code-line" data-line-number="19" data-source-key="b-pop">            curr_word = queue.popleft()</span><span class="code-line" data-line-number="20">            # If we found the end word, we've reached it via the</span><span class="code-line" data-line-number="21">            # shortest path.</span><span class="code-line" data-line-number="22" data-source-key="b-if-end">            if curr_word == end:</span><span class="code-line" data-line-number="23" data-source-key="b-ret-dist">                return dist + 1</span><span class="code-line" data-line-number="24">            # Generate all possible words that have a one-letter</span><span class="code-line" data-line-number="25">            # difference to the current word.</span><span class="code-line" data-line-number="26" data-source-key="b-for-i">            for i in range(len(curr_word)):</span><span class="code-line" data-line-number="27" data-source-key="b-for-c">                for c in lower_case_alphabet:</span><span class="code-line" data-line-number="28" data-source-key="b-next">                    next_word = curr_word[:i] + c + curr_word[i+1:]</span><span class="code-line" data-line-number="29">                    # If 'next_word' exists in the dictionary, it's a</span><span class="code-line" data-line-number="30">                    # neighbor of the current word. If unvisited, add it</span><span class="code-line" data-line-number="31">                    # to the queue to be processed in the next level.</span><span class="code-line" data-line-number="32" data-source-key="b-if-add">                    if (next_word in dictionary_set</span><span class="code-line" data-line-number="33" data-source-key="b-if-add2">                            and next_word not in visited):</span><span class="code-line" data-line-number="34" data-source-key="b-add">                        visited.add(next_word)</span><span class="code-line" data-line-number="35" data-source-key="b-append">                        queue.append(next_word)</span><span class="code-line" data-line-number="36" data-source-key="b-dist-inc">        dist += 1</span><span class="code-line" data-line-number="37">    # If there is no way to reach the end node, then no path exists.</span><span class="code-line" data-line-number="38" data-source-key="b-ret-none">    return 0</span></code></pre><template data-method-template><code data-method-code="bidirectional" data-code-label="双向逐层 BFS 的完整 Python 实现"><span class="code-line" data-line-number="1">from collections import deque</span><span class="code-line" data-line-number="2">from typing import List</span><span class="code-line" data-line-number="3"></span><span class="code-line" data-line-number="4">def shortest_transformation_sequence_optimized(</span><span class="code-line" data-line-number="5">        start: str, end: str, dictionary: List[str]) -&gt; int:</span><span class="code-line" data-line-number="6" data-source-key="o-dict">    dictionary_set = set(dictionary)</span><span class="code-line" data-line-number="7" data-source-key="o-check">    if start not in dictionary_set or end not in dictionary_set:</span><span class="code-line" data-line-number="8" data-source-key="o-ret-missing">        return 0</span><span class="code-line" data-line-number="9" data-source-key="o-same">    if start == end:</span><span class="code-line" data-line-number="10" data-source-key="o-ret-same">        return 1</span><span class="code-line" data-line-number="11" data-source-key="o-sq">    start_queue = deque([start])</span><span class="code-line" data-line-number="12" data-source-key="o-sv">    start_visited = {start}</span><span class="code-line" data-line-number="13" data-source-key="o-eq">    end_queue = deque([end])</span><span class="code-line" data-line-number="14" data-source-key="o-ev">    end_visited = {end}</span><span class="code-line" data-line-number="15" data-source-key="o-levels">    level_start = level_end = 0</span><span class="code-line" data-line-number="16">    # Perform a level-order traversal from the start word and another</span><span class="code-line" data-line-number="17">    # from the end word.</span><span class="code-line" data-line-number="18" data-source-key="o-while">    while start_queue and end_queue:</span><span class="code-line" data-line-number="19">        # Explore the next level of the traversal that starts from the</span><span class="code-line" data-line-number="20">        # start word. If it meets the other traversal, the shortest</span><span class="code-line" data-line-number="21">        # path between 'start' and 'end' has been found.</span><span class="code-line" data-line-number="22" data-source-key="o-ls-inc">        level_start += 1</span><span class="code-line" data-line-number="23" data-source-key="o-call-s1">        if explore_level(</span><span class="code-line" data-line-number="24" data-source-key="o-call-s2">            start_queue, start_visited, end_visited, dictionary_set</span><span class="code-line" data-line-number="25" data-source-key="o-call-s3">        ):</span><span class="code-line" data-line-number="26" data-source-key="o-ret-s">            return level_start + level_end + 1</span><span class="code-line" data-line-number="27">        # Explore the next level of the traversal that starts from the</span><span class="code-line" data-line-number="28">        # end word.</span><span class="code-line" data-line-number="29" data-source-key="o-le-inc">        level_end += 1</span><span class="code-line" data-line-number="30" data-source-key="o-call-e1">        if explore_level(</span><span class="code-line" data-line-number="31" data-source-key="o-call-e2">            end_queue, end_visited, start_visited, dictionary_set</span><span class="code-line" data-line-number="32" data-source-key="o-call-e3">        ):</span><span class="code-line" data-line-number="33" data-source-key="o-ret-e">            return level_start + level_end + 1</span><span class="code-line" data-line-number="34">    # If the traversals never met, then no path exists.</span><span class="code-line" data-line-number="35" data-source-key="o-ret-none">    return 0</span><span class="code-line" data-line-number="36"></span><span class="code-line" data-line-number="37"># This function explores the next level in the level-order traversal</span><span class="code-line" data-line-number="38"># and checks if two searches meet.</span><span class="code-line" data-line-number="39" data-source-key="o-def1">def explore_level(queue, visited, other_visited,</span><span class="code-line" data-line-number="40" data-source-key="o-def2">                  dictionary_set) -&gt; bool:</span><span class="code-line" data-line-number="41" data-source-key="o-alpha">    lower_case_alphabet = 'abcdefghijklmnopqrstuvwxyz'</span><span class="code-line" data-line-number="42" data-source-key="o-for-level">    for _ in range(len(queue)):</span><span class="code-line" data-line-number="43" data-source-key="o-pop">        current_word = queue.popleft()</span><span class="code-line" data-line-number="44" data-source-key="o-for-i">        for i in range(len(current_word)):</span><span class="code-line" data-line-number="45" data-source-key="o-for-c">            for c in lower_case_alphabet:</span><span class="code-line" data-line-number="46" data-source-key="o-next">                next_word = current_word[:i] + c + current_word[i + 1:]</span><span class="code-line" data-line-number="47">                # If 'next_word' has been visited during the other</span><span class="code-line" data-line-number="48">                # traversal, it means both searches have met.</span><span class="code-line" data-line-number="49" data-source-key="o-if-other">                if next_word in other_visited:</span><span class="code-line" data-line-number="50" data-source-key="o-ret-true">                    return True</span><span class="code-line" data-line-number="51" data-source-key="o-if-add">                if (next_word in dictionary_set</span><span class="code-line" data-line-number="52" data-source-key="o-if-add2">                        and next_word not in visited):</span><span class="code-line" data-line-number="53" data-source-key="o-add">                    visited.add(next_word)</span><span class="code-line" data-line-number="54" data-source-key="o-append">                    queue.append(next_word)</span><span class="code-line" data-line-number="55">    # If no word has been visited by the other traversal, the searches</span><span class="code-line" data-line-number="56">    # have not met yet.</span><span class="code-line" data-line-number="57" data-source-key="o-ret-false">    return False</span></code></template>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="wl-graph"><h2 id="wl-graph">把单词看成图，最短序列就是最短路径</h2><p class="section-intro">每个词是一个节点，只差一个字母的两个词之间连一条边。转换序列就是图上从 start 到 end 的一条路径，最短序列就是边数最少的路径。边没有权重，所以用 BFS：它先处理离 start 1 步的所有词，再处理 2 步的，依此类推，第一次弹出 end 时走的一定是最少的步数。</p><div class="card-grid"><article class="paper-card"><strong>逐层遍历与 dist</strong><p><code>for _ in range(len(queue))</code> 先固定当前层的大小，这一层的词全部处理完才 <code>dist += 1</code>。因此弹出某个词时，<code>dist</code> 恰好是它离 start 的步数。</p></article><article class="paper-card"><strong>为什么返回 dist + 1</strong><p><code>dist</code> 数的是变换次数，也就是边数；题目要的是序列里的词数。n 条边连着 n + 1 个词，把起点也算上，所以 red 到 hit 走 4 步返回 5。</p></article><article class="paper-card"><strong>visited：入队时就标记</strong><p>bad 既是 bed 的邻居也是 rad 的邻居。它在 bed 那里第一次被发现时就加入 <code>visited</code>，rad 再生成 bad 时直接跳过。每个词最多入队一次，也不会在环里来回走。</p></article><article class="paper-card"><strong>先检查 start 和 end</strong><p>序列中的每个词都必须在字典里，end 不在 <code>dictionary_set</code> 时不可能到达，直接返回 0；start 等于 end 时序列只有一个词，返回 1。</p></article></div></section>
+      <section class="section" aria-labelledby="wl-neighbors"><h2 id="wl-neighbors">邻居现场生成，不建邻接表</h2><p class="section-intro">可以先把每个词的邻居列表算好再做 BFS，但每个词只会被弹出一次，它的邻居也只需要用一次。所以弹出 <code>curr_word</code> 时再生成邻居：把第 i 位依次换成 a–z，得到 26 个候选（如 <code>_ed</code>、<code>r_d</code>、<code>re_</code>），只保留在 <code>dictionary_set</code> 里的。这样省掉了整张邻接表的空间。</p><div class="card-grid"><article class="paper-card"><strong>为什么枚举字母而不是两两比较</strong><p>两两比较字典里的词要 O(n² · L)。枚举字母只需 26 · L 个候选，每个候选用哈希集合 O(L) 判断，与字典大小无关。</p></article><article class="paper-card"><strong>候选的三种结果</strong><p>不在字典：大多数候选，直接跳过。在字典但已访问：包括 <code>curr_word</code> 自身，跳过。在字典且未访问：加入 <code>visited</code> 并入队，留到下一层处理。</p></article></div></section>
+      <section class="section" aria-labelledby="wl-bidirectional"><h2 id="wl-bidirectional">优化：双向逐层 BFS</h2><p class="section-intro">从 start 和 end 各做一次逐层遍历，交替地各推进一层。如果路径存在，两边迟早会碰到同一个词：一边生成的 <code>next_word</code> 已经在另一边的 <code>visited</code> 里。示例中两边各走 2 层就在 rat–hat 相遇，而单向 BFS 要走 4 层。</p><div class="card-grid"><article class="paper-card"><strong>为什么访问的词更少</strong><p>每层的词数会随层数增长。单向搜索要一路扩到 end 那一层；双向搜索各自只扩到一半的深度，两个较小的“圆”代替一个大“圆”，被访问的词通常少得多。</p></article><article class="paper-card"><strong>level_start + level_end + 1</strong><p>相遇时，start 一侧走了 <code>level_start</code> 步到达 <code>current_word</code>，再走 1 步到 <code>next_word</code>，后者距 end 还有若干步。示例：start 侧到 rat 为 2 步，end 侧生成 rat 时 <code>level_end = 2</code>，序列 red → rad → rat → hat → hit 共 2 + 2 + 1 = 5 个词。</p></article><article class="paper-card"><strong>先查 other_visited</strong><p><code>explore_level</code> 先判断 <code>next_word in other_visited</code>，再判断是否入队。另一边访问过的词一定在字典里，所以这一检查足以说明两边已经连通。</p></article><article class="paper-card"><strong>任一队列为空就停止</strong><p><code>while start_queue and end_queue</code>：只要一边已无词可扩展，它能到达的词就都访问完了，两边不可能再相遇。示例 2 中 hit 没有邻居，end 一侧第一层就空了，立即返回 0。</p></article></div></section>
+      <section class="section" aria-labelledby="wl-cost"><h2 id="wl-cost">复杂度</h2><p class="section-intro">n 是字典中的词数，L 是词长。两种写法的上界相同，双向搜索在实践中处理的词更少。</p><div class="card-grid"><article class="paper-card"><strong>Time · O(n · L²)</strong><p>建 <code>dictionary_set</code> 要哈希 n 个词，O(n · L)。BFS 最多处理 n 个词，每个词生成 26 · L 个候选，每个候选拼接和查集合都要 O(L)，合计 O(n · 26 · L · L) = O(n · L²)。</p></article><article class="paper-card"><strong>Space · O(n · L)</strong><p><code>dictionary_set</code>、<code>visited</code>（双向时为两个 visited）和队列最多各存 n 个长度为 L 的词。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../shortest-path/">最短路径</a><a href="../number-of-islands/">岛屿数量（网格 BFS）</a><a href="../rightmost-nodes-of-a-binary-tree/">二叉树的右视图（逐层遍历）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#ladder-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('wl-arrow', { fill: '#333', markerWidth: 7, markerHeight: 7 });
+        scene.defineMarker('wl-arrow-ink', { fill: '#272727', markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('wl-arrow-muted', { fill: '#555', markerWidth: 7, markerHeight: 7 });
+
+        const INK = '#272727';
+        const DARK = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const START_SHADE = '#e9e5d9';
+        const END_SHADE = '#c4c2b8';
+        const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
+
+        const BOOK = ['red', 'bed', 'hat', 'rod', 'rad', 'rat', 'hit', 'bad', 'bat'];
+        const EXAMPLES = {
+          book: { label: '示例 1：red → hit（答案 5）', start: 'red', end: 'hit', dictionary: BOOK },
+          nopath: { label: '示例 2：字典里没有 hat（答案 0）', start: 'red', end: 'hit', dictionary: BOOK.filter(word => word !== 'hat') },
+          missing: { label: '示例 3：end = "hot" 不在字典（答案 0）', start: 'red', end: 'hot', dictionary: BOOK },
+          same: { label: '示例 4：start == end（答案 1）', start: 'red', end: 'red', dictionary: BOOK }
+        };
+        // Stable node positions, arranged like the textbook figure.
+        const POS = {
+          red: [191, 38], bed: [76, 94], rad: [186, 100], rod: [301, 100],
+          bad: [76, 156], rat: [301, 160], bat: [76, 216], hat: [301, 220], hit: [301, 274]
+        };
+        const TAG_SIDE = { red: 'right', bed: 'left', rad: 'below', rod: 'right', bad: 'left', rat: 'right', bat: 'left', hat: 'right', hit: 'right' };
+        const R = 20;
+        const WORDS = Object.keys(POS);
+        const EDGES = [];
+        const oneApart = (a, b) => a.length === b.length && [...a].filter((ch, i) => ch !== b[i]).length === 1;
+        for (let i = 0; i < WORDS.length; i += 1) {
+          for (let j = i + 1; j < WORDS.length; j += 1) {
+            if (oneApart(WORDS[i], WORDS[j])) EDGES.push([WORDS[i], WORDS[j]]);
+          }
+        }
+
+        const q = word => `"${word}"`;
+        const list = words => words.length ? words.join('、') : '无';
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const hidden = { d: 'M0 0', stroke: 'none', fill: 'none' };
+
+        function chain(parent, word) {
+          const words = [word];
+          while (parent[words.at(-1)]) words.push(parent[words.at(-1)]);
+          return words;
+        }
+
+        // Every candidate of one position, in the exact order of the code.
+        function scanPosition(word, i, check) {
+          const col = { i, pattern: `${word.slice(0, i)}_${word.slice(i + 1)}`, hits: [], checked: 0, stopped: false };
+          for (const c of ALPHABET) {
+            const next = word.slice(0, i) + c + word.slice(i + 1);
+            col.checked += 1;
+            const status = check(next);
+            if (status) col.hits.push({ c, word: next, status });
+            if (status === 'meet') { col.stopped = true; break; }
+          }
+          return col;
+        }
+
+        const STATUS_TEXT = { add: '✓ 入队', visited: '✗ 已访问', self: '✗ 自身', meet: '★ 对方已访问' };
+
+        // Short, because the neighbour strip under the graph lists every hit.
+        function describeHits(col, levelOf) {
+          const parts = col.hits.map(({ word, status }) => ({
+            add: `${word} 入队（${levelOf(word)}）`,
+            visited: `${word} 已访问`,
+            self: `${word} 是自身`,
+            meet: `${word} 已被另一侧访问`
+          })[status]);
+          return parts.length ? parts.join('，') : '无一在字典中';
+        }
+        const FIRST_ADD_NOTE = '新箭头表示第一次发现，虚线圈表示在队列中。';
+
+        /* ---------- basic level-order BFS ---------- */
+        function buildBfs(example) {
+          const { start, end, dictionary } = example;
+          const dictSet = new Set(dictionary);
+          const frames = [];
+          const S = {
+            mode: 'bfs', example: { start, end, dictionary }, visited: {}, parent: {}, queue: [], dist: null,
+            level: null, curr: null, gen: null, probes: [], result: null, resultLine: '', path: null, built: false
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...S, ...extra }) });
+          };
+
+          S.built = true;
+          add(['b-dict'], 'dictionary_set = set(dictionary)', `dictionary_set = set(dictionary)  # ${dictionary.length} 个词`,
+            `${dictionary.length} 个词放进哈希集合，O(1) 判断候选词是否在字典里。只差一个字母的词之间有边（图中细线），但不存邻接表，邻居现场生成。`);
+          if (!dictSet.has(start) || !dictSet.has(end)) {
+            const who = !dictSet.has(end) ? `end = ${q(end)}` : `start = ${q(start)}`;
+            add(['b-check'], `${who} 不在字典`, `${who} not in dictionary_set  # True`,
+              `${who} 不在 dictionary_set 中。序列里的每个词都必须在字典里，所以不可能完成转换。`);
+            S.result = 0;
+            S.resultLine = `return 0  # ${who} 不在字典`;
+            add(['b-ret-missing'], 'return 0', 'return 0', '直接返回 0，不需要做任何遍历。');
+            return frames;
+          }
+          add(['b-check'], 'start、end 都在字典', `${q(start)} in dictionary_set and ${q(end)} in dictionary_set`,
+            `start = ${q(start)} 和 end = ${q(end)} 都在 dictionary_set 中，继续。`);
+          if (start === end) {
+            add(['b-same'], 'start == end', `if start == end:  # ${q(start)} == ${q(end)}`, 'start 和 end 是同一个词，不需要任何变换。');
+            S.result = 1;
+            S.path = [start];
+            S.resultLine = 'return 1';
+            add(['b-ret-same'], 'return 1', 'return 1', `序列只含 ${start} 这一个词，长度为 1。`);
+            return frames;
+          }
+          add(['b-same'], 'start != end', `if start == end:  # ${q(start)} != ${q(end)}`, 'start 与 end 不同，至少要变换一次，开始 BFS。');
+
+          let noted = false;
+          S.queue = [start];
+          S.visited = { [start]: 0 };
+          S.dist = 0;
+          add(['b-alpha', 'b-queue', 'b-visited', 'b-dist'], '初始化 queue、visited、dist', `queue = deque([${q(start)}]); visited = set([${q(start)}]); dist = 0`,
+            `队列里只有起点 ${start}，它同时加入 visited。dist 是当前这一层离 start 的步数，起点这一层是 0。`);
+
+          while (S.queue.length) {
+            const size = S.queue.length;
+            S.level = { size, done: 0 };
+            S.curr = null;
+            S.gen = null;
+            add(['b-while', 'b-for-level'], `第 dist = ${S.dist} 层 · ${size} 个词`, `for _ in range(len(queue)):  # len(queue) = ${size}`,
+              `dist = ${S.dist} 这一层有 ${size} 个词：${list(S.queue)}。先固定层大小，本层新入队的词留到下一层处理。`);
+            for (let k = 0; k < size; k += 1) {
+              const word = S.queue.shift();
+              S.curr = word;
+              S.level.done = k + 1;
+              S.gen = { word, cols: [], i: null };
+              if (word === end) {
+                add(['b-pop', 'b-if-end'], `popleft → ${word} == end`, `curr_word = queue.popleft()  # ${q(word)} == end`,
+                  `取出 ${word}，正是 end。按层推进，第一次弹出 end 时步数最少：dist = ${S.dist}。`);
+                S.result = S.dist + 1;
+                S.path = chain(S.parent, end).reverse();
+                S.resultLine = `return dist + 1  # ${S.dist} + 1 = ${S.result}`;
+                add(['b-ret-dist'], `return ${S.result}`, S.resultLine,
+                  `dist = ${S.dist} 是变换次数（边数），加上起点才是词数，返回 ${S.result}。沿箭头倒推：${S.path.join(' → ')}。`);
+                return frames;
+              }
+              add(['b-pop', 'b-if-end'], `popleft → ${word}`, `curr_word = queue.popleft()  # ${q(word)} != end`,
+                `取出 ${word}（本层第 ${k + 1} / ${size} 个，图中粗边框）。不是 end，开始逐位生成邻居。`);
+              for (let i = 0; i < word.length; i += 1) {
+                const col = scanPosition(word, i, next => {
+                  if (!dictSet.has(next)) return null;
+                  if (next === word) return 'self';
+                  if (next in S.visited) return 'visited';
+                  S.visited[next] = S.dist + 1;
+                  S.parent[next] = word;
+                  S.queue.push(next);
+                  return 'add';
+                });
+                S.gen.cols.push(col);
+                S.gen.i = i;
+                const added = col.hits.filter(hit => hit.status === 'add');
+                const probes = col.hits.filter(hit => hit.status !== 'self').map(hit => ({ to: hit.word, status: hit.status }));
+                const keys = ['b-for-i', 'b-for-c', 'b-next', 'b-if-add', 'b-if-add2', ...(added.length ? ['b-add', 'b-append'] : [])];
+                const note = added.length && !noted ? FIRST_ADD_NOTE : '';
+                if (note) noted = true;
+                add(keys, `${word} · i = ${i} · ${col.pattern}`, `next_word = curr_word[:${i}] + c + curr_word[${i + 1}:]  # ${col.pattern}`,
+                  `第 ${i} 位换成 a–z（${col.pattern}）：${describeHits(col, w => `dist=${S.visited[w]}`)}；其余 ${26 - col.hits.length} 个不在字典。${note}`,
+                  { probes });
+              }
+            }
+            S.curr = null;
+            S.gen = null;
+            S.level = null;
+            S.dist += 1;
+            add(['b-dist-inc'], `dist = ${S.dist}`, `dist += 1  # ${S.dist}`,
+              S.queue.length
+                ? `dist = ${S.dist - 1} 这一层处理完。队列中的 ${list(S.queue)} 离 start ${S.dist} 步，构成下一层。`
+                : `dist = ${S.dist - 1} 这一层处理完毕，但没有发现任何新词，队列已空。`);
+          }
+          S.result = 0;
+          S.resultLine = 'return 0  # 队列已空，从未弹出 end';
+          add(['b-while', 'b-ret-none'], 'return 0', 'while queue:  # 队列为空 → return 0',
+            `队列已空仍未弹出 ${end}：能到达的 ${Object.keys(S.visited).length} 个词都访问过了，不存在转换序列。`);
+          return frames;
+        }
+
+        /* ---------- bidirectional level-order BFS ---------- */
+        function buildBidirectional(example) {
+          const { start, end, dictionary } = example;
+          const dictSet = new Set(dictionary);
+          const frames = [];
+          const S = {
+            mode: 'bi', example: { start, end, dictionary }, sVisited: {}, eVisited: {}, parent: {}, sQueue: [], eQueue: [],
+            levelStart: null, levelEnd: null, side: null, level: null, curr: null, gen: null, probes: [], meet: null,
+            result: null, resultLine: '', path: null, built: false
+          };
+          const add = (keys, label, line, text, extra = {}) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone({ ...S, ...extra }) });
+          };
+          const names = side => side === 's'
+            ? { queue: 'start_queue', visited: 'start_visited', other: 'end_visited', level: 'level_start', dir: 'start 方向', tag: 'S' }
+            : { queue: 'end_queue', visited: 'end_visited', other: 'start_visited', level: 'level_end', dir: 'end 方向', tag: 'E' };
+
+          S.built = true;
+          add(['o-dict'], 'dictionary_set = set(dictionary)', `dictionary_set = set(dictionary)  # ${dictionary.length} 个词`,
+            `${dictionary.length} 个词放进哈希集合，O(1) 判断候选词是否在字典里。图中细线连接只差一个字母的词，不存邻接表。`);
+          if (!dictSet.has(start) || !dictSet.has(end)) {
+            const who = !dictSet.has(end) ? `end = ${q(end)}` : `start = ${q(start)}`;
+            add(['o-check'], `${who} 不在字典`, `${who} not in dictionary_set  # True`,
+              `${who} 不在 dictionary_set 中，不可能完成转换。`);
+            S.result = 0;
+            S.resultLine = `return 0  # ${who} 不在字典`;
+            add(['o-ret-missing'], 'return 0', 'return 0', '直接返回 0，两边的遍历都不需要开始。');
+            return frames;
+          }
+          add(['o-check'], 'start、end 都在字典', `${q(start)} in dictionary_set and ${q(end)} in dictionary_set`,
+            `start = ${q(start)} 和 end = ${q(end)} 都在字典中，继续。`);
+          if (start === end) {
+            add(['o-same'], 'start == end', `if start == end:  # ${q(start)} == ${q(end)}`, 'start 和 end 是同一个词。');
+            S.result = 1;
+            S.path = [start];
+            S.resultLine = 'return 1';
+            add(['o-ret-same'], 'return 1', 'return 1', `序列只含 ${start} 这一个词，长度为 1。`);
+            return frames;
+          }
+          add(['o-same'], 'start != end', `if start == end:  # ${q(start)} != ${q(end)}`, 'start 与 end 不同，准备从两头同时搜索。');
+
+          let noted = false;
+          S.sQueue = [start];
+          S.sVisited = { [start]: 0 };
+          S.eQueue = [end];
+          S.eVisited = { [end]: 0 };
+          S.levelStart = 0;
+          S.levelEnd = 0;
+          add(['o-sq', 'o-sv', 'o-eq', 'o-ev', 'o-levels'], '初始化两侧队列与 visited', `start_queue = deque([${q(start)}]); end_queue = deque([${q(end)}])`,
+            `两侧各有队列和 visited，level_start = level_end = 0。图中 S·k / E·k：被 start / end 一侧在第 k 层发现。`);
+
+          function explore(side) {
+            const n = names(side);
+            const queue = side === 's' ? S.sQueue : S.eQueue;
+            const visited = side === 's' ? S.sVisited : S.eVisited;
+            const other = side === 's' ? S.eVisited : S.sVisited;
+            const level = side === 's' ? S.levelStart : S.levelEnd;
+            const size = queue.length;
+            S.side = side;
+            S.level = { size, done: 0 };
+            add(['o-def1', 'o-def2', 'o-alpha', 'o-for-level'], `explore_level(${n.queue}) · ${size} 个词`,
+              `explore_level(${n.queue}, ${n.visited}, ${n.other}, …)`,
+              `${n.dir}这一层有 ${size} 个词：${list(queue)}。visited = ${n.visited}，other_visited = ${n.other}。`);
+            for (let k = 0; k < size; k += 1) {
+              const word = queue.shift();
+              S.curr = word;
+              S.level.done = k + 1;
+              S.gen = { word, cols: [], i: null, side };
+              add(['o-pop'], `${n.tag} · popleft → ${word}`, `current_word = queue.popleft()  # ${q(word)}`,
+                `从 ${n.queue} 取出 ${word}（本层第 ${k + 1} / ${size} 个，图中粗边框），逐位生成邻居。`);
+              for (let i = 0; i < word.length; i += 1) {
+                const col = scanPosition(word, i, next => {
+                  if (next in other) return 'meet';
+                  if (!dictSet.has(next)) return null;
+                  if (next === word) return 'self';
+                  if (next in visited) return 'visited';
+                  visited[next] = level;
+                  S.parent[next] = word;
+                  queue.push(next);
+                  return 'add';
+                });
+                S.gen.cols.push(col);
+                S.gen.i = i;
+                const probes = col.hits.filter(hit => hit.status !== 'self').map(hit => ({ to: hit.word, status: hit.status }));
+                                if (col.stopped) {
+                  const met = col.hits.at(-1).word;
+                  S.meet = { from: word, to: met };
+                  add(['o-for-i', 'o-for-c', 'o-next', 'o-if-other', 'o-ret-true'], `${n.tag} · ${word} · ${col.pattern} → 相遇于 ${met}`,
+                    `if next_word in other_visited:  # ${q(met)} → return True`,
+                    `第 ${i} 位（${col.pattern}）：${describeHits(col, w => `${n.tag}·${visited[w]}`)}。${met} 已在 ${n.other} 中，两次搜索相遇。`,
+                    { probes });
+                  return true;
+                }
+                const added = col.hits.some(hit => hit.status === 'add');
+                const note = added && !noted ? FIRST_ADD_NOTE : '';
+                if (note) noted = true;
+                const keys = ['o-for-i', 'o-for-c', 'o-next', 'o-if-other', 'o-if-add', 'o-if-add2', ...(added ? ['o-add', 'o-append'] : [])];
+                add(keys, `${n.tag} · ${word} · i = ${i} · ${col.pattern}`, `next_word = current_word[:${i}] + c + current_word[${i + 1}:]`,
+                  `第 ${i} 位换成 a–z（${col.pattern}）：都不在 ${n.other}；${describeHits(col, w => `${n.tag}·${visited[w]}`)}；其余 ${26 - col.hits.length} 个不在字典。${note}`,
+                  { probes });
+              }
+            }
+            S.curr = null;
+            S.gen = null;
+            add(['o-ret-false'], `${n.tag} · return False`, 'return False',
+              queue.length
+                ? `${n.dir}这一层没碰到另一侧访问过的词。${n.queue} 是下一层：${list(queue)}。`
+                : `${n.dir}这一层处理完，没有发现任何新词，${n.queue} 已空。`);
+            S.side = null;
+            S.level = null;
+            return false;
+          }
+
+          function finish(side) {
+            const n = names(side);
+            const { from, to } = S.meet;
+            const sWord = side === 's' ? from : to;
+            const eWord = side === 's' ? to : from;
+            S.path = [...chain(S.parent, sWord).reverse(), ...chain(S.parent, eWord)];
+            S.result = S.levelStart + S.levelEnd + 1;
+            S.resultLine = `return level_start + level_end + 1  # ${S.levelStart} + ${S.levelEnd} + 1 = ${S.result}`;
+            S.curr = null;
+            S.gen = null;
+            S.side = null;
+            S.level = null;
+            const keys = side === 's' ? ['o-call-s1', 'o-call-s2', 'o-call-s3', 'o-ret-s'] : ['o-call-e1', 'o-call-e2', 'o-call-e3', 'o-ret-e'];
+            add(keys, `return ${S.result}`, S.resultLine,
+              `explore_level 返回 True。两侧各走 ${S.levelStart}、${S.levelEnd} 层，加上相遇的一步，共 ${S.result} 个词：${S.path.join(' → ')}。`);
+          }
+
+          while (S.sQueue.length && S.eQueue.length) {
+            S.levelStart += 1;
+            add(['o-while', 'o-ls-inc'], `level_start = ${S.levelStart}`, `level_start += 1  # ${S.levelStart}`,
+              `两个队列都非空。轮到 start 一侧向外扩一层，level_start 变为 ${S.levelStart}。`);
+            if (explore('s')) { finish('s'); return frames; }
+            S.levelEnd += 1;
+            add(['o-le-inc'], `level_end = ${S.levelEnd}`, `level_end += 1  # ${S.levelEnd}`,
+              `start 一侧这一层没有相遇。轮到 end 一侧扩一层，level_end 变为 ${S.levelEnd}。`);
+            if (explore('e')) { finish('e'); return frames; }
+          }
+          const emptySide = S.sQueue.length ? 'end_queue' : 'start_queue';
+          S.result = 0;
+          S.resultLine = `return 0  # ${emptySide} 为空`;
+          add(['o-while', 'o-ret-none'], 'return 0', `while start_queue and end_queue:  # ${emptySide} 为空`,
+            `${emptySide} 已空：这一侧能到达的词都访问完了，两边不可能相遇，返回 0。`);
+          return frames;
+        }
+
+        /* ---------- drawing ---------- */
+        function segment(a, b, padA = R, padB = R + 2) {
+          const [x1, y1] = POS[a];
+          const [x2, y2] = POS[b];
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const ux = (x2 - x1) / len;
+          const uy = (y2 - y1) / len;
+          const f = value => Math.round(value * 10) / 10;
+          return `M${f(x1 + ux * padA)} ${f(y1 + uy * padA)} L${f(x2 - ux * padB)} ${f(y2 - uy * padB)}`;
+        }
+
+        function tagPlace(word, forced) {
+          const [x, y] = POS[word];
+          const side = forced || TAG_SIDE[word];
+          if (side === 'left') return { x: x - R - 9, y: y + 4, 'text-anchor': 'end' };
+          if (side === 'below') return { x, y: y + R + 15, 'text-anchor': 'middle' };
+          return { x: x + R + 9, y: y + 4, 'text-anchor': 'start' };
+        }
+
+        function wrapWords(words, perLine) {
+          const lines = [];
+          for (let i = 0; i < words.length; i += perLine) lines.push(words.slice(i, i + perLine).join(', '));
+          return lines;
+        }
+
+        function drawQueue(text, path, id, x, y, items, shade, h = 32) {
+          const SLOTS = 4;
+          const W = 46;
+          for (let i = 0; i < SLOTS; i += 1) {
+            const item = items[i];
+            path(`${id}-slot-${i}`, { d: box(x + i * W, y, W, h), fill: item ? shade : PAPER, stroke: item ? INK : RULE, 'stroke-width': item ? 1.2 : 1, 'stroke-dasharray': item ? 'none' : '3 3' });
+            text(`${id}-text-${i}`, { x: x + i * W + W / 2, y: y + h / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, item || '');
+          }
+          text(`${id}-more`, { x: x + SLOTS * W + 4, y: y + h / 2 + 4, 'font-size': 11, class: 'mono', fill: MUTED }, items.length > SLOTS ? `+${items.length - SLOTS}` : '');
+        }
+
+        function draw(state) {
+          const { start, end, dictionary } = state.example;
+          const dictSet = new Set(dictionary);
+          const bi = state.mode === 'bi';
+          const levelOf = word => bi
+            ? (word in state.sVisited ? `S·${state.sVisited[word]}` : word in state.eVisited ? `E·${state.eVisited[word]}` : null)
+            : (word in state.visited ? `dist=${state.visited[word]}` : null);
+          const shadeOf = word => bi
+            ? (word in state.sVisited ? START_SHADE : word in state.eVisited ? END_SHADE : PAPER)
+            : (word in state.visited ? START_SHADE : PAPER);
+          const waiting = new Set(bi ? [...state.sQueue, ...state.eQueue] : state.queue);
+          const pathEdges = new Map();
+          if (state.path) state.path.slice(1).forEach((word, i) => pathEdges.set([state.path[i], word].sort().join('|'), [state.path[i], word]));
+          const probes = new Map((state.probes || []).map(probe => [[state.curr, probe.to].sort().join('|'), probe]));
+
+          scene.update(({ path, text, circle }) => {
+            /* Edges: every one-letter pair, then first-discovery arrows, then this step's probes. */
+            for (const [a, b] of EDGES) {
+              const id = `${a}-${b}`;
+              const key = [a, b].sort().join('|');
+              const present = dictSet.has(a) && dictSet.has(b);
+              path(`edge-${id}`, present ? { d: segment(a, b, R, R), stroke: RULE, 'stroke-width': 1, fill: 'none' } : hidden);
+              const onPath = pathEdges.get(key);
+              const discovered = state.parent[b] === a ? [a, b] : state.parent[a] === b ? [b, a] : null;
+              const probe = probes.get(key);
+              if (present && onPath) {
+                path(`tree-${id}`, { d: segment(onPath[0], onPath[1]), stroke: INK, 'stroke-width': 3, fill: 'none', 'marker-end': 'url(#wl-arrow-ink)' });
+              } else if (present && discovered) {
+                const fresh = probe && probe.status === 'add';
+                path(`tree-${id}`, { d: segment(discovered[0], discovered[1]), stroke: fresh ? INK : DARK, 'stroke-width': fresh ? 2.6 : 1.5, fill: 'none', 'marker-end': `url(#${fresh ? 'wl-arrow-ink' : 'wl-arrow'})` });
+              } else {
+                path(`tree-${id}`, hidden);
+              }
+              if (present && probe && probe.status !== 'add' && !onPath) {
+                const meet = probe.status === 'meet';
+                path(`probe-${id}`, { d: segment(state.curr, probe.to), stroke: meet ? INK : MUTED, 'stroke-width': meet ? 2.6 : 1.4, 'stroke-dasharray': meet ? '6 3' : '4 3', fill: 'none', 'marker-end': `url(#${meet ? 'wl-arrow-ink' : 'wl-arrow-muted'})` });
+              } else {
+                path(`probe-${id}`, hidden);
+              }
+            }
+            // The meeting edge of the bidirectional search.
+            if (bi && state.meet) {
+              const [x1, y1] = POS[state.meet.from];
+              const [x2, y2] = POS[state.meet.to];
+              text('meet-label', { x: (x1 + x2) / 2 - 9, y: (y1 + y2) / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: INK }, '相遇');
+            } else {
+              text('meet-label', { x: 0, y: 0, fill: 'none' }, '');
+            }
+
+            /* Nodes. */
+            for (const word of WORDS) {
+              const [x, y] = POS[word];
+              const present = dictSet.has(word);
+              const current = state.curr === word;
+              circle(`ring-${word}`, { cx: x, cy: y, r: R + 5, fill: 'none', stroke: present && waiting.has(word) ? INK : 'none', 'stroke-width': 1.1, 'stroke-dasharray': '4 3' });
+              circle(`node-${word}`, {
+                cx: x, cy: y, r: R, fill: present ? shadeOf(word) : PAPER,
+                stroke: present ? (current ? INK : MUTED) : FAINT, 'stroke-width': current ? 2.8 : 1.2,
+                'stroke-dasharray': present ? 'none' : '3 3'
+              });
+              text(`word-${word}`, { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: present ? INK : FAINT }, word);
+              const tag = present ? levelOf(word) : '不在字典';
+              text(`tag-${word}`, { ...tagPlace(word, present ? null : 'left'), 'font-size': 12, class: present ? 'mono' : '', fill: tag ? (present ? MUTED : FAINT) : 'none' }, tag || '');
+            }
+            // start / end markers next to their nodes.
+            const startPos = POS[start];
+            const endPos = POS[end];
+            if (startPos) text('start-mark', { x: startPos[0], y: startPos[1] - R - 8, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, start === end ? 'start = end' : 'start');
+            else text('start-mark', { x: 0, y: 0, fill: 'none' }, '');
+            if (endPos && start !== end) text('end-mark', { x: endPos[0] - R - 6, y: endPos[1] + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: INK }, 'end');
+            else text('end-mark', { x: 0, y: 0, fill: 'none' }, '');
+
+            /* Right column: variables, queues and visited sets. */
+            const X = 384;
+            if (!bi) {
+              text('v1-label', { x: X, y: 28, 'font-size': 12, class: 'mono', fill: MUTED }, 'dist');
+              path('v1-box', { d: box(X, 36, 64, 40), fill: PAPER, stroke: INK, 'stroke-width': 1.2 });
+              text('v1-value', { x: X + 32, y: 64, 'text-anchor': 'middle', 'font-size': 22, class: 'mono', fill: state.dist == null ? FAINT : INK }, state.dist == null ? '—' : String(state.dist));
+              text('v2-label', { x: X + 80, y: 52, 'font-size': 12, fill: MUTED }, state.level ? `本层 ${state.level.size} 个词` : '');
+              text('v2-value', { x: X + 80, y: 70, 'font-size': 12, fill: MUTED }, state.level ? `已取出 ${state.level.done} / ${state.level.size}` : '');
+              text('q1-label', { x: X, y: 106, 'font-size': 12, class: 'mono', fill: MUTED }, state.queue.length ? 'queue（front → rear）' : 'queue：空');
+              drawQueue(text, path, 'q1', X, 114, state.queue, START_SHADE);
+              const visitedWords = Object.keys(state.visited);
+              text('s1-label', { x: X, y: 176, 'font-size': 12, class: 'mono', fill: MUTED }, `visited（${visitedWords.length}）`);
+              wrapWords(visitedWords, 5).concat(['', '']).slice(0, 2).forEach((line, i) => {
+                text(`s1-line-${i}`, { x: X, y: 196 + i * 18, 'font-size': 13, class: 'mono', fill: INK }, line);
+              });
+            } else {
+              text('v1-label', { x: X, y: 28, 'font-size': 12, class: 'mono', fill: MUTED }, 'level_start');
+              path('v1-box', { d: box(X, 36, 64, 40), fill: PAPER, stroke: INK, 'stroke-width': state.side === 's' ? 2.4 : 1.2 });
+              text('v1-value', { x: X + 32, y: 64, 'text-anchor': 'middle', 'font-size': 22, class: 'mono', fill: state.levelStart == null ? FAINT : INK }, state.levelStart == null ? '—' : String(state.levelStart));
+              text('v2-label', { x: X + 116, y: 28, 'font-size': 12, class: 'mono', fill: MUTED }, 'level_end');
+              path('v2-box', { d: box(X + 116, 36, 64, 40), fill: PAPER, stroke: INK, 'stroke-width': state.side === 'e' ? 2.4 : 1.2 });
+              text('v2-value', { x: X + 148, y: 64, 'text-anchor': 'middle', 'font-size': 22, class: 'mono', fill: state.levelEnd == null ? FAINT : INK }, state.levelEnd == null ? '—' : String(state.levelEnd));
+              text('q1-label', { x: X, y: 96, 'font-size': 12, class: 'mono', fill: state.side === 's' ? INK : MUTED }, `${state.side === 's' ? '▸ ' : ''}start_queue (S)${state.sQueue.length ? '' : '：空'}`);
+              drawQueue(text, path, 'q1', X, 102, state.sQueue, START_SHADE, 28);
+              text('q2-label', { x: X, y: 146, 'font-size': 12, class: 'mono', fill: state.side === 'e' ? INK : MUTED }, `${state.side === 'e' ? '▸ ' : ''}end_queue (E)${state.eQueue.length ? '' : '：空'}`);
+              drawQueue(text, path, 'q2', X, 152, state.eQueue, END_SHADE, 28);
+              const sWords = Object.keys(state.sVisited);
+              const eWords = Object.keys(state.eVisited);
+              text('s1-label', { x: X, y: 198, 'font-size': 12, class: 'mono', fill: MUTED }, `start_visited（${sWords.length}）`);
+              wrapWords(sWords, 5).concat(['', '']).slice(0, 2).forEach((line, i) => {
+                text(`s1-line-${i}`, { x: X, y: 215 + i * 15, 'font-size': 13, class: 'mono', fill: INK }, line);
+              });
+              text('s2-label', { x: X, y: 250, 'font-size': 12, class: 'mono', fill: MUTED }, `end_visited（${eWords.length}）`);
+              wrapWords(eWords, 5).concat(['', '']).slice(0, 2).forEach((line, i) => {
+                text(`s2-line-${i}`, { x: X, y: 267 + i * 15, 'font-size': 13, class: 'mono', fill: INK }, line);
+              });
+            }
+            text('key', { x: X, y: 300, 'font-size': 11, fill: MUTED }, '箭头＝首次发现 · 虚线圈＝排队中');
+
+            /* Bottom: neighbour generation for the current word, or the result. */
+            path('gen-rule', { d: 'M14 310 H556', stroke: RULE, 'stroke-width': 1, fill: 'none' });
+            const gen = state.gen;
+            const COLS = 3;
+            if (state.result != null) {
+              text('gen-head', { x: 24, y: 338, 'font-size': 15, class: 'mono', fill: INK }, state.resultLine);
+              text('gen-sub', { x: 24, y: 364, 'font-size': 13, fill: INK }, state.path && state.path.length > 1 ? `最短转换序列：${state.path.join(' → ')}（${state.path.length} 个词）` : state.result === 1 ? `序列只有 ${start} 一个词` : `${start} 无法变换到 ${end}`);
+              text('gen-note', { x: 24, y: 386, 'font-size': 11, fill: MUTED }, state.path && state.path.length > 1 ? '代码只返回长度；路径沿粗箭头回溯得到' : '');
+            } else if (gen) {
+              const n = bi ? (gen.side === 's' ? 'start 方向 · other_visited = end_visited' : 'end 方向 · other_visited = start_visited') : '';
+              text('gen-head', { x: 24, y: 332, 'font-size': 13, class: 'mono', fill: INK }, `${bi ? 'current_word' : 'curr_word'} = "${gen.word}"`);
+              text('gen-sub', { x: bi ? 210 : 200, y: 332, 'font-size': 11, fill: MUTED }, bi ? n : '逐位换成 a–z，查 dictionary_set');
+              text('gen-note', { x: 0, y: 0, fill: 'none' }, '');
+            } else {
+              text('gen-head', { x: 24, y: 332, 'font-size': 12, fill: MUTED }, '生成邻居：把当前词的每一位依次换成 a–z，再查 dictionary_set');
+              text('gen-sub', { x: 24, y: 356, 'font-size': 11, class: 'mono', fill: MUTED }, `dictionary = [${dictionary.join(', ')}]`);
+              text('gen-note', { x: 24, y: 376, 'font-size': 11, class: 'mono', fill: MUTED }, `start = "${start}", end = "${end}"`);
+            }
+            for (let i = 0; i < COLS; i += 1) {
+              const x0 = 22 + i * 182;
+              const col = state.result == null && gen ? gen.cols[i] : null;
+              const pending = state.result == null && gen && !col;
+              const active = col && gen.i === i;
+              path(`col-box-${i}`, active ? { d: box(x0 - 8, 342, 176, 94), fill: 'none', stroke: MUTED, 'stroke-width': 1, 'stroke-dasharray': '4 3' } : hidden);
+              const pattern = gen ? `${gen.word.slice(0, i)}_${gen.word.slice(i + 1)}` : '';
+              text(`col-head-${i}`, { x: x0, y: 360, 'font-size': 13, class: 'mono', fill: col ? INK : pending ? FAINT : 'none' }, gen && state.result == null ? `i = ${i}   ${pattern}` : '');
+              for (let j = 0; j < 3; j += 1) {
+                const hit = col && col.hits[j];
+                text(`col-hit-${i}-${j}`, { x: x0, y: 379 + j * 16, 'font-size': 13, class: 'mono', fill: hit ? INK : 'none' }, hit ? `${hit.c} → ${hit.word}` : '');
+                text(`col-status-${i}-${j}`, { x: x0 + 78, y: 379 + j * 16, 'font-size': 12, fill: hit ? (hit.status === 'add' || hit.status === 'meet' ? INK : MUTED) : 'none' }, hit ? STATUS_TEXT[hit.status] : '');
+              }
+              const rest = col ? (col.stopped ? 'return True，不再检查' : `其余 ${26 - col.hits.length} 个不在字典`) : '';
+              text(`col-rest-${i}`, { x: x0, y: 379 + Math.min(col ? col.hits.length : 0, 3) * 16, 'font-size': 11, fill: col ? MUTED : 'none' }, rest);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        // One code scroller; a method switch swaps in that method's source so the
+        // shared workbench fits and wraps whichever program is showing.
+        const codeScroll = $('[data-code-scroll]');
+        const programs = Object.fromEntries([
+          codeScroll.querySelector('[data-method-code]'),
+          ...[...root.querySelectorAll('template[data-method-template]')].map(template => template.content.querySelector('[data-method-code]'))
+        ].map(code => [code.dataset.methodCode, code]));
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          getCodeLines: () => [...codeScroll.querySelectorAll('[data-source-key]')],
+          getCodeScroll: () => codeScroll,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...Object.entries(EXAMPLES).map(([value, example]) => new Option(example.label, value)));
+        const requestedCase = new URLSearchParams(location.search).get('case');
+        if (requestedCase in EXAMPLES) select.value = requestedCase;
+        let method = 'bfs';
+        const install = initial => {
+          const example = EXAMPLES[select.value];
+          motion.cancel();
+          const frames = method === 'bidirectional' ? buildBidirectional(example) : buildBfs(example);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const useMethod = value => {
+          method = value;
+          const program = programs[method];
+          if (codeScroll.firstElementChild !== program) {
+            codeScroll.replaceChildren(program);
+            codeScroll.scrollTop = 0;
+          }
+          codeScroll.setAttribute('aria-label', program.dataset.codeLabel);
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'bfs', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+      })();
+    </script>
+  </body>
 </html>

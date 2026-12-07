@@ -169,7 +169,9 @@ const questionsBySlug = new Map(questions.map(question => [question.slug, questi
 const isCompany = id => registry.tags[id].kind === 'company';
 // Topic pills first, then company pills, as on LeetCode's problem list.
 const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(isCompany)];
-const tagLabel = tag => `${escapeHtml(tag.title)}<span lang="zh-CN">${escapeHtml(tag.titleZh)}</span>`;
+// A name that is the same in both languages (e.g. Meta) is shown once.
+const tagLabel = tag => tag.titleZh === tag.title ? escapeHtml(tag.title)
+  : `${escapeHtml(tag.title)}<span lang="zh-CN">${escapeHtml(tag.titleZh)}</span>`;
 const tagCounts = new Map();
 for (const question of questions) {
   for (const id of question.tags) tagCounts.set(id, (tagCounts.get(id) || 0) + 1);
