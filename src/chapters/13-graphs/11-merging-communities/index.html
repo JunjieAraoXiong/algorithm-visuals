@@ -13,7 +13,7 @@
       .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
       .step-picker { margin-left: auto; }
       .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
-      .stage svg { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; }
+      .stage svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
       .stage text { font-family: Arial, Helvetica, sans-serif; }
       .stage .mono { font-family: monospace; }
       .state-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
@@ -103,12 +103,16 @@
         const PAPER = '#fffdf8';
         const MARK = '#e9e5d9';
 
-        const W = 620;
-        const R = 17;
-        const TOP = 82;
-        const LEVEL = 74;
-        const SLOT = 60;
-        const TREE_GAP = 16;
+        const W = 460;
+        const R = 18;
+        const TOP = 60;
+        const LEVEL = 52;
+        const SLOT = 54;
+        const TREE_GAP = 12;
+        // Room left of the forest for self-loops and right of it for rep_x / rep_y labels.
+        const LEFT = 42;
+        const MAX_ROW = W - LEFT - 46;
+        const ROW_GAP = 16;
         const CELL = 44;
         const CELL_H = 28;
 
@@ -139,7 +143,7 @@
 
         const callText = ([kind, a, b]) => (kind === 'connect' ? `connect(${a}, ${b})` : `get_community_size(${a})`);
 
-        // Forest layout: every representative on the top row, members below their parent.
+        // Forest layout: representatives on top, members below their parent; trees wrap to a new row if needed.
         function layoutFor(parent) {
           const n = parent.length;
           const children = Array.from({ length: n }, () => []);
@@ -149,23 +153,35 @@
             else children[parent[i]].push(i);
           }
           const width = node => (children[node].length ? children[node].reduce((sum, child) => sum + width(child), 0) : 1);
-          const total = roots.reduce((sum, r) => sum + width(r) * SLOT, 0) + TREE_GAP * (roots.length - 1);
+          const depth = node => 1 + Math.max(0, ...children[node].map(depth));
+          const rows = [];
+          let row = null;
+          for (const r of roots) {
+            const span = width(r) * SLOT;
+            if (!row || row.span + TREE_GAP + span > MAX_ROW) rows.push(row = { trees: [], span: -TREE_GAP });
+            row.trees.push(r);
+            row.span += TREE_GAP + span;
+          }
           const positions = Array(n);
-          const place = (node, left, depth) => {
+          const place = (node, left, y) => {
             const span = width(node) * SLOT;
-            positions[node] = [left + span / 2, TOP + depth * LEVEL];
+            positions[node] = [Math.round((left + span / 2) * 10) / 10, y];
             let cursor = left;
             for (const child of children[node]) {
-              place(child, cursor, depth + 1);
+              place(child, cursor, y + LEVEL);
               cursor += width(child) * SLOT;
             }
           };
-          let left = (W - total) / 2;
-          for (const r of roots) {
-            place(r, left, 0);
-            left += width(r) * SLOT + TREE_GAP;
+          let top = TOP;
+          for (const { trees, span } of rows) {
+            let left = LEFT + (MAX_ROW - span) / 2;
+            for (const r of trees) {
+              place(r, left, top);
+              left += width(r) * SLOT + TREE_GAP;
+            }
+            top += Math.max(...trees.map(depth)) * LEVEL + ROW_GAP;
           }
-          return positions.map(([x, y]) => [Math.round(x * 10) / 10, y]);
+          return positions;
         }
 
         // Execute a JavaScript port of the book's classes and record a frame at each meaningful line.
@@ -177,6 +193,7 @@
             outputs: [], stack: [], path: [], cursor: null, args: [], roles: {}, changed: [], sizeRead: null, done: false
           };
           let quiet = false;
+          let firstMerge = true;
           let log = [];
           const emit = (keys, label, line, text) => {
             if (quiet) return;
@@ -187,7 +204,7 @@
 
           emit(['mc-init-def', 'mc-init', 'uf-init-def', 'uf-parent', 'uf-size'], `MergingCommunities(${n})`,
             `self.uf = UnionFind(${n})  # parent = [${st.parent.join(', ')}], size = [${st.size.join(', ')}]`,
-            `${n} 个人各自是一个社区：parent[i] = i，每个人都是自己社区的代表（小环表示指向自己）；size 全是 1。`);
+            `${n} 个人各自是一个社区：parent[i] = i，每人都是代表（图中指回自己的小环）。黑色箭头是存储的 parent 指针；size 全是 1。`);
 
           function find(x, caller) {
             const top = st.path.length === 0;
@@ -250,7 +267,7 @@
               st.size[repX] += st.size[repY];
               st.changed = [`size-${repX}`];
               emit(['grow-x'], `size[${repX}] = ${st.size[repX]}`, `self.size[rep_x] += self.size[rep_y]  # size[${repX}] = ${st.size[repX]}`,
-                `新社区的人数记在代表 ${repX} 上：size[${repX}] = ${st.size[repX]}。size[${repY}] 以后不会再被读取。`);
+                `新社区的人数记在代表 ${repX} 上：size[${repX}] = ${st.size[repX]}。size[${repY}] 以后不会再被读取，显示为浅色。`);
               log.push(`parent[${repY}] = ${repX}，size[${repX}] = ${st.size[repX]}`);
             } else {
               const tie = st.size[repX] === st.size[repY];
@@ -266,7 +283,7 @@
               st.size[repY] += st.size[repX];
               st.changed = [`size-${repY}`];
               emit(['grow-y'], `size[${repY}] = ${st.size[repY]}`, `self.size[rep_y] += self.size[rep_x]  # size[${repY}] = ${st.size[repY]}`,
-                `新社区的人数记在代表 ${repY} 上：size[${repY}] = ${st.size[repY]}。size[${repX}] 以后不会再被读取。`);
+                `新社区的人数记在代表 ${repY} 上：size[${repY}] = ${st.size[repY]}。size[${repX}] 以后不会再被读取，显示为浅色。`);
               log.push(`parent[${repX}] = ${repY}，size[${repY}] = ${st.size[repY]}`);
             }
             st.stack.pop();
@@ -297,7 +314,8 @@
                 st.roles = {};
                 emit(['connect-def', 'connect-body'], `connect(${a}, ${b}) · 快速`,
                   `self.uf.union(${a}, ${b})  # rep_x = ${repX}, rep_y = ${repY}`,
-                  `快速执行 connect(${a}, ${b})：rep_x = ${repX}，rep_y = ${repY}；${log.join('；')}。`);
+                  `快速执行 connect(${a}, ${b})：rep_x = ${repX}，rep_y = ${repY}；${log.join('；')}。${firstMerge && repX !== repY ? `被挂上去的代表 ${linked} 的 size 不再被读取，显示为浅色。` : ''}`);
+                if (repX !== repY) firstMerge = false;
               }
             } else {
               st.stack = [`get_community_size(${a})`];
@@ -371,7 +389,7 @@
         };
 
         // parent[x] == x: a small loop on the upper left that returns into the same circle.
-        const selfLoop = (x, y) => `M${fmt(x - 16)} ${fmt(y - 6)} C${fmt(x - 52)} ${fmt(y - 14)} ${fmt(x - 18)} ${fmt(y - 52)} ${fmt(x - 6.5)} ${fmt(y - 19.5)}`;
+        const selfLoop = (x, y) => `M${fmt(x - R + 1)} ${fmt(y - 6)} C${fmt(x - R - 36)} ${fmt(y - 14)} ${fmt(x - 18)} ${fmt(y - R - 36)} ${fmt(x - 7)} ${fmt(y - R - 3)}`;
 
         function draw(state, P) {
           const n = state.parent.length;
@@ -386,9 +404,9 @@
                 path(`${id}-bg`, hidden); text(id, { x: 0, y: 0, fill: 'none' }, ''); path(`${id}-ref`, hidden);
                 return;
               }
-              const width = label.length * 6.8 + 10;
-              path(`${id}-bg`, { d: `M${fmt(x - width / 2)} ${fmt(y - 12)} h${fmt(width)} v17 h${fmt(-width)} Z`, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
-              text(id, { x: fmt(x), y: fmt(y), 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }, label);
+              const width = label.length * 7.3 + 10;
+              path(`${id}-bg`, { d: `M${fmt(x - width / 2)} ${fmt(y - 13)} h${fmt(width)} v18 h${fmt(-width)} Z`, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text(id, { x: fmt(x), y: fmt(y), 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, label);
               path(`${id}-ref`, anchor ? { d: `M${fmt(anchor[0])} ${fmt(anchor[1])} L${fmt(anchor[2])} ${fmt(anchor[3])}`, fill: 'none', stroke: DASH, 'stroke-width': 1, 'marker-end': 'url(#mc-ref)' } : hidden);
             };
 
@@ -406,7 +424,7 @@
                 ? { d: ring(x, y, R + 6), fill: 'none', stroke: isCursor ? INK : FAINT, 'stroke-width': isCursor ? 1.5 : 1.1, 'stroke-dasharray': isCursor ? '4 3' : '2 3' }
                 : hidden);
               path(`node-${i}`, { d: ring(x, y, R), fill: args.has(i) ? MARK : PAPER, stroke: INK, 'stroke-width': args.has(i) ? 2.2 : 1.3 });
-              text(`num-${i}`, { x: fmt(x), y: fmt(y + 6), 'text-anchor': 'middle', 'font-size': 17, fill: INK }, String(i));
+              text(`num-${i}`, { x: fmt(x), y: fmt(y + 6), 'text-anchor': 'middle', 'font-size': 18, fill: INK }, String(i));
             }
 
             // Variable labels: rep_x / rep_y / find(x) above-right of the representative, x beside the current find call.
@@ -438,23 +456,22 @@
             }
 
             // parent / size arrays.
-            text('arr-i', { x: AX - 10, y: arrayTop - 7, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
-            text('arr-parent', { x: AX - 10, y: arrayTop + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'parent');
-            text('arr-size', { x: AX - 10, y: arrayTop + CELL_H + 6 + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'size');
+            text('arr-i', { x: AX - 10, y: arrayTop - 7, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: FAINT }, 'i');
+            text('arr-parent', { x: AX - 10, y: arrayTop + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'parent');
+            text('arr-size', { x: AX - 10, y: arrayTop + CELL_H + 6 + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'size');
             for (let i = 0; i < n; i += 1) {
               const x = AX + i * CELL;
               const isRoot = state.parent[i] === i;
-              text(`idx-${i}`, { x: x + CELL / 2, y: arrayTop - 7, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: FAINT }, String(i));
+              text(`idx-${i}`, { x: x + CELL / 2, y: arrayTop - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, String(i));
               const parentNew = changed.has(`parent-${i}`);
               path(`pbox-${i}`, { d: box(x, arrayTop, CELL, CELL_H), fill: parentNew ? MARK : PAPER, stroke: parentNew ? INK : MUTED, 'stroke-width': parentNew ? 2.2 : 1 });
-              text(`pval-${i}`, { x: x + CELL / 2, y: arrayTop + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(state.parent[i]));
+              text(`pval-${i}`, { x: x + CELL / 2, y: arrayTop + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, String(state.parent[i]));
               const sizeNew = changed.has(`size-${i}`);
               const read = state.sizeRead === i;
               const sy = arrayTop + CELL_H + 6;
               path(`sbox-${i}`, { d: box(x, sy, CELL, CELL_H), fill: sizeNew || read ? MARK : PAPER, stroke: sizeNew || read ? INK : isRoot ? MUTED : RULE, 'stroke-width': sizeNew || read ? 2.2 : 1 });
-              text(`sval-${i}`, { x: x + CELL / 2, y: sy + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: isRoot ? INK : FAINT }, String(state.size[i]));
+              text(`sval-${i}`, { x: x + CELL / 2, y: sy + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: isRoot ? INK : FAINT }, String(state.size[i]));
             }
-            text('tree-note', { x: 14, y: arrayTop - 24, 'font-size': 11, fill: MUTED }, '黑色箭头：parent[i] · 小环：parent[i] == i（代表）· 浅色 size：已不是代表');
           });
         }
 
@@ -509,7 +526,7 @@
           current = cases[select.value];
           const frames = buildFrames(current);
           const deepest = Math.max(...frames.map(frame => Math.max(...frame.state.layout.map(([, y]) => y))));
-          height = Math.round(deepest + R + 54 + 2 * CELL_H + 26 + 10);
+          height = Math.round(deepest + R + 24 + 2 * CELL_H + 26 + 6);
           svg.setAttribute('viewBox', `0 0 ${W} ${height}`);
           motion.cancel();
           trace.setFrames(frames, options);
