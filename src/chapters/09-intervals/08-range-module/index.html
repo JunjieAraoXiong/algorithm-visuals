@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Range Module Range 模块：动态开点线段树，节点 covered 取 True / False / None；addRange 与 removeRange 共用 _assign 做区间赋值，部分改动一个整段节点前先把值下推给两个孩子；queryRange 中不相交返回 True，靠 and 短路。" />
+    <title>Range Module · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 22px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-meta [data-frame] { color: #272727; overflow-wrap: anywhere; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 4px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage-note { max-width: 560px; margin: 2px auto 0; color: #555; font-size: 12px; line-height: 1.45; }
+      .calls { min-width: 0; margin: 10px 3px; padding: 8px 10px; border: 1px solid #b7b7b1; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls ol { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .card-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+      .paper-table th, .paper-table td { padding: 6px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; vertical-align: top; }
+      .paper-table th { color: #555; font-weight: 400; }
+      .paper-table td:first-child { white-space: nowrap; font-family: monospace; }
+      .paper-table td.mark { font-family: monospace; text-align: center; }
+      .paper-table th.mark { text-align: center; }
+    </style>
+  </head>
+  <body>
+    <main id="range-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Range Module · Range 模块</h1></div></header>
+      <p class="problem">Track half-open ranges <code>[left, right)</code>: <code>addRange</code> marks every number in it tracked, <code>removeRange</code> untracked, and <code>queryRange</code> returns <code>True</code> only if all of <code>[left, right)</code> is tracked. <code>1 &lt;= left &lt; right &lt;= 10^9</code>, at most <code>10^4</code> calls.<span lang="zh-CN">示例 1 输出：[null, null, null, true, false, true]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="RangeModule 逐步执行">
+          <label class="settings">示例 <select data-case aria-label="调用序列示例"><option value="lc1">示例 1：add(10, 20)，remove(14, 16)，三次查询</option><option value="reuse">复用旧孩子：add(12, 14)，remove(12, 16)，add(14, 16)，query(12, 14)</option><option value="merge">合并与提前停止：两半都为 True → 父节点 True</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-frame></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="RangeModule 执行状态">
+            <svg data-scene viewBox="0 0 560 410" role="img" aria-label="上方是 0 到 32 的数轴：第一行是本次请求 [left, right)，第二行是已跟踪的区间（实心点是闭端点，空心圈是开端点），第三行是当前节点覆盖的 [lo, hi)；下方是动态开点线段树，只画已分配的节点，填灰表示 True，白色表示 False，斜线表示 None"><defs><pattern id="rm-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fffdf8"></rect><path d="M0 0V6" stroke="#b7b7b1" stroke-width="2"></path></pattern></defs></svg>
+            <p class="stage-note">压缩：[0, 2³⁰) → … → [0, 32) 的 25 层里请求都在左半边，右孩子不相交直接返回；画成虚线框，下行、回溯各一步。</p>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="range-code-title">
+          <h2 id="range-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">class _Node:</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="node-covered">        self.covered = False</span><span class="code-line" data-source-key="node-left">        self.left_child = None</span><span class="code-line" data-source-key="node-right">        self.right_child = None</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class RangeModule:</span><span class="code-line" data-source-key="limit">    _LIMIT = 1 &lt;&lt; 30</span><span class="code-line"> </span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init-root">        self.root = _Node()</span><span class="code-line"> </span><span class="code-line">    def addRange(self, left: int, right: int) -&gt; None:</span><span class="code-line" data-source-key="add-call">        self._assign(self.root, 0, self._LIMIT, left, right, True)</span><span class="code-line"> </span><span class="code-line">    def removeRange(self, left: int, right: int) -&gt; None:</span><span class="code-line" data-source-key="remove-call">        self._assign(self.root, 0, self._LIMIT, left, right, False)</span><span class="code-line"> </span><span class="code-line">    def _assign(self, node, lo, hi, left, right, covered):</span><span class="code-line" data-source-key="a-stop-if">        if right &lt;= lo or hi &lt;= left or node.covered is covered:</span><span class="code-line" data-source-key="a-stop">            return</span><span class="code-line"> </span><span class="code-line" data-source-key="a-contain-if">        if left &lt;= lo and hi &lt;= right:</span><span class="code-line" data-source-key="a-set">            node.covered = covered</span><span class="code-line" data-source-key="a-set-return">            return</span><span class="code-line"> </span><span class="code-line" data-source-key="a-alloc-if">        if node.left_child is None:</span><span class="code-line" data-source-key="a-alloc-left">            node.left_child = _Node()</span><span class="code-line" data-source-key="a-alloc-right">            node.right_child = _Node()</span><span class="code-line"> </span><span class="code-line" data-source-key="a-push-if">        if node.covered is not None:</span><span class="code-line" data-source-key="a-push-left">            node.left_child.covered = node.covered</span><span class="code-line" data-source-key="a-push-right">            node.right_child.covered = node.covered</span><span class="code-line"> </span><span class="code-line" data-source-key="a-mid">        mid = (lo + hi) // 2</span><span class="code-line" data-source-key="a-rec-left">        self._assign(node.left_child, lo, mid, left, right, covered)</span><span class="code-line" data-source-key="a-rec-right">        self._assign(node.right_child, mid, hi, left, right, covered)</span><span class="code-line"> </span><span class="code-line" data-source-key="a-reset">        node.covered = None</span><span class="code-line" data-source-key="a-merge-if">        if node.left_child.covered is node.right_child.covered:</span><span class="code-line" data-source-key="a-merge">            node.covered = node.left_child.covered</span><span class="code-line"> </span><span class="code-line">    def queryRange(self, left: int, right: int) -&gt; bool:</span><span class="code-line" data-source-key="query-call">        return self._query(self.root, 0, self._LIMIT, left, right)</span><span class="code-line"> </span><span class="code-line">    def _query(self, node, lo, hi, left, right):</span><span class="code-line" data-source-key="q-disjoint-if">        if right &lt;= lo or hi &lt;= left:</span><span class="code-line" data-source-key="q-disjoint">            return True</span><span class="code-line"> </span><span class="code-line" data-source-key="q-uniform-if">        if node.covered is not None:</span><span class="code-line" data-source-key="q-uniform">            return node.covered</span><span class="code-line"> </span><span class="code-line" data-source-key="q-contain-if">        if left &lt;= lo and hi &lt;= right:</span><span class="code-line" data-source-key="q-contain">            return False</span><span class="code-line"> </span><span class="code-line" data-source-key="q-mid">        mid = (lo + hi) // 2</span><span class="code-line" data-source-key="q-return">        return (</span><span class="code-line" data-source-key="q-left">            self._query(node.left_child, lo, mid, left, right)</span><span class="code-line" data-source-key="q-right">            and self._query(node.right_child, mid, hi, left, right)</span><span class="code-line" data-source-key="q-close">        )</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="rm-derive"><h2 id="rm-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the limits", "say": "I track a set of real numbers built from half-open ranges `[left, right)`. `addRange` marks the range tracked, `removeRange` marks it untracked, and `queryRange` asks whether every number in `[left, right)` is currently tracked.", "ask": {"q": "How big can the coordinates get, and how many calls?", "a": "`1 <= left < right <= 10^9` and at most `10^4` calls. An array with one slot per integer is out; I need something whose size follows the calls, not the coordinates."}, "points": ["Half-open matters: `[10, 14)` and `[14, 16)` touch at 14 but share no number, so removing `[14, 16)` must leave 13 tracked and 16 tracked."]}, {"phase": "idea", "title": "Cut the number line at the endpoints", "say": "For example 1, the endpoints 10, 13, 14, 15, 16, 17 and 20 cut the line into pieces `[10, 13)`, `[13, 14)`, `[14, 15)`, `[15, 16)`, `[16, 17)` and `[17, 20)`. `addRange(10, 20)` marks all six; `removeRange(14, 16)` unmarks `[14, 15)` and `[15, 16)`. Then `queryRange(10, 14)` is True, `queryRange(13, 15)` is False because `[14, 15)` is gone, and `queryRange(16, 17)` is True.", "points": ["The endpoints are integers, so every legal operation treats each unit piece `[k, k + 1)` as a whole: nothing can cover 14 without also covering 14.03.", "16 belongs to `[16, 17)`; the removal stops just before it."]}, {"phase": "idea", "title": "What does an update really decide?", "say": "For any block of the line, an update asks one question: can I give this whole block one coverage value? If the block is inside the request, yes, immediately. If it misses the request, leave it alone. Only when a request boundary cuts through the block do I have to look inside.", "ask": {"q": "So what structure does that suggest?", "a": "Blocks that split in half on demand: a segment tree over `[0, 2^30)` that creates children only where a boundary cuts through, and stores one value per block, a range-assignment lazy tag."}}, {"phase": "choose", "title": "Which structure stores the blocks?", "say": "I need range assignment and range query on a huge coordinate space with few calls.", "choices": [{"option": "Dynamic segment tree, nodes created on demand", "verdict": "yes", "reason": "Each call touches O(log U) nodes for U = 2^30 and creates at most a few per level, so memory follows the calls, not the coordinates."}, {"option": "Array segment tree over every integer", "verdict": "no", "reason": "About 2 x 10^9 slots before the first call."}, {"option": "Sorted list of disjoint intervals", "verdict": "no", "reason": "Also correct, but each add or remove may merge or split many intervals and shift the list; it is a different solution from the one I am writing here."}]}, {"phase": "choose", "title": "What does one node store?", "say": "One field, `covered`, with three meanings.", "choices": [{"option": "`True` / `False` / `None`", "verdict": "yes", "reason": "`True`: the whole block is tracked. `False`: the whole block is untracked. `None`: mixed, so the children say where. A uniform value is authoritative even if old children below it are stale."}, {"option": "A count of tracked numbers", "verdict": "no", "reason": "Works for queries but makes \"assign the whole block\" a sum update; the three-state flag is simpler and is all `queryRange` needs."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "Three parts: represent coverage, assign coverage, query coverage. One `_assign` serves both `addRange` and `removeRange`, with `covered` set to `True` or `False`.", "code": "class _Node:\n    def __init__(self):\n        # PART 1: covered = True / False / None, children start missing\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        # PART 1: one root node for [0, 2**30), untracked\n\n    def addRange(self, left: int, right: int) -> None:\n        # PART 2: assign True over [left, right)\n\n    def removeRange(self, left: int, right: int) -> None:\n        # PART 2: assign False over [left, right)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        # PART 2: disjoint or already covered -> stop\n        #         contained -> assign the whole node\n        #         partial -> split, push down, recurse, recompute\n\n    def queryRange(self, left: int, right: int) -> bool:\n        # PART 3: is every number in [left, right) tracked?\n\n    def _query(self, node, lo, hi, left, right):\n        # PART 3: disjoint -> True; uniform -> its value\n        #         contained but mixed -> False; else ask both halves\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Part 1: represent coverage", "say": "The root covers `[0, 2^30)`. A power of two makes every split exact: after 30 halvings a node is one unit `[k, k + 1)`, and `2^30` is above `10^9`. The root starts untracked with no children, so construction is O(1).", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        # PART 2: disjoint or already covered -> stop\n        #         contained -> assign the whole node\n        #         partial -> split, push down, recurse, recompute\n\n    def queryRange(self, left: int, right: int) -> bool:\n        # PART 3: is every number in [left, right) tracked?\n\n    def _query(self, node, lo, hi, left, right):\n        # PART 3: disjoint -> True; uniform -> its value\n        #         contained but mixed -> False; else ask both halves\n", "notes": [{"match": "_LIMIT = 1 << 30", "note": "`2^30 = 1,073,741,824 > 10^9`, so every request fits inside the root."}, {"match": "self.covered = False", "note": "A fresh node is untracked. When its parent is uniform, the parent overwrites this default right after creating it (Part 2b)."}]}, {"phase": "code", "title": "Part 2a: stop early, or assign the whole node", "say": "Disjoint means no shared number; touching endpoints count as disjoint, because the ranges are half-open. If the node already has the value I want, nothing below it can change either. If the node lies inside the request, one assignment covers it and I return without visiting anything smaller; that is where a large update saves its time.", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        if right <= lo or hi <= left or node.covered is covered:\n            return\n\n        if left <= lo and hi <= right:\n            node.covered = covered\n            return\n\n        # partial -> split, push down, recurse, recompute\n\n    def queryRange(self, left: int, right: int) -> bool:\n        # PART 3: is every number in [left, right) tracked?\n\n    def _query(self, node, lo, hi, left, right):\n        # PART 3: disjoint -> True; uniform -> its value\n        #         contained but mixed -> False; else ask both halves\n", "notes": [{"match": "right <= lo or hi <= left", "note": "`<=`, not `<`: `[14, 16)` and `[16, 32)` touch at 16 but share nothing."}, {"match": "node.covered = covered", "note": "Children, if any, are left stale on purpose. The uniform value on this node wins."}]}, {"phase": "code", "title": "Part 2b: split, push down, recurse, recompute", "say": "A boundary cuts through this node. I create the children if they are missing. Then, before descending, I copy a uniform value down to both children: if `[12, 16)` is tracked and I remove `[14, 16)`, the left child `[12, 14)` must inherit `True`, even though the removal never writes to it. After the two calls, two `True` children make the node `True`, two `False` make it `False`, anything else is `None`.", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        if right <= lo or hi <= left or node.covered is covered:\n            return\n\n        if left <= lo and hi <= right:\n            node.covered = covered\n            return\n\n        if node.left_child is None:\n            node.left_child = _Node()\n            node.right_child = _Node()\n\n        if node.covered is not None:\n            node.left_child.covered = node.covered\n            node.right_child.covered = node.covered\n\n        mid = (lo + hi) // 2\n        self._assign(node.left_child, lo, mid, left, right, covered)\n        self._assign(node.right_child, mid, hi, left, right, covered)\n\n        node.covered = None\n        if node.left_child.covered is node.right_child.covered:\n            node.covered = node.left_child.covered\n\n    def queryRange(self, left: int, right: int) -> bool:\n        # PART 3: is every number in [left, right) tracked?\n\n    def _query(self, node, lo, hi, left, right):\n        # PART 3: disjoint -> True; uniform -> its value\n        #         contained but mixed -> False; else ask both halves\n", "notes": [{"match": "if node.covered is not None:", "note": "Push down. Skip it and the untouched half keeps a stale or default value."}, {"match": "node.covered = None", "note": "Reset first, then merge back to a uniform value only when both children agree."}]}, {"phase": "code", "title": "Part 3: query coverage", "say": "`_query` answers: is every requested number inside this node tracked? A disjoint node contains no requested numbers, so it returns `True` and lets its sibling decide. A uniform node returns its value. A node fully inside the request but mixed must contain an untracked number: `False`. Otherwise ask both halves; `and` stops as soon as the left half says `False`.", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        if right <= lo or hi <= left or node.covered is covered:\n            return\n\n        if left <= lo and hi <= right:\n            node.covered = covered\n            return\n\n        if node.left_child is None:\n            node.left_child = _Node()\n            node.right_child = _Node()\n\n        if node.covered is not None:\n            node.left_child.covered = node.covered\n            node.right_child.covered = node.covered\n\n        mid = (lo + hi) // 2\n        self._assign(node.left_child, lo, mid, left, right, covered)\n        self._assign(node.right_child, mid, hi, left, right, covered)\n\n        node.covered = None\n        if node.left_child.covered is node.right_child.covered:\n            node.covered = node.left_child.covered\n\n    def queryRange(self, left: int, right: int) -> bool:\n        return self._query(self.root, 0, self._LIMIT, left, right)\n\n    def _query(self, node, lo, hi, left, right):\n        if right <= lo or hi <= left:\n            return True\n\n        if node.covered is not None:\n            return node.covered\n\n        if left <= lo and hi <= right:\n            return False\n\n        mid = (lo + hi) // 2\n        return (\n            self._query(node.left_child, lo, mid, left, right)\n            and self._query(node.right_child, mid, hi, left, right)\n        )\n", "notes": [{"match": "            return True", "note": "Neutral element of `and`: it never vetoes the answer."}, {"match": "            return node.covered", "note": "Checked before the containment test, so a stale child below a uniform node is never read."}]}, {"phase": "test", "title": "Dry run: the split at 14", "say": "`addRange(10, 20)` stores `True` in `[10, 12)`, `[12, 16)` and `[16, 20)`. `removeRange(14, 16)` reaches `[12, 16)`, which is `True` and only partly removed: it creates `[12, 14)` and `[14, 16)`, copies `True` to both, sets `[14, 16)` to `False`, and becomes `None`. Now the set is `[10, 14)` and `[16, 20)`.", "focus": ["node.left_child.covered = node.covered", "node.right_child.covered = node.covered"], "ask": {"q": "What breaks if you delete the push-down?", "a": "`[12, 14)` keeps the default `False`, so `queryRange(10, 14)` returns `False` although 12 and 13 were never removed."}}, {"phase": "test", "title": "A plausible mistake: disjoint returns False", "say": "Suppose the first branch of `_query` returned `False`, reasoning that a disjoint node \"does not cover\" the request.", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        if right <= lo or hi <= left or node.covered is covered:\n            return\n\n        if left <= lo and hi <= right:\n            node.covered = covered\n            return\n\n        if node.left_child is None:\n            node.left_child = _Node()\n            node.right_child = _Node()\n\n        if node.covered is not None:\n            node.left_child.covered = node.covered\n            node.right_child.covered = node.covered\n\n        mid = (lo + hi) // 2\n        self._assign(node.left_child, lo, mid, left, right, covered)\n        self._assign(node.right_child, mid, hi, left, right, covered)\n\n        node.covered = None\n        if node.left_child.covered is node.right_child.covered:\n            node.covered = node.left_child.covered\n\n    def queryRange(self, left: int, right: int) -> bool:\n        return self._query(self.root, 0, self._LIMIT, left, right)\n\n    def _query(self, node, lo, hi, left, right):\n        if right <= lo or hi <= left:\n            return False\n\n        if node.covered is not None:\n            return node.covered\n\n        if left <= lo and hi <= right:\n            return False\n\n        mid = (lo + hi) // 2\n        return (\n            self._query(node.left_child, lo, mid, left, right)\n            and self._query(node.right_child, mid, hi, left, right)\n        )\n", "codeLabel": "Bug", "focus": [{"match": "return False", "nth": 1}], "ask": {"q": "What does `queryRange(16, 17)` return after example 1's two updates?", "a": "The left half `[0, 16)` is disjoint from `[16, 17)` and now returns `False`; `and` short-circuits before the right half, where the tracked `[16, 20)` lives. The answer becomes `False` instead of `True`."}}, {"phase": "test", "title": "Reusing children after a whole-node overwrite", "say": "`addRange(12, 14)`, `removeRange(12, 16)`, `addRange(14, 16)`, then `queryRange(12, 14)` must be `False`. The removal sets `[12, 16)` to `False` in one step and leaves its old child `[12, 14)` at `True`. The second add splits `[12, 16)` again, finds the children already allocated, and pushes `False` down first, which overwrites the stale `True`.", "code": "class _Node:\n    def __init__(self):\n        self.covered = False\n        self.left_child = None\n        self.right_child = None\n\n\nclass RangeModule:\n    _LIMIT = 1 << 30\n\n    def __init__(self):\n        self.root = _Node()\n\n    def addRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, True)\n\n    def removeRange(self, left: int, right: int) -> None:\n        self._assign(self.root, 0, self._LIMIT, left, right, False)\n\n    def _assign(self, node, lo, hi, left, right, covered):\n        if right <= lo or hi <= left or node.covered is covered:\n            return\n\n        if left <= lo and hi <= right:\n            node.covered = covered\n            return\n\n        if node.left_child is None:\n            node.left_child = _Node()\n            node.right_child = _Node()\n\n        if node.covered is not None:\n            node.left_child.covered = node.covered\n            node.right_child.covered = node.covered\n\n        mid = (lo + hi) // 2\n        self._assign(node.left_child, lo, mid, left, right, covered)\n        self._assign(node.right_child, mid, hi, left, right, covered)\n\n        node.covered = None\n        if node.left_child.covered is node.right_child.covered:\n            node.covered = node.left_child.covered\n\n    def queryRange(self, left: int, right: int) -> bool:\n        return self._query(self.root, 0, self._LIMIT, left, right)\n\n    def _query(self, node, lo, hi, left, right):\n        if right <= lo or hi <= left:\n            return True\n\n        if node.covered is not None:\n            return node.covered\n\n        if left <= lo and hi <= right:\n            return False\n\n        mid = (lo + hi) // 2\n        return (\n            self._query(node.left_child, lo, mid, left, right)\n            and self._query(node.right_child, mid, hi, left, right)\n        )\n", "codeLabel": "Python", "fresh": true, "focus": ["if node.covered is not None:", "node.left_child.covered = node.covered"], "ask": {"q": "Why not push down only when the children are freshly created?", "a": "Then the reused `[12, 14)` would still say `True` and the query would wrongly return `True`. The parent's uniform value is the truth; children are only a cache that must be refreshed before use."}}, {"phase": "wrap", "title": "Complexity and the pattern", "say": "Each `addRange`, `removeRange` and `queryRange` is O(log U) with U = 2^30: at each depth only the nodes containing the two request boundaries overlap partially, and each makes two child calls, so 30 levels x 2 boundary nodes x 2 calls x O(1). Construction is O(1). Space is O(min(U, 1 + m log U)) nodes after m calls, plus O(log U) recursion.", "points": ["The pattern: an update assigns one value across a continuous range; a whole block needs one stored answer; only a boundary cutting through a block forces looking inside."]}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="rm-pieces"><h2 id="rm-pieces">按端点切开数轴</h2><p class="section-intro">示例 1 的端点 10、13、14、15、16、17、20 把数轴切成 6 段。端点都是整数，所以每次操作都把单位区间 <code>[k, k + 1)</code> 整个处理：不可能只覆盖 14 而不覆盖 14.03。16 属于 <code>[16, 17)</code>，<code>removeRange(14, 16)</code> 到它前一刻就停了。</p><table class="paper-table"><thead><tr><th>片段</th><th class="mark">addRange(10, 20)</th><th class="mark">removeRange(14, 16)</th><th>哪次查询问到它</th></tr></thead><tbody><tr><td>[10, 13)</td><td class="mark">+</td><td class="mark">+</td><td>queryRange(10, 14)</td></tr><tr><td>[13, 14)</td><td class="mark">+</td><td class="mark">+</td><td>queryRange(10, 14)、queryRange(13, 15)</td></tr><tr><td>[14, 15)</td><td class="mark">+</td><td class="mark">−</td><td>queryRange(13, 15)：这一段没跟踪，所以 False</td></tr><tr><td>[15, 16)</td><td class="mark">+</td><td class="mark">−</td><td>—</td></tr><tr><td>[16, 17)</td><td class="mark">+</td><td class="mark">+</td><td>queryRange(16, 17)：仍然跟踪，所以 True</td></tr><tr><td>[17, 20)</td><td class="mark">+</td><td class="mark">+</td><td>—</td></tr></tbody></table></section>
+
+      <section class="section" aria-labelledby="rm-covered"><h2 id="rm-covered">一个字段，三种含义</h2><p class="section-intro">每次更新反复问同一个问题：能不能给这一整段一个统一的值？被包含就立刻赋值；不相交就不碰；只有请求的边界从中间切过时才要往里看。所以每个节点只存一个 <code>covered</code>。</p><div class="card-grid three"><article class="paper-card"><strong>True：整段跟踪</strong><p>图中填灰。查询到这里直接返回 True，赋 True 到这里提前停下。</p></article><article class="paper-card"><strong>False：整段没跟踪</strong><p>图中白底。新建的节点默认 False，根节点一开始就是它。</p></article><article class="paper-card"><strong>None：混合</strong><p>图中斜线。具体哪里跟踪要看两个孩子；它一定有孩子。</p></article></div><div class="card-grid"><article class="paper-card"><strong>统一的值说了算</strong><p>整段赋值时只改这一个节点，旧孩子原样留着，可能已经过期。查询先看 <code>node.covered is not None</code>，所以过期的孩子不会被读到。</p></article><article class="paper-card"><strong>孩子按需建，建了就留着复用</strong><p>只有被请求边界切开的节点才分配孩子。之后即使父节点又被整段赋值，孩子也不删除，下次拆分时直接复用。</p></article></div></section>
+
+      <section class="section" aria-labelledby="rm-push"><h2 id="rm-push">为什么必须先下推</h2><p class="section-intro">要只改一个整段节点的一部分，先把它的值复制给两个孩子，再往下递归。没被这次修改碰到的那一半，就靠这次复制保住原来的值。</p><div class="card-grid"><article class="paper-card"><strong>[12, 16) 被拆开</strong><p><code>addRange(10, 20)</code> 后 <code>[12, 16)</code> 整段是 True。<code>removeRange(14, 16)</code> 只改右半边：新建 <code>[12, 14)</code> 和 <code>[14, 16)</code>（默认 False），先下推 True，再把 <code>[14, 16)</code> 设为 False。不下推的话，<code>[12, 14)</code> 留在默认的 False，<code>queryRange(10, 14)</code> 就错成 False。</p></article><article class="paper-card"><strong>复用的旧孩子也要先下推</strong><p><code>addRange(12, 14)</code>、<code>removeRange(12, 16)</code>、<code>addRange(14, 16)</code> 之后，<code>queryRange(12, 14)</code> 必须是 False。删除把 <code>[12, 16)</code> 整段设为 False，旧孩子 <code>[12, 14)</code> 还是 True；第二次 add 重新拆开 <code>[12, 16)</code> 时先下推 False，把这个过期的 True 盖掉。只在新建孩子时才下推，这里就会答 True。</p></article></div></section>
+
+      <section class="section" aria-labelledby="rm-disjoint"><h2 id="rm-disjoint">为什么不相交的查询返回 True</h2><p class="section-intro"><code>_query</code> 问的是“这个节点里被请求的数是不是都跟踪了”。不相交的节点里没有被请求的数，这句话自然成立；True 是 <code>and</code> 的中性元素，不会否决结果，交给兄弟去决定。</p><div class="card-grid"><article class="paper-card"><strong>看起来合理的错误：返回 False</strong><p>示例 1 两次更新后查 <code>queryRange(16, 17)</code>：左半边 <code>[0, 16)</code> 与 <code>[16, 17)</code> 只在 16 相接，不相交。若这里返回 False，<code>and</code> 立刻短路，根本不会去问右半边——而 <code>[16, 20)</code> 明明是 True。答案错成 False。</p></article><article class="paper-card"><strong>三种情况的顺序</strong><p>先判不相交（True），再判统一（直接返回值），最后判“被包含但混合”（False）。混合说明里面既有 True 又有 False，被整段请求时一定不满足。只剩部分重叠且混合时，才拆成两半用 <code>and</code> 组合。</p></article></div></section>
+
+      <section class="section" aria-labelledby="rm-cost"><h2 id="rm-cost">复杂度</h2><p class="section-intro">U = 2³⁰ 是根的长度，m 是调用次数。</p><div class="card-grid"><article class="paper-card"><strong>每次 add / remove / query：O(log U)</strong><p>每一层只有包含请求两个端点的节点是部分重叠的，每个这样的节点调用两个孩子：log₂U 层 × 2 个边界节点 × 2 次孩子调用 × O(1)。构造是 O(1)，只有一个根。</p></article><article class="paper-card"><strong>空间：O(min(U, 1 + m log U))</strong><p>每次调用最多在 O(log U) 个节点上新建孩子，节点建了不删；递归栈深 O(log U) ≈ 30。这类题的特征：更新是在连续区间上赋同一个值，一整段只需存一个答案，只有被边界切开的段才要往里看。</p></article></div></section>
+
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../data-stream-as-disjoint-intervals/">将数据流变为多个不相交区间</a><a href="../my-calendar-i/">我的日程安排表 I</a><a href="../merge-overlapping-intervals/">合并重叠区间</a><a href="../?chapter=intervals">Intervals 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#range-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const FILL = '#c9c5ba';
+        scene.defineMarker('rm-arrow', { fill: INK });
+        scene.defineMarker('rm-axis', { fill: LINK });
+
+        // The solution's constants. Every example keeps right <= 32, so the 25
+        // nodes [0, 2^30) … [0, 64) form a left spine that the drawing compresses.
+        const LIMIT = 1 << 30;
+        const VIEW = 32;
+        const SPINE_LEVELS = 25;
+        const ROOT_KEY = `0-${LIMIT}`;
+        const key = (lo, hi) => `${lo}-${hi}`;
+        const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+        const fmt = value => {
+          if (value >= 128 && Number.isInteger(Math.log2(value))) {
+            return `2${String(Math.log2(value)).split('').map(d => SUP[d]).join('')}`;
+          }
+          return String(value);
+        };
+        const rng = (lo, hi) => `[${fmt(lo)}, ${fmt(hi)})`;
+        const tight = (lo, hi) => `[${fmt(lo)},${fmt(hi)})`;
+        const py = value => value === true ? 'True' : value === false ? 'False' : 'None';
+
+        const add = (left, right) => ({ op: 'add', left, right });
+        const remove = (left, right) => ({ op: 'remove', left, right });
+        const query = (left, right) => ({ op: 'query', left, right });
+        const cases = {
+          lc1: [add(10, 20), remove(14, 16), query(10, 14), query(13, 15), query(16, 17)],
+          reuse: [add(12, 14), remove(12, 16), add(14, 16), query(12, 14)],
+          merge: [remove(20, 24), add(12, 14), add(14, 16), add(13, 15), query(12, 16)]
+        };
+        const callText = call => `${call.op === 'query' ? 'queryRange' : call.op === 'add' ? 'addRange' : 'removeRange'}(${call.left}, ${call.right})`;
+        let calls;
+
+        // ---- A line-for-line JS port of the solution. It records one event per
+        // executed decision, each with a snapshot of every allocated node.
+        function simulate(callList) {
+          const rootNode = { lo: 0, hi: LIMIT, covered: false, left: null, right: null };
+          const snapshot = () => {
+            const out = {};
+            const stack = [rootNode];
+            while (stack.length) {
+              const node = stack.pop();
+              out[key(node.lo, node.hi)] = node.covered;
+              if (node.left) stack.push(node.left, node.right);
+            }
+            return out;
+          };
+          const runs = () => {
+            const out = [];
+            const walk = (node) => {
+              if (node.lo >= VIEW) return;
+              if (node.covered !== null) {
+                if (node.covered) {
+                  const lo = node.lo;
+                  const hi = Math.min(node.hi, VIEW);
+                  if (out.length && out[out.length - 1][1] === lo) out[out.length - 1][1] = hi;
+                  else out.push([lo, hi]);
+                }
+                return;
+              }
+              walk(node.left);
+              walk(node.right);
+            };
+            walk(rootNode);
+            return out;
+          };
+          const log = [];
+          let events;
+          const emit = event => { event.snap = snapshot(); events.push(event); };
+
+          function assign(node, lo, hi, left, right, covered) {
+            log.push(['call', '_assign', lo, hi]);
+            if (right <= lo || hi <= left || node.covered === covered) {
+              emit({ t: 'a-stop', lo, hi, value: node.covered, why: right <= lo || hi <= left ? 'disjoint' : 'same' });
+            } else if (left <= lo && hi <= right) {
+              const from = node.covered;
+              node.covered = covered;
+              emit({ t: 'a-set', lo, hi, from, to: covered, stale: node.left !== null });
+            } else {
+              const mid = Math.floor((lo + hi) / 2);
+              emit({ t: 'a-enter', lo, hi, value: node.covered, mid });
+              if (node.left === null) {
+                node.left = { lo, hi: mid, covered: false, left: null, right: null };
+                node.right = { lo: mid, hi, covered: false, left: null, right: null };
+                emit({ t: 'a-alloc', lo, hi, mid });
+              }
+              if (node.covered !== null) {
+                const changes = [node.left, node.right].map(child => ({ key: key(child.lo, child.hi), from: child.covered, to: node.covered }));
+                node.left.covered = node.covered;
+                node.right.covered = node.covered;
+                emit({ t: 'a-push', lo, hi, value: node.covered, changes });
+              } else {
+                emit({ t: 'a-nopush', lo, hi });
+              }
+              assign(node.left, lo, mid, left, right, covered);
+              assign(node.right, mid, hi, left, right, covered);
+              const from = node.covered;
+              node.covered = null;
+              if (node.left.covered === node.right.covered) node.covered = node.left.covered;
+              emit({ t: 'a-recompute', lo, hi, from, l: node.left.covered, r: node.right.covered, to: node.covered });
+            }
+            log.push(['ret', '_assign', lo, hi, null, snapshot()]);
+          }
+
+          function ask(node, lo, hi, left, right) {
+            log.push(['call', '_query', lo, hi]);
+            let result;
+            if (right <= lo || hi <= left) {
+              result = true;
+              emit({ t: 'q-disjoint', lo, hi, value: result });
+            } else if (node.covered !== null) {
+              result = node.covered;
+              emit({ t: 'q-uniform', lo, hi, value: result, stale: node.left !== null });
+            } else if (left <= lo && hi <= right) {
+              result = false;
+              emit({ t: 'q-contain', lo, hi, value: result });
+            } else {
+              const mid = Math.floor((lo + hi) / 2);
+              emit({ t: 'q-enter', lo, hi, mid });
+              const first = ask(node.left, lo, mid, left, right);
+              if (!first) {
+                result = first;
+                emit({ t: 'q-skip', lo: mid, hi });
+              } else {
+                result = ask(node.right, mid, hi, left, right);
+              }
+              emit({ t: 'q-return', lo, hi, value: result, short: !first });
+            }
+            log.push(['ret', '_query', lo, hi, result, snapshot()]);
+            return result;
+          }
+
+          const ops = [];
+          const initial = snapshot();
+          callList.forEach(call => {
+            events = [];
+            const before = runs();
+            let result = null;
+            if (call.op === 'query') result = ask(rootNode, 0, LIMIT, call.left, call.right);
+            else assign(rootNode, 0, LIMIT, call.left, call.right, call.op === 'add');
+            log.push(['op', call.op, call.left, call.right, result, snapshot()]);
+            ops.push({ call, events, result, before, after: runs() });
+          });
+          return { ops, log, initial };
+        }
+
+        // ---- Evaluated conditions, with Python's left-to-right short circuit.
+        function chain(parts, joiner) {
+          const shown = [];
+          let value = joiner === 'or' ? false : true;
+          for (const [textPart, bool] of parts) {
+            shown.push(textPart);
+            value = bool;
+            if (joiner === 'or' ? bool : !bool) break;
+          }
+          const cut = shown.length < parts.length ? ` ${joiner} …` : '';
+          return { text: `${shown.join(` ${joiner} `)}${cut} → ${py(value)}`, value };
+        }
+        const stopCond = (lo, hi, value, call, covered) => chain([
+          [`${call.right} <= ${fmt(lo)}`, call.right <= lo],
+          [`${fmt(hi)} <= ${call.left}`, hi <= call.left],
+          [`${py(value)} is ${py(covered)}`, value === covered]
+        ], 'or');
+        const disjointCond = (lo, hi, call) => chain([
+          [`${call.right} <= ${fmt(lo)}`, call.right <= lo],
+          [`${fmt(hi)} <= ${call.left}`, hi <= call.left]
+        ], 'or');
+        const containCond = (lo, hi, call) => chain([
+          [`${call.left} <= ${fmt(lo)}`, call.left <= lo],
+          [`${fmt(hi)} <= ${call.right}`, hi <= call.right]
+        ], 'and');
+        const touchNote = (lo, hi, call) => {
+          const point = call.right === lo ? lo : hi === call.left ? hi : null;
+          return point === null ? '' : `（只在 ${point} 相接；半开区间里相接不算重叠）`;
+        };
+
+        // ---- Turn the events of each call into frames. One frame per decision on
+        // a drawn node; the compressed spine gets one frame down and one back up.
+        function buildFrames(callList) {
+          const { ops, initial } = simulate(callList);
+          const frames = [];
+          const results = [];
+          const base = (callIndex, call, tracked) => ({
+            callIndex, call, results: results.slice(), tracked, trackedAfter: false,
+            current: null, tags: {}, changed: [], push: null, returns: {}, skipped: [], frameCall: ''
+          });
+          frames.push({
+            sourceKeys: ['init-root'],
+            stepLabel: 'RangeModule()',
+            line: `self.root = _Node()  # ${rng(0, LIMIT)}，covered = False`,
+            text: `只有根节点 ${rng(0, LIMIT)}，整段 False，没有孩子。2³⁰ = ${LIMIT} > 10⁹，任何请求都在根里；以 2 的幂为长度，每次对半分都是整数。`,
+            state: { ...base(-1, null, []), current: ROOT_KEY, nodes: initial }
+          });
+
+          ops.forEach((op, callIndex) => {
+            const { call, events } = op;
+            const name = callText(call);
+            const isQuery = call.op === 'query';
+            const covered = call.op === 'add';
+            const callKey = isQuery ? 'query-call' : call.op === 'add' ? 'add-call' : 'remove-call';
+            const sig = (lo, hi) => isQuery
+              ? `_query(${rng(lo, hi)}, left=${call.left}, right=${call.right})`
+              : `_assign(${rng(lo, hi)}, left=${call.left}, right=${call.right}, covered=${py(covered)})`;
+            let ui = base(callIndex, call, op.before);
+            const opFrames = [];
+            const frame = (keys, label, line, text, snap, extra = {}) => {
+              const made = { sourceKeys: keys, stepLabel: `${name} · ${label}`, line, text, state: { ...clone(ui), ...clone(extra), nodes: snap } };
+              opFrames.push(made);
+              return made;
+            };
+            const isSpine = event => event.hi > VIEW;
+            const fail = message => { throw new Error(`${name}: ${message}`); };
+
+            // Root decides alone: early stop, or a uniform answer.
+            const first = events[0];
+            if (first.t === 'a-stop' || first.t === 'q-uniform') {
+              if (first.t === 'a-stop') {
+                const cond = stopCond(first.lo, first.hi, first.value, call, covered);
+                frame([callKey, 'a-stop-if', 'a-stop'], '根节点提前停止', `if ${cond.text}：return`,
+                  `根 ${rng(0, LIMIT)} 已经整段是 ${py(first.value)}，本次也要赋 ${py(covered)}：node.covered is covered 成立，什么都不会变，直接 return，一个孩子都不建。`,
+                  first.snap, { current: ROOT_KEY, tags: { [ROOT_KEY]: `已是 ${py(first.value)}` }, frameCall: sig(0, LIMIT) });
+              } else {
+                ui.returns[ROOT_KEY] = first.value;
+                frame([callKey, 'q-uniform-if', 'q-uniform'], '根节点统一', `if ${py(first.value)} is not None → True：return ${py(first.value)}`,
+                  `根 ${rng(0, LIMIT)} 整段是 ${py(first.value)}：直接返回 ${py(first.value)}。`,
+                  first.snap, { current: ROOT_KEY, frameCall: sig(0, LIMIT) });
+              }
+            } else {
+              // ---- compressed spine, going down
+              let j = 0;
+              while (j < events.length && isSpine(events[j])) j += 1;
+              const down = events.slice(0, j);
+              const enters = down.filter(e => e.t === (isQuery ? 'q-enter' : 'a-enter'));
+              if (enters.length !== SPINE_LEVELS || enters.some(e => e.lo !== 0 || e.mid < call.right)) fail('spine does not have 25 left-only levels');
+              const lastSpine = down[down.length - 1].snap;
+              if (isQuery) {
+                frame([callKey, 'q-disjoint-if', 'q-uniform-if', 'q-contain-if', 'q-mid', 'q-return', 'q-left'], '左脊 25 层下行',
+                  `${rng(0, LIMIT)} … ${rng(0, 64)}：None，${call.right} <= mid（2²⁹ … 32）`,
+                  `压缩的 25 层：根和 ${rng(0, 2 ** 29)} … ${rng(0, 64)} 都是 None（混合），与请求部分重叠；mid 从 2²⁹ 一路减到 32，请求都在左半边，所以每层先问左孩子，一直到 ${rng(0, VIEW)}。`,
+                  lastSpine, { current: 'spine', frameCall: sig(0, LIMIT) });
+              } else {
+                const allocs = down.filter(e => e.t === 'a-alloc').length;
+                const pushes = down.filter(e => e.t === 'a-push');
+                if ((allocs !== 0 && allocs !== SPINE_LEVELS) || (pushes.length !== 0 && pushes.length !== SPINE_LEVELS)) fail('spine levels differ');
+                if (pushes.some(e => e.changes.some(c => c.from !== c.to) || e.value !== pushes[0].value)) fail('spine push changes a value');
+                const keys = [callKey, 'a-stop-if', 'a-contain-if', 'a-alloc-if'];
+                if (allocs) keys.push('a-alloc-left', 'a-alloc-right');
+                keys.push('a-push-if');
+                if (pushes.length) keys.push('a-push-left', 'a-push-right');
+                keys.push('a-mid', 'a-rec-left');
+                const value = enters[0].value;
+                const tags = allocs ? { '0-32': '新建' } : {};
+                frame(keys, '左脊 25 层下行',
+                  `${rng(0, LIMIT)} … ${rng(0, 64)}：${py(value)} is ${py(covered)} → False；${call.right} <= mid（2²⁹ … 32）`,
+                  `压缩的 25 层：每层都和请求部分重叠（不相交、node.covered is covered、被包含三个条件都不成立）。${allocs ? '每层新建两个孩子（默认 False）' : '孩子都已存在，直接复用'}；${pushes.length ? `节点是 ${py(value)}，下推给孩子（它们本来就是 ${py(value)}，看不出变化）` : '节点是 None，不下推'}。mid 从 2²⁹ 减到 32，请求都在左半边，于是一路递归到 ${rng(0, VIEW)}。各层的右孩子要等左边返回后才调用。`,
+                  lastSpine, { current: 'spine', tags, frameCall: sig(0, LIMIT) });
+              }
+
+              // ---- the drawn subtree [0, 32)
+              let k = j;
+              while (k < events.length && !isSpine(events[k])) k += 1;
+              const visible = events.slice(j, k);
+              const up = events.slice(k);
+              const last = () => opFrames[opFrames.length - 1];
+
+              for (let p = 0; p < visible.length; p += 1) {
+                const e = visible[p];
+                const here = key(e.lo, e.hi);
+                const label = rng(e.lo, e.hi);
+                if (e.t === 'a-stop') {
+                  const next = visible[p + 1];
+                  const cond = stopCond(e.lo, e.hi, e.value, call, covered);
+                  if (e.why === 'disjoint' && next && next.t === 'a-recompute' && next.hi === e.hi && next.lo < e.lo) {
+                    // A right child that misses the request, then its parent recomputes.
+                    p += 1;
+                    const parent = key(next.lo, next.hi);
+                    frame(['a-rec-right', 'a-reset', 'a-merge-if', ...(next.l === next.r ? ['a-merge'] : [])], `${rng(next.lo, next.hi)} 重算`,
+                      `右孩子：${cond.text}；${py(next.l)} is ${py(next.r)} → ${py(next.l === next.r)}${next.l === next.r ? `，node.covered = ${py(next.l)}` : ''}`,
+                      `右孩子 ${label} 与请求不相交${touchNote(e.lo, e.hi, call)}，直接 return。回到 ${rng(next.lo, next.hi)} 重算：先设 None，左 ${py(next.l)}、右 ${py(next.r)}，${next.l === next.r ? `相同 → ${py(next.to)}${next.to === null ? "（仍是混合）" : "，合并成整段"}` : '不同 → None（混合）'}。`,
+                      next.snap, { current: parent, changed: next.from !== next.to ? [parent] : [], tags: { [here]: '不相交', [parent]: `→ ${py(next.to)}` }, frameCall: sig(next.lo, next.hi) });
+                    continue;
+                  }
+                  frame(['a-stop-if', 'a-stop'], e.why === 'disjoint' ? `${label} 不相交` : `${label} 提前停止`, `if ${cond.text}：return`,
+                    e.why === 'disjoint'
+                      ? `${label} 和请求 ${rng(call.left, call.right)} 没有公共的数${touchNote(e.lo, e.hi, call)}：直接 return，这个节点不动。`
+                      : `${label} 已经整段是 ${py(e.value)}，本次也要 ${py(covered)}：再往下也不会变，提前 return，下面的孩子一个都不用看。`,
+                    e.snap, { current: here, tags: { [here]: e.why === 'disjoint' ? '不相交' : `已是 ${py(e.value)}` }, frameCall: sig(e.lo, e.hi) });
+                } else if (e.t === 'a-set') {
+                  const stop = stopCond(e.lo, e.hi, e.from, call, covered);
+                  frame(['a-contain-if', 'a-set', 'a-set-return'], `${label} = ${py(e.to)}`,
+                    `${stop.text}；${containCond(e.lo, e.hi, call).text}：node.covered = ${py(e.to)}`,
+                    `${label} 整段在请求 ${rng(call.left, call.right)} 里：一次赋值 node.covered = ${py(e.to)} 就代表整段，然后 return，不访问更小的节点。${e.stale ? '它下面的旧孩子原样留着（已过期）：统一的值说了算。' : ''}`,
+                    e.snap, { current: here, changed: [here], tags: { [here]: `${py(e.from)}→${py(e.to)}` }, frameCall: sig(e.lo, e.hi) });
+                } else if (e.t === 'a-enter') {
+                  let q = p + 1;
+                  const alloc = visible[q] && visible[q].t === 'a-alloc' ? visible[q++] : null;
+                  const pushEvent = visible[q];
+                  if (!pushEvent || (pushEvent.t !== 'a-push' && pushEvent.t !== 'a-nopush')) fail('missing push decision');
+                  p = q;
+                  const kids = [key(e.lo, e.mid), key(e.mid, e.hi)];
+                  const pushChanges = pushEvent.t === 'a-push' && pushEvent.changes.some(c => c.from !== c.to);
+                  const keys = ['a-stop-if', 'a-contain-if', 'a-alloc-if'];
+                  if (alloc) keys.push('a-alloc-left', 'a-alloc-right');
+                  keys.push('a-push-if');
+                  if (pushEvent.t === 'a-push' && !pushChanges) keys.push('a-push-left', 'a-push-right');
+                  if (!pushChanges) keys.push('a-mid', 'a-rec-left');
+                  const stop = stopCond(e.lo, e.hi, e.value, call, covered);
+                  const allocText = alloc ? `孩子还没建：新建 ${rng(e.lo, e.mid)} 和 ${rng(e.mid, e.hi)}，默认 False。` : '孩子已经存在，直接复用。';
+                  const pushText = pushEvent.t === 'a-nopush'
+                    ? 'node.covered 是 None：孩子各自记着真实情况，不下推。'
+                    : pushChanges
+                      ? `node.covered 是 ${py(e.value)}，要先下推（下一步）。`
+                      : `node.covered 是 ${py(e.value)}，下推给两个孩子（它们本来就是 ${py(e.value)}，看不出变化）。`;
+                  const tags = {};
+                  if (alloc) kids.forEach(child => { tags[child] = '新建'; });
+                  frame(keys, `${label} 部分重叠`,
+                    `${stop.text}；${containCond(e.lo, e.hi, call).text}`,
+                    `${label} 与请求 ${rng(call.left, call.right)} 部分重叠：不能整段赋值，必须往里看。${allocText}${pushText}${pushChanges ? '' : `mid = ${e.mid}，先递归左孩子 ${rng(e.lo, e.mid)}。`}`,
+                    (pushChanges ? (alloc || e) : pushEvent).snap, { current: here, tags, frameCall: sig(e.lo, e.hi) });
+                  if (pushChanges) {
+                    const pushTags = { [here]: `下推 ${py(pushEvent.value)}` };
+                    pushEvent.changes.forEach(c => { pushTags[c.key] = `${py(c.from)}→${py(c.to)}`; });
+                    const changedKids = pushEvent.changes.filter(c => c.from !== c.to);
+                    const kept = alloc ? `没被这次修改碰到的那一半才能保住 ${py(pushEvent.value)}` : `旧孩子 ${changedKids.map(c => rng(...c.key.split('-').map(Number))).join('、')} 里过期的 ${py(changedKids[0].from)} 被盖掉，不会在拆分后复活`;
+                    frame(['a-push-if', 'a-push-left', 'a-push-right'], `${label} 下推 ${py(pushEvent.value)}`,
+                      `node.left_child.covered = node.right_child.covered = ${py(pushEvent.value)}  # ${pushEvent.changes.map(c => `${rng(...c.key.split('-').map(Number))}: ${py(c.from)} → ${py(c.to)}`).join('，')}`,
+                      `关键一步：${label} 原来整段是 ${py(pushEvent.value)}，这次只改其中一部分。先把 ${py(pushEvent.value)} 复制给两个孩子，${kept}。然后 mid = ${e.mid}，递归左孩子。`,
+                      pushEvent.snap, { current: here, changed: changedKids.map(c => c.key), tags: pushTags, push: { from: here, value: pushEvent.value, to: kids }, frameCall: sig(e.lo, e.hi) });
+                  }
+                } else if (e.t === 'a-recompute') {
+                  const same = e.l === e.r;
+                  frame(['a-reset', 'a-merge-if', ...(same ? ['a-merge'] : [])], `${label} 重算`,
+                    `node.covered = None；${py(e.l)} is ${py(e.r)} → ${py(same)}${same ? `，node.covered = ${py(e.l)}` : ''}`,
+                    same
+                      ? (e.l === null ? `两个孩子都是 None：node.covered = left_child.covered，${label} 仍是 None（混合）。` : `两个孩子都是 ${py(e.l)} → 合并：${label} 又成了整段 ${py(e.to)}，以后查询或赋值在这里就能停。`)
+                      : `回到 ${label} 重算：先设 None，左 ${py(e.l)}、右 ${py(e.r)}，不同 → None（混合）。`,
+                    e.snap, { current: here, changed: e.from !== e.to ? [here] : [], tags: { [here]: `→ ${py(e.to)}` }, frameCall: sig(e.lo, e.hi) });
+                } else if (e.t === 'q-disjoint' || e.t === 'q-uniform' || e.t === 'q-contain' || e.t === 'q-enter') {
+                  let keys;
+                  let line;
+                  let text;
+                  const dis = disjointCond(e.lo, e.hi, call);
+                  if (e.t === 'q-disjoint') {
+                    keys = ['q-disjoint-if', 'q-disjoint'];
+                    line = `if ${dis.text}：return True`;
+                    text = `${label} 里没有被请求的数${touchNote(e.lo, e.hi, call)}：返回 True，不否决，交给兄弟决定。`;
+                  } else if (e.t === 'q-uniform') {
+                    keys = ['q-uniform-if', 'q-uniform'];
+                    line = `${dis.text}；${py(e.value)} is not None → True：return ${py(e.value)}`;
+                    text = `${label} 整段是 ${py(e.value)}：直接返回 ${py(e.value)}，不用往下看${e.stale ? '（它下面的孩子不读）' : ''}。`;
+                  } else if (e.t === 'q-contain') {
+                    keys = ['q-contain-if', 'q-contain'];
+                    line = `${dis.text}；None；${containCond(e.lo, e.hi, call).text}：return False`;
+                    text = `${label} 整段都被请求，但它是 None（混合）：里面一定有没跟踪的数，返回 False。`;
+                  } else {
+                    keys = ['q-disjoint-if', 'q-uniform-if', 'q-contain-if', 'q-mid', 'q-return', 'q-left'];
+                    line = `${dis.text}；None；${containCond(e.lo, e.hi, call).text}；mid = ${e.mid}`;
+                    text = `${label} 是 None，且只和请求部分重叠：拆成两半，先问左半边 ${rng(e.lo, e.mid)}。`;
+                  }
+                  if (e.t !== 'q-enter') ui.returns[here] = e.value;
+                  frame(keys, e.t === 'q-enter' ? `${label} 拆两半` : `${label} → ${py(e.value)}`, line, text, e.snap, { current: here, frameCall: sig(e.lo, e.hi) });
+                } else if (e.t === 'q-skip' || e.t === 'q-return') {
+                  const target = last();
+                  if (e.t === 'q-skip') {
+                    ui.skipped.push(here);
+                    target.text += ` and 短路：右孩子 ${label} 不调用。`;
+                  } else {
+                    ui.returns[here] = e.value;
+                    target.text += ` 于是 ${label} 返回 ${py(e.value)}。`;
+                    if (!target.sourceKeys.includes('q-return')) target.sourceKeys.push('q-return');
+                  }
+                  target.state.returns = clone(ui.returns);
+                  target.state.skipped = clone(ui.skipped);
+                  target.state.nodes = e.snap;
+                } else {
+                  fail(`unexpected event ${e.t}`);
+                }
+              }
+
+              // ---- compressed spine, coming back up
+              const upFinal = up[up.length - 1];
+              if (isQuery) {
+                const skips = up.filter(e => e.t === 'q-skip').length;
+                const rights = up.filter(e => e.t === 'q-disjoint').length;
+                if (skips + rights !== SPINE_LEVELS || (skips && rights)) fail('spine return differs');
+                const target = last();
+                target.text += skips
+                  ? ' 回到压缩的 25 层：左边都返回 False，每层的 and 都短路，右孩子一个都不调用。'
+                  : ' 回到压缩的 25 层：每层的右孩子都不相交，返回 True；True and True，一路返回 True。';
+                if (!target.sourceKeys.includes('q-right') && rights) target.sourceKeys.push('q-right');
+                ui.returns[ROOT_KEY] = upFinal.value;
+                target.state.returns = clone(ui.returns);
+                target.state.spineUp = true;
+                target.state.nodes = upFinal.snap;
+              } else {
+                const recomputes = up.filter(e => e.t === 'a-recompute');
+                const stops = up.filter(e => e.t === 'a-stop' && e.why === 'disjoint');
+                if (recomputes.length !== SPINE_LEVELS || stops.length !== SPINE_LEVELS) fail('spine ascent differs');
+                if (recomputes.some(e => e.to !== upFinal.to)) fail('spine values differ');
+                const textUp = `回到压缩的 25 层（${rng(0, 64)} 到 ${rng(0, LIMIT)}）：每层右孩子 [2ᵏ, 2ᵏ⁺¹) 满足 ${call.right} <= lo，不相交，直接 return；再重算：左 ${py(recomputes[0].l)}、右 False → ${py(upFinal.to)}。`;
+                const target = last();
+                const merged = target.state.current === '0-32' && target.sourceKeys.includes('a-reset');
+                const keys = ['a-rec-right', 'a-reset', 'a-merge-if', ...(upFinal.to === false ? ['a-merge'] : [])];
+                if (merged) {
+                  target.text += ` ${textUp}`;
+                  target.sourceKeys = [...new Set(['a-rec-right', ...target.sourceKeys, ...keys])];
+                  target.state.nodes = upFinal.snap;
+                  target.state.spineUp = true;
+                  target.stepLabel = `${name} · 重算并回到左脊`;
+                } else {
+                  frame(keys, '左脊 25 层回溯', `${call.right} <= lo（右孩子 32 … 2²⁹）→ True；${py(recomputes[0].l)} is False → ${py(recomputes[0].l === false)}`,
+                    textUp, upFinal.snap, { current: 'spine', spineUp: true, frameCall: sig(0, LIMIT) });
+                }
+              }
+            }
+
+            // The call returns: record its value and the tracked set after it.
+            results[callIndex] = op.result;
+            const end = opFrames[opFrames.length - 1];
+            end.text += ` ${name} 返回 ${py(op.result)}。`;
+            end.state.results = results.slice();
+            end.state.tracked = op.after;
+            end.state.trackedAfter = true;
+            frames.push(...opFrames);
+          });
+          return frames;
+        }
+
+        // ---- Geometry. Positions depend only on the example, so nodes never move.
+        const W = 560;
+        const AX_L = 70;
+        const UNIT = 14;
+        const nx = value => AX_L + Math.min(value, VIEW) * UNIT;
+        const REQ_Y = 14;
+        const TRK_Y = 34;
+        const AXIS_Y = 54;
+        const CUR_Y = 82;
+        const ROOT_Y = 112;
+        const CHAIN_Y = 150;
+        const SUB_Y = 190;
+        const ROW_H = 46;
+        const BOX_W = 60;
+        const BOX_H = 30;
+        const ROOT_W = 76;
+        const CHAIN_W = 128;
+        const STACK_W = 140;
+        const box = (x, y, w, h, r = 3) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+        const fillFor = value => value === true ? FILL : value === false ? PAPER : 'url(#rm-hatch)';
+        let layout = { nodes: new Map(), rootX: W / 2 };
+
+        function computeLayout(frames) {
+          const seen = new Set();
+          frames.forEach(frame => Object.keys(frame.state.nodes).forEach(id => {
+            const [, hi] = id.split('-').map(Number);
+            if (hi <= VIEW) seen.add(id);
+          }));
+          const nodes = new Map();
+          if (!seen.has(key(0, VIEW))) return { nodes, rootX: W / 2 };
+          const leaves = [];
+          const walk = (lo, hi, depth) => {
+            const mid = (lo + hi) / 2;
+            const entry = { lo, hi, depth, children: null };
+            nodes.set(key(lo, hi), entry);
+            if (seen.has(key(lo, mid))) {
+              entry.children = [key(lo, mid), key(mid, hi)];
+              walk(lo, mid, depth + 1);
+              walk(mid, hi, depth + 1);
+            } else {
+              leaves.push(entry);
+            }
+          };
+          walk(0, VIEW, 0);
+          const spacing = Math.min(88, (W - 24) / leaves.length);
+          const start = W / 2 - spacing * leaves.length / 2 + spacing / 2;
+          leaves.forEach((leaf, index) => { leaf.x = start + index * spacing; });
+          const place = id => {
+            const entry = nodes.get(id);
+            if (entry.children) entry.x = (place(entry.children[0]) + place(entry.children[1])) / 2;
+            entry.y = SUB_Y + entry.depth * ROW_H;
+            return entry.x;
+          };
+          place(key(0, VIEW));
+          return { nodes, rootX: nodes.get(key(0, VIEW)).x };
+        }
+
+        function cursorRect(state) {
+          if (!state || !state.current) return null;
+          if (state.current === ROOT_KEY) return { x: layout.rootX, y: ROOT_Y, w: ROOT_W };
+          if (state.current === 'spine') return { x: layout.rootX, y: CHAIN_Y, w: CHAIN_W };
+          const entry = layout.nodes.get(state.current);
+          return entry ? { x: entry.x, y: entry.y, w: BOX_W } : null;
+        }
+
+        function draw(state, cursor = cursorRect(state)) {
+          const nodes = state.nodes;
+          const call = state.call;
+          scene.update(({ text, path, circle }) => {
+            const halo = { stroke: PAPER, 'stroke-width': 3, 'paint-order': 'stroke' };
+            const noHalo = { stroke: null, 'stroke-width': null, 'paint-order': null };
+
+            // Number line: the request, the tracked set, the axis, the current node.
+            text('label-req', { x: 8, y: REQ_Y + 4, 'font-size': 12, fill: MUTED }, '请求');
+            text('label-trk', { x: 8, y: TRK_Y + 4, 'font-size': 12, fill: MUTED }, '已跟踪');
+            text('label-cur', { x: 8, y: CUR_Y + 4, 'font-size': 12, fill: MUTED }, '当前节点');
+            const endpoints = (id, lo, hi, y) => {
+              circle(`${id}-closed`, { cx: nx(lo), cy: y, r: 3.6, fill: INK, stroke: INK, 'stroke-width': 1 });
+              circle(`${id}-open`, { cx: nx(hi), cy: y, r: 3.6, fill: PAPER, stroke: INK, 'stroke-width': 1.3 });
+            };
+            if (call) {
+              path('req-bar', { d: box(nx(call.left), REQ_Y - 6, nx(call.right) - nx(call.left), 12, 1), fill: 'none', stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' });
+              endpoints('req', call.left, call.right, REQ_Y);
+              text('req-text', { x: nx(call.right) + 9, y: REQ_Y + 4, 'font-size': 12, class: 'mono', fill: INK }, `${call.op} ${rng(call.left, call.right)}`);
+              [call.left, call.right].forEach((v, i) => path(`req-guide-${i}`, { d: `M${nx(v)} ${REQ_Y + 7}V${CUR_Y + 9}`, stroke: RULE, 'stroke-width': 1, 'stroke-dasharray': '2 3', fill: 'none' }));
+            }
+            state.tracked.forEach(([lo, hi]) => {
+              path(`trk-${lo}`, { d: box(nx(lo), TRK_Y - 6, nx(hi) - nx(lo), 12, 1), fill: FILL, stroke: INK, 'stroke-width': 1 });
+              endpoints(`trk-${lo}`, lo, hi, TRK_Y);
+            });
+            if (!state.tracked.length) text('trk-empty', { x: nx(0), y: TRK_Y + 4, 'font-size': 13, fill: MUTED }, '∅');
+            if (state.callIndex >= 0) text('trk-when', { x: W - 6, y: TRK_Y + 4, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.trackedAfter ? '调用后' : '调用前');
+            path('axis', { d: `M${nx(0)} ${AXIS_Y}H${nx(VIEW) + 12}`, stroke: LINK, 'stroke-width': 1.2, fill: 'none', 'marker-end': 'url(#rm-axis)' });
+            for (let v = 0; v <= VIEW; v += 1) {
+              path(`tick-${v}`, { d: `M${nx(v)} ${AXIS_Y - (v % 2 ? 2 : 4)}V${AXIS_Y + (v % 2 ? 2 : 4)}`, stroke: LINK, 'stroke-width': 1, fill: 'none' });
+              if (v % 2 === 0) text(`tick-label-${v}`, { x: nx(v), y: AXIS_Y + 16, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, String(v));
+            }
+            text('axis-more', { x: nx(VIEW) + 15, y: AXIS_Y + 4, 'font-size': 11, class: 'mono', fill: MUTED }, '…2³⁰');
+            if (state.current) {
+              const spine = state.current === 'spine' || state.current === ROOT_KEY;
+              const [lo, hi] = spine ? [0, LIMIT] : state.current.split('-').map(Number);
+              path('cur-line', { d: `M${nx(lo)} ${CUR_Y}H${hi > VIEW ? nx(VIEW) + 12 : nx(hi)}`, stroke: INK, 'stroke-width': 1.6, fill: 'none', 'marker-end': hi > VIEW ? 'url(#rm-arrow)' : 'none' });
+              circle('cur-closed', { cx: nx(lo), cy: CUR_Y, r: 3.6, fill: INK, stroke: INK, 'stroke-width': 1 });
+              if (hi <= VIEW) circle('cur-open', { cx: nx(hi), cy: CUR_Y, r: 3.6, fill: PAPER, stroke: INK, 'stroke-width': 1.3 });
+              const curLabel = state.current === 'spine' ? `${tight(0, LIMIT)} … ${tight(0, 64)}` : spine ? tight(0, LIMIT) : rng(lo, hi);
+              // Right of the open end, else left of the closed end, else centred on the line.
+              const labelW = curLabel.length * 7.3;
+              let place = { x: W - 4, y: CUR_Y + 16, 'text-anchor': 'end', ...noHalo };
+              if (hi <= VIEW && nx(hi) + 8 + labelW <= W) place = { x: nx(hi) + 8, y: CUR_Y + 4, 'text-anchor': 'start', ...noHalo };
+              else if (hi <= VIEW && nx(lo) - 8 - labelW >= 62) place = { x: nx(lo) - 8, y: CUR_Y + 4, 'text-anchor': 'end', ...noHalo };
+              else if (hi <= VIEW) place = { x: (nx(lo) + nx(hi)) / 2, y: CUR_Y + 4, 'text-anchor': 'middle', ...halo };
+              text('cur-text', { ...place, 'font-size': 12, class: 'mono', fill: INK }, curLabel);
+            }
+
+            // Tree: root, the compressed spine, then the drawn subtree [0, 32).
+            // A child that disagrees with a uniform ancestor is stale: the ancestor's
+            // value wins. Ancestors on the current call path are about to change, so
+            // they do not count yet.
+            const stale = new Set();
+            const [curLo, curHi] = state.current && state.current !== 'spine' && state.current !== ROOT_KEY
+              ? state.current.split('-').map(Number) : [null, null];
+            const onPath = entry => curLo !== null && entry.lo <= curLo && curHi <= entry.hi;
+            const markStale = (id, shadow) => {
+              const entry = layout.nodes.get(id);
+              if (!entry || !(id in nodes)) return;
+              if (shadow !== undefined && nodes[id] !== shadow) stale.add(id);
+              const next = shadow !== undefined ? shadow : (nodes[id] !== null && !onPath(entry) ? nodes[id] : undefined);
+              if (entry.children) entry.children.forEach(child => markStale(child, next));
+            };
+            markStale(key(0, VIEW), undefined);
+            const tagFor = id => {
+              if (state.tags[id]) return state.tags[id];
+              if (id in state.returns) return `→ ${py(state.returns[id])}`;
+              if (state.skipped.includes(id)) return '未调用';
+              if (stale.has(id)) return '过期';
+              return '';
+            };
+            const drawNode = (id, x, y, w, label, value, opts = {}) => {
+              const stateKey = opts.key || id;
+              const changed = state.changed.includes(stateKey);
+              const skipped = state.skipped.includes(stateKey) || opts.stale;
+              path(`${id}-box`, { d: box(x - w / 2, y - BOX_H / 2, w, BOX_H), fill: fillFor(value), stroke: skipped ? FAINT : INK, 'stroke-width': changed ? 2.6 : 1.2, 'stroke-dasharray': opts.dashed || skipped ? '4 3' : 'none' });
+              const textAttrs = value === null ? halo : noHalo;
+              text(`${id}-range`, { x, y: y - 2, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK, ...textAttrs }, label);
+              text(`${id}-value`, { x, y: y + 11, 'text-anchor': 'middle', 'font-size': 12, fill: INK, ...textAttrs }, opts.valueText || py(value));
+            };
+            const rootX = layout.rootX;
+            const rootValue = nodes[ROOT_KEY];
+            const spineBuilt = key(0, VIEW) in nodes;
+            if (spineBuilt) {
+              const chain = [];
+              for (let k = 6; k < 30; k += 1) chain.push(nodes[key(0, 2 ** k)]);
+              const stack = [];
+              for (let k = 6; k <= 30; k += 1) stack.push(nodes[key(2 ** (k - 1), 2 ** k)]);
+              const chainValue = chain.every(v => v === chain[0]) ? chain[0] : undefined;
+              const stackValue = stack.every(v => v === stack[0]) ? stack[0] : undefined;
+              path('edge-root-chain', { d: `M${rootX} ${ROOT_Y + BOX_H / 2}V${CHAIN_Y - BOX_H / 2}`, stroke: LINK, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', fill: 'none' });
+              path('edge-chain-sub', { d: `M${rootX} ${CHAIN_Y + BOX_H / 2}V${SUB_Y - BOX_H / 2}`, stroke: LINK, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', fill: 'none' });
+              drawNode('chain', rootX, CHAIN_Y, CHAIN_W, `${tight(0, 2 ** 29)} … ${tight(0, 64)}`, chainValue === undefined ? null : chainValue,
+                { dashed: true, valueText: `24 层 · ${chainValue === undefined ? '不一致' : py(chainValue)}` });
+              const stackX = Math.min(rootX + CHAIN_W / 2 + 20 + STACK_W / 2, W - 6 - STACK_W / 2);
+              path('edge-chain-stack', { d: `M${rootX + CHAIN_W / 2} ${CHAIN_Y}H${stackX - STACK_W / 2 - 6}`, stroke: LINK, 'stroke-width': 1.2, 'stroke-dasharray': '3 3', fill: 'none' });
+              [6, 3].forEach(offset => path(`stack-shadow-${offset}`, { d: box(stackX - STACK_W / 2 + offset, CHAIN_Y - BOX_H / 2 - offset, STACK_W, BOX_H), fill: PAPER, stroke: FAINT, 'stroke-width': 1 }));
+              drawNode('stack', stackX, CHAIN_Y, STACK_W, `${tight(32, 64)} … ${tight(2 ** 29, LIMIT)}`, stackValue === undefined ? null : stackValue,
+                { valueText: `25 个右孩子 · ${stackValue === undefined ? '不一致' : py(stackValue)}` });
+            }
+            drawNode('root', rootX, ROOT_Y, ROOT_W, tight(0, LIMIT), rootValue, { key: ROOT_KEY });
+            const rootTag = tagFor(ROOT_KEY);
+            if (rootTag) text('root-tag', { x: rootX - ROOT_W / 2 - 8, y: ROOT_Y + 4, 'text-anchor': 'end', 'font-size': 12, fill: INK }, rootTag);
+
+            layout.nodes.forEach((entry, id) => {
+              if (!(id in nodes) || !entry.children || !(entry.children[0] in nodes)) return;
+              entry.children.forEach(childId => {
+                const child = layout.nodes.get(childId);
+                path(`edge-${childId}`, { d: `M${entry.x} ${entry.y + BOX_H / 2}L${child.x} ${child.y - BOX_H / 2}`, stroke: LINK, 'stroke-width': 1.2, fill: 'none' });
+              });
+            });
+            if (state.push) {
+              const parent = layout.nodes.get(state.push.from);
+              state.push.to.forEach((childId, side) => {
+                const child = layout.nodes.get(childId);
+                const sx = parent.x + (side ? 1 : -1) * (BOX_W / 2);
+                const sy = parent.y + 4;
+                const ex = child.x + (side ? 1 : -1) * 14;
+                const ey = child.y - BOX_H / 2 - 3;
+                path(`push-${side}`, { d: `M${sx} ${sy}Q${ex + (side ? 1 : -1) * 18} ${sy} ${ex} ${ey}`, stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '5 3', fill: 'none', 'marker-end': 'url(#rm-arrow)' });
+              });
+            }
+            layout.nodes.forEach((entry, id) => {
+              if (!(id in nodes)) return;
+              drawNode(`n-${id}`, entry.x, entry.y, BOX_W, tight(entry.lo, entry.hi), nodes[id], { key: id, stale: stale.has(id) });
+            });
+            // Tags go last so that their paper halo sits above edges and arrows.
+            layout.nodes.forEach((entry, id) => {
+              const tag = id in nodes ? tagFor(id) : '';
+              if (tag) text(`tag-${id}`, { x: entry.x, y: entry.y + BOX_H / 2 + 13, 'text-anchor': 'middle', 'font-size': 10.5, fill: INK, ...halo }, tag);
+            });
+            if (cursor) {
+              path('cursor', { d: box(cursor.x - cursor.w / 2 - 3, cursor.y - BOX_H / 2 - 3, cursor.w + 6, BOX_H + 6, 4), fill: 'none', stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' });
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-frame]').textContent = state.frameCall;
+          const list = [null, ...calls];
+          $('[data-calls]').replaceChildren(...list.map((call, index) => {
+            const item = document.createElement('li');
+            const label = index === 0 ? 'RangeModule()' : callText(call);
+            const current = index === state.callIndex + 1;
+            const done = index === 0 || index - 1 < state.results.length;
+            const result = index > 0 && done ? ` → ${py(state.results[index - 1])}` : '';
+            item.textContent = `${done ? '✓ ' : current ? '▸ ' : '  '}${label}${result}`;
+            item.className = current ? 'is-current' : done ? '' : 'is-pending';
+            if (current) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            // Slide the dashed "current call" outline from the previous node to the new one.
+            if (motion.reduced) return;
+            const from = cursorRect(beforeState);
+            const to = cursorRect(state);
+            if (!from || !to || (from.x === to.x && from.y === to.y && from.w === to.w)) return;
+            const lerp = t => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, w: from.w + (to.w - from.w) * t });
+            draw(state, from);
+            motion.tween({ duration: 240, update: t => draw(state, lerp(t)), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const install = options => {
+          calls = cases[select.value];
+          const frames = buildFrames(calls);
+          layout = computeLayout(frames);
+          trace.setFrames(frames, options);
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          motion.cancel();
+          install({ initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        install();
+      })();
+    </script>
+  </body>
+</html>
