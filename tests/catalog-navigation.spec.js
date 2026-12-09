@@ -5,12 +5,13 @@ const registry = require('../src/questions.json');
 const questions = registry.chapters.flatMap(chapter => chapter.questions);
 const TOTAL = questions.length;
 const tagged = (...ids) => questions.filter(question => ids.every(id => question.tags.includes(id))).length;
+const inChapter = id => registry.chapters.find(chapter => chapter.slug === id).questions.length;
 
 test('chapter and search state survives reload and browser navigation', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.card:visible')).toHaveCount(TOTAL);
   await page.locator('.chapter-link[data-chapter="linked-lists"]').click();
-  await expect(page.locator('.card:visible')).toHaveCount(10);
+  await expect(page.locator('.card:visible')).toHaveCount(inChapter('linked-lists'));
   await page.getByRole('searchbox', { name: '搜索题目或模式' }).fill('递归');
   await expect(page.locator('.card:visible')).toHaveCount(1);
   await page.reload();
