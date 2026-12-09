@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Best Time to Buy and Sell Stock IV 买卖股票的最佳时机 IV：最多 k 笔交易。buy[j] 是持有第 j 股时的最多现金，sell[j] 是完成 j 笔后的最多现金；每天按 j = 1..k 先改 buy[j] 再改 sell[j]，O(n·k) 时间、O(k) 空间；k ≥ n // 2 时等于不限次数。" />
+    <title>Best Time to Buy and Sell Stock IV · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .iv-pop { animation: iv-pop .32s ease-out; }
+      @keyframes iv-pop { from { opacity: .1; } to { opacity: 1; } }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 10px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 3px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .metrics dd.is-win { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; white-space: pre-line; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+      .paper-table th, .paper-table td { padding: 6px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; vertical-align: top; }
+      .paper-table th { color: #555; font-weight: 400; }
+      .paper-table td:first-child, .paper-table td:nth-child(2) { white-space: nowrap; }
+      @media (prefers-reduced-motion: reduce) { .stage .iv-pop { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="stock-iv-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Best Time to Buy and Sell Stock IV · 买卖股票的最佳时机 IV</h1></div></header>
+      <p class="problem">Given <code>prices</code> (one per day) and an integer <code>k</code>, return the largest profit from at most <code>k</code> transactions. You can hold at most one share, so you must sell before you buy again.<span lang="zh-CN">示例 1：k = 2, prices = [2, 4, 1]，第 0 天买、第 1 天卖，返回 2。示例 2：k = 2, prices = [3, 2, 6, 5, 0, 3]，2 买 6 卖、0 买 3 卖，返回 7。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="买卖股票 IV 逐步执行">
+          <label class="settings">示例 <select data-case aria-label="买卖股票 IV 示例"><option value="lc1">示例 1：k = 2, [2, 4, 1]（答案 2）</option><option value="lc2" selected>示例 2：k = 2, [3, 2, 6, 5, 0, 3]（答案 7）</option><option value="one">k = 1 即 Stock I：[3, 3, 5, 0, 0, 3, 1, 4]（答案 4）</option><option value="three">k = 3, [1, 2, 4, 2, 5, 7, 2, 4, 9, 0]（答案 15）</option><option value="wide">k = 4 ≥ n // 2，走捷径：[1, 2, 3, 4, 5]（答案 4）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="买卖股票 IV 执行状态">
+            <svg data-scene viewBox="0 0 560 360" role="img" aria-label="上方是价格折线图，横轴是天数；下方表格每列是一天结束时的 buy 与 sell 数组，行是 sell[0]、buy[1]、sell[1] 直到 sell[k]。虚线框是代码里正在改写的那一列，粗框是本步改写的格子；横向箭头表示保持昨天的值，右侧弯箭头表示从上一行转移，实线箭头是胜出的候选"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>day / price</dt><dd data-value="day"></dd></div>
+              <div><dt data-label="j">j</dt><dd data-value="j"></dd></div>
+              <div><dt data-label="keep">→ 保持</dt><dd data-value="keep"></dd></div>
+              <div><dt data-label="take">↷ 转移</dt><dd data-value="take"></dd></div>
+            </dl>
+            <div class="calls"><strong data-arrays-title></strong><p data-arrays></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stock-iv-code-title">
+          <h2 id="stock-iv-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line">    def maxProfit(self, k: int, prices: List[int]) -&gt; int:</span><span class="code-line" data-source-key="n">        n = len(prices)</span><span class="code-line" data-source-key="guard">        if n == 0 or k == 0:</span><span class="code-line" data-source-key="guard-return">            return 0</span><span class="code-line">        # With k &gt;= n // 2 the limit never binds: take every rise.</span><span class="code-line" data-source-key="shortcut">        if k &gt;= n // 2:</span><span class="code-line" data-source-key="sum-head">            return sum(max(0, prices[i] - prices[i - 1])</span><span class="code-line" data-source-key="sum-tail">                       for i in range(1, n))</span><span class="code-line" data-source-key="init-buy">        buy = [float('-inf')] * (k + 1)</span><span class="code-line" data-source-key="init-sell">        sell = [0] * (k + 1)</span><span class="code-line" data-source-key="loop-price">        for price in prices:</span><span class="code-line" data-source-key="loop-j">            for j in range(1, k + 1):</span><span class="code-line" data-source-key="buy">                buy[j] = max(buy[j], sell[j - 1] - price)</span><span class="code-line" data-source-key="sell">                sell[j] = max(sell[j], buy[j] + price)</span><span class="code-line" data-source-key="return">        return sell[k]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="stock-iv-derive"><h2 id="stock-iv-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the rules", "say": "One price per day in `prices`. I may complete at most `k` transactions, each a buy followed later by a sell, and I can hold at most one share, so a new buy has to wait for the previous sell. I return the largest total profit, or 0 if no trade helps.", "ask": {"q": "Can I sell and buy again on the same day?", "a": "Yes, but it never helps: selling at `p` and buying back at `p` is the same as holding on. I will lean on that fact when I update the state in place."}, "points": ["Constraints: `k` up to 100 and up to 1000 prices, so O(n · k) work is about 10^5 steps."]}, {"phase": "idea", "title": "Brute force: decide every day", "say": "Each day I either do nothing, sell if I hold a share, or buy if I do not and still have transactions left. Recursion tries every sequence of choices.", "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, k: int, prices: List[int]) -> int:\n        def best(day, left, holding):\n            if day == len(prices):\n                return 0\n            result = best(day + 1, left, holding)          # do nothing\n            if holding:                                    # sell today\n                result = max(result, prices[day] + best(day + 1, left, False))\n            elif left > 0:                                 # buy today\n                result = max(result, -prices[day] + best(day + 1, left - 1, True))\n            return result\n        return best(0, k, False)\n", "codeLabel": "Brute force", "points": ["Each day branches at most two ways, so this explores up to 2^n paths: hopeless for 1000 days."]}, {"phase": "idea", "title": "The bottleneck: the same situations repeat", "say": "What happens from a day on depends only on three things: the day, how many transactions are left, and whether I hold a share. That is at most n · (k + 1) · 2 situations, so I can keep one best value per situation and sweep the days forward instead.", "points": ["Going forward, the two situations per count `j` become two numbers: the best cash while holding the j-th share, and the best cash after finishing j transactions."]}, {"phase": "choose", "title": "Which state do I carry from day to day?", "say": "I compare three ways to store that information while scanning `[3, 2, 6, 5, 0, 3]` with `k = 2`.", "choices": [{"option": "`dp[t][i]`: best profit with t trades by day i, trying every earlier buy day", "verdict": "no", "reason": "Correct, but each cell rescans the past: O(k · n²)."}, {"option": "Four named variables `buy1, sell1, buy2, sell2`", "verdict": "no", "reason": "That is exactly problem III, but here `k` is an input, so I cannot name the variables in advance."}, {"option": "Two arrays `buy[0..k]` and `sell[0..k]`", "verdict": "yes", "reason": "The same two-state idea, indexed by `j`: O(n · k) time and only O(k) memory, because each day needs only the previous day's arrays."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "I write the signature and a four-line plan so you can check the shape before any logic.", "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, k: int, prices: List[int]) -> int:\n        # 1. Trivial inputs: no days or no transactions\n        # 2. State: buy[j] and sell[j] for j = 1..k, plus sell[0] = 0\n        # 3. For each price, for j = 1..k: update buy[j], then sell[j]\n        # 4. Return sell[k]\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1, 2 and 4: trivial cases, state and answer", "say": "With no days or no transactions the answer is 0. Before the first day nobody can hold a share, so every `buy[j]` starts at minus infinity; every `sell[j]` starts at 0 because doing nothing keeps 0 cash.", "notes": [{"match": "buy = [float('-inf')]", "note": "Minus infinity means impossible, so the first real buy always beats it."}, {"match": "sell = [0] * (k + 1)", "note": "`sell[0] = 0` is the base case: zero transactions, zero profit. It never changes."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, k: int, prices: List[int]) -> int:\n        n = len(prices)\n        if n == 0 or k == 0:\n            return 0\n        buy = [float('-inf')] * (k + 1)\n        sell = [0] * (k + 1)\n        # 3. For each price, for j = 1..k: update buy[j], then sell[j]\n        return sell[k]\n"}, {"phase": "code", "title": "Step 3: two transitions per count", "say": "For each price and each `j`: either keep holding the j-th share, or buy it today with the cash left after `j - 1` sells. Then either keep the old `sell[j]`, or sell the j-th share today.", "notes": [{"match": "buy[j] = max(", "note": "Keep vs buy today: `sell[j - 1] - price`."}, {"match": "sell[j] = max(", "note": "Keep vs sell today: `buy[j] + price`."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, k: int, prices: List[int]) -> int:\n        n = len(prices)\n        if n == 0 or k == 0:\n            return 0\n        buy = [float('-inf')] * (k + 1)\n        sell = [0] * (k + 1)\n        for price in prices:\n            for j in range(1, k + 1):\n                buy[j] = max(buy[j], sell[j - 1] - price)\n                sell[j] = max(sell[j], buy[j] + price)\n        return sell[k]\n"}, {"phase": "test", "title": "Dry run on k = 2, [3, 2, 6, 5, 0, 3]", "say": "Day 0 (price 3) sets both `buy[j]` to -3; day 1 (price 2) raises them to -2. Day 2 (price 6) gives `sell[1] = 4`. Day 3 (price 5) lifts `buy[2]` to 4 - 5 = -1. Day 4 (price 0) lifts `buy[2]` to 4 - 0 = 4. Day 5 (price 3) gives `sell[2] = 4 + 3 = 7`. Return 7: buy at 2, sell at 6, buy at 0, sell at 3.", "focus": ["buy[j] = max(", "sell[j] = max(", "return sell[k]"]}, {"phase": "test", "title": "Is updating in place on the same day safe?", "ask": {"q": "`buy[j]` reads `sell[j - 1]` that was already rewritten today, and `sell[j]` reads today's `buy[j]`. Is that a bug?", "a": "No. Reading today's `buy[j]` means buying and selling on the same day, which earns 0 and just gives back `sell[j - 1]`. Reading today's `sell[j - 1]` means selling and buying back at the same price, which is the same as holding. Every value is still a real strategy with at most j transactions, and yesterday's options stay as the first argument of `max`."}, "focus": ["buy[j] = max(", "sell[j] = max("]}, {"phase": "test", "title": "What if k is huge?", "say": "A profitable transaction needs two different days, and the best unlimited strategy trades each rising run once, with runs never sharing a day. So there are at most `n // 2` useful transactions. When `k >= n // 2` the limit never binds: I add up every daily rise, which is problem II, in O(n) time and without allocating `k + 1` slots.", "notes": [{"match": "if k >= n // 2:", "note": "Also guards against `k = 10^9` allocating giant arrays."}], "code": "from typing import List\n\nclass Solution:\n    def maxProfit(self, k: int, prices: List[int]) -> int:\n        n = len(prices)\n        if n == 0 or k == 0:\n            return 0\n        # With k >= n // 2 the limit never binds: take every rise.\n        if k >= n // 2:\n            return sum(max(0, prices[i] - prices[i - 1])\n                       for i in range(1, n))\n        buy = [float('-inf')] * (k + 1)\n        sell = [0] * (k + 1)\n        for price in prices:\n            for j in range(1, k + 1):\n                buy[j] = max(buy[j], sell[j - 1] - price)\n                sell[j] = max(sell[j], buy[j] + price)\n        return sell[k]\n"}, {"phase": "test", "title": "Edge cases", "say": "`k = 0` or no prices returns 0 right away. A single day has `n // 2 = 0`, so the shortcut sums an empty range: 0. Falling prices never improve any `sell[j]`, so the answer stays 0.", "focus": ["if n == 0 or k == 0:", "if k >= n // 2:"]}, {"phase": "wrap", "title": "Complexity and the family", "say": "Time is O(n · k) for the double loop, or O(n) when the shortcut fires, so O(n · min(k, n)) overall. Space is O(k) for the two arrays.", "ask": {"q": "Can you return the actual trades, not just the profit?", "a": "Record, for every update, whether the transition won. Then walk back from `sell[k]` on the last day: a winning sell marks a sell day and moves to `buy[j]`, a winning buy marks a buy day and moves to `sell[j - 1]`. That needs O(n · k) memory for the choices."}, "points": ["`k = 1` is problem I, `k = 2` is problem III, and a large `k` is problem II; this one function covers all three."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="stock-iv-family"><h2 id="stock-iv-family">I、II、III 都是 k 取特殊值</h2><p class="section-intro">同一个函数换不同的 <code>k</code>，就是这一组题的其余三道。</p><table class="paper-table"><thead><tr><th>题目</th><th>k</th><th>这段代码变成什么</th></tr></thead><tbody><tr><td>I · 只做一笔</td><td><code>k = 1</code></td><td><code>buy[1] = max(buy[1], 0 - price)</code> 就是“目前最低价取负”，<code>sell[1]</code> 就是 <code>max_profit</code>：和 Stock I 的两个变量一一对应。</td></tr><tr><td>II · 不限次数</td><td><code>k = ∞</code></td><td>当 <code>k ≥ n // 2</code> 时上限不起作用，直接走捷径：把每天的上涨 <code>max(0, 今天 − 昨天)</code> 全部加起来。</td></tr><tr><td>III · 最多两笔</td><td><code>k = 2</code></td><td><code>buy[1], sell[1], buy[2], sell[2]</code> 就是 III 常写的四个变量 <code>buy1, sell1, buy2, sell2</code>，更新顺序也相同。</td></tr></tbody></table></section>
+      <section class="section" aria-labelledby="stock-iv-state"><h2 id="stock-iv-state">状态与转移</h2><p class="section-intro">每一天结束时，只需要知道两类最好的结果。“现金”从 0 开始算，买入减去价格，卖出加上价格，所以最后的现金就是利润。</p><div class="card-grid"><article class="paper-card"><strong>buy[j] = max(buy[j], sell[j - 1] - price)</strong><p><code>buy[j]</code>：手里正持有第 j 股时，最多还剩多少现金。要么昨天就持有（保持），要么在完成 j − 1 笔之后今天买入（转移）。还不可能持有时记为 <code>−∞</code>。</p></article><article class="paper-card"><strong>sell[j] = max(sell[j], buy[j] + price)</strong><p><code>sell[j]</code>：已经完成 j 笔交易、手里没有股票时的最多现金。要么之前就完成了（保持），要么今天卖出第 j 股（转移）。<code>sell[0] = 0</code> 是基础情况，永远不变。</p></article></div></section>
+      <section class="section" aria-labelledby="stock-iv-order"><h2 id="stock-iv-order">同一天原地改写为什么没问题</h2><p class="section-intro">代码只有一列 <code>buy</code> / <code>sell</code>，按 <code>j = 1..k</code> 先改 <code>buy[j]</code> 再改 <code>sell[j]</code>，所以读到的 <code>sell[j - 1]</code> 和 <code>buy[j]</code> 可能已经是“今天”的新值。</p><div class="card-grid"><article class="paper-card"><strong>sell[j] 读到今天的 buy[j]</strong><p>等于今天买、今天卖：<code>sell[j - 1] − price + price = sell[j - 1]</code>，赚 0。它不会让 <code>sell[j]</code> 多出不存在的利润，只是把“少做一笔”的结果也算进来，而少做一笔本来就合法。</p></article><article class="paper-card"><strong>buy[j] 读到今天的 sell[j - 1]</strong><p>等于今天卖出第 j − 1 股又以同一价格买回，和一直拿着没有区别。昨天的值始终是 <code>max</code> 的第一个参数，所以原来的选择一个也不会丢。</p></article></div></section>
+      <section class="section" aria-labelledby="stock-iv-half"><h2 id="stock-iv-half">为什么 k ≥ n // 2 就等于不限次数</h2><p class="section-intro">不限次数时，最优做法是把每一段连续上涨各做一笔（相邻两笔若首尾相接，合成一笔利润不变）。每一段至少占 2 天，段与段之间隔着下跌、不共用天数，所以 n 天里最多 <code>n // 2</code> 笔有用的交易。<code>k</code> 只要不少于这个数，次数上限就永远碰不到，答案就是所有每日涨幅之和，O(n) 时间、O(1) 空间；同时也避免了 <code>k</code> 很大（比如 10^9）时去开 <code>k + 1</code> 长的数组。</p></section>
+      <section class="section" aria-labelledby="stock-iv-cost"><h2 id="stock-iv-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>时间 · O(n · k)</strong><p>每天对每个 j 各做两次 <code>max</code>。走捷径时只扫一遍，O(n)；合起来是 O(n · min(k, n))。</p></article><article class="paper-card"><strong>空间 · O(k)</strong><p>代码只保存当前这一列 <code>buy</code>、<code>sell</code>。图里的整张表是为了回看历史而画的，代码并不保存；要还原具体交易，才需要额外 O(n · k) 记录每格的选择。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../best-time-to-buy-and-sell-stock/">买卖股票的最佳时机（k = 1）</a><a href="../largest-square-in-a-matrix/">矩阵中的最大正方形（二维 DP 表）</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stock-iv-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('iv-win', { fill: '#272727', markerWidth: 5, markerHeight: 5 });
+        scene.defineMarker('iv-lose', { fill: '#999', markerWidth: 5, markerHeight: 5 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const BAND = '#f2f0e7';
+        const MARK = '#e9e5d9';
+
+        const cases = {
+          lc1: { k: 2, prices: [2, 4, 1] },
+          lc2: { k: 2, prices: [3, 2, 6, 5, 0, 3] },
+          one: { k: 1, prices: [3, 3, 5, 0, 0, 3, 1, 4] },
+          three: { k: 3, prices: [1, 2, 4, 2, 5, 7, 2, 4, 9, 0] },
+          wide: { k: 4, prices: [1, 2, 3, 4, 5] }
+        };
+
+        // Geometry. Chart columns line up with table columns; in DP mode an
+        // extra leftmost column holds the initial arrays.
+        const LEFT = 70;
+        const RIGHT = 552;
+        const CHART_TOP = 28;
+        const CHART_BOTTOM = 126;
+        const HEAD_Y = 160;
+        const PRICE_Y = 166;
+        const PRICE_H = 22;
+        const TABLE_Y = 200;
+        const PITCH = 26;
+        const CELL_H = 20;
+
+        let K;
+        let prices;
+        let n;
+        let mode;
+        let offset;
+        let colW;
+        let cellW;
+        let rows;
+        let height;
+        let top;
+
+        const fmt = value => value == null ? '−∞' : value < 0 ? `−${-value}` : String(value);
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const cx = col => LEFT + (col + 0.5) * colW;
+        const xDay = day => cx(day + offset);
+        const yOf = value => CHART_BOTTOM - (value / top) * (CHART_BOTTOM - CHART_TOP);
+        // Row order top to bottom: sell[0], buy[1], sell[1], ..., buy[k], sell[k].
+        const rowOf = (kind, j) => (kind === 'sell' ? 2 * j : 2 * j - 1);
+        const rowY = row => TABLE_Y + row * PITCH;
+
+        function risingRuns() {
+          const runs = [];
+          let start = null;
+          for (let i = 1; i < n; i += 1) {
+            if (prices[i] > prices[i - 1]) {
+              if (start === null) start = i - 1;
+            } else if (start !== null) {
+              runs.push({ buy: start, sell: i - 1 });
+              start = null;
+            }
+          }
+          if (start !== null) runs.push({ buy: start, sell: n - 1 });
+          return runs;
+        }
+
+        const tradeText = trades => trades.map(t => `day ${t.buy} 买 ${prices[t.buy]} → day ${t.sell} 卖 ${prices[t.sell]}`).join('；');
+
+        function buildFrames() {
+          const frames = [];
+          const state = {
+            phase: 'start', day: null, price: null, j: null, hist: [], fresh: null, focus: null,
+            gains: [], gainAt: null, total: null, result: null, trades: [], path: [], arrays: null
+          };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+
+          const trivial = n === 0 || K === 0;
+          add(trivial ? ['n', 'guard', 'guard-return'] : ['n', 'guard'], `n = ${n}, k = ${K}`,
+            `n = len(prices)  # ${n};  n == 0 or k == 0 → ${trivial ? 'True' : 'False'}`,
+            trivial ? '没有价格或不允许交易，利润只能是 0。' : `共 ${n} 天价格，最多做 ${K} 笔交易，都不为 0，继续。`);
+          if (trivial) return frames;
+
+          const half = Math.floor(n / 2);
+          if (mode === 'shortcut') {
+            state.phase = 'check';
+            add(['shortcut'], `k = ${K} ≥ ${half} · 走捷径`, `if k >= n // 2:  # ${K} >= ${n} // 2 = ${half} → True`,
+              `一笔赚钱的交易至少占 2 天，${n} 天里最多只有 ${half} 笔有用的交易。k = ${K} 不少于 ${half}，次数上限永远碰不到，等于不限次数（Stock II）：不需要 buy / sell 数组。`);
+            let total = 0;
+            for (let i = 1; i < n; i += 1) {
+              const gain = Math.max(0, prices[i] - prices[i - 1]);
+              total += gain;
+              state.phase = 'sum';
+              state.gains[i] = gain;
+              state.gainAt = i;
+              state.total = total;
+              state.day = i;
+              add(['sum-head', 'sum-tail'], `i = ${i} · +${gain}`,
+                `max(0, prices[${i}] - prices[${i - 1}]) = max(0, ${prices[i]} − ${prices[i - 1]}) = ${gain}  # 累计 ${total}`,
+                gain > 0
+                  ? `day ${i - 1} → day ${i} 上涨 ${gain}：收下这段涨幅，累计 ${total}。`
+                  : `day ${i - 1} → day ${i} ${prices[i] < prices[i - 1] ? '下跌' : '持平'}，记 0，累计仍是 ${total}。`);
+            }
+            state.phase = 'done';
+            state.gainAt = null;
+            state.day = null;
+            state.result = total;
+            state.trades = risingRuns();
+            add(['sum-head'], `返回 ${total}`, `return sum(...)  # ${total}`,
+              state.trades.length
+                ? `所有每日涨幅之和是 ${total}。连续上涨的几天合起来就是一笔交易：${tradeText(state.trades)}，共 ${state.trades.length} 笔，不超过 k = ${K}。`
+                : '价格从不上涨，没有任何赚钱的交易，返回 0。');
+            return frames;
+          }
+
+          state.phase = 'check';
+          add(['shortcut'], `k = ${K} < ${half} · 需要 DP`, `if k >= n // 2:  # ${K} >= ${n} // 2 = ${half} → False`,
+            `一笔赚钱的交易至少占 2 天，${n} 天里最多能有 ${half} 笔。k = ${K} 比 ${half} 小，次数上限可能起作用，需要逐日 DP。`);
+
+          const buy = Array(K + 1).fill(-Infinity);
+          const sell = Array(K + 1).fill(0);
+          const cell = value => (value === -Infinity ? null : value);
+          const snap = () => ({ buy: buy.map(cell), sell: sell.map(cell) });
+          state.hist = [snap()];
+          state.arrays = snap();
+          state.phase = 'init';
+          add(['init-buy', 'init-sell'], '初始列', `buy = [−∞] * ${K + 1};  sell = [0] * ${K + 1}`,
+            `还没开始交易：buy[j] = −∞ 表示“还不可能持有第 j 股”，sell[j] = 0 表示什么都不做。sell[0] = 0 是基础情况，永远不变；buy[0] 用不到。`);
+
+          const tookBuy = [];
+          const tookSell = [];
+          prices.forEach((price, d) => {
+            tookBuy[d] = [];
+            tookSell[d] = [];
+            state.phase = 'day';
+            state.day = d;
+            state.price = price;
+            state.j = null;
+            state.focus = null;
+            state.hist.push(snap());
+            state.fresh = { buy: 0, sell: 0 };
+            add(['loop-price'], `day ${d} · price = ${price}`, `for price in prices:  # day ${d}, price = ${price}`,
+              d === 0
+                ? `第 0 天，price = ${price}。虚线框是代码里唯一的 buy / sell 数组，现在还是初始值（浅色），接下来按 j = 1..${K} 逐格改写。`
+                : `第 ${d} 天，price = ${price}。数组里还是第 ${d - 1} 天结束时的值（浅色），接下来按 j = 1..${K} 逐格改写；左边的旧列只是画出来的历史。`);
+
+            for (let j = 1; j <= K; j += 1) {
+              const keepB = buy[j];
+              const fromSell = sell[j - 1];
+              const takeB = fromSell - price;
+              const winB = takeB > keepB;
+              if (winB) buy[j] = takeB;
+              tookBuy[d][j] = winB;
+              state.phase = 'buy';
+              state.j = j;
+              state.fresh.buy = j;
+              state.hist[d + 1] = snap();
+              state.arrays = snap();
+              state.focus = {
+                kind: 'buy', j, keep: cell(keepB), source: fromSell, take: takeB, win: winB,
+                tie: takeB === keepB, value: cell(buy[j]), sameDay: j > 1 && tookSell[d][j - 1]
+              };
+              const sameDayB = j > 1 && tookSell[d][j - 1] && winB
+                ? `（sell[${j - 1}] 是今天刚卖出得到的；以同一价格马上买回，相当于一直拿着。）`
+                : '';
+              add(['loop-j', 'buy'], `day ${d} · buy[${j}] = ${fmt(cell(buy[j]))}${winB ? ' · 买入' : ' · 保持'}`,
+                `buy[${j}] = max(buy[${j}], sell[${j - 1}] - price) = max(${fmt(cell(keepB))}, ${fmt(fromSell)} − ${price}) = ${fmt(cell(buy[j]))}`,
+                winB
+                  ? `完成 ${j - 1} 笔后今天以 ${price} 买入第 ${j} 股：${fmt(fromSell)} − ${price} = ${fmt(takeB)}，比保持的 ${fmt(cell(keepB))} 好，改写 buy[${j}]。${sameDayB}`
+                  : takeB === keepB
+                    ? `两个候选相等（${fmt(takeB)}），buy[${j}] 不变。`
+                    : `继续持有之前买的第 ${j} 股（${fmt(cell(keepB))}），比今天以 ${price} 买入（${fmt(takeB)}）好，buy[${j}] 不变。`);
+
+              const keepS = sell[j];
+              const fromBuy = buy[j];
+              const takeS = fromBuy + price;
+              const winS = takeS > keepS;
+              if (winS) sell[j] = takeS;
+              tookSell[d][j] = winS;
+              state.phase = 'sell';
+              state.fresh.sell = j;
+              state.hist[d + 1] = snap();
+              state.arrays = snap();
+              state.focus = {
+                kind: 'sell', j, keep: keepS, source: fromBuy, take: takeS, win: winS,
+                tie: takeS === keepS, value: sell[j], sameDay: winB
+              };
+              const sameDayS = winB ? `buy[${j}] 是今天刚买入的，今天再卖出只是赚 0：候选正好等于 sell[${j - 1}] = ${fmt(sell[j - 1])}。` : '';
+              add(['sell'], `day ${d} · sell[${j}] = ${fmt(sell[j])}${winS ? ' · 卖出' : ' · 保持'}`,
+                `sell[${j}] = max(sell[${j}], buy[${j}] + price) = max(${fmt(keepS)}, ${fmt(fromBuy)} + ${price}) = ${fmt(sell[j])}`,
+                winS
+                  ? `今天以 ${price} 卖出第 ${j} 股：${fmt(fromBuy)} + ${price} = ${fmt(takeS)}，比之前完成 ${j} 笔的最好结果 ${fmt(keepS)} 多，改写 sell[${j}]。${sameDayS}`
+                  : takeS === keepS
+                    ? `两个候选相等（${fmt(takeS)}），sell[${j}] 不变。${sameDayS}`
+                    : `今天卖出只能得到 ${fmt(takeS)}，不如之前完成 ${j} 笔的 ${fmt(keepS)}，sell[${j}] 不变。${sameDayS}`);
+            }
+          });
+
+          // Walk the recorded choices back from sell[k] on the last day.
+          let d = n - 1;
+          let j = K;
+          let kind = 'sell';
+          let sellDay = null;
+          const trades = [];
+          while (d >= 0 && j > 0) {
+            if (kind === 'sell') {
+              if (tookSell[d][j]) { sellDay = d; kind = 'buy'; } else d -= 1;
+            } else if (tookBuy[d][j]) {
+              trades.unshift({ buy: d, sell: sellDay, j });
+              kind = 'sell';
+              j -= 1;
+            } else d -= 1;
+          }
+          state.trades = trades.filter(t => prices[t.sell] > prices[t.buy]);
+          state.path = state.trades.flatMap(t => [{ kind: 'buy', j: t.j, day: t.buy }, { kind: 'sell', j: t.j, day: t.sell }]);
+          state.phase = 'done';
+          state.day = null;
+          state.price = null;
+          state.j = null;
+          state.focus = null;
+          state.fresh = null;
+          state.result = sell[K];
+          add(['return'], `返回 ${sell[K]}`, `return sell[k]  # sell[${K}] = ${sell[K]}`,
+            state.trades.length
+              ? `sell[${K}] = ${sell[K]}：最多 ${K} 笔交易的最大利润。代码只返回这个数；图上的交易是页面记下每格“哪个候选胜出”后倒推的：${tradeText(state.trades)}。`
+              : `sell[${K}] = 0：没有赚钱的交易。`);
+          return frames;
+        }
+
+        function draw(state) {
+          const dp = mode === 'dp';
+          const lastRow = dp ? 2 * K : 0;
+          const tableBottom = dp ? rowY(lastRow) + CELL_H : rowY(0) + CELL_H;
+          const activeDay = state.day;
+          const activeCol = activeDay == null ? null : activeDay + offset;
+          const label = (id, x, y, anchor, value, fill, size = 13) => {
+            const show = value !== '';
+            const w = value.length * size * 0.62 + 8;
+            const left = anchor === 'end' ? x - w + 4 : anchor === 'middle' ? x - w / 2 : x - 4;
+            path(`${id}-bg`, { d: show ? box(left, y - size, w, size + 5) : 'M0 0', fill: show ? PAPER : 'none', 'fill-opacity': 0.92, stroke: 'none' });
+            text(id, { x, y, 'text-anchor': anchor, 'font-size': size, class: 'mono', fill: show ? fill : 'none' }, value);
+          };
+          let path;
+          let text;
+          let circle;
+
+          scene.update(api => {
+            ({ path, text, circle } = api);
+
+            // Band behind the current day, from the chart down through the table.
+            path('band', {
+              d: activeCol != null ? box(cx(activeCol) - colW / 2 + 2, CHART_TOP - 16, colW - 4, tableBottom - CHART_TOP + 22) : 'M0 0',
+              fill: activeCol != null ? BAND : 'none', stroke: 'none'
+            });
+            text('today', { x: activeCol != null ? cx(activeCol) : 0, y: CHART_TOP - 20, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: activeCol != null ? INK : 'none' }, activeCol != null ? 'today' : '');
+
+            // Price axis.
+            const tick = top > 6 ? 2 : 1;
+            for (let v = 0; v <= top; v += tick) {
+              path(`grid-${v}`, { d: `M${LEFT} ${yOf(v)} H${RIGHT}`, stroke: v === 0 ? FAINT : RULE, 'stroke-width': v === 0 ? 1 : 0.6, 'stroke-dasharray': v === 0 ? 'none' : '2 4', fill: 'none' });
+              text(`axis-${v}`, { x: LEFT - 10, y: yOf(v) + 4, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, String(v));
+            }
+            text('axis-title', { x: LEFT - 10, y: CHART_TOP - 14, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'price');
+
+            const done = state.phase === 'done';
+            const seen = done ? n - 1 : activeDay ?? -1;
+            const line = days => days.map((d, i) => `${i ? 'L' : 'M'}${xDay(d)} ${yOf(prices[d])}`).join(' ');
+            const allDays = prices.map((_, d) => d);
+            path('line-all', { d: line(allDays), stroke: RULE, 'stroke-width': 1.2, 'stroke-dasharray': '4 4', fill: 'none' });
+            path('line-seen', { d: seen > 0 ? line(allDays.slice(0, seen + 1)) : 'M0 0', stroke: seen > 0 ? FAINT : 'none', 'stroke-width': 1.4, fill: 'none' });
+
+            // Shortcut: each collected daily rise becomes a thick segment.
+            for (let i = 1; i < n; i += 1) {
+              const counted = !dp && state.gains[i] != null;
+              const rising = counted && state.gains[i] > 0;
+              const current = state.gainAt === i;
+              path(`gain-seg-${i}`, {
+                d: counted && (rising || current) && !done ? `M${xDay(i - 1)} ${yOf(prices[i - 1])} L${xDay(i)} ${yOf(prices[i])}` : 'M0 0',
+                stroke: counted && !done ? (rising ? INK : DASH) : 'none', 'stroke-width': rising ? (current ? 3.4 : 2.6) : 1.6,
+                'stroke-dasharray': rising ? 'none' : '4 3', fill: 'none'
+              });
+            }
+
+            // Final trades: thick segments with buy / sell tags.
+            for (let t = 0; t < Math.max(5, state.trades.length); t += 1) {
+              const trade = done ? state.trades[t] : null;
+              const bx = trade ? xDay(trade.buy) : 0;
+              const by = trade ? yOf(prices[trade.buy]) : 0;
+              const sx = trade ? xDay(trade.sell) : 0;
+              const sy = trade ? yOf(prices[trade.sell]) : 0;
+              path(`trade-${t}`, { d: trade ? `M${bx} ${by} L${sx} ${sy}` : 'M0 0', stroke: trade ? INK : 'none', 'stroke-width': 3.2, fill: 'none' });
+              label(`trade-buy-${t}`, bx, by + 19, 'middle', trade ? '买' : '', INK, 13);
+              label(`trade-sell-${t}`, sx, sy - 10, 'middle', trade ? '卖' : '', INK, 13);
+              const profit = trade ? `+${prices[trade.sell] - prices[trade.buy]}` : '';
+              label(`trade-profit-${t}`, trade ? (bx + sx) / 2 - 6 : 0, trade ? (by + sy) / 2 - 6 : 0, 'end', profit, MUTED, 12);
+            }
+
+            prices.forEach((p, d) => {
+              const current = d === activeDay;
+              circle(`pt-${d}`, { cx: xDay(d), cy: yOf(p), r: current ? 6 : 4.5, fill: current ? INK : PAPER, stroke: d <= seen ? INK : FAINT, 'stroke-width': 1.4 });
+            });
+
+            // Column headers and the prices row.
+            text('head-title', { x: LEFT - 8, y: HEAD_Y, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'day');
+            text('price-title', { x: LEFT - 8, y: PRICE_Y + PRICE_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'prices');
+            if (dp) {
+              text('head-init', { x: cx(0), y: HEAD_Y, 'text-anchor': 'middle', 'font-size': 11, fill: state.hist.length ? MUTED : FAINT }, '初始');
+            }
+            prices.forEach((p, d) => {
+              const x = xDay(d);
+              const current = d === activeDay;
+              const source = !dp && state.gainAt != null && (d === state.gainAt || d === state.gainAt - 1);
+              text(`head-${d}`, { x, y: HEAD_Y, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: current ? INK : FAINT }, colW < 50 ? `d${d}` : `day ${d}`);
+              path(`price-${d}`, { d: box(x - cellW / 2, PRICE_Y, cellW, PRICE_H), fill: PAPER, stroke: current || source ? INK : d <= seen ? MUTED : RULE, 'stroke-width': current || source ? 1.8 : 1, 'stroke-dasharray': source && !current ? '3 2' : 'none' });
+              text(`price-v-${d}`, { x, y: PRICE_Y + PRICE_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, fill: d <= seen ? INK : FAINT }, String(p));
+            });
+
+            if (dp) drawTable(state, tableBottom);
+            else drawGains(state);
+          });
+
+          function drawGains(st) {
+            const y = rowY(0);
+            text('gain-title', { x: LEFT - 8, y: y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: MUTED }, '涨幅');
+            prices.forEach((_, i) => {
+              const x = xDay(i);
+              const has = i > 0 && st.gains[i] != null;
+              const current = st.gainAt === i;
+              path(`gain-${i}`, { d: box(x - cellW / 2, y, cellW, CELL_H), fill: has && st.gains[i] > 0 ? MARK : PAPER, stroke: current ? INK : has ? MUTED : RULE, 'stroke-width': current ? 2.2 : 1 });
+              text(`gain-v-${i}`, { x, y: y + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: current ? 'mono iv-pop' : 'mono', fill: has ? INK : FAINT }, i === 0 ? '—' : has ? `+${st.gains[i]}` : '');
+            });
+            const note = st.phase === 'done'
+              ? `合计 ${st.result}：每段连续上涨合成一笔，粗线就是这些交易`
+              : 'k ≥ n // 2：不建 buy / sell 数组，只把每天的上涨 max(0, 今天 − 昨天) 加起来';
+            text('footer', { x: LEFT - 58, y: y + CELL_H + 22, 'text-anchor': 'start', 'font-size': 12, fill: MUTED }, note);
+          }
+
+          function drawTable(st, tableBottom) {
+            const cols = st.hist.length;
+            const focus = st.focus;
+            const cur = cols ? cols - 1 : null;
+            const editing = st.phase === 'day' || st.phase === 'buy' || st.phase === 'sell' || st.phase === 'init';
+            const onPath = (kind, j, col) => st.path.some(p => p.kind === kind && p.j === j && p.day + 1 === col);
+
+            for (let j = 0; j <= K; j += 1) {
+              for (const kind of j === 0 ? ['sell'] : ['buy', 'sell']) {
+                const row = rowOf(kind, j);
+                const y = rowY(row);
+                text(`row-${kind}-${j}`, { x: LEFT - 8, y: y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: focus && focus.j === j && focus.kind === kind ? INK : MUTED }, `${kind}[${j}]`);
+                for (let col = 0; col <= n; col += 1) {
+                  const x = cx(col) - cellW / 2;
+                  const filled = col < cols;
+                  const value = filled ? st.hist[col][kind][j] : undefined;
+                  const inCurrent = editing && col === cur;
+                  const fresh = !inCurrent || st.phase === 'init' || j === 0 || (st.fresh && (kind === 'buy' ? j <= st.fresh.buy : j <= st.fresh.sell));
+                  const target = focus && col === cur && focus.kind === kind && focus.j === j;
+                  const keepSource = focus && col === cur - 1 && focus.kind === kind && focus.j === j;
+                  const takeSource = focus && col === cur && (focus.kind === 'buy' ? kind === 'sell' && j === focus.j - 1 : kind === 'buy' && j === focus.j);
+                  const marked = st.phase === 'done' && onPath(kind, j, col);
+                  const answer = st.phase === 'done' && kind === 'sell' && j === K && col === n;
+                  let stroke = filled ? (inCurrent ? MUTED : RULE) : RULE;
+                  let width = 1;
+                  let dash = 'none';
+                  if (keepSource || takeSource) {
+                    const winner = keepSource ? !focus.win : focus.win;
+                    stroke = winner ? INK : DASH;
+                    width = winner ? 1.6 : 1.2;
+                    dash = winner ? 'none' : '3 2';
+                  }
+                  if (target || marked || answer) { stroke = INK; width = 2.4; }
+                  path(`c-${kind}-${j}-${col}`, { d: box(x, y, cellW, CELL_H), fill: marked || answer ? MARK : PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+                  const color = !filled ? FAINT : j === 0 ? FAINT : inCurrent ? (fresh ? INK : FAINT) : (col === cur && st.phase === 'done') || marked ? INK : MUTED;
+                  text(`v-${kind}-${j}-${col}`, { x: cx(col), y: y + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, class: target ? 'mono iv-pop' : 'mono', fill: filled ? color : 'none' }, filled ? fmt(value) : '');
+                }
+              }
+            }
+
+            // The one array the code keeps: a dashed frame around the current column.
+            const frameCol = editing ? cur : null;
+            path('array-frame', {
+              d: frameCol != null ? box(cx(frameCol) - cellW / 2 - 4, rowY(0) - 4, cellW + 8, tableBottom - rowY(0) + 8) : 'M0 0',
+              fill: 'none', stroke: frameCol != null ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '5 3'
+            });
+
+            // Candidate arrows: keep (from yesterday's column) and transition (from the row above).
+            const arrow = (id, d, winner) => path(id, {
+              d, fill: 'none', stroke: d === 'M0 0' ? 'none' : winner ? INK : FAINT, 'stroke-width': winner ? 1.6 : 1.2,
+              'stroke-dasharray': winner ? 'none' : '3 2', 'marker-end': d === 'M0 0' ? 'none' : winner ? 'url(#iv-win)' : 'url(#iv-lose)',
+              class: d === 'M0 0' ? '' : 'iv-pop'
+            });
+            if (focus) {
+              const ty = rowY(rowOf(focus.kind, focus.j)) + CELL_H / 2;
+              const sy = rowY(rowOf(focus.kind, focus.j) - 1) + CELL_H / 2;
+              const keepFrom = cx(cur - 1) + cellW / 2 + 1;
+              const keepTo = cx(cur) - cellW / 2 - 2;
+              const xr = cx(cur) + cellW / 2;
+              const bulge = Math.min(15, (colW - cellW) / 2 + 6);
+              arrow('arrow-keep', `M${keepFrom} ${ty} L${keepTo} ${ty}`, !focus.win);
+              arrow('arrow-take', `M${xr + 1} ${sy} C${xr + bulge} ${sy} ${xr + bulge} ${ty} ${xr + 3} ${ty}`, focus.win);
+            } else {
+              arrow('arrow-keep', 'M0 0', false);
+              arrow('arrow-take', 'M0 0', false);
+            }
+
+            const note = st.phase === 'done'
+              ? '粗框 = 倒推路线上“转移”胜出的格子：buy 格是买入日，sell 格是卖出日'
+              : '虚线框这一列 = 代码里唯一的 buy / sell 数组（O(k)）；左边各列只是历史';
+            text('footer', { x: LEFT - 58, y: tableBottom + 22, 'text-anchor': 'start', 'font-size': 12, fill: st.phase === 'start' || st.phase === 'check' ? 'none' : MUTED }, note);
+          }
+        }
+
+        const arraysText = arrays => `buy  = [${arrays.buy.map(fmt).join(', ')}]\nsell = [${arrays.sell.map(fmt).join(', ')}]`;
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const focus = state.focus;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="day"]').textContent = state.day == null ? '—' : `${state.day} / ${prices[state.day]}`;
+          $('[data-value="j"]').textContent = mode === 'shortcut' ? (state.gainAt == null ? '—' : String(state.gainAt)) : state.j == null ? '—' : String(state.j);
+          const keep = $('[data-value="keep"]');
+          const take = $('[data-value="take"]');
+          $('[data-label="keep"]').textContent = mode === 'shortcut' ? 'prices[i − 1], prices[i]' : '→ 保持';
+          $('[data-label="j"]').textContent = mode === 'shortcut' ? 'i' : 'j';
+          $('[data-label="take"]').textContent = mode === 'shortcut' ? 'max(0, 差)' : '↷ 转移';
+          if (focus) {
+            const src = focus.kind === 'buy' ? `sell[${focus.j - 1}] − price = ${fmt(focus.source)} − ${prices[state.day]}` : `buy[${focus.j}] + price = ${fmt(focus.source)} + ${prices[state.day]}`;
+            keep.textContent = `${focus.kind}[${focus.j}] = ${fmt(focus.keep)}${focus.win ? '' : ' ✓'}`;
+            take.textContent = `${src} = ${fmt(focus.take)}${focus.win ? ' ✓' : ''}`;
+          } else if (mode === 'shortcut' && state.gainAt != null) {
+            keep.textContent = `${prices[state.gainAt - 1]}, ${prices[state.gainAt]}`;
+            take.textContent = `+${state.gains[state.gainAt]}`;
+          } else {
+            keep.textContent = '—';
+            take.textContent = '—';
+          }
+          keep.classList.toggle('is-win', Boolean(focus && !focus.win));
+          take.classList.toggle('is-win', Boolean(focus && focus.win));
+          const title = $('[data-arrays-title]');
+          const body = $('[data-arrays]');
+          if (state.phase === 'done' && state.result != null) {
+            title.textContent = `maxProfit(${K}, prices) → ${state.result}`;
+            body.textContent = state.trades.length
+              ? `${mode === 'shortcut' ? '连续上涨合并成的交易' : '倒推出的交易'}：\n${state.trades.map(t => `day ${t.buy} 买 ${prices[t.buy]} → day ${t.sell} 卖 ${prices[t.sell]}（+${prices[t.sell] - prices[t.buy]}）`).join('\n')}`
+              : '没有赚钱的交易';
+          } else if (mode === 'shortcut') {
+            title.textContent = '捷径：不建数组';
+            body.textContent = state.total == null ? '总和 = 0' : `总和 = ${state.total}`;
+          } else {
+            title.textContent = '代码里的全部状态（O(k)）';
+            body.textContent = state.arrays ? arraysText(state.arrays) : '还没有创建 buy / sell';
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          // Replay the short fade on the rewritten value and its candidate arrows.
+          onTransition: () => {
+            if (motion.reduced) return;
+            svg.querySelectorAll('.iv-pop').forEach(node => {
+              node.classList.remove('iv-pop');
+              void node.getBoundingClientRect();
+              node.classList.add('iv-pop');
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const useCase = name => {
+          ({ k: K, prices } = cases[name]);
+          n = prices.length;
+          mode = n === 0 || K === 0 ? 'trivial' : K >= Math.floor(n / 2) ? 'shortcut' : 'dp';
+          offset = mode === 'dp' ? 1 : 0;
+          const cols = Math.max(1, n + offset);
+          colW = (RIGHT - LEFT) / cols;
+          cellW = Math.min(colW * 0.58, 46);
+          rows = mode === 'dp' ? 2 * K + 1 : 1;
+          height = rowY(rows - 1) + CELL_H + 34;
+          top = Math.max(...prices, 1) + 1;
+          svg.setAttribute('viewBox', `0 0 560 ${height}`);
+          scene.clear();
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          useCase(select.value);
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        useCase(select.value);
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>
