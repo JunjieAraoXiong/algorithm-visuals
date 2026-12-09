@@ -3,16 +3,456 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design Movie Rental System 设计电影租借系统：price 表按 (shop, movie) 查租金，每部电影一个按 (price, shop) 排序的 SortedList 存未租出的副本，一个按 (price, shop, movie) 排序的 SortedList 存已租出的副本；逐帧演示 rent / drop 把一个副本在两个有序列表之间移动，search / report 只读前 5 个。" />
     <title>Design Movie Rental System · Algorithm Visuals</title>
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 500px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; white-space: pre-line; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
   </head>
   <body>
-    <main>
+    <main id="mrs-lab">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Design Movie Rental System · 设计电影租借系统</h1></div></header>
-      <p>Placeholder: this visual is being built.</p>
+      <p class="problem">There are <code>n</code> shops. <code>entries[i] = [shop, movie, price]</code> says that <code>shop</code> has one copy of <code>movie</code> renting for <code>price</code>; a shop has at most one copy of each movie. Implement <code>search(movie)</code>: up to 5 shops with an unrented copy, cheapest first, ties by smaller shop. <code>rent(shop, movie)</code> and <code>drop(shop, movie)</code> rent out and return that copy. <code>report()</code>: up to 5 rented copies as <code>[shop, movie]</code>, cheapest first, ties by smaller shop, then smaller movie.<span lang="zh-CN">rent 只会作用于未租出的副本，drop 只会作用于已租出的副本。entries ≤ 10^5，四种调用合计 ≤ 10^5 次，1 ≤ movie、price ≤ 10^4。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="电影租借系统逐步执行">
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="电影租借系统执行状态">
+            <svg data-scene viewBox="0 0 470 440" role="img" aria-label="上方是每部电影的 unrented 有序列表，元素是 (price, shop)；中间是 rented 有序列表，元素是 (price, shop, movie)；底部是 price 表，(shop, movie) 对应租金。rent 和 drop 把一个副本在两者之间移动，search 和 report 读取前 5 个"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>调用</dt><dd data-value="call"></dd></div>
+              <div><dt>返回</dt><dd data-value="ret"></dd></div>
+              <div><dt>len(rented)</dt><dd data-value="rented"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用记录</strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="mrs-code-title">
+          <h2 id="mrs-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="电影租借系统的完整 Python 实现"><code><span class="code-line">from collections import defaultdict</span><span class="code-line">from typing import List</span><span class="code-line">from sortedcontainers import SortedList</span><span class="code-line"> </span><span class="code-line">class MovieRentingSystem:</span><span class="code-line" data-source-key="init-sig">    def __init__(self, n: int, entries: List[List[int]]):</span><span class="code-line">        # Part 1. Store each copy's price once and index the unrented copies.</span><span class="code-line" data-source-key="init-price">        self.price = {}  # (shop, movie) -&gt; price</span><span class="code-line" data-source-key="init-unrented">        self.unrented = defaultdict(SortedList)  # movie -&gt; SortedList of (price, shop)</span><span class="code-line" data-source-key="init-rented">        self.rented = SortedList()  # (price, shop, movie) for every rented copy</span><span class="code-line" data-source-key="init-loop">        for shop, movie, price in entries:</span><span class="code-line" data-source-key="init-store">            self.price[(shop, movie)] = price</span><span class="code-line" data-source-key="init-add">            self.unrented[movie].add((price, shop))</span><span class="code-line"> </span><span class="code-line" data-source-key="s-sig">    def search(self, movie: int) -&gt; List[int]:</span><span class="code-line">        # Part 2. The first five (price, shop) pairs are the five cheapest shops.</span><span class="code-line" data-source-key="s-return">        return [shop for price, shop in self.unrented[movie][:5]]</span><span class="code-line"> </span><span class="code-line" data-source-key="r-sig">    def rent(self, shop: int, movie: int) -&gt; None:</span><span class="code-line">        # Part 3. Move this one copy from unrented[movie] into rented.</span><span class="code-line" data-source-key="r-price">        price = self.price[(shop, movie)]</span><span class="code-line" data-source-key="r-remove">        self.unrented[movie].remove((price, shop))</span><span class="code-line" data-source-key="r-add">        self.rented.add((price, shop, movie))</span><span class="code-line"> </span><span class="code-line" data-source-key="d-sig">    def drop(self, shop: int, movie: int) -&gt; None:</span><span class="code-line">        # Part 4. Move the copy back: the exact reverse of rent.</span><span class="code-line" data-source-key="d-price">        price = self.price[(shop, movie)]</span><span class="code-line" data-source-key="d-remove">        self.rented.remove((price, shop, movie))</span><span class="code-line" data-source-key="d-add">        self.unrented[movie].add((price, shop))</span><span class="code-line"> </span><span class="code-line" data-source-key="rp-sig">    def report(self) -&gt; List[List[int]]:</span><span class="code-line">        # Part 5. The first five rented tuples are already in tie-break order.</span><span class="code-line" data-source-key="rp-return">        return [[shop, movie] for price, shop, movie in self.rented[:5]]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="mrs-derive"><h2 id="mrs-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase": "idea", "title": "Restate: four calls, two kinds of copy", "say": "Every copy is one `(shop, movie)` pair with a fixed price, and at any moment it is either unrented or rented. `search(movie)` reads the 5 best unrented copies of one movie, `report()` reads the 5 best rented copies overall, and `rent` / `drop` flip one copy between the two states. So the state that must survive between calls is: each copy's price, and the two groups kept in their reading order.", "ask": {"q": "Can rent or drop name a copy in the wrong state?", "a": "No. The statement guarantees rent only targets an unrented copy and drop only a rented one, so I don't add existence checks."}},
+{"phase": "idea", "title": "Write the orders as tuples", "say": "search orders by price, then shop: that is exactly Python's comparison of `(price, shop)`. report orders by price, then shop, then movie: exactly `(price, shop, movie)`. If I store those tuples in sorted containers, the tie-break rules cost nothing extra.", "points": ["The field order inside the tuple is the rule. Swapping to `(shop, price)` would sort by shop first and break both reads."]},
+{"phase": "choose", "title": "Which container keeps the order?", "say": "Each read wants the first 5 of a group without destroying it, and each rent/drop removes one specific tuple from the middle of a group.", "choices": [{"option": "Scan and sort on every search/report", "verdict": "no", "reason": "O(E log E) per read with up to 10^5 entries and 10^5 calls: far too slow."}, {"option": "Heaps with lazy deletion", "verdict": "no", "reason": "A heap can't remove an arbitrary entry, so rent would mark copies stale; reading 5 means popping, skipping stale and duplicate entries, and pushing the 5 back on every call."}, {"option": "SortedList per movie + one SortedList of rented", "verdict": "yes", "reason": "`add` and `remove` by value are O(log n); `[:5]` reads the first 5 in order and leaves the list intact."}]},
+{"phase": "code", "title": "Plan as comments", "codeLabel": "Python", "fresh": true, "say": "Five Parts: the state, then one Part per method.", "code": "from collections import defaultdict\nfrom typing import List\nfrom sortedcontainers import SortedList\n\nclass MovieRentingSystem:\n    def __init__(self, n: int, entries: List[List[int]]):\n        # Part 1. Store each copy's price once and index the unrented copies.\n\n    def search(self, movie: int) -> List[int]:\n        # Part 2. The first five (price, shop) pairs are the five cheapest shops.\n\n    def rent(self, shop: int, movie: int) -> None:\n        # Part 3. Move this one copy from unrented[movie] into rented.\n\n    def drop(self, shop: int, movie: int) -> None:\n        # Part 4. Move the copy back: the exact reverse of rent.\n\n    def report(self) -> List[List[int]]:\n        # Part 5. The first five rented tuples are already in tie-break order.\n"},
+{"phase": "code", "title": "Part 1: the state", "say": "rent and drop receive only `(shop, movie)`, but the tuples I must remove start with price. The `price` map supplies it in O(1). Every copy starts unrented.", "notes": [{"match": "self.price = {}", "note": "Lookup direction: (shop, movie) → price. A shop has at most one copy of a movie, so the key is unique."}, {"match": "defaultdict(SortedList)", "note": "movie → sorted (price, shop). A movie nobody stocks reads as an empty list."}, {"match": "self.rented = SortedList()", "note": "One global list, because report ranks rented copies across all movies."}], "code": "from collections import defaultdict\nfrom typing import List\nfrom sortedcontainers import SortedList\n\nclass MovieRentingSystem:\n    def __init__(self, n: int, entries: List[List[int]]):\n        # Part 1. Store each copy's price once and index the unrented copies.\n        self.price = {}  # (shop, movie) -> price\n        self.unrented = defaultdict(SortedList)  # movie -> SortedList of (price, shop)\n        self.rented = SortedList()  # (price, shop, movie) for every rented copy\n        for shop, movie, price in entries:\n            self.price[(shop, movie)] = price\n            self.unrented[movie].add((price, shop))\n"},
+{"phase": "code", "title": "Parts 2–5: read the front, move one tuple", "say": "Reads slice the first 5 and project the fields the caller asked for. rent and drop look up the price, then remove the tuple from one list and add its counterpart to the other.", "notes": [{"match": "[:5]]", "note": "A slice copies at most 5 tuples and never mutates the list; shorter lists return everything, an empty one returns []."}, {"match": "self.unrented[movie].remove((price, shop))", "note": "Removal by value: binary search finds the exact tuple, O(log n)."}, {"match": "self.rented.remove((price, shop, movie))", "note": "drop undoes rent line for line, so the two groups stay disjoint."}], "code": "from collections import defaultdict\nfrom typing import List\nfrom sortedcontainers import SortedList\n\nclass MovieRentingSystem:\n    def __init__(self, n: int, entries: List[List[int]]):\n        # Part 1. Store each copy's price once and index the unrented copies.\n        self.price = {}  # (shop, movie) -> price\n        self.unrented = defaultdict(SortedList)  # movie -> SortedList of (price, shop)\n        self.rented = SortedList()  # (price, shop, movie) for every rented copy\n        for shop, movie, price in entries:\n            self.price[(shop, movie)] = price\n            self.unrented[movie].add((price, shop))\n\n    def search(self, movie: int) -> List[int]:\n        # Part 2. The first five (price, shop) pairs are the five cheapest shops.\n        return [shop for price, shop in self.unrented[movie][:5]]\n\n    def rent(self, shop: int, movie: int) -> None:\n        # Part 3. Move this one copy from unrented[movie] into rented.\n        price = self.price[(shop, movie)]\n        self.unrented[movie].remove((price, shop))\n        self.rented.add((price, shop, movie))\n\n    def drop(self, shop: int, movie: int) -> None:\n        # Part 4. Move the copy back: the exact reverse of rent.\n        price = self.price[(shop, movie)]\n        self.rented.remove((price, shop, movie))\n        self.unrented[movie].add((price, shop))\n\n    def report(self) -> List[List[int]]:\n        # Part 5. The first five rented tuples are already in tie-break order.\n        return [[shop, movie] for price, shop, movie in self.rented[:5]]\n"},
+{"phase": "test", "title": "Dry run Example 1", "say": "After construction `unrented[1] = [(4, 1), (5, 0), (5, 2)]`, so `search(1)` returns [1, 0, 2]: shops 0 and 2 tie at 5 and shop 0 comes first. `rent(0, 1)` moves (5, 0) out and adds (5, 0, 1); `rent(1, 2)` moves (7, 1) out and adds (7, 1, 2). `report()` returns [[0, 1], [1, 2]]. `drop(1, 2)` puts (7, 1) back after (6, 0), so `search(2)` returns [0, 1].", "focus": ["self.unrented[movie].remove((price, shop))", "return [shop for price, shop in self.unrented[movie][:5]]"]},
+{"phase": "test", "title": "Ties, the 5 cap and empty reads", "say": "Seven copies of one movie: the slice keeps the first 5 and the tie at price 3 is cut by shop number. Two rented copies at the same price and shop are ordered by movie. When every copy of a movie is rented, `search` returns [], and `report()` with nothing rented returns [].", "focus": ["return [[shop, movie] for price, shop, movie in self.rented[:5]]"]},
+{"phase": "wrap", "title": "Complexity and the heap alternative", "say": "Construction is O(E log E). rent and drop are O(log E): one dict lookup, one removal and one insertion. search and report are O(log E) to locate the slice plus O(5) to copy it. Space is O(E): each copy is in the map once and in exactly one sorted list.", "ask": {"q": "What if SortedList isn't available?", "a": "Use a heap per movie and one heap for rented, with lazy deletion: rent pushes onto the rented heap and only records that the copy is rented; a read pops until it has 5 live, distinct entries, skipping stale ones, then pushes those 5 back. It works but needs dedupe sets and is harder to get right; in Java or C++ I'd use TreeSet / std::set directly."}}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="mrs-why"><h2 id="mrs-why">为什么前 5 个就是答案</h2><p class="section-intro">不变量：每个副本在任何时刻恰好出现在一个有序列表里——未租出时是 <code>unrented[movie]</code> 里的 <code>(price, shop)</code>，已租出时是 <code>rented</code> 里的 <code>(price, shop, movie)</code>。<code>rent</code> 和 <code>drop</code> 每次都是“删一个、加一个”，所以这个不变量在每次调用后仍成立。列表始终按元组大小排好序，Python 比较元组时先比第一个字段，相等再比下一个，这正好是题目的规则：先按 price，再按 shop，report 最后再按 movie。于是最便宜的 5 个永远在列表开头，读取只要切片 <code>[:5]</code>。</p><div class="card-grid"><article class="paper-card"><strong>为什么需要 price 表</strong><p>rent / drop 只给 shop 和 movie，但列表里的元组以 price 开头。要按值删除 <code>(price, shop)</code>，必须先知道 price。每家店每部电影最多一份，所以 <code>(shop, movie)</code> 是唯一的键，查表 O(1)。</p></article><article class="paper-card"><strong>为什么不用堆</strong><p>堆只能快速拿堆顶，不能删除中间的任意元素。rent 要删掉某个具体副本，只能先标记“过期”，读取时再跳过；search 还要弹出 5 个、读完再压回去，并防止同一副本被 drop 后重复入堆。有序集合直接按值删除，读取不改变状态。</p></article></div></section>
+      <section class="section" aria-labelledby="mrs-cost"><h2 id="mrs-cost">复杂度</h2><p class="section-intro">E 是 entries 的数量，也是任意一个有序列表的最大长度。SortedList 的 <code>add</code> / <code>remove</code> 是 O(log E)（均摊），切片 <code>[:5]</code> 定位后只复制 5 个元素。</p><div class="card-grid"><article class="paper-card"><strong>Time</strong><p>构造 O(E log E)：每个副本一次查表写入和一次 <code>add</code>。rent、drop 各 O(log E)：一次查表、一次 <code>remove</code>、一次 <code>add</code>。search、report 各 O(log E + 5)，输出最多 5 项。</p></article><article class="paper-card"><strong>Space · O(E)</strong><p>price 表 E 项；每个副本只在 unrented 或 rented 其中之一，两边合计 E 个元组。参数 n（店的数量）没有用到。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-food-rating-system/">设计食物评分系统（每类一个有序集合）</a><a href="../stock-price-fluctuation/">股票价格波动</a><a href="../range-module/">Range 模块（有序区间）</a><a href="../kth-largest-element-in-an-array/">数组中的第 K 个最大元素</a><a href="../lru-cache/">LRU 缓存</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
     </main>
+
     <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#mrs-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+
+        const cases = {
+          ex1: {
+            n: 3,
+            entries: [[0, 1, 5], [0, 2, 6], [0, 3, 7], [1, 1, 4], [1, 2, 7], [2, 1, 5]],
+            calls: [['search', 1], ['rent', 0, 1], ['rent', 1, 2], ['report'], ['drop', 1, 2], ['search', 2]]
+          },
+          ties: {
+            n: 7,
+            entries: [[3, 4, 2], [0, 4, 2], [5, 4, 1], [1, 4, 3], [6, 4, 2], [2, 4, 3], [4, 4, 5], [0, 7, 2]],
+            calls: [['search', 4], ['rent', 0, 7], ['rent', 0, 4], ['rent', 3, 4], ['search', 4], ['report']]
+          },
+          empty: {
+            n: 2,
+            entries: [[1, 5, 3], [0, 5, 3]],
+            calls: [['report'], ['rent', 0, 5], ['rent', 1, 5], ['search', 5], ['report']]
+          }
+        };
+        const CASE_LABELS = [
+          ['ex1', '示例 1：官方调用序列'],
+          ['ties', '示例 2：同价排序与 5 个上限'],
+          ['empty', '示例 3：空结果']
+        ];
+
+        const cmp = (a, b) => {
+          for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+          return 0;
+        };
+        const insertSorted = (arr, tuple) => {
+          let i = 0;
+          while (i < arr.length && cmp(arr[i], tuple) < 0) i += 1;
+          arr.splice(i, 0, tuple);
+          return i;
+        };
+        const tup = t => `(${t.join(', ')})`;
+        const list = values => `[${values.join(', ')}]`;
+        const pairList = pairs => `[${pairs.map(p => `[${p.join(', ')}]`).join(', ')}]`;
+
+        // Neighbour that shares the price, to explain which field broke the tie.
+        function tieNote(arr, idx, kind) {
+          const me = arr[idx];
+          const notes = [];
+          for (const j of [idx - 1, idx + 1]) {
+            const other = arr[j];
+            if (!other || other[0] !== me[0]) continue;
+            const before = j < idx;
+            if (kind === 'rented' && other[1] === me[1]) notes.push(`和 ${tup(other)} 同价同店，比第三个字段 movie：${me[2]} ${before ? '>' : '<'} ${other[2]}，排在它${before ? '后面' : '前面'}`);
+            else notes.push(`和 ${tup(other)} 同价，比第二个字段 shop：${me[1]} ${before ? '>' : '<'} ${other[1]}，排在它${before ? '后面' : '前面'}`);
+          }
+          return notes.length ? `（${notes.join('；')}）` : '';
+        }
+
+        function buildFrames(config) {
+          const frames = [];
+          const movies = [...new Set(config.entries.map(e => e[1]))].sort((a, b) => a - b);
+          const state = { n: config.n, movies, price: [], unrented: {}, rented: [], hand: null, focusPrice: null, fresh: null, read: null, ret: null, call: '', log: [] };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const reset = () => { state.hand = null; state.focusPrice = null; state.fresh = null; state.read = null; state.ret = null; };
+          const priceOf = (s, m) => state.price.find(e => e[0] === s && e[1] === m)[2];
+
+          state.call = `MovieRentingSystem(${config.n}, entries)`;
+          add(['init-sig'], '构造', `MovieRentingSystem(${config.n}, ${pairList(config.entries)})`,
+            `${config.entries.length} 个副本，每个 [shop, movie, price] 是一家店的一份电影和它的租金。每家店每部电影最多一份，所以 (shop, movie) 唯一确定一个副本。`);
+          add(['init-price', 'init-unrented', 'init-rented'], '三个空结构', 'self.price = {}；self.unrented = defaultdict(SortedList)；self.rented = SortedList()',
+            'price 用 (shop, movie) 查租金。unrented[movie] 存这部电影还没租出的副本 (price, shop)，rented 存所有已租出的副本 (price, shop, movie)，两者都始终按元组大小排好序。元组的字段顺序就是题目的排序规则。');
+          for (const [s, m, p] of config.entries) {
+            reset();
+            state.price.push([s, m, p]);
+            const row = state.unrented[m] || (state.unrented[m] = []);
+            const idx = insertSorted(row, [p, s]);
+            state.focusPrice = `${s}-${m}`;
+            state.fresh = `${s}-${m}`;
+            add(['init-loop', 'init-store', 'init-add'], `加入 (${p}, ${s})`, `price[(${s}, ${m})] = ${p}；unrented[${m}].add((${p}, ${s}))`,
+              `店 ${s} 的电影 ${m}，租金 ${p}。先记进 price 表，再把 (${p}, ${s}) 插进 unrented[${m}]，按元组大小落在下标 ${idx}${tieNote(row, idx, 'unrented')}。${row.length === 1 ? `unrented[${m}] 第一次被访问，defaultdict 自动建了一个空 SortedList。` : ''}`);
+          }
+          reset();
+          state.log.push(`MovieRentingSystem(${config.n}, …) → null`);
+
+          for (const call of config.calls) {
+            reset();
+            const [name, a, b] = call;
+            if (name === 'search') {
+              const m = a;
+              state.call = `search(${m})`;
+              add(['s-sig'], `search(${m})`, `search(movie=${m})`,
+                `要电影 ${m} 最便宜的至多 5 家有空闲副本的店。unrented[${m}] 已经按 (price, shop) 排好序，不需要再排序。`);
+              const row = state.unrented[m] || [];
+              const top = row.slice(0, 5);
+              const out = top.map(t => t[1]);
+              state.read = { kind: 'search', movie: m };
+              state.ret = list(out);
+              state.log.push(`search(${m}) → ${list(out)}`);
+              let text;
+              if (!row.length) text = `unrented[${m}] 是空的：电影 ${m} 的副本全部租出去了，切片得到空列表，返回 []。`;
+              else {
+                text = `unrented[${m}][:5] 取到 ${top.map(tup).join('、')}，只留下每个元组的 shop，得到 ${list(out)}。`;
+                const tied = top.some((t, i) => i > 0 && t[0] === top[i - 1][0]);
+                if (tied) text += '同价的店已经按 shop 从小到大排好。';
+                if (row.length > 5) text += `后面的 ${row.slice(5).map(tup).join('、')} 被 [:5] 截掉${row[5][0] === row[4][0] ? `，其中 ${tup(row[5])} 和 ${tup(row[4])} 同价，按 shop 排在后面` : ''}。`;
+                else if (row.length < 5) text += `不足 5 个，全部返回。`;
+                text += '切片只复制，列表本身不变。';
+              }
+              add(['s-return'], `返回 ${list(out)}`, `return [shop for price, shop in unrented[${m}][:5]]  # ${list(out)}`, text);
+            } else if (name === 'report') {
+              state.call = 'report()';
+              add(['rp-sig'], 'report()', 'report()',
+                '要已租出副本里最便宜的至多 5 个：先按 price，同价按 shop，再同按 movie。rented 本来就按 (price, shop, movie) 排好序。');
+              const top = state.rented.slice(0, 5);
+              const out = top.map(t => [t[1], t[2]]);
+              state.read = { kind: 'report' };
+              state.ret = pairList(out);
+              state.log.push(`report() → ${pairList(out)}`);
+              let text;
+              if (!top.length) text = 'rented 是空的：还没有租出任何副本，返回 []。';
+              else {
+                text = `rented[:5] 取到 ${top.map(tup).join('、')}，每个元组只留下 [shop, movie]，得到 ${pairList(out)}。`;
+                if (top.some((t, i) => i > 0 && t[0] === top[i - 1][0] && t[1] === top[i - 1][1])) text += '同价同店的两个副本按 movie 从小到大。';
+                else if (top.some((t, i) => i > 0 && t[0] === top[i - 1][0])) text += '同价的按 shop 从小到大。';
+                if (state.rented.length < 5) text += '不足 5 个，全部返回。';
+              }
+              add(['rp-return'], `返回 ${pairList(out)}`, `return [[shop, movie] for price, shop, movie in rented[:5]]  # ${pairList(out)}`, text);
+            } else {
+              const [s, m] = [a, b];
+              const p = priceOf(s, m);
+              const key = `${s}-${m}`;
+              const isRent = name === 'rent';
+              const pre = isRent ? 'r' : 'd';
+              state.call = `${name}(${s}, ${m})`;
+              add([`${pre}-sig`], `${name}(${s}, ${m})`, `${name}(shop=${s}, movie=${m})`, isRent
+                ? `把店 ${s} 的电影 ${m} 租出去：这一个副本要从 unrented[${m}] 移到 rented，其他副本都不动。`
+                : `店 ${s} 的电影 ${m} 还回来了：把这个副本从 rented 移回 unrented[${m}]，和 rent 正好相反。`);
+              state.focusPrice = key;
+              add([`${pre}-price`], `price = ${p}`, `price = self.price[(${s}, ${m})]  # ${p}`,
+                `调用只给了 shop 和 movie，可列表里的元组以 price 开头。按值删除前要先拿到 price：查表 (${s}, ${m}) → ${p}，O(1)。`);
+              state.focusPrice = null;
+              state.hand = { s, m, p };
+              if (isRent) {
+                const row = state.unrented[m];
+                const idx = row.findIndex(t => t[0] === p && t[1] === s);
+                row.splice(idx, 1);
+                add(['r-remove'], `移出 (${p}, ${s})`, `self.unrented[${m}].remove((${p}, ${s}))`,
+                  `SortedList 按值二分找到 (${p}, ${s})（下标 ${idx}）并删掉，O(log n)。unrented[${m}] 变成 ${list(row.map(tup))}，后面的元素向前补位，仍然有序。`);
+                state.hand = null;
+                const at = insertSorted(state.rented, [p, s, m]);
+                state.fresh = key;
+                state.log.push(`rent(${s}, ${m}) → null`);
+                add(['r-add'], `加入 (${p}, ${s}, ${m})`, `self.rented.add((${p}, ${s}, ${m}))`,
+                  `插进 rented，按 (price, shop, movie) 落在下标 ${at}${tieNote(state.rented, at, 'rented')}。现在 rented = ${list(state.rented.map(tup))}。rent 返回 None。`);
+              } else {
+                const idx = state.rented.findIndex(t => t[0] === p && t[1] === s && t[2] === m);
+                state.rented.splice(idx, 1);
+                add(['d-remove'], `移出 (${p}, ${s}, ${m})`, `self.rented.remove((${p}, ${s}, ${m}))`,
+                  `在 rented 里按值找到 (${p}, ${s}, ${m})（下标 ${idx}）并删掉。rented 变成 ${list(state.rented.map(tup))}。`);
+                state.hand = null;
+                const row = state.unrented[m];
+                const at = insertSorted(row, [p, s]);
+                state.fresh = key;
+                state.log.push(`drop(${s}, ${m}) → null`);
+                add(['d-add'], `放回 (${p}, ${s})`, `self.unrented[${m}].add((${p}, ${s}))`,
+                  `把 (${p}, ${s}) 放回 unrented[${m}]，按 (price, shop) 落在下标 ${at}${tieNote(row, at, 'unrented')}。现在 unrented[${m}] = ${list(row.map(tup))}。drop 返回 None。`);
+              }
+            }
+          }
+          return frames;
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        const W = 470;
+        const RX = 8, CX0 = 48;
+        const UW = 52, USTEP = 58, CH = 30;
+        const RW = 74, RSTEP = 80;
+        const UTOP = 46, ROW_STEP = 60;
+        const PCOLS = 3, PCW = 146, PCSTEP = 154, PH = 22;
+        function layout(state) {
+          const rows = state.movies.length;
+          const uBottom = UTOP + rows * ROW_STEP;
+          const handY = uBottom + 20;
+          const rTitle = handY + 40;
+          const rTop = rTitle + 12;
+          const pTitle = rTop + CH + 46;
+          const pTop = pTitle + 10;
+          const height = pTop + Math.max(1, Math.ceil(state.price.length / PCOLS)) * PH + 6;
+          return { uBottom, handY, rTitle, rTop, pTitle, pTop, height };
+        }
+        const rowTop = (state, m) => UTOP + state.movies.indexOf(m) * ROW_STEP;
+        const uX = i => CX0 + UW / 2 + i * USTEP;
+        const rX = i => CX0 + RW / 2 + i * RSTEP;
+        const priceCell = (L, i) => ({ x: RX + (i % PCOLS) * PCSTEP, y: L.pTop + Math.floor(i / PCOLS) * PH });
+
+        function tokens(state) {
+          const L = layout(state);
+          const out = {};
+          for (const m of state.movies) {
+            (state.unrented[m] || []).forEach(([p, s], i) => {
+              out[`c:${s}-${m}`] = { x: uX(i), y: rowTop(state, m) + CH / 2, w: UW, label: tup([p, s]), where: 'u', idx: i, m };
+            });
+          }
+          state.rented.forEach(([p, s, m], i) => {
+            out[`c:${s}-${m}`] = { x: rX(i), y: L.rTop + CH / 2, w: RW, label: tup([p, s, m]), where: 'r', idx: i, m };
+          });
+          if (state.hand) {
+            const { s, m, p } = state.hand;
+            out[`c:${s}-${m}`] = { x: CX0 + RW / 2, y: L.handY, w: RW, label: tup([p, s, m]), where: 'h', idx: 0, m };
+          }
+          return out;
+        }
+
+        function draw(state, anim) {
+          const L = layout(state);
+          svg.setAttribute('viewBox', `0 0 ${W} ${L.height}`);
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect } = el;
+            const read = state.read;
+
+            // unrented rows
+            text('u-title', { x: RX, y: 18, 'font-size': 13, class: 'mono', fill: INK }, 'unrented');
+            text('u-sub', { x: RX, y: 34, 'font-size': 11, class: 'mono', fill: MUTED }, 'movie → SortedList[(price, shop)]，未租出');
+            for (const m of state.movies) {
+              const top = rowTop(state, m);
+              const exists = m in state.unrented;
+              const row = state.unrented[m] || [];
+              const reading = read && read.kind === 'search' && read.movie === m;
+              text(`u-label-${m}`, { x: RX, y: top + 20, 'font-size': 12.5, class: 'mono', fill: exists ? INK : 'none' }, `[${m}]`);
+              text(`u-empty-${m}`, { x: CX0, y: top + 20, 'font-size': 13, class: 'mono', fill: exists && !row.length ? MUTED : 'none' }, '[ ]（空）');
+              for (let i = 0; i < 8; i += 1) text(`u-idx-${m}-${i}`, { x: uX(i), y: top + CH + 12, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: i < row.length ? MUTED : 'none' }, `[${i}]`);
+              const k = Math.min(5, row.length);
+              const bx1 = uX(0) - UW / 2, bx2 = k ? uX(k - 1) + UW / 2 : bx1;
+              path(`u-bracket-${m}`, { d: `M${bx1} ${top + CH + 16} L${bx1} ${top + CH + 21} L${bx2} ${top + CH + 21} L${bx2} ${top + CH + 16}`, stroke: reading && k ? INK : 'none', 'stroke-width': 1.4, fill: 'none' });
+              text(`u-read-${m}`, { x: bx2 + 5, y: top + CH + 25, 'font-size': 11, class: 'mono', fill: reading && k ? INK : 'none' }, `[:5]${k < 5 ? `（只有 ${k} 个）` : ''}`);
+            }
+            text('cut-note', { x: W - 6, y: 18, 'text-anchor': 'end', 'font-size': 11, fill: read && read.kind === 'search' && (state.unrented[read.movie] || []).length > 5 ? MUTED : 'none' }, '虚线框 = 第 6 个起，不返回');
+
+            // lane between the two lists: the copy in transit, or the return value of a read
+            path('hand-line', { d: `M${RX} ${L.uBottom - 2} L${W - 6} ${L.uBottom - 2}`, stroke: RULE, 'stroke-width': 1, 'stroke-dasharray': '3 4', fill: 'none' });
+            text('hand-label', { x: RX, y: L.handY + 4, 'font-size': 11, fill: state.hand ? MUTED : 'none' }, '移动中');
+            text('hand-note', { x: CX0 + RW + 10, y: L.handY + 4, 'font-size': 11.5, fill: state.hand ? MUTED : 'none' },
+              state.hand ? `取出的副本：店 ${state.hand.s} · 电影 ${state.hand.m} · 租金 ${state.hand.p}` : '');
+            text('result-text', { x: W - 6, y: L.handY + 5, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, state.ret !== null ? `返回 ${state.ret}` : '');
+
+            // rented row
+            text('r-title', { x: RX, y: L.rTitle, 'font-size': 13, class: 'mono', fill: INK }, 'rented');
+            text('r-sub', { x: RX + 58, y: L.rTitle, 'font-size': 11, class: 'mono', fill: MUTED }, 'SortedList[(price, shop, movie)]，已租出');
+            text('r-empty', { x: CX0, y: L.rTop + 20, 'font-size': 13, class: 'mono', fill: state.rented.length ? 'none' : MUTED }, '[ ]（空）');
+            for (let i = 0; i < 6; i += 1) text(`r-idx-${i}`, { x: rX(i), y: L.rTop + CH + 12, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: i < state.rented.length ? MUTED : 'none' }, `[${i}]`);
+            const reportOn = read && read.kind === 'report';
+            const rk = Math.min(5, state.rented.length);
+            const rb1 = rX(0) - RW / 2, rb2 = rk ? rX(rk - 1) + RW / 2 : rb1;
+            path('r-bracket', { d: `M${rb1} ${L.rTop + CH + 16} L${rb1} ${L.rTop + CH + 21} L${rb2} ${L.rTop + CH + 21} L${rb2} ${L.rTop + CH + 16}`, stroke: reportOn && rk ? INK : 'none', 'stroke-width': 1.4, fill: 'none' });
+            text('r-read', { x: rb2 + 5, y: L.rTop + CH + 25, 'font-size': 11, class: 'mono', fill: reportOn && rk ? INK : 'none' }, `[:5]${rk < 5 ? `（只有 ${rk} 个）` : ''}`);
+
+            // price map
+            text('price-title', { x: RX, y: L.pTitle, 'font-size': 13, class: 'mono', fill: INK }, 'price');
+            text('price-sub', { x: RX + 50, y: L.pTitle, 'font-size': 11, class: 'mono', fill: MUTED }, 'dict：(shop, movie) → price');
+            text('price-empty', { x: RX, y: L.pTop + 15, 'font-size': 12, class: 'mono', fill: state.price.length ? 'none' : MUTED }, '{ }（空）');
+            state.price.forEach(([s, m, p], i) => {
+              const key = `${s}-${m}`;
+              const focus = state.focusPrice === key;
+              const { x, y } = priceCell(L, i);
+              rect(`price-row-${key}`, { x, y, width: PCW, height: PH - 4, rx: 3, fill: focus ? KEPT : PAPER, stroke: focus ? INK : RULE, 'stroke-width': focus ? 1.8 : 1 });
+              text(`price-key-${key}`, { x: x + 8, y: y + 13.5, 'font-size': 12, class: 'mono', fill: INK }, `(${s}, ${m})`);
+              text(`price-val-${key}`, { x: x + PCW - 8, y: y + 13.5, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: INK }, `→ ${p}`);
+            });
+
+            // copies (identity-keyed tokens)
+            const to = tokens(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            for (const key of Object.keys(to)) {
+              const tok = to[key];
+              const id = key.slice(2);
+              let start = tok;
+              if (anim) {
+                const pc = priceCell(L, state.price.findIndex(e => `${e[0]}-${e[1]}` === id));
+                start = from[key] || { x: pc.x + PCW / 2, y: pc.y + PH / 2, w: tok.w };
+              }
+              const x = lerp(start.x, tok.x, t), y = lerp(start.y, tok.y, t), w = lerp(start.w, tok.w, t);
+              let fill = PAPER, stroke = INK, sw = 1.1, dash = null, color = INK;
+              if (tok.where === 'u' && read && read.kind === 'search' && read.movie === tok.m) {
+                if (tok.idx < 5) { fill = KEPT; sw = 1.6; } else { stroke = FAINT; dash = '4 3'; color = MUTED; }
+              }
+              if (tok.where === 'r' && reportOn) {
+                if (tok.idx < 5) { fill = KEPT; sw = 1.6; } else { stroke = FAINT; dash = '4 3'; color = MUTED; }
+              }
+              if (tok.where === 'h') { stroke = INK; sw = 2; dash = '5 3'; }
+              if (state.fresh === id) sw = 2.4;
+              rect(`tok-${key}`, { x: x - w / 2, y: y - CH / 2, width: w, height: CH, rx: 4, fill, stroke, 'stroke-width': sw, 'stroke-dasharray': dash });
+              text(`tokv-${key}`, { x, y: y + 4.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: color }, tok.label);
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="call"]').textContent = state.call || '—';
+          $('[data-value="ret"]').textContent = state.ret !== null ? state.ret : '—';
+          $('[data-value="rented"]').textContent = String(state.rented.length);
+          $('[data-side]').textContent = state.log.length ? state.log.join('\n') : '（尚无完成的调用）';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlock = $('[data-code-scroll]');
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = tokens(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 420, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          getCodeLines: () => [...codeBlock.querySelectorAll('[data-source-key]')],
+          getCodeScroll: () => codeBlock,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...CASE_LABELS.map(([key, label]) => new Option(label, key)));
+        const requested = new URLSearchParams(location.search).get('case');
+        if (requested && requested in cases) select.value = requested;
+        const install = initial => {
+          motion.cancel();
+          const frames = buildFrames(cases[select.value]);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        install(true);
+        window.__movieRentalCases = { cases, buildFrames };
+      })();
+    </script>
   </body>
 </html>
