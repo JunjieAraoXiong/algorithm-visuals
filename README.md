@@ -124,6 +124,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Meeting Rooms II / 会议室 II](https://junjiearaoxiong.github.io/algorithm-visuals/meeting-rooms-ii/)
 - [Employee Free Time / 员工空闲时间](https://junjiearaoxiong.github.io/algorithm-visuals/employee-free-time/)
 - [Data Stream as Disjoint Intervals / 将数据流变为多个不相交区间](https://junjiearaoxiong.github.io/algorithm-visuals/data-stream-as-disjoint-intervals/)
+- [Range Module / Range 模块](https://junjiearaoxiong.github.io/algorithm-visuals/range-module/)
 
 ### 10 · Prefix Sums / 前缀和
 
