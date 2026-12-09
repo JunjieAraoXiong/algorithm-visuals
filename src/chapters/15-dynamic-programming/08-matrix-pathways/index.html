@@ -1,2 +1,451 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>08-matrix-pathways</title></head><body><a href="../">返回目录</a></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Matrix Pathways 矩阵路径：m × n 网格从左上角只能向右或向下走到右下角，数不同路径。最后一步来自上方或左边，dp[r][c] = dp[r - 1][c] + dp[r][c - 1]；整张表 O(m·n) 空间，只留两行 O(n) 空间。" />
+    <title>Matrix Pathways · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .mp-pop { animation: mp-pop .32s ease-out; }
+      @keyframes mp-pop { from { opacity: .1; } to { opacity: 1; } }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 10px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 3px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .calls p + p { margin-top: 3px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      [data-method-code][hidden] { display: none !important; }
+      @media (prefers-reduced-motion: reduce) { .stage .mp-pop { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="matrix-paths-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Matrix Pathways · 矩阵路径</h1></div></header>
+      <p class="problem">You stand on the top-left cell of an <code>m × n</code> grid and want to reach the bottom-right cell. Every move goes exactly one cell to the right or one cell down. Return how many different paths lead from start to finish.<span lang="zh-CN">示例 1：m = 3, n = 3 返回 6。示例 2：m = 4, n = 4 返回 20。示例 3：m = 2, n = 5 返回 5（向下的那一步可以放在 5 列中的任意一列）。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="矩阵路径逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="table" aria-label="整张 DP 表" aria-pressed="true"><span>整张 DP 表</span><small>dp[r][c]，O(m·n) 空间</small></button>
+<button type="button" class="method-choice" data-method="rows" aria-label="只留两行" aria-pressed="false"><span>只留两行</span><small>prev_row / curr_row，O(n) 空间</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="矩阵路径示例"><option value="three">示例 1：m = 3, n = 3（答案 6）</option><option value="four">示例 2：m = 4, n = 4（答案 20）</option><option value="wide">示例 3：m = 2, n = 5（答案 5）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="矩阵路径执行状态">
+            <svg data-scene viewBox="0 0 300 300" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>m × n</dt><dd data-value="size"></dd></div>
+              <div><dt>r</dt><dd data-value="r"></dd></div>
+              <div><dt>c</dt><dd data-value="c"></dd></div>
+              <div><dt data-name="cell"></dt><dd data-value="cell"></dd></div>
+            </dl>
+            <div class="calls"><strong data-side-title></strong><p data-side="one"></p><p data-side="two"></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="matrix-paths-code-title">
+          <h2 id="matrix-paths-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="table" tabindex="0" aria-label="整张 DP 表的完整 Python 实现"><code><span class="code-line">def matrix_pathways(m: int, n: int) -&gt; int:</span><span class="code-line">    # Row 0 and column 0 can each be reached in exactly one way.</span><span class="code-line" data-source-key="init">    dp = [[1] * n for _ in range(m)]</span><span class="code-line" data-source-key="loop-r">    for r in range(1, m):</span><span class="code-line" data-source-key="loop-c">        for c in range(1, n):</span><span class="code-line">            # The last move came down from above or right from the left.</span><span class="code-line" data-source-key="assign">            dp[r][c] = dp[r - 1][c] + dp[r][c - 1]</span><span class="code-line" data-source-key="return">    return dp[m - 1][n - 1]</span></code></pre>
+          <pre data-code-scroll data-method-code="rows" tabindex="0" aria-label="只留两行的完整 Python 实现" hidden><code><span class="code-line">def matrix_pathways(m: int, n: int) -&gt; int:</span><span class="code-line">    # Building a row needs only the row directly above it.</span><span class="code-line" data-source-key="p-init">    prev_row = [1] * n</span><span class="code-line" data-source-key="p-loop-r">    for r in range(1, m):</span><span class="code-line" data-source-key="p-curr">        curr_row = [1] * n</span><span class="code-line" data-source-key="p-loop-c">        for c in range(1, n):</span><span class="code-line" data-source-key="p-assign">            curr_row[c] = prev_row[c] + curr_row[c - 1]</span><span class="code-line" data-source-key="p-swap">        prev_row = curr_row</span><span class="code-line" data-source-key="p-return">    return prev_row[n - 1]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="matrix-paths-derive"><h2 id="matrix-paths-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the inputs", "say": "The grid has `m` rows and `n` columns. I start in cell `(0, 0)`, finish in cell `(m - 1, n - 1)`, and each move is one cell right or one cell down. I count the different move sequences. On a 3 × 3 grid that is 6.", "ask": {"q": "Can `m` or `n` be 1?", "a": "Yes, both are at least 1. A single row or a single column has exactly one path, and a 1 × 1 grid counts the empty path as 1."}}, {"phase": "idea", "title": "Brute force: recurse on the last move", "say": "Any path into cell `(r, c)` arrives either from `(r - 1, c)` by a down move or from `(r, c - 1)` by a right move. So the count for a cell is the sum of the counts for those two neighbours, and a cell in row 0 or column 0 has one path.", "code": "def matrix_pathways(m: int, n: int) -> int:\n    def paths(r, c):\n        if r == 0 or c == 0:\n            return 1\n        return paths(r - 1, c) + paths(r, c - 1)\n\n    return paths(m - 1, n - 1)\n", "codeLabel": "Brute force", "notes": [{"match": "if r == 0 or c == 0:", "note": "Along the top edge you can only have moved right, and along the left edge only down: one path each."}], "points": ["Every call branches twice and the depth is `m + n - 2`, so the work grows exponentially: a 16 × 16 grid already makes over 10^8 calls."]}, {"phase": "idea", "title": "The bottleneck: the same cells are counted again and again", "say": "`paths(2, 2)` asks for `paths(1, 2)` and `paths(2, 1)`, and both of those ask for `paths(1, 1)`. The answer for a cell depends only on `(r, c)`, and there are just `m · n` cells, so each should be computed once.", "points": ["If I fill cells so that the one above and the one to the left are always ready first, I need no recursion at all: row by row, left to right."]}, {"phase": "choose", "title": "How do I compute each cell once?", "say": "Same recurrence, three ways to organise the work.", "choices": [{"option": "Memoise the recursion", "verdict": "no", "reason": "Correct and O(m · n), but the call stack can reach `m + n` frames and the order of work is hidden."}, {"option": "Bottom-up table `dp[r][c]`", "verdict": "yes", "reason": "Row by row, left to right, the two cells a value needs are already filled. Easy to dry run on paper."}, {"option": "Closed formula C(m + n - 2, m - 1)", "verdict": "no", "reason": "Fast and short, but it only works on an empty grid; the table adapts to blocked cells and weighted variants. I mention it as a check."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "Four lines of plan before any code.", "code": "def matrix_pathways(m: int, n: int) -> int:\n    # 1. dp[r][c] = number of paths from (0, 0) to (r, c)\n    # 2. Base cases: row 0 and column 0 are 1\n    # 3. Every other cell: paths from above + paths from the left\n    # 4. Return the bottom-right cell\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Steps 1 and 2: one list fills the base cases", "say": "If I create every cell as 1, row 0 and column 0 are already correct, and the other cells are overwritten before anyone reads them.", "notes": [{"match": "dp = [[1] * n for _ in range(m)]", "note": "A comprehension makes `m` separate lists. `[[1] * n] * m` would repeat one list `m` times, so writing one row would change them all."}], "code": "def matrix_pathways(m: int, n: int) -> int:\n    dp = [[1] * n for _ in range(m)]\n    # 3. Every other cell: paths from above + paths from the left\n    return dp[m - 1][n - 1]\n"}, {"phase": "code", "title": "Step 3: fill the inside of the table", "say": "Both loops start at 1 so the base cases are left alone. Because `r` and `c` only grow, `dp[r - 1][c]` and `dp[r][c - 1]` are final when I read them.", "notes": [{"match": "dp[r][c] = dp[r - 1][c] + dp[r][c - 1]", "note": "The two groups of paths end with different moves, so none is counted twice and none is missed."}], "code": "def matrix_pathways(m: int, n: int) -> int:\n    dp = [[1] * n for _ in range(m)]\n    for r in range(1, m):\n        for c in range(1, n):\n            dp[r][c] = dp[r - 1][c] + dp[r][c - 1]\n    return dp[m - 1][n - 1]\n"}, {"phase": "test", "title": "Dry run m = 3, n = 3", "say": "Row 1 becomes `[1, 2, 3]`: 1 + 1, then 1 + 2. Row 2 becomes `[1, 3, 6]`: 2 + 1, then 3 + 3. I return 6, which matches C(4, 2) = 6.", "focus": ["dp[r][c] = dp[r - 1][c] + dp[r][c - 1]", "return dp[m - 1][n - 1]"]}, {"phase": "test", "title": "Edge cases", "say": "`m = 1`: the outer loop never runs and I return `dp[0][n - 1] = 1`. `n = 1`: the inner loop never runs and I return `dp[m - 1][0] = 1`. Both are right: a single row or column allows one path.", "focus": ["for r in range(1, m):", "for c in range(1, n):"]}, {"phase": "code", "title": "Keep only two rows", "say": "Row `r` reads only row `r - 1` and the cell to its own left. So I keep `prev_row`, build `curr_row`, then let `prev_row` point at the new row. Space drops from O(m · n) to O(n).", "notes": [{"match": "curr_row[c] = prev_row[c] + curr_row[c - 1]", "note": "`prev_row[c]` is the cell above; `curr_row[c - 1]` is the cell to the left, already filled this round."}, {"match": "prev_row = curr_row", "note": "A rebinding, not a copy: the next round makes a fresh `curr_row`, so sharing one list for a moment is safe."}], "code": "def matrix_pathways(m: int, n: int) -> int:\n    prev_row = [1] * n\n    for r in range(1, m):\n        curr_row = [1] * n\n        for c in range(1, n):\n            curr_row[c] = prev_row[c] + curr_row[c - 1]\n        prev_row = curr_row\n    return prev_row[n - 1]\n", "codeLabel": "Two rows", "fresh": true}, {"phase": "wrap", "title": "Complexity and follow-ups", "say": "Time is O(m · n): one addition per cell. Space is O(m · n) for the table, or O(n) with two rows.", "ask": {"q": "What if some cells are blocked?", "a": "Set a blocked cell to 0 and fill everything else the same way. The base row and column also need care: after the first block on the top edge, every cell to its right gets 0."}, "points": ["Updating one list in place, `row[c] += row[c - 1]`, also works, since `row[c]` still holds the value from the row above at that moment."]}]</script>
+      </section>
+      <section class="section" aria-labelledby="matrix-paths-why"><h2 id="matrix-paths-why">为什么每一格 = 上方 + 左边</h2><p class="section-intro">任何一条走到 <code>(r, c)</code> 的路径，最后一步只有两种可能：从正上方 <code>(r − 1, c)</code> 向下，或者从左边 <code>(r, c − 1)</code> 向右。去掉最后一步，剩下的正好是一条走到那个邻居的路径，而且一一对应。</p><div class="card-grid"><article class="paper-card"><strong>dp[r][c] = dp[r - 1][c] + dp[r][c - 1]</strong><p>两类路径的最后一步方向不同，不会重复计数；每条路径都属于其中一类，也不会遗漏。所以总数就是两类之和。按行从上到下、每行从左到右填表，读到的两个邻居都已经算好。</p></article><article class="paper-card"><strong>基础情况：第 0 行和第 0 列都是 1</strong><p>在第 0 行只能一直向右走，在第 0 列只能一直向下走，各只有一条路径（起点自己也算 1）。<code>[[1] * n for _ in range(m)]</code> 一次就把它们写好；内部的 1 只是占位，读取前一定会被覆盖。</p></article></div></section>
+      <section class="section" aria-labelledby="matrix-paths-rows"><h2 id="matrix-paths-rows">只留两行</h2><p class="section-intro">算第 <code>r</code> 行时只读第 <code>r − 1</code> 行和本行左边的格子，更早的行再也不会被读到。所以只需要两个长度为 <code>n</code> 的列表。</p><div class="card-grid"><article class="paper-card"><strong>prev_row = curr_row 不是复制</strong><p>这一行只让 <code>prev_row</code> 改为指向 <code>curr_row</code> 那个列表，两个名字暂时指向同一行；旧的 <code>prev_row</code> 没有变量再引用，被丢弃。下一轮 <code>curr_row = [1] * n</code> 新建列表，不会改到 <code>prev_row</code>。</p></article><article class="paper-card"><strong>一行也够</strong><p>写成 <code>row[c] += row[c - 1]</code> 时，加法之前的 <code>row[c]</code> 还是上一行的值，<code>row[c - 1]</code> 已经是本行的新值，正好是“上方 + 左边”。空间仍是 O(n)，只是省掉第二个列表。</p></article></div></section>
+      <section class="section" aria-labelledby="matrix-paths-cost"><h2 id="matrix-paths-cost">复杂度与组合数</h2><div class="card-grid"><article class="paper-card"><strong>时间 O(m · n) · 空间 O(m · n) → O(n)</strong><p>每个格子做一次加法。整张表存 m · n 个数；只留两行时只存 2n 个数。</p></article><article class="paper-card"><strong>组合数 C(m + n − 2, m − 1)</strong><p>任何路径都恰好向下 m − 1 步、向右 n − 1 步，共 m + n − 2 步；路径由“哪几步向下”唯一决定。4 × 4 网格是 C(6, 3) = 20。公式只适用于没有障碍的网格，DP 表还能处理障碍格和带权重的变体。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../largest-square-in-a-matrix/">矩阵中的最大正方形（二维 DP 表）</a><a href="../climbing-stairs/">爬楼梯（一维：按最后一步分类）</a><a href="../longest-common-subsequence/">最长公共子序列（二维 DP 表）</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#matrix-paths-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const BAND = '#f2f0e7';
+        const MARK = '#e9e5d9';
+        scene.defineMarker('mp-flow', { fill: LINK, markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('mp-ref', { fill: MUTED, markerWidth: 5, markerHeight: 5 });
+
+        const cases = {
+          three: { m: 3, n: 3 },
+          four: { m: 4, n: 4 },
+          wide: { m: 2, n: 5 }
+        };
+
+        // Geometry: square cells with gaps; row-variable labels sit to the right.
+        const CELL = 58;
+        const GAP = 12;
+        const PITCH = CELL + GAP;
+        const TOP = 40;
+        const LEFT_PAD = 40;
+        const LABEL_AREA = 128;
+        const MIN_WIDTH = 300;
+        const BOX_W = 84;
+        const BOX_H = 22;
+
+        let m;
+        let n;
+        let method = 'table';
+        let gridLeft;
+        let width;
+        let height;
+
+        const cellX = c => gridLeft + c * PITCH;
+        const cellY = r => TOP + r * PITCH;
+        const midX = c => cellX(c) + CELL / 2;
+        const midY = r => cellY(r) + CELL / 2;
+        const gridRight = () => cellX(n - 1) + CELL;
+        const gridBottom = () => cellY(m - 1) + CELL;
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const list = row => `[${row.join(', ')}]`;
+        const combination = (a, b) => {
+          let value = 1;
+          for (let i = 1; i <= b; i += 1) value = (value * (a - b + i)) / i;
+          return Math.round(value);
+        };
+
+        function blankState() {
+          return {
+            method, phase: 'start', r: null, c: null, focus: null, result: null,
+            vals: Array.from({ length: m }, () => Array(n).fill(null)),
+            kind: Array.from({ length: m }, () => Array(n).fill('empty')),
+            prev: null, curr: null
+          };
+        }
+
+        // Full table: dp[r][c] for every cell.
+        function buildTableFrames() {
+          const frames = [];
+          const state = blankState();
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const dp = Array.from({ length: m }, () => Array(n).fill(1));
+
+          state.phase = 'init';
+          for (let r = 0; r < m; r += 1) {
+            for (let c = 0; c < n; c += 1) {
+              state.vals[r][c] = 1;
+              state.kind[r][c] = r === 0 || c === 0 ? 'base' : 'hold';
+            }
+          }
+          add(['init'], `dp 是 ${m} × ${n}，全部为 1`, `dp = [[1] * ${n} for _ in range(${m})]`,
+            `第 0 行只能一直向右走，第 0 列只能一直向下走，都只有 1 条路径（底色格已是答案）。其余格子里的 1 只是占位（浅色），填表时会被覆盖。`);
+
+          for (let r = 1; r < m; r += 1) {
+            state.phase = 'row';
+            state.r = r;
+            state.c = null;
+            state.focus = null;
+            add(['loop-r'], `r = ${r}`, `for r in range(1, m):  # r = ${r}`,
+              `开始填第 ${r} 行。dp[${r}][0] = 1 不用改：沿第 0 列只能一直向下走。从 c = 1 开始。`);
+            for (let c = 1; c < n; c += 1) {
+              const up = dp[r - 1][c];
+              const left = dp[r][c - 1];
+              dp[r][c] = up + left;
+              state.phase = 'cell';
+              state.c = c;
+              state.vals[r][c] = dp[r][c];
+              state.kind[r][c] = 'done';
+              state.focus = { r, c, up, left, value: dp[r][c] };
+              add(['loop-c', 'assign'], `dp[${r}][${c}] = ${dp[r][c]}`,
+                `dp[${r}][${c}] = dp[${r - 1}][${c}] + dp[${r}][${c - 1}] = ${up} + ${left} = ${dp[r][c]}`,
+                `走到 (${r}, ${c}) 的最后一步：从上方 (${r - 1}, ${c}) 向下有 ${up} 条，从左边 (${r}, ${c - 1}) 向右有 ${left} 条。两类不重不漏，合计 ${dp[r][c]} 条。`);
+            }
+          }
+
+          const answer = dp[m - 1][n - 1];
+          state.phase = 'done';
+          state.r = null;
+          state.c = null;
+          state.focus = null;
+          state.result = answer;
+          add(['return'], `返回 ${answer}`, `return dp[m - 1][n - 1]  # dp[${m - 1}][${n - 1}] = ${answer}`,
+            `右下角 dp[${m - 1}][${n - 1}] = ${answer}：共有 ${answer} 条不同路径。核对：总共走 ${m + n - 2} 步，其中选 ${m - 1} 步向下，C(${m + n - 2}, ${m - 1}) = ${combination(m + n - 2, m - 1)}。`);
+          return frames;
+        }
+
+        // Two rows: prev_row and curr_row are the only lists the code keeps.
+        function buildRowFrames() {
+          const frames = [];
+          const state = blankState();
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          let prevRow = Array(n).fill(1);
+
+          state.phase = 'init';
+          state.vals[0] = prevRow.slice();
+          state.kind[0] = Array(n).fill('base');
+          state.prev = 0;
+          add(['p-init'], `prev_row = 第 0 行`, `prev_row = [1] * ${n}  # ${list(prevRow)}`,
+            `第 0 行只能一直向右走，每格 1 条路径。prev_row 代表网格第 0 行；下面的行还没有创建（浅色空格）。`);
+
+          for (let r = 1; r < m; r += 1) {
+            const currRow = Array(n).fill(1);
+            state.phase = 'row';
+            state.r = r;
+            state.c = null;
+            state.focus = null;
+            state.curr = r;
+            state.vals[r] = currRow.slice();
+            state.kind[r] = currRow.map((_, c) => (c === 0 ? 'base' : 'hold'));
+            add(['p-loop-r', 'p-curr'], `r = ${r} · 新建 curr_row`, `r = ${r};  curr_row = [1] * ${n}  # ${list(currRow)}，新列表`,
+              `curr_row 是新列表，代表第 ${r} 行；prev_row 仍是第 ${r - 1} 行。curr_row[0] = 1 已是答案（第 0 列只能一直向下），其余的 1 只是占位。`);
+            for (let c = 1; c < n; c += 1) {
+              const up = prevRow[c];
+              const left = currRow[c - 1];
+              currRow[c] = up + left;
+              state.phase = 'cell';
+              state.c = c;
+              state.vals[r][c] = currRow[c];
+              state.kind[r][c] = 'done';
+              state.focus = { r, c, up, left, value: currRow[c] };
+              add(['p-loop-c', 'p-assign'], `curr_row[${c}] = ${currRow[c]}`,
+                `curr_row[${c}] = prev_row[${c}] + curr_row[${c - 1}] = ${up} + ${left} = ${currRow[c]}`,
+                `prev_row[${c}] 是正上方 (${r - 1}, ${c}) 的路径数 ${up}，curr_row[${c - 1}] 是左边 (${r}, ${c - 1}) 刚算好的 ${left}，合计 ${currRow[c]}。`);
+            }
+            prevRow = currRow;
+            state.phase = 'swap';
+            state.c = null;
+            state.focus = null;
+            state.kind[r - 1] = state.kind[r - 1].map(() => 'gone');
+            state.prev = r;
+            add(['p-swap'], `prev_row → 第 ${r} 行`, `prev_row = curr_row  # 两个名字都指向第 ${r} 行`,
+              `只改变量，不复制列表：prev_row 改为指向 curr_row 这一行。第 ${r - 1} 行不再有变量引用，被丢弃（虚线）。${r + 1 < m ? `下一轮算第 ${r + 1} 行只需要它。` : '这是最后一行。'}`);
+          }
+
+          const answer = prevRow[n - 1];
+          state.phase = 'done';
+          state.r = null;
+          state.c = null;
+          state.result = answer;
+          add(['p-return'], `返回 ${answer}`, `return prev_row[n - 1]  # prev_row[${n - 1}] = ${answer}`,
+            `prev_row 是最后一行，prev_row[${n - 1}] 就是右下角：${answer} 条路径，与整张表的答案相同。代码同时只保存 2 行，空间 O(n)。`);
+          return frames;
+        }
+
+        function draw(state) {
+          const rows = state.method === 'rows';
+          const focus = state.focus;
+          scene.update(({ path, text }) => {
+            text('corner', { x: gridLeft - 14, y: TOP - 14, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'r\\c');
+            for (let c = 0; c < n; c += 1) {
+              const active = focus && focus.c === c;
+              text(`col-${c}`, { x: midX(c), y: TOP - 14, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: active ? INK : FAINT }, String(c));
+            }
+            for (let r = 0; r < m; r += 1) {
+              const active = state.r === r;
+              text(`row-${r}`, { x: gridLeft - 14, y: midY(r) + 4, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: active ? INK : FAINT }, String(r));
+            }
+
+            for (let r = 0; r < m; r += 1) {
+              for (let c = 0; c < n; c += 1) {
+                const kind = state.kind[r][c];
+                const value = state.vals[r][c];
+                const target = focus && focus.r === r && focus.c === c;
+                const source = focus && ((focus.r - 1 === r && focus.c === c) || (focus.r === r && focus.c - 1 === c));
+                const answer = state.phase === 'done' && r === m - 1 && c === n - 1;
+                let stroke = MUTED;
+                let width = 1;
+                let dash = 'none';
+                let fill = PAPER;
+                let color = INK;
+                if (kind === 'base') fill = BAND;
+                if (kind === 'hold') color = FAINT;
+                if (kind === 'empty') { stroke = RULE; dash = '2 3'; }
+                if (kind === 'gone') { stroke = FAINT; dash = '4 3'; color = FAINT; }
+                if (source) { stroke = INK; width = 1.8; }
+                if (target || answer) { stroke = INK; width = 2.6; fill = MARK; }
+                path(`cell-${r}-${c}`, { d: box(cellX(c), cellY(r), CELL, CELL), fill, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+                text(`val-${r}-${c}`, {
+                  x: midX(c), y: midY(r) + 7, 'text-anchor': 'middle', 'font-size': 20,
+                  class: target ? 'mp-pop' : '', fill: value == null ? 'none' : color
+                }, value == null ? '' : String(value));
+              }
+            }
+            text('start', { x: cellX(0) + 4, y: cellY(0) + 13, 'font-size': 10, fill: MUTED }, '起点');
+            text('end', { x: gridRight() - 4, y: gridBottom() - 5, 'text-anchor': 'end', 'font-size': 10, fill: MUTED }, '终点');
+
+            // The two cells the current value reads from.
+            if (focus) {
+              const x = midX(focus.c);
+              const y = midY(focus.r);
+              path('flow-down', { d: `M${x} ${midY(focus.r - 1) + 15} V${cellY(focus.r) - 2}`, stroke: LINK, 'stroke-width': 1.6, fill: 'none', 'marker-end': 'url(#mp-flow)', class: 'mp-pop' });
+              path('flow-right', { d: `M${midX(focus.c - 1) + 16} ${y} H${cellX(focus.c) - 2}`, stroke: LINK, 'stroke-width': 1.6, fill: 'none', 'marker-end': 'url(#mp-flow)', class: 'mp-pop' });
+            }
+
+            if (rows) drawRowLabels(state, path, text);
+
+            const note = rows
+              ? (state.phase === 'done'
+                ? `答案 prev_row[${n - 1}] = ${state.result}；虚线行已丢弃`
+                : '代码只保存两行；虚线行已丢弃')
+              : (state.phase === 'done'
+                ? `答案 dp[${m - 1}][${n - 1}] = ${state.result} = C(${m + n - 2}, ${m - 1})`
+                : '底色格只有 1 条路径；其余每格 = 上方 + 左边');
+            text('footer', { x: width / 2, y: gridBottom() + 30, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, note);
+          });
+        }
+
+        function drawRowLabels(state, path, text) {
+          const boxX = gridRight() + 32;
+          const labels = [];
+          if (state.prev != null) labels.push({ name: 'prev_row', row: state.prev });
+          if (state.curr != null) labels.push({ name: 'curr_row', row: state.curr });
+          const shared = labels.length === 2 && labels[0].row === labels[1].row;
+          labels.forEach((label, index) => {
+            const offset = shared ? (index === 0 ? -14 : 14) : 0;
+            const y = midY(label.row) + offset;
+            path(`label-box-${label.name}`, { d: box(boxX, y - BOX_H / 2, BOX_W, BOX_H), fill: PAPER, stroke: MUTED, 'stroke-width': 1, class: 'mp-pop' });
+            text(`label-${label.name}`, { x: boxX + BOX_W / 2, y: y + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono mp-pop', fill: INK }, label.name);
+            path(`label-ref-${label.name}`, { d: `M${boxX - 2} ${y} L${gridRight() + 5} ${midY(label.row)}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#mp-ref)', class: 'mp-pop' });
+          });
+          for (let r = 0; r < m; r += 1) {
+            const gone = state.kind[r][0] === 'gone';
+            if (gone) text(`gone-${r}`, { x: boxX + 4, y: midY(r) + 4, 'font-size': 12, fill: FAINT }, '已丢弃');
+          }
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const rows = state.method === 'rows';
+          const focus = state.focus;
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="size"]').textContent = `${m} × ${n}`;
+          $('[data-value="r"]').textContent = state.r == null ? '—' : String(state.r);
+          $('[data-value="c"]').textContent = state.c == null ? '—' : String(state.c);
+          $('[data-name="cell"]').textContent = rows ? 'curr_row[c]' : 'dp[r][c]';
+          $('[data-value="cell"]').textContent = focus ? String(focus.value) : '—';
+          const title = $('[data-side-title]');
+          const one = $('[data-side="one"]');
+          const two = $('[data-side="two"]');
+          if (focus && !rows) {
+            title.textContent = `dp[${focus.r}][${focus.c}] 的两个来源`;
+            one.textContent = `上方 dp[${focus.r - 1}][${focus.c}] = ${focus.up}（最后一步向下）`;
+            two.textContent = `左边 dp[${focus.r}][${focus.c - 1}] = ${focus.left}（最后一步向右）`;
+          } else if (!rows) {
+            title.textContent = state.phase === 'done' ? `matrix_pathways(${m}, ${n}) → ${state.result}` : 'dp 表（O(m·n) 空间）';
+            const r = state.r ?? (state.phase === 'done' ? m - 1 : 0);
+            one.textContent = `dp[${r}] = ${list(state.vals[r])}`;
+            two.textContent = state.phase === 'done' ? `共 ${m} 行，每行 ${n} 个数` : r === 0 ? '第 0 列每行也都是 1' : `dp[${r - 1}] = ${list(state.vals[r - 1])}`;
+          } else {
+            title.textContent = state.phase === 'done' ? `matrix_pathways(${m}, ${n}) → ${state.result}` : '代码里的全部状态（O(n)）';
+            one.textContent = `prev_row = ${list(state.vals[state.prev])}`;
+            two.textContent = state.curr == null
+              ? 'curr_row 还没有创建'
+              : state.curr === state.prev
+                ? 'curr_row 与 prev_row 是同一个列表'
+                : `curr_row = ${list(state.vals[state.curr])}`;
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          // Replay the short fade on the new value, its two inputs and moved labels.
+          onTransition: ({ state, beforeState }) => {
+            if (motion.reduced || state.method !== beforeState.method) return;
+            svg.querySelectorAll('.mp-pop').forEach(node => {
+              node.classList.remove('mp-pop');
+              void node.getBoundingClientRect();
+              node.classList.add('mp-pop');
+            });
+          },
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const install = initial => {
+          motion.cancel();
+          ({ m, n } = cases[select.value]);
+          // Fit the viewBox to the grid (plus the row labels in the two-row
+          // method) so small grids are not shrunk inside a wide canvas.
+          const content = LEFT_PAD + n * PITCH - GAP + (method === 'rows' ? LABEL_AREA : 16);
+          width = Math.max(content, MIN_WIDTH);
+          gridLeft = LEFT_PAD + Math.round((width - content) / 2);
+          height = gridBottom() + 46;
+          svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+          svg.style.maxWidth = `${Math.round(width * 1.15)}px`;
+          svg.setAttribute('aria-label', method === 'table'
+            ? `${m} 行 ${n} 列的网格，每格写着从左上角走到这里的路径数。底色格是第 0 行和第 0 列；粗框是本步写入的格子，两支箭头从上方和左边的格子指向它`
+            : `${m} 行 ${n} 列的网格，只有 prev_row 和 curr_row 两个标签指向的行由代码保存；虚线行已丢弃，浅色空格还没创建。两支箭头从 prev_row[c] 和 curr_row[c - 1] 指向正在写入的格子`);
+          scene.clear();
+          const frames = method === 'table' ? buildTableFrames() : buildRowFrames();
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const useMethod = value => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+        };
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'table', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+      })();
+    </script>
+  </body>
+</html>
