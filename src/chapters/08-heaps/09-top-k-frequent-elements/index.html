@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Top K Frequent Elements 前 K 个高频元素：先用哈希表数出每个数出现几次，再用容量为 k、按 (freq, num) 排序的最小堆留下频率最高的 k 个；第二种解法按频率分桶，从最高频的桶往下收集，O(n)。" />
+    <title>Top K Frequent Elements · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      [data-method-code][hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="topk-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Top K Frequent Elements · 前 K 个高频元素</h1></div></header>
+      <p class="problem">Given an integer array <code>nums</code> and an integer <code>k</code>, return the <code>k</code> most frequent elements, in any order. The answer is guaranteed to be unique. Your algorithm must be better than O(n log n).<span lang="zh-CN">示例：nums = [1, 1, 1, 2, 2, 3]，k = 2，返回 [1, 2]（1 出现 3 次，2 出现 2 次）。k 在 1 到“不同数字的个数”之间。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="前 K 个高频元素逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="heap" aria-label="计数 + 最小堆" aria-pressed="true"><span>计数 + 最小堆</span><small>堆里留 k 个最高频 · O(n log k)</small></button>
+<button type="button" class="method-choice" data-method="bucket" aria-label="计数 + 桶" aria-pressed="false"><span>计数 + 桶</span><small>按出现次数分桶 · O(n)</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="前 K 个高频元素执行状态">
+            <svg data-scene viewBox="0 0 600 456" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt data-label="a"></dt><dd data-value="a"></dd></div>
+              <div><dt data-label="b"></dt><dd data-value="b"></dd></div>
+              <div><dt data-label="c"></dt><dd data-value="c"></dd></div>
+            </dl>
+            <div class="calls"><strong data-side-label></strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="topk-code-title">
+          <h2 id="topk-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="heap" tabindex="0" aria-label="计数加最小堆的完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="sig">    def topKFrequent(self, nums: List[int], k: int) -&gt; List[int]:</span><span class="code-line" data-source-key="count-init">        count = {}  # num -&gt; how many times it appears</span><span class="code-line" data-source-key="count-loop">        for num in nums:</span><span class="code-line" data-source-key="count-add">            count[num] = count.get(num, 0) + 1</span><span class="code-line" data-source-key="heap-init">        heap = []  # (freq, num); heap[0] is the least frequent kept</span><span class="code-line" data-source-key="heap-loop">        for num, freq in count.items():</span><span class="code-line" data-source-key="heap-size">            if len(heap) &lt; k:</span><span class="code-line" data-source-key="heap-push">                heapq.heappush(heap, (freq, num))</span><span class="code-line" data-source-key="heap-compare">            elif freq &gt; heap[0][0]:</span><span class="code-line" data-source-key="heap-replace">                heapq.heapreplace(heap, (freq, num))</span><span class="code-line" data-source-key="heap-return">        return [num for freq, num in heap]</span></code></pre>
+          <pre data-code-scroll data-method-code="bucket" tabindex="0" aria-label="计数加桶的完整 Python 实现" hidden><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="b-sig">    def topKFrequent(self, nums: List[int], k: int) -&gt; List[int]:</span><span class="code-line" data-source-key="b-count-init">        count = {}  # num -&gt; how many times it appears</span><span class="code-line" data-source-key="b-count-loop">        for num in nums:</span><span class="code-line" data-source-key="b-count-add">            count[num] = count.get(num, 0) + 1</span><span class="code-line" data-source-key="b-init">        buckets = [[] for _ in range(len(nums) + 1)]  # buckets[f]: nums seen f times</span><span class="code-line" data-source-key="b-loop">        for num, freq in count.items():</span><span class="code-line" data-source-key="b-add">            buckets[freq].append(num)</span><span class="code-line" data-source-key="r-init">        result = []</span><span class="code-line" data-source-key="r-loop">        for freq in range(len(nums), 0, -1):</span><span class="code-line" data-source-key="r-inner">            for num in buckets[freq]:</span><span class="code-line" data-source-key="r-append">                result.append(num)</span><span class="code-line" data-source-key="r-check">                if len(result) == k:</span><span class="code-line" data-source-key="r-return">                    return result</span><span class="code-line" data-source-key="r-end">        return result</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="topk-derive"><h2 id="topk-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase": "idea", "title": "Two separate jobs", "say": "First find out how often each value appears, then pick the k values with the highest counts. The answer is unique, so there is never a tie at the cutoff to break.", "ask": {"q": "Does the output order matter?", "a": "No, any order is accepted, which is why the heap version can return the heap's list as it is."}},
+{"phase": "idea", "title": "The straightforward version", "say": "Count with a dict, sort the distinct values by count, take the first k.", "code": "class Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        count = {}\n        for num in nums:\n            count[num] = count.get(num, 0) + 1\n        ranked = sorted(count, key=count.get, reverse=True)\n        return ranked[:k]\n", "codeLabel": "Sort", "points": ["Counting is O(n). Sorting the m distinct values is O(m log m), which is O(n log n) when most values are distinct, and the problem asks for better."]},
+{"phase": "choose", "title": "How do I pick the k highest counts?", "say": "The counting pass is already O(n). Only the selection has to get cheaper.", "choices": [{"option": "Sort all m distinct values by count", "verdict": "no", "reason": "O(m log m): orders values that will never be returned."}, {"option": "Min heap capped at k, keyed by count", "verdict": "yes", "reason": "`heap[0]` is the least frequent value kept; each of the m values costs at most O(log k)."}, {"option": "Buckets indexed by count", "verdict": "yes", "reason": "A count is an integer between 1 and n, so values can be dropped into `buckets[count]` and read back from the highest count down in O(n)."}]},
+{"phase": "code", "title": "Count first", "codeLabel": "Python", "fresh": true, "say": "Both methods share the counting loop.", "notes": [{"match": "count.get(num, 0)", "note": "A missing key counts as 0, so the first occurrence stores 1 without a separate branch."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        count = {}  # num -> how many times it appears\n        for num in nums:\n            count[num] = count.get(num, 0) + 1\n        # keep the k most frequent\n"},
+{"phase": "code", "title": "Select with a capped min heap", "say": "Each entry is `(freq, num)` so the heap orders by frequency. A full heap admits a value only if it is more frequent than the root.", "notes": [{"match": "(freq, num)", "note": "Tuples compare by the first item, so the least frequent value sits at `heap[0]`; `num` only matters when counts tie."}, {"match": "elif freq > heap[0][0]", "note": "Comparing counts only. Equal counts cannot be at the cutoff because the answer is unique."}, {"match": "return [num", "note": "Any order is accepted, so no final sort."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        count = {}  # num -> how many times it appears\n        for num in nums:\n            count[num] = count.get(num, 0) + 1\n        heap = []  # (freq, num); heap[0] is the least frequent kept\n        for num, freq in count.items():\n            if len(heap) < k:\n                heapq.heappush(heap, (freq, num))\n            elif freq > heap[0][0]:\n                heapq.heapreplace(heap, (freq, num))\n        return [num for freq, num in heap]\n"},
+{"phase": "test", "title": "Dry run `[1, 1, 1, 2, 2, 3]`, k = 2", "say": "`count = {1: 3, 2: 2, 3: 1}`. Push (3, 1), push (2, 2), which sifts up to the root. (1, 3) has count 1, not above the root's 2, so it is skipped. Return [2, 1].", "focus": ["elif freq > heap[0][0]:", "return [num for freq, num in heap]"]},
+{"phase": "code", "title": "Linear time with buckets", "say": "No value can appear more than n times, so a list of n + 1 buckets covers every possible count. Walking the buckets from count n down to 1 visits values from most to least frequent.", "fresh": true, "notes": [{"match": "range(len(nums) + 1)", "note": "Index 0 stays empty; it is there so that `buckets[f]` means count f."}, {"match": "range(len(nums), 0, -1)", "note": "High counts first. Many buckets are empty, but there are only n of them."}, {"match": "if len(result) == k", "note": "Stop as soon as k values are collected."}], "code": "from typing import List\n\nclass Solution:\n    def topKFrequent(self, nums: List[int], k: int) -> List[int]:\n        count = {}  # num -> how many times it appears\n        for num in nums:\n            count[num] = count.get(num, 0) + 1\n        buckets = [[] for _ in range(len(nums) + 1)]  # buckets[f]: nums seen f times\n        for num, freq in count.items():\n            buckets[freq].append(num)\n        result = []\n        for freq in range(len(nums), 0, -1):\n            for num in buckets[freq]:\n                result.append(num)\n                if len(result) == k:\n                    return result\n        return result\n"},
+{"phase": "wrap", "title": "Complexity", "say": "Heap: O(n + m log k) time, O(m + k) space for m distinct values. Buckets: O(n) time and O(n) space, because there are n + 1 buckets and each value lands in exactly one.", "points": ["When k is close to m, the heap approaches O(n log n) and the buckets win; when k is tiny and n huge, the heap keeps only k entries besides the counts.", "Quickselect on the distinct values by count is another average O(n) option, the same idea as Kth Largest Element in an Array."]}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="topk-why"><h2 id="topk-why">为什么分两步：先计数，再选前 k</h2><p class="section-intro">“频率”不是数组里现成的值，必须先扫一遍才能知道。哈希表 <code>count</code> 把每个数映射到出现次数，一次遍历 O(n)。之后问题就变成：在 m 个 <code>(num, freq)</code> 里挑出 freq 最大的 k 个，这正是“前 K 个”问题，可以用容量为 k 的最小堆，也可以利用“频率是 1 到 n 的整数”直接分桶。</p><div class="card-grid"><article class="paper-card"><strong>堆：堆顶是“最该被淘汰的”</strong><p>堆里按 <code>(freq, num)</code> 比较，频率最低的在堆顶。新来的数频率更高，就把堆顶挤掉；否则它连保留者中最弱的都比不过，不可能进前 k。动画底部按频率排开所有比较过的数，虚线左边正好是堆里的数。</p></article><article class="paper-card"><strong>桶：频率本身就是下标</strong><p>出现次数只可能是 1 到 n，所以开 n + 1 个桶，把每个数放进 <code>buckets[freq]</code>。从 n 往下扫，先遇到的就是频率最高的数，凑满 k 个立刻返回。不需要比较，也就没有 log。</p></article></div></section>
+      <section class="section" aria-labelledby="topk-cost"><h2 id="topk-cost">复杂度与边界</h2><div class="card-grid"><article class="paper-card"><strong>Time · O(n log k) / O(n)</strong><p>计数 O(n)。堆：m 个不同的数各做最多一次 O(log k) 的堆操作。桶：放桶 O(m)，扫描 n 个桶加上取出最多 m 个数，总共 O(n)。</p></article><article class="paper-card"><strong>Space · O(m + k) / O(n)</strong><p>哈希表 O(m)。堆额外 O(k)；桶需要 n + 1 个列表。k 等于不同数字的个数时，每个数都会进入答案；题目保证答案唯一，所以第 k 名和第 k + 1 名的频率一定不同。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../kth-largest-element-in-an-array/">数组中的第 K 个最大元素</a><a href="../k-most-frequent-strings/">前 K 个高频字符串（同频按字典序）</a><a href="../movie-recommendations-top-k/">电影推荐：前 K 部</a><a href="../valid-anagram/">有效的字母异位词（计数）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#topk-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('topk-ref', { fill: '#555' });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+
+        const cases = {
+          ex1: { nums: [1, 1, 1, 2, 2, 3], k: 2 },
+          ex2: { nums: [7, 3, 3, 9, 9, 9, 5, 5, 5, 5], k: 2 },
+          ex3: { nums: [2, 2, 8, 8, 8, 1, 5, 5, 5, 5, 3], k: 3 }
+        };
+        const CASE_LABELS = [['ex1', '示例 1：[1, 1, 1, 2, 2, 3]，k = 2'], ['ex2', '示例 2：越往后越高频，k = 2'], ['ex3', '示例 3：k = 3，有上浮也有下沉']];
+        const list = values => `[${values.join(', ')}]`;
+        const tuple = e => `(${e.freq}, ${e.num})`;
+        const less = (a, b) => a.freq !== b.freq ? a.freq < b.freq : a.num < b.num;
+
+        // Shared counting pass: one frame per element of nums.
+        function countFrames(state, add, keys) {
+          add([keys.sig], '开始', `topKFrequent(nums=${list(state.nums)}, k=${state.k})`, `先数清每个数出现几次，再挑出出现次数最多的 ${state.k} 个。`);
+          add([keys.init], 'count = {}', 'count = {}', '哈希表 count：键是数字，值是它目前出现的次数。');
+          state.nums.forEach((num, i) => {
+            state.cur = i;
+            const row = state.count.find(r => r[0] === num);
+            const before = row ? row[1] : 0;
+            if (row) row[1] += 1; else state.count.push([num, 1]);
+            state.focusKey = num;
+            add([keys.loop, keys.add], `count[${num}] = ${before + 1}`, `count[${num}] = count.get(${num}, 0) + 1 = ${before} + 1 = ${before + 1}`,
+              before ? `${num} 已经在表里，次数 ${before} 加 1，变成 ${before + 1}。` : `${num} 第一次出现：count.get 返回默认值 0，加 1 后存入 count[${num}] = 1。`);
+          });
+          state.cur = null;
+          state.focusKey = null;
+        }
+
+        function buildHeapFrames(config) {
+          const frames = [];
+          const state = { method: 'heap', nums: config.nums, k: config.k, cur: null, count: [], focusKey: null, heap: null, mark: {}, focus: [], compared: 0, result: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          countFrames(state, add, { sig: 'sig', init: 'count-init', loop: 'count-loop', add: 'count-add' });
+          const k = config.k;
+          state.heap = [];
+          const heap = state.heap;
+          add(['heap-init'], 'heap = []', 'heap = []', `计数完成：${state.count.length} 个不同的数。接下来用最小堆留下次数最多的 ${k} 个；堆按 (freq, num) 比较，次数最少的在堆顶 heap[0]。`);
+          state.count.forEach(([num, freq], idx) => {
+            state.focusKey = num;
+            state.focus = [];
+            add(['heap-loop'], `(${num}, ${freq})`, `num, freq = ${num}, ${freq}`, `取出 ${num}：出现 ${freq} 次。`);
+            state.compared = idx + 1;
+            const entry = { num, freq };
+            if (heap.length < k) {
+              heap.push(entry);
+              state.mark[num] = 'in';
+              let i = heap.length - 1;
+              const p = (i - 1) >> 1;
+              const up = i > 0 && less(entry, heap[p]);
+              state.focus = i > 0 ? [i, p] : [i];
+              add(['heap-size', 'heap-push'], `heappush ${tuple(entry)}`, `len(heap) = ${i} < k = ${k}  →  heappush(heap, ${tuple(entry)})`,
+                `堆里只有 ${i} 个，还没满 ${k} 个，直接进堆：先放到末尾 heap[${i}]${i === 0 ? '，它就是堆顶。' : up ? `，比父节点 ${tuple(heap[p])} 小（次数更少），要上浮。` : `，父节点 ${tuple(heap[p])} 不比它大，不用动。`}`);
+              while (i > 0) {
+                const parent = (i - 1) >> 1;
+                if (!less(heap[i], heap[parent])) break;
+                const pv = heap[parent];
+                [heap[i], heap[parent]] = [heap[parent], heap[i]];
+                const more = parent > 0 && less(heap[parent], heap[(parent - 1) >> 1]);
+                state.focus = [parent, i];
+                add(['heap-push'], `上浮：${tuple(entry)} ↔ ${tuple(pv)}`, `${tuple(entry)} < ${tuple(pv)}  →  交换`,
+                  `heappush 内部：元组先比第一项 freq，${entry.freq}${entry.freq === pv.freq ? ` = ${pv.freq}，再比 num` : ` < ${pv.freq}`}，所以 ${tuple(entry)} 更小，和父节点交换。${parent === 0 ? '到了堆顶，停止。' : more ? '继续上浮。' : '停止。'}`);
+                i = parent;
+              }
+              return;
+            }
+            const r = heap[0];
+            state.focus = [0];
+            if (freq > r.freq) {
+              heap[0] = entry;
+              state.mark[r.num] = 'out';
+              state.mark[num] = 'in';
+              const c0 = smallerChild(heap, 0);
+              const down = c0 !== null && less(heap[c0], entry);
+              add(['heap-size', 'heap-compare', 'heap-replace'], `${num} 换掉 ${r.num}`, `freq = ${freq} > heap[0][0] = ${r.freq}  →  heapreplace(heap, ${tuple(entry)})`,
+                `堆已满。堆顶 ${tuple(r)} 是保留者里次数最少的；${num} 出现 ${freq} 次，比它多，所以 ${r.num} 被挤出前 ${k}。heapreplace 弹出 ${tuple(r)}，把 ${tuple(entry)} 放到堆顶。${c0 === null ? '' : down ? `它比较小的孩子 ${tuple(heap[c0])} 大，要下沉。` : '孩子都不比它小，不用动。'}`);
+              let i = 0;
+              for (;;) {
+                const c = smallerChild(heap, i);
+                if (c === null || !less(heap[c], heap[i])) break;
+                const cv = heap[c];
+                [heap[i], heap[c]] = [heap[c], heap[i]];
+                const next = smallerChild(heap, c);
+                const more = next !== null && less(heap[next], entry);
+                state.focus = [i, c];
+                add(['heap-replace'], `下沉：${tuple(entry)} ↔ ${tuple(cv)}`, `${tuple(entry)} > 较小的孩子 ${tuple(cv)}  →  交换`,
+                  `heapreplace 内部：和较小的孩子 ${tuple(cv)} 交换，${tuple(cv)} 上到 heap[${i}]${i === 0 ? '，成为新的堆顶' : ''}。${next === null ? '到了叶子，停止。' : more ? '继续下沉。' : '停止。'}`);
+                i = c;
+              }
+            } else {
+              state.mark[num] = 'skip';
+              add(['heap-size', 'heap-compare'], `${num} 未入选`, `freq = ${freq} > heap[0][0] = ${r.freq}  →  False`,
+                `堆已满。${num} 只出现 ${freq} 次，不比堆顶 ${tuple(r)} 的 ${r.freq} 次多：堆里 ${k} 个数都至少出现 ${r.freq} 次，${num} 进不了前 ${k}，跳过。`);
+            }
+          });
+          state.focusKey = null;
+          state.focus = [];
+          state.result = heap.map(e => e.num);
+          add(['heap-return'], `返回 ${list(state.result)}`, `return ${list(state.result)}`,
+            `堆里就是出现次数最多的 ${k} 个数。题目允许任意顺序，所以直接按堆的数组顺序取出 num：${list(state.result)}。`);
+          return frames;
+        }
+        function smallerChild(heap, i) {
+          const l = 2 * i + 1;
+          const r = l + 1;
+          if (l >= heap.length) return null;
+          return r < heap.length && less(heap[r], heap[l]) ? r : l;
+        }
+
+        function buildBucketFrames(config) {
+          const frames = [];
+          const n = config.nums.length;
+          const state = { method: 'bucket', nums: config.nums, k: config.k, cur: null, count: [], focusKey: null, buckets: null, ptr: null, scanned: [], result: null, done: false };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          countFrames(state, add, { sig: 'b-sig', init: 'b-count-init', loop: 'b-count-loop', add: 'b-count-add' });
+          state.buckets = Array.from({ length: n + 1 }, () => []);
+          add(['b-init'], `${n + 1} 个空桶`, `buckets = [[] for _ in range(${n + 1})]`, `一个数最多出现 len(nums) = ${n} 次，所以开下标 0 到 ${n} 共 ${n + 1} 个桶。buckets[f] 将存放恰好出现 f 次的数。`);
+          for (const [num, freq] of state.count) {
+            state.focusKey = num;
+            state.buckets[freq].push(num);
+            add(['b-loop', 'b-add'], `buckets[${freq}] ← ${num}`, `buckets[${freq}].append(${num})`, `${num} 出现 ${freq} 次，放进 ${freq} 号桶。${state.buckets[freq].length > 1 ? `这个桶里已经有 ${state.buckets[freq].length - 1} 个同样出现 ${freq} 次的数。` : ''}`);
+          }
+          state.focusKey = null;
+          state.result = [];
+          add(['r-init'], 'result = []', 'result = []', `从下标最大的桶往下扫：越靠右的桶，里面的数出现得越多。`);
+          let f = n;
+          while (f >= 1) {
+            if (!state.buckets[f].length) {
+              const hi = f;
+              while (f >= 1 && !state.buckets[f].length) { state.scanned.push(f); f -= 1; }
+              const lo = f + 1;
+              state.ptr = lo;
+              add(['r-loop', 'r-inner'], hi === lo ? `freq = ${hi}：空桶` : `freq = ${hi} … ${lo}：空桶`, hi === lo ? `buckets[${hi}] = []` : `buckets[${hi}] … buckets[${lo}] 都是 []`,
+                hi === lo ? `${hi} 号桶是空的：没有数恰好出现 ${hi} 次，内层循环一次也不执行。` : `${hi} 号到 ${lo} 号桶都是空的：没有数出现这么多次，内层循环一次也不执行，freq 继续往下走。`);
+              continue;
+            }
+            state.ptr = f;
+            add(['r-loop'], `freq = ${f}`, `freq = ${f}  →  buckets[${f}] = ${list(state.buckets[f])}`, `${f} 号桶不空：${state.buckets[f].join('、')} 出现了 ${f} 次，比还没扫到的桶里的数都多。`);
+            for (const num of state.buckets[f]) {
+              state.result.push(num);
+              const full = state.result.length === config.k;
+              if (full) {
+                state.done = true;
+                add(['r-inner', 'r-append', 'r-check', 'r-return'], `返回 ${list(state.result)}`, `result.append(${num}); len(result) == ${config.k}  →  return ${list(state.result)}`,
+                  `${num} 加入 result，已经凑满 k = ${config.k} 个，立即返回。更小的桶（次数更少的数）不用再看。`);
+                return frames;
+              }
+              add(['r-inner', 'r-append', 'r-check'], `result ← ${num}`, `result.append(${num}); len(result) = ${state.result.length} < ${config.k}`, `${num} 加入 result。还差 ${config.k - state.result.length} 个，继续。`);
+            }
+            state.scanned.push(f);
+            f -= 1;
+          }
+          throw new Error('k larger than the number of distinct values');
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        const NUM_Y = 46, NUM_H = 38, NUM_STEP = 46;
+        const numX = (n, i) => 300 - ((n - 1) * NUM_STEP) / 2 + i * NUM_STEP;
+        const COUNT_Y = j => 150 + j * 30;
+        const TALLY_X = t => 74 + t * 17;
+        const TREE = [[452, 178], [382, 246], [522, 246], [347, 314], [417, 314], [487, 314], [557, 314]];
+        const colX = (n, f) => 300 - (n * 46) / 2 + f * 46;
+        const BUCKET_BOTTOM = 396;
+        const RES_X = i => 352 + i * 54;
+
+        function tokens(state) {
+          const out = {};
+          state.count.forEach(([num, freq], j) => {
+            for (let t = 0; t < freq; t += 1) out[`tally:${num}:${t}`] = { x: TALLY_X(t) + 7, y: COUNT_Y(j), w: 14, h: 14 };
+          });
+          if (state.cur !== null) out['label:num'] = { x: numX(state.nums.length, state.cur), y: 0 };
+          if (state.heap) state.heap.forEach((e, i) => { out[`h:${e.num}`] = { x: TREE[i][0], y: TREE[i][1], w: 66, h: 36, text: tuple(e) }; });
+          if (state.buckets) {
+            const n = state.nums.length;
+            state.buckets.forEach((items, f) => items.forEach((num, j) => {
+              out[`b:${num}`] = { x: colX(n, f), y: BUCKET_BOTTOM - 16 - j * 27, w: 36, h: 24, text: String(num) };
+            }));
+            if (state.ptr !== null) out['label:freq'] = { x: colX(n, state.ptr), y: 0 };
+          }
+          if (state.result && state.method === 'bucket') state.result.forEach((num, i) => { out[`r:${num}`] = { x: RES_X(i), y: 178, w: 44, h: 34, text: String(num) }; });
+          return out;
+        }
+        function spawn(state, key, from) {
+          const [kind, a] = key.split(':');
+          if (kind === 'tally') return { x: numX(state.nums.length, state.cur ?? 0), y: NUM_Y + NUM_H / 2, w: 40, h: NUM_H };
+          if (kind === 'r') return from[`b:${a}`] || null;
+          const j = state.count.findIndex(r => String(r[0]) === a);
+          return { x: 39, y: COUNT_Y(j), w: 38, h: 24 };
+        }
+
+        const STATUS = { in: '在堆中', out: '被挤出', skip: '未入选' };
+        function draw(state, anim) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect, circle } = el;
+            const n = state.nums.length;
+            const to = tokens(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            const place = key => {
+              const target = to[key];
+              let start = target;
+              if (anim) start = from[key] || (key.startsWith('label') ? target : spawn(state, key, from) || target);
+              return { x: lerp(start.x, target.x, t), y: lerp(start.y, target.y, t), w: lerp(start.w ?? target.w, target.w, t), h: lerp(start.h ?? target.h, target.h, t) };
+            };
+
+            // nums row
+            text('nums-label', { x: 12, y: NUM_Y + 24, 'font-size': 12, class: 'mono', fill: MUTED }, 'nums');
+            state.nums.forEach((v, i) => {
+              const x = numX(n, i);
+              const counted = state.count.length && (state.cur === null || i <= state.cur);
+              const active = state.cur === i;
+              rect(`num-cell-${i}`, { x: x - 20, y: NUM_Y, width: 40, height: NUM_H, rx: 3, fill: PAPER, stroke: active ? INK : counted ? FAINT : DASH, 'stroke-width': active ? 2 : 1, 'stroke-dasharray': counted && !active ? '4 3' : null });
+              text(`num-val-${i}`, { x, y: NUM_Y + 25, 'text-anchor': 'middle', 'font-size': 16, fill: counted && !active ? MUTED : INK }, String(v));
+            });
+            if (to['label:num']) {
+              const x = place('label:num').x;
+              rect('num-box', { x: x - 20, y: 6, width: 40, height: 19, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text('num-text', { x, y: 19.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'num');
+              path('num-ref', { d: `M${x} 25 L${x} ${NUM_Y - 3}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#topk-ref)' });
+            }
+
+            // count hash map
+            text('count-title', { x: 12, y: 124, 'font-size': 13, fill: MUTED }, state.count.length ? 'count：数字 → 出现次数' : 'count = {}');
+            state.count.forEach(([num, freq], j) => {
+              const y = COUNT_Y(j);
+              const focus = state.focusKey === num;
+              rect(`row-focus-${num}`, { x: 14, y: y - 15, width: 262, height: 30, fill: 'none', stroke: focus ? DASH : 'none', 'stroke-dasharray': '4 3' });
+              rect(`key-${num}`, { x: 20, y: y - 12, width: 38, height: 24, rx: 3, fill: PAPER, stroke: INK, 'stroke-width': 1 });
+              text(`key-text-${num}`, { x: 39, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, fill: INK }, String(num));
+              text(`freq-${num}`, { x: TALLY_X(freq) + 4, y: y + 5, 'font-size': 13, class: 'mono', fill: INK }, `${freq}`);
+              const mark = state.mark?.[num];
+              text(`status-${num}`, { x: 272, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, STATUS[mark] || '');
+            });
+            for (const key of Object.keys(to)) {
+              if (!key.startsWith('tally:')) continue;
+              const p = place(key);
+              rect(`tok-${key}`, { x: p.x - p.w / 2, y: p.y - p.h / 2, width: p.w, height: p.h, rx: 2, fill: KEPT, stroke: INK, 'stroke-width': 1 });
+            }
+
+            if (state.method === 'heap' && state.heap) {
+              const k = state.k;
+              text('heap-title', { x: 452, y: 124, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, `heap（最多 k = ${k} 个元组）`);
+              text('heap-sub', { x: 452, y: 142, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, '(freq, num)，freq 小的在上');
+              const slots = Math.min(k, TREE.length);
+              for (let i = 1; i < slots; i += 1) {
+                const [x1, y1] = TREE[(i - 1) >> 1];
+                const [x2, y2] = TREE[i];
+                const filled = i < state.heap.length;
+                path(`edge-${i}`, { d: `M${x1} ${y1 + 18} L${x2} ${y2 - 18}`, stroke: filled ? '#333' : RULE, 'stroke-width': filled ? 1.3 : 1, 'stroke-dasharray': filled ? null : '3 4', fill: 'none' });
+              }
+              for (let i = 0; i < slots; i += 1) {
+                const [x, y] = TREE[i];
+                rect(`slot-${i}`, { x: x - 33, y: y - 18, width: 66, height: 36, rx: 4, fill: 'none', stroke: i < state.heap.length ? 'none' : RULE, 'stroke-dasharray': '3 4' });
+                const focus = state.focus.includes(i) && i < state.heap.length;
+                rect(`focus-${i}`, { x: x - 39, y: y - 24, width: 78, height: 48, rx: 6, fill: 'none', stroke: focus ? DASH : 'none', 'stroke-dasharray': '4 3' });
+                text(`slot-idx-${i}`, { x: x + 36, y: y - 20, 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
+              }
+              text('root-note', { x: 452 - 44, y: 182, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length ? 'heap[0]：次数最少' : '');
+
+              // ranked by frequency: every value compared so far
+              const compared = state.count.slice(0, state.compared).map(([num, freq], order) => ({ num, freq, order })).sort((a, b) => b.freq - a.freq || a.order - b.order);
+              const RY = 410;
+              text('rank-title', { x: 300, y: RY - 24, 'font-size': 12, fill: MUTED }, compared.length ? '比较过的数，按次数从高到低（虚线左边 = 堆里）' : '');
+              const RX = i => 316 + i * 54;
+              compared.forEach((item, i) => {
+                const top = i < k;
+                rect(`rank-cell-${i}`, { x: RX(i) - 24, y: RY - 14, width: 48, height: 28, rx: 3, fill: top ? KEPT : PAPER, stroke: top ? INK : FAINT, 'stroke-width': 1, 'stroke-dasharray': top ? null : '4 3' });
+                text(`rank-val-${i}`, { x: RX(i), y: RY + 5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: top ? INK : MUTED }, `${item.num}×${item.freq}`);
+              });
+              if (compared.length > k) {
+                const cx = (RX(k - 1) + RX(k)) / 2;
+                path('rank-cut', { d: `M${cx} ${RY - 20} L${cx} ${RY + 20}`, stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '4 3', fill: 'none' });
+              }
+            }
+
+            if (state.method === 'bucket' && state.buckets) {
+              text('bucket-title', { x: 12, y: 316, 'font-size': 13, fill: MUTED }, 'buckets[f]：恰好出现 f 次的数');
+              state.buckets.forEach((items, f) => {
+                const x = colX(n, f);
+                const scanned = state.scanned.includes(f);
+                const current = state.ptr === f;
+                path(`col-${f}`, { d: `M${x - 21} 330 L${x - 21} ${BUCKET_BOTTOM} L${x + 21} ${BUCKET_BOTTOM} L${x + 21} 330`, stroke: current ? INK : scanned ? RULE : FAINT, 'stroke-width': current ? 2 : 1, 'stroke-dasharray': scanned && !current ? '3 4' : null, fill: 'none' });
+                text(`col-idx-${f}`, { x, y: BUCKET_BOTTOM + 15, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: current ? INK : MUTED }, `[${f}]`);
+              });
+              if (to['label:freq']) {
+                const x = place('label:freq').x;
+                path('freq-ref', { d: `M${x} 433 L${x} ${BUCKET_BOTTOM + 21}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#topk-ref)' });
+                rect('freq-box', { x: x - 28, y: 433, width: 56, height: 19, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+                text('freq-text', { x, y: 446.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `freq=${state.ptr}`);
+              }
+              if (state.result) {
+                text('res-title', { x: 330, y: 124, 'font-size': 13, fill: MUTED }, `result（凑满 k = ${state.k} 个就返回）`);
+                for (let i = 0; i < state.k; i += 1) rect(`res-slot-${i}`, { x: RES_X(i) - 22, y: 161, width: 44, height: 34, rx: 3, fill: 'none', stroke: i < state.result.length ? 'none' : RULE, 'stroke-dasharray': '3 4' });
+              }
+            }
+
+            // value tokens (heap tuples, bucket items, result items)
+            for (const key of Object.keys(to)) {
+              if (key.startsWith('label') || key.startsWith('tally')) continue;
+              const tok = to[key];
+              const p = place(key);
+              const strong = (key.startsWith('h:') && state.result) || (key.startsWith('r:') && state.done);
+              rect(`tok-${key}`, { x: p.x - p.w / 2, y: p.y - p.h / 2, width: p.w, height: p.h, rx: 4, fill: KEPT, stroke: INK, 'stroke-width': strong ? 2.4 : 1.2 });
+              text(`tokv-${key}`, { x: p.x, y: p.y + 5, 'text-anchor': 'middle', 'font-size': key.startsWith('h:') ? 13 : 14, class: key.startsWith('h:') ? 'mono' : '', fill: INK }, tok.text);
+            }
+            if (anim) {
+              for (const key of Object.keys(from)) {
+                if (to[key] || key.startsWith('label') || key.startsWith('tally')) continue;
+                const f = from[key];
+                const op = 1 - t;
+                rect(`tok-${key}`, { x: f.x - f.w / 2, y: f.y - f.h / 2 - 18 * t, width: f.w, height: f.h, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-dasharray': '4 3', opacity: op });
+                text(`tokv-${key}`, { x: f.x, y: f.y + 5 - 18 * t, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED, opacity: op }, f.text || '');
+              }
+            }
+            const done = state.method === 'heap' ? state.result : state.done ? state.result : null;
+            text('result-text', { x: 590, y: state.method === 'heap' ? 446 : 228, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, done ? `返回 ${list(done)}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const counted = state.count.length;
+          const rows = state.method === 'heap'
+            ? [['k', String(state.k)], ['len(count)', String(counted)], ['heap[0]', state.heap && state.heap.length ? tuple(state.heap[0]) : '—']]
+            : [['k', String(state.k)], ['len(count)', String(counted)], ['len(result)', state.result ? String(state.result.length) : '—']];
+          ['a', 'b', 'c'].forEach((slot, i) => {
+            $(`[data-label="${slot}"]`).textContent = rows[i][0];
+            $(`[data-value="${slot}"]`).textContent = rows[i][1];
+          });
+          const dict = `{${state.count.map(([num, freq]) => `${num}: ${freq}`).join(', ')}}`;
+          if (state.method === 'heap' && state.heap) {
+            $('[data-side-label]').textContent = state.result ? '结果' : 'heap（数组）';
+            $('[data-side]').textContent = state.result ? list(state.result) : list(state.heap.map(tuple));
+          } else if (state.method === 'bucket' && state.result) {
+            $('[data-side-label]').textContent = 'result';
+            $('[data-side]').textContent = list(state.result);
+          } else {
+            $('[data-side-label]').textContent = 'count';
+            $('[data-side]').textContent = dict;
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState || beforeState.method !== state.method) return;
+            const from = tokens(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 380, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...CASE_LABELS.map(([key, label]) => new Option(label, key)));
+        const requested = new URLSearchParams(location.search).get('case');
+        if (requested && requested in cases) select.value = requested;
+        let method = 'heap';
+        const install = initial => {
+          motion.cancel();
+          const config = cases[select.value];
+          const frames = method === 'bucket' ? buildBucketFrames(config) : buildHeapFrames(config);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const syncCaseUrl = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+        };
+        const useMethod = value => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+          svg.setAttribute('aria-label', method === 'bucket'
+            ? '上方是 nums；左边是哈希表 count，每个小方块代表一次出现；下方是按出现次数编号的桶，freq 标签指向正在扫描的桶；右上是 result'
+            : '上方是 nums；左边是哈希表 count，每个小方块代表一次出现；右边是按 (freq, num) 排序的最小堆；底部按出现次数排开比较过的数，虚线左边正好是堆里的数');
+          syncCaseUrl();
+        };
+        select.addEventListener('change', () => { syncCaseUrl(); install(false); });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'heap', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+        window.__topkCases = { cases, buildHeapFrames, buildBucketFrames };
+      })();
+    </script>
+  </body>
+</html>

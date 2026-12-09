@@ -114,6 +114,8 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Task Scheduler / 任务调度器](https://junjiearaoxiong.github.io/algorithm-visuals/task-scheduler/)
 - [Process Tasks Using Servers / 使用服务器处理任务](https://junjiearaoxiong.github.io/algorithm-visuals/process-tasks-using-servers/)
 - [Movie Recommendations: Top K / 电影推荐：前 K 部](https://junjiearaoxiong.github.io/algorithm-visuals/movie-recommendations-top-k/)
+- [Kth Largest Element in an Array / 数组中的第 K 个最大元素](https://junjiearaoxiong.github.io/algorithm-visuals/kth-largest-element-in-an-array/)
+- [Top K Frequent Elements / 前 K 个高频元素](https://junjiearaoxiong.github.io/algorithm-visuals/top-k-frequent-elements/)
 
 ### 09 · Intervals / 区间
 

@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Kth Largest Element in an Array 数组中的第 K 个最大元素：容量为 k 的最小堆里装着目前最大的 k 个数，堆顶 heap[0] 就是第 k 大，逐帧演示 heappush 上浮和 heapreplace 下沉；第二种解法快速选择把数按 pivot 分成 bigger / equal / smaller 三组，只保留第 k 名所在的一组。" />
+    <title>Kth Largest Element in an Array · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      [data-method-code][hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="kth-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Kth Largest Element in an Array · 数组中的第 K 个最大元素</h1></div></header>
+      <p class="problem">Given an integer array <code>nums</code> and an integer <code>k</code>, return the <code>k</code>th largest element. It is the kth largest in sorted order, not the kth distinct value, so duplicates each take a place. Can you solve it without sorting?<span lang="zh-CN">示例：nums = [3, 2, 1, 5, 6, 4]，k = 2，返回 5；nums = [3, 2, 3, 1, 2, 4, 5, 5, 6]，k = 4，返回 4（两个 5 各占一个名次）。1 ≤ k ≤ len(nums) ≤ 10^5。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="第 K 个最大元素逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="heap" aria-label="最小堆" aria-pressed="true"><span>最小堆</span><small>只留最大的 k 个 · O(n log k)</small></button>
+<button type="button" class="method-choice" data-method="quick" aria-label="快速选择" aria-pressed="false"><span>快速选择</span><small>按 pivot 三分 · 平均 O(n)</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="第 K 个最大元素执行状态">
+            <svg data-scene viewBox="0 0 600 450" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt data-label="a"></dt><dd data-value="a"></dd></div>
+              <div><dt data-label="b"></dt><dd data-value="b"></dd></div>
+              <div><dt data-label="c"></dt><dd data-value="c"></dd></div>
+            </dl>
+            <div class="calls"><strong data-side-label></strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="kth-code-title">
+          <h2 id="kth-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="heap" tabindex="0" aria-label="最小堆解法的完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="h-sig">    def findKthLargest(self, nums: List[int], k: int) -&gt; int:</span><span class="code-line" data-source-key="h-init">        heap = []  # min heap: the k largest numbers seen so far</span><span class="code-line" data-source-key="h-loop">        for num in nums:</span><span class="code-line" data-source-key="h-size">            if len(heap) &lt; k:</span><span class="code-line" data-source-key="h-push">                heapq.heappush(heap, num)</span><span class="code-line" data-source-key="h-compare">            elif num &gt; heap[0]:</span><span class="code-line" data-source-key="h-replace">                heapq.heapreplace(heap, num)  # pop heap[0], then push num</span><span class="code-line" data-source-key="h-return">        return heap[0]  # the smallest of the k largest</span></code></pre>
+          <pre data-code-scroll data-method-code="quick" tabindex="0" aria-label="快速选择解法的完整 Python 实现" hidden><code><span class="code-line">import random</span><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">class Solution:</span><span class="code-line" data-source-key="q-sig">    def findKthLargest(self, nums: List[int], k: int) -&gt; int:</span><span class="code-line" data-source-key="q-while">        while True:</span><span class="code-line" data-source-key="q-pivot">            pivot = random.choice(nums)</span><span class="code-line" data-source-key="q-bigger">            bigger = [x for x in nums if x &gt; pivot]</span><span class="code-line" data-source-key="q-equal">            equal = [x for x in nums if x == pivot]</span><span class="code-line" data-source-key="q-smaller">            smaller = [x for x in nums if x &lt; pivot]</span><span class="code-line" data-source-key="q-if">            if k &lt;= len(bigger):</span><span class="code-line" data-source-key="q-keep-big">                nums = bigger  # the kth largest is one of the bigger</span><span class="code-line" data-source-key="q-elif">            elif k &lt;= len(bigger) + len(equal):</span><span class="code-line" data-source-key="q-return">                return pivot</span><span class="code-line" data-source-key="q-else">            else:</span><span class="code-line" data-source-key="q-k">                k -= len(bigger) + len(equal)</span><span class="code-line" data-source-key="q-keep-small">                nums = smaller</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="kth-derive"><h2 id="kth-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase": "idea", "title": "Restate: kth largest counts duplicates", "say": "Sort `nums` from largest to smallest and read position k − 1. Duplicates each take their own position, so in `[3, 2, 3, 1, 2, 4, 5, 5, 6]` the order is 6, 5, 5, 4, … and the 4th largest is 4, not 3.", "ask": {"q": "Is k always valid?", "a": "Yes, `1 <= k <= len(nums)`, so the answer always exists and I never need an empty-input branch."}},
+{"phase": "idea", "title": "The one-liner", "say": "Sorting answers it directly.", "code": "class Solution:\n    def findKthLargest(self, nums: List[int], k: int) -> int:\n        return sorted(nums, reverse=True)[k - 1]\n", "codeLabel": "Sort", "points": ["O(n log n) time and O(n) memory for the sorted copy.", "It orders all n numbers, although only one position is asked for. That wasted order is what the faster methods skip."]},
+{"phase": "choose", "title": "What do I really need to know?", "say": "The kth largest is the smallest member of the top k. So I only need the top k as a group, plus quick access to its smallest member.", "choices": [{"option": "Sort everything", "verdict": "no", "reason": "O(n log n); it also orders the n − k numbers that can never be the answer."}, {"option": "Max heap of all n, pop k − 1 times", "verdict": "no", "reason": "`heapify` is O(n) and the pops O(k log n), but it keeps all n numbers in memory."}, {"option": "Min heap capped at k", "verdict": "yes", "reason": "`heap[0]` is the smallest of the k largest so far: exactly the kth largest. Each number costs at most O(log k), memory O(k)."}, {"option": "Quickselect", "verdict": "yes", "reason": "Average O(n): partition around a pivot and keep only the side that holds position k. Shown as the second method."}]},
+{"phase": "code", "title": "Plan as comments", "codeLabel": "Python", "fresh": true, "say": "The heap version is a scan with one decision per number.", "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def findKthLargest(self, nums: List[int], k: int) -> int:\n        # 1. heap keeps the k largest numbers seen so far\n        # 2. fewer than k kept: every number gets in\n        # 3. heap full: num gets in only if it beats heap[0]\n        # 4. heap[0] is the kth largest\n"},
+{"phase": "code", "title": "Fill in the scan", "say": "While the heap is short I push. Once it holds k numbers, `heap[0]` is the gatekeeper: a number larger than it replaces it, anything else can never be in the top k.", "notes": [{"match": "elif num > heap[0]", "note": "Strictly greater: an equal number would only swap one copy of the same value for another."}, {"match": "heapreplace", "note": "Pops the root and pushes `num` in one O(log k) sift, so the heap never grows past k."}, {"match": "return heap[0]", "note": "The k kept numbers are the k largest; their minimum is the kth largest."}], "code": "import heapq\nfrom typing import List\n\nclass Solution:\n    def findKthLargest(self, nums: List[int], k: int) -> int:\n        heap = []  # min heap: the k largest numbers seen so far\n        for num in nums:\n            if len(heap) < k:\n                heapq.heappush(heap, num)\n            elif num > heap[0]:\n                heapq.heapreplace(heap, num)  # pop heap[0], then push num\n        return heap[0]  # the smallest of the k largest\n"},
+{"phase": "test", "title": "Dry run `[3, 2, 1, 5, 6, 4]`, k = 2", "say": "Push 3, push 2 (it sifts up to the root). 1 is not above 2: dropped. 5 replaces 2, 6 replaces 3, and 4 is not above 5: dropped. The heap holds {5, 6} and `heap[0]` is 5.", "focus": ["elif num > heap[0]:", "return heap[0]"]},
+{"phase": "test", "title": "Edge cases", "say": "`k = 1` keeps only the maximum; `k = len(nums)` never compares and returns the minimum. Duplicates need nothing special: in the second example the heap ends as [4, 5, 5, 6], and its root 4 is the answer.", "focus": ["if len(heap) < k:"]},
+{"phase": "wrap", "title": "Complexity, and going below O(n log k)", "say": "Time O(n log k): each number costs at most one push or replace on a heap of size k. Space O(k).", "ask": {"q": "Can you avoid the log factor?", "a": "Quickselect: choose a random pivot, split the numbers into bigger, equal and smaller, and continue only in the group whose rank range contains k. On average each round keeps a constant fraction, so the total work is n + n/2 + … = O(n). Worst case is O(n²) with unlucky pivots, which random choice makes very unlikely."}, "points": ["The three-way split keeps the duplicates of the pivot together, so an array full of equal values finishes in one round instead of degrading."]}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="kth-why"><h2 id="kth-why">为什么 heap[0] 就是第 k 大</h2><p class="section-intro">不变量：扫描完前若干个数后，<code>heap</code> 里正好是其中最大的 <code>min(k, 已扫描个数)</code> 个数（动画底部的“已扫描的数，从大到小”一行就是这句话的图示，虚线左边恰好是堆里的数）。新数 <code>num</code> 如果不比 <code>heap[0]</code> 大，堆里已有 k 个数都 ≥ 它，它最多排第 k + 1，永远进不了前 k；如果比 <code>heap[0]</code> 大，被换掉的 <code>heap[0]</code> 现在有 k 个数比它大，也永远回不来。扫描结束时堆里是全体最大的 k 个，它们中最小的 <code>heap[0]</code> 就是第 k 大。</p><div class="card-grid"><article class="paper-card"><strong>为什么用最小堆，不用最大堆</strong><p>我们要随时淘汰“前 k 名里最弱的那个”，所以它必须在堆顶，取它只要 O(1)。用最大堆装全部 n 个数再弹 k − 1 次也行，但要 O(n) 的内存。</p></article><article class="paper-card"><strong>上浮和下沉在做什么</strong><p>堆只保证“父 ≤ 子”。<code>heappush</code> 把新数放到末尾，比父小就交换（上浮）；<code>heapreplace</code> 把新数放到堆顶，比较小的孩子大就交换（下沉）。每次最多走一条根到叶的路径，k 个数的堆高约 log k。</p></article></div></section>
+      <section class="section" aria-labelledby="kth-quick"><h2 id="kth-quick">快速选择：只走有第 k 名的那一边</h2><p class="section-intro">切换到第二种解法。<code>bigger</code> 里每个数都比 <code>pivot</code> 大，所以它们正好占据名次 1 到 len(bigger)；<code>equal</code> 占接下来的 len(equal) 个名次；<code>smaller</code> 占剩下的。只要看 k 落在哪个名次区间，就知道答案在哪一组，另外两组整组丢掉。进入 <code>smaller</code> 时，前面 len(bigger) + len(equal) 个更大的数已经被扔掉，所以 k 要减去它们。</p><div class="card-grid"><article class="paper-card"><strong>Time · 平均 O(n)，最坏 O(n²)</strong><p>每轮扫描当前的数一次。随机 pivot 平均把规模砍掉一个常数比例，n + n/2 + n/4 + … ≤ 2n。每次都选到最大或最小值时退化成 O(n²)，随机选择让这种情况几乎不会发生。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>这个写法为三组建新列表，便于看清每一步；原地分区（Lomuto / Hoare）可以把额外空间降到 O(1)。三分法把和 pivot 相等的数放在一起，全是重复值的数组一轮就结束。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../top-k-frequent-elements/">前 K 个高频元素</a><a href="../k-most-frequent-strings/">前 K 个高频字符串</a><a href="../movie-recommendations-top-k/">电影推荐：前 K 部</a><a href="../median-of-an-integer-stream/">整数流的中位数（双堆）</a><a href="../dutch-national-flag/">荷兰国旗（三分区）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#kth-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('kth-ref', { fill: '#555' });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+
+        const cases = {
+          ex1: { nums: [3, 2, 1, 5, 6, 4], k: 2, pivots: [4, 6, 5] },
+          ex2: { nums: [3, 2, 3, 1, 2, 4, 5, 5, 6], k: 4, pivots: [3, 5, 4] },
+          asc: { nums: [1, 2, 3, 4, 5, 6, 7], k: 3, pivots: [2, 6, 5] }
+        };
+        const CASE_LABELS = {
+          heap: [['ex1', '示例 1：[3, 2, 1, 5, 6, 4]，k = 2'], ['ex2', '示例 2：有重复值，k = 4'], ['asc', '示例 3：升序输入，每个数都要进堆']],
+          quick: [['ex1', '示例 1：[3, 2, 1, 5, 6, 4]，k = 2'], ['ex2', '示例 2：有重复值，k = 4'], ['asc', '示例 3：[1 … 7]，k = 3']]
+        };
+        const list = values => `[${values.join(', ')}]`;
+        const span = (lo, hi) => lo === hi ? `名次 ${lo}` : `名次 ${lo}–${hi}`;
+
+        // ---------- Method 1: capped min heap, with each sift swap as its own frame ----------
+        function buildHeapFrames(config) {
+          const frames = [];
+          const k = config.k;
+          const state = { method: 'heap', k, nums: config.nums, cur: null, heap: [], mark: {}, seen: 0, focus: [], cmpRoot: false, result: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const heap = state.heap;
+          add(['h-sig'], '开始', `findKthLargest(nums=${list(config.nums)}, k=${k})`, `要找第 ${k} 大。思路：扫描时只留下目前最大的 ${k} 个数，它们里面最小的那个就是第 ${k} 大。`);
+          add(['h-init'], 'heap = []', 'heap = []', `最小堆：父节点 ≤ 子节点，所以 heap[0] 永远是堆里最小的数。堆里最多放 k = ${k} 个。`);
+          config.nums.forEach((x, id) => {
+            state.cur = id;
+            state.focus = [];
+            state.cmpRoot = false;
+            add(['h-loop'], `num = ${x}`, `num = nums[${id}] = ${x}`, `取出下一个数 ${x}。`);
+            state.seen = id + 1;
+            if (heap.length < k) {
+              heap.push({ id, v: x });
+              state.mark[id] = 'in';
+              let i = heap.length - 1;
+              const p = (i - 1) >> 1;
+              const needUp = i > 0 && x < heap[p].v;
+              state.focus = i > 0 ? [i, p] : [i];
+              add(['h-size', 'h-push'], `heappush ${x}`, `len(heap) = ${i} < k = ${k}  →  heappush(heap, ${x})`,
+                `堆里只有 ${i} 个数，还没凑满 ${k} 个，${x} 一定先收下。heappush 先把它放到末尾 heap[${i}]${i === 0 ? '，它也是唯一的数，就是堆顶。' : needUp ? `，再和父节点 heap[${p}] = ${heap[p].v} 比：${x} 更小，要上浮。` : `，父节点 heap[${p}] = ${heap[p].v} ≤ ${x}，不用动。`}`);
+              while (i > 0) {
+                const parent = (i - 1) >> 1;
+                if (!(heap[i].v < heap[parent].v)) break;
+                const pv = heap[parent].v;
+                [heap[i], heap[parent]] = [heap[parent], heap[i]];
+                const at = parent;
+                const more = at > 0 && heap[at].v < heap[(at - 1) >> 1].v;
+                state.focus = [at, i];
+                add(['h-push'], `上浮：${x} ↔ ${pv}`, `heap[${i}] = ${x} < heap[${parent}] = ${pv}  →  交换`,
+                  `heappush 内部：${x} 比父节点 ${pv} 小，两者交换，${x} 上到 heap[${at}]。${at === 0 ? '到了堆顶，停止。' : more ? '它还比新的父节点小，继续上浮。' : `新的父节点 ${heap[(at - 1) >> 1].v} ≤ ${x}，停止。`}`);
+                i = at;
+              }
+              return;
+            }
+            const r = heap[0];
+            state.cmpRoot = true;
+            state.focus = [0];
+            if (x > r.v) {
+              heap[0] = { id, v: x };
+              state.mark[r.id] = 'out';
+              state.mark[id] = 'in';
+              const kid = smallerChild(heap, 0);
+              const needDown = kid !== null && heap[kid].v < x;
+              add(['h-size', 'h-compare', 'h-replace'], `${x} 换掉堆顶 ${r.v}`, `${x} > heap[0] = ${r.v}  →  heapreplace(heap, ${x})`,
+                `堆已满。heap[0] = ${r.v} 是目前前 ${k} 大里最小的，${x} 比它大，所以 ${r.v} 被挤出前 ${k} 名。heapreplace 弹出 ${r.v}，把 ${x} 放到堆顶。${kid === null ? '堆只有一个数，不用调整。' : needDown ? `${x} 比较小的孩子 ${heap[kid].v} 大，要下沉。` : `两个孩子都 ≥ ${x}，堆性质已满足。`}`);
+              let i = 0;
+              for (;;) {
+                const c = smallerChild(heap, i);
+                if (c === null || !(heap[c].v < heap[i].v)) break;
+                const cv = heap[c].v;
+                [heap[i], heap[c]] = [heap[c], heap[i]];
+                const next = smallerChild(heap, c);
+                const more = next !== null && heap[next].v < x;
+                state.focus = [i, c];
+                state.cmpRoot = false;
+                add(['h-replace'], `下沉：${x} ↔ ${cv}`, `heap[${i}] = ${x} > 较小的孩子 heap[${c}] = ${cv}  →  交换`,
+                  `heapreplace 内部：${x} 比较小的孩子 ${cv} 大，交换，较小的 ${cv} 上到 heap[${i}]。${next === null ? `${x} 到了叶子，停止。` : more ? '还比孩子大，继续下沉。' : `孩子都 ≥ ${x}，停止。`}现在堆顶是 ${heap[0].v}。`);
+                i = c;
+              }
+            } else {
+              state.mark[id] = 'drop';
+              add(['h-size', 'h-compare'], `${x} 丢弃`, `len(heap) = ${k}；${x} > heap[0] = ${r.v}  →  False`,
+                `堆已满。${x} ${x === r.v ? '等于' : '小于'} heap[0] = ${r.v}：堆里的 ${k} 个数都 ≥ ${r.v} ≥ ${x}，${x} 最多排第 ${k + 1}，不可能进前 ${k}，直接丢掉，堆不变。`);
+            }
+          });
+          state.cur = null;
+          state.focus = [0];
+          state.cmpRoot = false;
+          state.result = heap[0].v;
+          add(['h-return'], `返回 ${heap[0].v}`, `return heap[0]  # ${heap[0].v}`,
+            `扫描结束。堆里是全体最大的 ${k} 个数 ${list(sortedDesc(heap.map(e => e.v)))}，其中最小的 heap[0] = ${heap[0].v} 就是第 ${k} 大。`);
+          return frames;
+        }
+        function smallerChild(heap, i) {
+          const l = 2 * i + 1;
+          const r = l + 1;
+          if (l >= heap.length) return null;
+          return r < heap.length && heap[r].v < heap[l].v ? r : l;
+        }
+        const sortedDesc = values => [...values].sort((a, b) => b - a);
+
+        // ---------- Method 2: quickselect with a three-way split ----------
+        function buildQuickFrames(config) {
+          const frames = [];
+          const state = { method: 'quick', k: config.k, round: 0, row: config.nums.map((v, id) => ({ id, v })), pivot: null, pivotId: null, groups: null, filled: [], showK: false, pick: null, history: [], result: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          add(['q-sig'], '开始', `findKthLargest(nums=${list(config.nums)}, k=${config.k})`, `要找第 ${config.k} 大，但不排序。每一轮用一个 pivot 把数分成三组，只留下第 ${config.k} 名所在的那一组。`);
+          for (let round = 0; ; round += 1) {
+            if (round >= config.pivots.length) throw new Error('pivot script ran out');
+            state.round = round + 1;
+            state.pivot = null;
+            state.pivotId = null;
+            state.groups = null;
+            state.filled = [];
+            state.showK = false;
+            state.pick = null;
+            const values = state.row.map(e => e.v);
+            add(['q-while'], `第 ${round + 1} 轮`, `nums = ${list(values)}，k = ${state.k}`, `第 ${round + 1} 轮：在这 ${values.length} 个数里找第 ${state.k} 大。`);
+            const pivot = config.pivots[round];
+            const chosen = state.row.find(e => e.v === pivot);
+            state.pivot = pivot;
+            state.pivotId = chosen.id;
+            state.groups = {
+              bigger: state.row.filter(e => e.v > pivot),
+              equal: state.row.filter(e => e.v === pivot),
+              smaller: state.row.filter(e => e.v < pivot)
+            };
+            const g = state.groups;
+            const [b, e, s] = [g.bigger.length, g.equal.length, g.smaller.length];
+            add(['q-pivot'], `pivot = ${pivot}`, `pivot = random.choice(nums)  # ${pivot}`, `随机挑一个数当 pivot。这个示例里选到了 ${pivot}（真实运行每次可能不同，结果一样）。下面按它把数分成三组。`);
+            state.filled = ['bigger'];
+            add(['q-bigger'], `bigger：${b} 个`, `bigger = ${list(g.bigger.map(x => x.v))}`, b ? `比 ${pivot} 大的数有 ${b} 个。它们比其余所有数都大，所以正好占名次第 1 到第 ${b} 大（组内顺序不重要）。` : `没有比 ${pivot} 大的数，bigger 是空的：${pivot} 就是这些数里最大的。`);
+            state.filled = ['bigger', 'equal'];
+            add(['q-equal'], `equal：${e} 个`, `equal = ${list(g.equal.map(x => x.v))}`, `等于 ${pivot} 的数有 ${e} 个，占名次第 ${b + 1}${e > 1 ? ` 到第 ${b + e}` : ''} 大。${e > 1 ? `重复的 ${pivot} 各占一个名次。` : ''}`);
+            state.filled = ['bigger', 'equal', 'smaller'];
+            add(['q-smaller'], `smaller：${s} 个`, `smaller = ${list(g.smaller.map(x => x.v))}`, s ? `比 ${pivot} 小的数有 ${s} 个，占最后的名次第 ${b + e + 1} 到第 ${b + e + s} 大。` : `没有比 ${pivot} 小的数，smaller 是空的。`);
+            state.showK = true;
+            const kept = name => state.row.filter(x => !g[name].some(y => y.id === x.id)).map(x => x.v);
+            if (state.k <= b) {
+              state.pick = 'bigger';
+              add(['q-if'], `k = ${state.k} 在 bigger 里`, `k = ${state.k} <= len(bigger) = ${b}  →  True`, `bigger 占${span(1, b)}，第 ${state.k} 名就在其中，所以答案是 bigger 里的某个数。`);
+              const dropped = kept('bigger');
+              state.history.push(`第 ${round + 1} 轮 · pivot ${pivot}：丢掉 equal 和 smaller ${list(dropped)}，k 仍是 ${state.k}`);
+              state.row = g.bigger;
+              state.groups = null; state.filled = []; state.showK = false; state.pick = null; state.pivot = null; state.pivotId = null;
+              add(['q-keep-big'], 'nums = bigger', `nums = ${list(state.row.map(x => x.v))}`, `只保留 bigger，丢掉 ${dropped.length} 个数。k 不变：比答案大的数全都在 bigger 里，所以它在 bigger 中仍是第 ${state.k} 大。`);
+              continue;
+            }
+            if (state.k <= b + e) {
+              state.pick = 'equal';
+              add(['q-if', 'q-elif'], `k = ${state.k} 在 equal 里`, `k = ${state.k} > ${b}；k <= ${b} + ${e} = ${b + e}  →  True`, `bigger 只占到名次 ${b}，equal 占${span(b + 1, b + e)}，第 ${state.k} 名在其中。equal 里每个数都等于 ${pivot}，所以答案就是 ${pivot}。`);
+              state.result = pivot;
+              add(['q-return'], `返回 ${pivot}`, `return pivot  # ${pivot}`, `第 ${config.k} 大是 ${pivot}。总共只做了 ${round + 1} 轮分组，从来没有把数组排好序。`);
+              return frames;
+            }
+            state.pick = 'smaller';
+            add(['q-if', 'q-elif', 'q-else'], `k = ${state.k} 在 smaller 里`, `k = ${state.k} > len(bigger) + len(equal) = ${b + e}  →  else`, `bigger 和 equal 只占到名次 ${b + e}，smaller 占${span(b + e + 1, b + e + s)}，第 ${state.k} 名在其中，所以答案是 smaller 里的某个数。`);
+            const before = state.k;
+            state.k -= b + e;
+            add(['q-k'], `k：${before} → ${state.k}`, `k -= ${b} + ${e}  # k = ${state.k}`, `bigger 和 equal 的 ${b + e} 个数都比答案大，接下来要扔掉它们。原来的第 ${before} 名，在 smaller 里只排第 ${before} − ${b + e} = ${state.k} 名。`);
+            const dropped = kept('smaller');
+            state.history.push(`第 ${round + 1} 轮 · pivot ${pivot}：丢掉 bigger 和 equal ${list(dropped)}，k ${before} → ${state.k}`);
+            state.row = g.smaller;
+            state.groups = null; state.filled = []; state.showK = false; state.pick = null; state.pivot = null; state.pivotId = null;
+            add(['q-keep-small'], 'nums = smaller', `nums = ${list(state.row.map(x => x.v))}`, `只保留 smaller，丢掉 ${dropped.length} 个数，在剩下的 ${state.row.length} 个数里找第 ${state.k} 大。`);
+          }
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        // Variable label (rounded box) with a short gray reference arrow down to its target.
+        function varLabel(el, key, name, x, targetTop, opacity = 1) {
+          const w = Math.max(40, name.length * 8 + 16);
+          el.rect(`${key}-box`, { x: x - w / 2, y: 6, width: w, height: 19, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1, opacity });
+          el.text(`${key}-text`, { x, y: 19.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK, opacity }, name);
+          el.path(`${key}-ref`, { d: `M${x} 25 L${x} ${targetTop - 3}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#kth-ref)', opacity });
+        }
+
+        // Heap method geometry
+        const TREE = [[175, 192], [95, 254], [255, 254], [55, 316], [135, 316], [215, 316], [295, 316]];
+        const NUM_Y = 48, NUM_H = 40;
+        const numX = (n, i) => { const step = 52; return 300 - ((n - 1) * step) / 2 + i * step; };
+        const ARR_X = i => 384 + i * 50;
+        const ARR_Y = 192;
+
+        function heapTokens(state) {
+          const out = {};
+          state.heap.forEach((e, i) => {
+            out[`t:${e.id}`] = { x: TREE[i][0], y: TREE[i][1], v: e.v, shape: 'circle' };
+            out[`a:${e.id}`] = { x: ARR_X(i), y: ARR_Y, v: e.v, shape: 'box' };
+          });
+          if (state.cur !== null) out['label:num'] = { x: numX(state.nums.length, state.cur), y: 0, shape: 'label' };
+          return out;
+        }
+        function heapSpawn(state, key) {
+          const id = Number(key.split(':')[1]);
+          return { x: numX(state.nums.length, id), y: NUM_Y + NUM_H / 2 };
+        }
+
+        const STATUS = { in: '在堆中', out: '被挤出', drop: '丢弃' };
+        function drawHeap(state, anim) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect, circle } = el;
+            const n = state.nums.length;
+            text('nums-label', { x: 12, y: NUM_Y + 25, 'font-size': 12, class: 'mono', fill: MUTED }, 'nums');
+            state.nums.forEach((v, i) => {
+              const x = numX(n, i);
+              const mark = state.mark[i];
+              const active = state.cur === i;
+              rect(`num-cell-${i}`, { x: x - 22, y: NUM_Y, width: 44, height: NUM_H, rx: 3, fill: mark === 'in' ? KEPT : PAPER, stroke: active ? INK : mark === 'drop' || mark === 'out' ? FAINT : DASH, 'stroke-width': active ? 2 : 1, 'stroke-dasharray': mark === 'drop' || mark === 'out' ? '4 3' : null });
+              text(`num-val-${i}`, { x, y: NUM_Y + 26, 'text-anchor': 'middle', 'font-size': 16, fill: mark === 'drop' || mark === 'out' ? MUTED : INK }, String(v));
+              text(`num-idx-${i}`, { x, y: NUM_Y + NUM_H + 14, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
+              text(`num-status-${i}`, { x, y: NUM_Y + NUM_H + 29, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, STATUS[mark] || '');
+            });
+
+            // heap tree skeleton: empty slots up to k, edges between filled slots
+            text('heap-title', { x: 175, y: 150, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, `heap（最小堆，最多 k = ${state.k} 个）`);
+            const slots = Math.min(state.k, TREE.length);
+            for (let i = 1; i < slots; i += 1) {
+              const [x1, y1] = TREE[(i - 1) >> 1];
+              const [x2, y2] = TREE[i];
+              const filled = i < state.heap.length;
+              const len = Math.hypot(x2 - x1, y2 - y1);
+              const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+              path(`edge-${i}`, { d: `M${x1 + ux * 21} ${y1 + uy * 21} L${x2 - ux * 21} ${y2 - uy * 21}`, stroke: filled ? '#333' : RULE, 'stroke-width': filled ? 1.3 : 1, 'stroke-dasharray': filled ? null : '3 4', fill: 'none' });
+            }
+            for (let i = 0; i < slots; i += 1) {
+              const [x, y] = TREE[i];
+              circle(`slot-${i}`, { cx: x, cy: y, r: 21, fill: 'none', stroke: i < state.heap.length ? 'none' : RULE, 'stroke-dasharray': '3 4' });
+              const focus = state.focus.includes(i) && i < state.heap.length;
+              circle(`focus-${i}`, { cx: x, cy: y, r: 27, fill: 'none', stroke: focus ? DASH : 'none', 'stroke-dasharray': '4 3' });
+              const leftKid = i % 2 === 1;
+              text(`slot-idx-${i}`, { x: leftKid ? x - 24 : x + 24, y: y - 18, 'text-anchor': leftKid ? 'end' : 'start', 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
+            }
+            text('root-note', { x: 175 - 30, y: 196, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length ? (state.heap.length === state.k ? `heap[0] = 第 ${state.k} 大` : 'heap[0] = 最小') : '');
+
+            // heap array view
+            text('arr-title', { x: 384 - 22, y: 150, 'font-size': 13, fill: MUTED }, '同一个堆的数组形式');
+            for (let i = 0; i < state.k; i += 1) {
+              rect(`arr-slot-${i}`, { x: ARR_X(i) - 21, y: ARR_Y - 19, width: 42, height: 38, rx: 3, fill: 'none', stroke: i < state.heap.length ? 'none' : RULE, 'stroke-dasharray': '3 4' });
+              text(`arr-idx-${i}`, { x: ARR_X(i), y: ARR_Y + 33, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
+            }
+            text('arr-note', { x: 384 - 22, y: ARR_Y + 58, 'font-size': 11, fill: MUTED }, state.k > 1 ? 'heap[i] 的孩子是 heap[2i+1] 和 heap[2i+2]' : '');
+
+            // tokens (tree circles, array boxes) and the num label, interpolated while animating
+            const to = heapTokens(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            const place = key => {
+              const target = to[key];
+              const start = anim ? (from[key] || (key.startsWith('label') ? target : heapSpawn(state, key))) : target;
+              return { x: lerp(start.x, target.x, t), y: lerp(start.y, target.y, t) };
+            };
+            for (const key of Object.keys(to)) {
+              const tok = to[key];
+              if (tok.shape === 'label') continue;
+              const { x, y } = place(key);
+              const inFocus = state.heap.findIndex(e => key.endsWith(`:${e.id}`));
+              const strong = inFocus === 0 && state.result !== null;
+              if (tok.shape === 'circle') {
+                circle(`tok-${key}`, { cx: x, cy: y, r: 20, fill: KEPT, stroke: INK, 'stroke-width': strong ? 2.6 : 1.3 });
+              } else {
+                rect(`tok-${key}`, { x: x - 20, y: y - 18, width: 40, height: 36, rx: 3, fill: KEPT, stroke: INK, 'stroke-width': strong ? 2.6 : 1.1 });
+              }
+              text(`tokv-${key}`, { x, y: y + 5.5, 'text-anchor': 'middle', 'font-size': 15, fill: INK }, String(tok.v));
+            }
+            // tokens leaving (evicted root) fade where they were
+            if (anim) {
+              for (const key of Object.keys(from)) {
+                if (to[key] || key.startsWith('label')) continue;
+                const f = from[key];
+                const op = 1 - t;
+                if (f.shape === 'circle') circle(`tok-${key}`, { cx: f.x, cy: f.y - 18 * t, r: 20, fill: PAPER, stroke: FAINT, 'stroke-width': 1, 'stroke-dasharray': '4 3', opacity: op });
+                else rect(`tok-${key}`, { x: f.x - 20, y: f.y - 18 - 18 * t, width: 40, height: 36, rx: 3, fill: PAPER, stroke: FAINT, 'stroke-dasharray': '4 3', opacity: op });
+                text(`tokv-${key}`, { x: f.x, y: f.y + 5.5 - 18 * t, 'text-anchor': 'middle', 'font-size': 15, fill: MUTED, opacity: op }, String(f.v));
+              }
+            }
+            if (to['label:num']) {
+              const { x } = place('label:num');
+              varLabel(el, 'num', 'num', x, NUM_Y);
+            }
+
+            // ranked view of everything scanned so far
+            const seen = state.nums.slice(0, state.seen).map((v, id) => ({ v, id })).sort((a, b) => b.v - a.v || a.id - b.id);
+            const RY = 398;
+            text('rank-title', { x: 12, y: RY - 22, 'font-size': 12, fill: MUTED }, state.seen ? `已扫描的 ${state.seen} 个数，从大到小（虚线左边 = 堆里的数）` : '已扫描的数，从大到小');
+            const RX = i => 30 + i * 40;
+            seen.forEach((item, i) => {
+              const top = i < state.k;
+              rect(`rank-cell-${i}`, { x: RX(i) - 17, y: RY - 14, width: 34, height: 28, rx: 3, fill: top ? KEPT : PAPER, stroke: top ? INK : FAINT, 'stroke-width': 1, 'stroke-dasharray': top ? null : '4 3' });
+              text(`rank-val-${i}`, { x: RX(i), y: RY + 5, 'text-anchor': 'middle', 'font-size': 13, fill: top ? INK : MUTED }, String(item.v));
+              text(`rank-no-${i}`, { x: RX(i), y: RY + 28, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, `#${i + 1}`);
+            });
+            if (seen.length > state.k) {
+              const cx = (RX(state.k - 1) + RX(state.k)) / 2;
+              path('rank-cut', { d: `M${cx} ${RY - 20} L${cx} ${RY + 20}`, stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '4 3', fill: 'none' });
+            }
+            if (seen.length >= state.k) {
+              text('rank-kth', { x: RX(state.k - 1), y: RY + 44, 'text-anchor': 'middle', 'font-size': 11, fill: INK }, `第 ${state.k} 大`);
+            }
+            text('result-text', { x: 590, y: RY + 44, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, state.result !== null ? `返回 ${state.result}` : '');
+          });
+        }
+
+        // Quickselect geometry
+        const ROW_Y = 48, ROW_H = 42, ROW_STEP = 52;
+        const GROUP_Y = 160, CELL = 38, GSTEP = 44, GGAP = 30;
+        const ORDER = ['bigger', 'equal', 'smaller'];
+        const TITLE = { bigger: '>', equal: '=', smaller: '<' };
+        const rowX = (n, i) => 300 - ((n - 1) * ROW_STEP) / 2 + i * ROW_STEP;
+        function groupLayout(groups) {
+          const widths = ORDER.map(name => Math.max(88, groups[name].length * GSTEP));
+          const total = widths.reduce((a, b) => a + b, 0) + GGAP * 2;
+          let x = 300 - total / 2;
+          const out = {};
+          ORDER.forEach((name, gi) => {
+            const left = x;
+            const pad = (widths[gi] - groups[name].length * GSTEP) / 2;
+            out[name] = { left, width: widths[gi], slot: j => left + pad + GSTEP / 2 + j * GSTEP };
+            x += widths[gi] + GGAP;
+          });
+          return out;
+        }
+        function quickTokens(state) {
+          const out = {};
+          const n = state.row.length;
+          const layout = state.groups ? groupLayout(state.groups) : null;
+          state.row.forEach((e, i) => {
+            let pos = { x: rowX(n, i), y: ROW_Y + ROW_H / 2, w: 44, h: ROW_H };
+            if (layout) {
+              for (const name of state.filled) {
+                const j = state.groups[name].findIndex(x => x.id === e.id);
+                if (j >= 0) pos = { x: layout[name].slot(j), y: GROUP_Y + CELL / 2, w: CELL, h: CELL };
+              }
+            }
+            out[`q:${e.id}`] = { ...pos, v: e.v };
+          });
+          if (state.pivotId !== null) {
+            const i = state.row.findIndex(e => e.id === state.pivotId);
+            out['label:pivot'] = { x: rowX(n, i), y: 0 };
+          }
+          if (state.showK && layout) {
+            const b = state.groups.bigger.length, e = state.groups.equal.length;
+            const k = state.k;
+            const name = k <= b ? 'bigger' : k <= b + e ? 'equal' : 'smaller';
+            const j = name === 'bigger' ? k - 1 : name === 'equal' ? k - b - 1 : k - b - e - 1;
+            out['label:k'] = { x: layout[name].slot(j), y: 0 };
+          }
+          return out;
+        }
+
+        function drawQuick(state, anim) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect } = el;
+            const n = state.row.length;
+            const to = quickTokens(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            text('nums-label', { x: 12, y: ROW_Y + 26, 'font-size': 12, class: 'mono', fill: MUTED }, 'nums');
+            text('round-label', { x: 588, y: ROW_Y + 26, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, state.round ? `第 ${state.round} 轮` : '');
+            // the list stays intact: comprehensions copy values into the groups
+            state.row.forEach((e, i) => {
+              const x = rowX(n, i);
+              const isPivot = e.id === state.pivotId;
+              rect(`row-cell-${e.id}`, { x: x - 22, y: ROW_Y, width: 44, height: ROW_H, rx: 3, fill: PAPER, stroke: isPivot ? INK : FAINT, 'stroke-width': isPivot ? 2 : 1, 'stroke-dasharray': isPivot ? null : '4 3' });
+              text(`row-val-${e.id}`, { x, y: ROW_Y + 27, 'text-anchor': 'middle', 'font-size': 16, fill: MUTED }, String(e.v));
+            });
+
+            const layout = state.groups ? groupLayout(state.groups) : null;
+            if (layout) {
+              const b = state.groups.bigger.length, e = state.groups.equal.length, s = state.groups.smaller.length;
+              const ranges = { bigger: [1, b], equal: [b + 1, b + e], smaller: [b + e + 1, b + e + s] };
+              ORDER.forEach(name => {
+                const g = layout[name];
+                const picked = state.pick === name;
+                rect(`group-${name}`, { x: g.left - 6, y: GROUP_Y - 10, width: g.width + 12, height: CELL + 20, rx: 4, fill: 'none', stroke: picked ? INK : DASH, 'stroke-width': picked ? 2 : 1, 'stroke-dasharray': picked ? null : '5 4' });
+                text(`group-title-${name}`, { x: g.left + g.width / 2, y: GROUP_Y - 18, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `${name} ${TITLE[name]} ${state.pivot}`);
+                if (!state.groups[name].length) text(`group-empty-${name}`, { x: g.left + g.width / 2, y: GROUP_Y + 24, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, '[]');
+                if (state.filled.length === 3) {
+                  const [lo, hi] = ranges[name];
+                  const label = !state.groups[name].length ? '无名次' : lo === hi ? `第 ${lo} 大` : `第 ${lo}–${hi} 大`;
+                  path(`bracket-${name}`, { d: `M${g.left} ${GROUP_Y + CELL + 18} L${g.left} ${GROUP_Y + CELL + 24} L${g.left + g.width} ${GROUP_Y + CELL + 24} L${g.left + g.width} ${GROUP_Y + CELL + 18}`, stroke: state.groups[name].length ? (picked ? INK : FAINT) : 'none', 'stroke-width': picked ? 1.6 : 1, fill: 'none' });
+                  text(`rank-${name}`, { x: g.left + g.width / 2, y: GROUP_Y + CELL + 40, 'text-anchor': 'middle', 'font-size': 12, fill: picked ? INK : MUTED }, label);
+                }
+              });
+            }
+
+            const place = key => {
+              const target = to[key];
+              const start = anim && from[key] ? from[key] : target;
+              return { x: lerp(start.x, target.x, t), y: lerp(start.y, target.y, t), w: lerp(start.w ?? target.w, target.w, t), h: lerp(start.h ?? target.h, target.h, t) };
+            };
+            for (const key of Object.keys(to)) {
+              if (key.startsWith('label')) continue;
+              const tok = to[key];
+              const p = place(key);
+              const isPivot = key === `q:${state.pivotId}`;
+              const winner = state.result !== null && tok.v === state.result && state.groups && state.groups.equal.some(e => `q:${e.id}` === key);
+              rect(`tok-${key}`, { x: p.x - p.w / 2, y: p.y - p.h / 2, width: p.w, height: p.h, rx: 3, fill: KEPT, stroke: INK, 'stroke-width': winner ? 2.6 : isPivot ? 2 : 1.1 });
+              text(`tokv-${key}`, { x: p.x, y: p.y + 5.5, 'text-anchor': 'middle', 'font-size': 15, fill: INK }, String(tok.v));
+            }
+            if (anim) {
+              for (const key of Object.keys(from)) {
+                if (to[key] || key.startsWith('label')) continue;
+                const f = from[key];
+                const op = 1 - t;
+                rect(`tok-${key}`, { x: f.x - f.w / 2, y: f.y - f.h / 2 + 30 * t, width: f.w, height: f.h, rx: 3, fill: PAPER, stroke: FAINT, 'stroke-dasharray': '4 3', opacity: op });
+                text(`tokv-${key}`, { x: f.x, y: f.y + 5.5 + 30 * t, 'text-anchor': 'middle', 'font-size': 15, fill: MUTED, opacity: op }, String(f.v));
+              }
+            }
+            if (to['label:pivot']) varLabel(el, 'pivot', `pivot = ${state.pivot}`, place('label:pivot').x, ROW_Y);
+            if (to['label:k']) {
+              const x = place('label:k').x;
+              const y0 = GROUP_Y + CELL + 76;
+              path('k-ref', { d: `M${x} ${y0 - 12} L${x} ${GROUP_Y + CELL + 50}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#kth-ref)' });
+              rect('k-box', { x: x - 30, y: y0 - 12, width: 60, height: 19, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text('k-text', { x, y: y0 + 2, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `k = ${state.k}`);
+            }
+
+            text('history-title', { x: 12, y: 330, 'font-size': 12, fill: MUTED }, state.history.length ? '已丢弃（这些数不可能是答案）' : '');
+            state.history.forEach((line, i) => text(`history-${i}`, { x: 12, y: 352 + i * 20, 'font-size': 12, class: 'mono', fill: INK }, line));
+            text('result-text', { x: 590, y: 440, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, state.result !== null ? `返回 ${state.result}` : '');
+          });
+        }
+
+        function draw(state, anim) {
+          if (state.method === 'quick') drawQuick(state, anim); else drawHeap(state, anim);
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const rows = state.method === 'quick'
+            ? [['k', String(state.k)], ['len(nums)', String(state.row.length)], ['pivot', state.pivot === null ? '—' : String(state.pivot)]]
+            : [['k', String(state.k)], ['len(heap)', String(state.heap.length)], ['heap[0]', state.heap.length ? String(state.heap[0].v) : '—']];
+          ['a', 'b', 'c'].forEach((slot, i) => {
+            $(`[data-label="${slot}"]`).textContent = rows[i][0];
+            $(`[data-value="${slot}"]`).textContent = rows[i][1];
+          });
+          if (state.method === 'quick') {
+            $('[data-side-label]').textContent = state.result !== null ? '结果' : '三组';
+            $('[data-side]').textContent = state.result !== null ? `第 ${frames[0].state.k} 大 = ${state.result}`
+              : state.groups ? ORDER.map(name => `${name} ${state.filled.includes(name) ? list(state.groups[name].map(e => e.v)) : '…'}`).join(' · ') : '尚未分组';
+          } else {
+            $('[data-side-label]').textContent = state.result !== null ? '结果' : 'heap（数组）';
+            $('[data-side]').textContent = state.result !== null ? `第 ${state.k} 大 = ${state.result}` : list(state.heap.map(e => e.v));
+          }
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const tokensOf = state => state.method === 'quick' ? quickTokens(state) : heapTokens(state);
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState || beforeState.method !== state.method) return;
+            const from = tokensOf(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 380, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        let method = 'heap';
+        const install = initial => {
+          motion.cancel();
+          const config = cases[select.value];
+          const frames = method === 'quick' ? buildQuickFrames(config) : buildHeapFrames(config);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const syncCaseUrl = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+        };
+        const useMethod = (value, requestedCase) => {
+          const previous = select.value;
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+          select.replaceChildren(...CASE_LABELS[method].map(([key, label]) => new Option(label, key)));
+          const wanted = requestedCase || previous;
+          if (wanted && wanted in cases) select.value = wanted;
+          svg.setAttribute('aria-label', method === 'quick'
+            ? '上方是本轮的 nums，粗框是 pivot；中间按 pivot 分成 bigger、equal、smaller 三组，下方括号标出每组占的名次，k 箭头指向第 k 名所在的位置；底部列出被丢弃的数'
+            : '上方是 nums，num 标签指向当前的数；左边是最小堆的树形，右边是同一个堆的数组形式；底部把已扫描的数从大到小排开，虚线左边正好是堆里的数');
+          syncCaseUrl();
+        };
+        select.addEventListener('change', () => { syncCaseUrl(); install(false); });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'heap', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value, new URLSearchParams(location.search).get('case'));
+        install(true);
+        window.__kthCases = { cases, buildHeapFrames, buildQuickFrames };
+      })();
+    </script>
+  </body>
+</html>
