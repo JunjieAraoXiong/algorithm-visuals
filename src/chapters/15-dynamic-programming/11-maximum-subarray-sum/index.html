@@ -13,9 +13,10 @@
       .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
       .step-picker { margin-left: auto; }
       .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
-      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage svg { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; }
       .stage text { font-family: Arial, Helvetica, sans-serif; }
       .stage .mono { font-family: monospace; }
+      .stage-note { max-width: 480px; margin: 4px auto 0; color: #555; font-size: 13px; line-height: 1.45; text-align: center; }
       .stage .msa-pop { animation: msa-pop .32s ease-out; }
       @keyframes msa-pop { from { opacity: .1; } to { opacity: 1; } }
       .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 10px 3px; }
@@ -61,7 +62,8 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="最大子数组和执行状态">
-            <svg data-scene viewBox="0 0 560 300" role="img" aria-label=""></svg>
+            <svg data-scene viewBox="0 0 420 257" role="img" aria-label=""></svg>
+            <p class="stage-note" data-stage-note></p>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
           <div class="state-grid">
@@ -102,6 +104,7 @@
         const $ = selector => root.querySelector(selector);
         const stage = $('[data-stage]');
         const svg = $('[data-scene]');
+        const note = $('[data-stage-note]');
         const scene = AlgorithmVisualCore.createSvgScene(svg);
         const motion = AlgorithmVisualCore.createMotionController();
         const clone = value => JSON.parse(JSON.stringify(value));
@@ -123,31 +126,34 @@
           nine: [-2, 1, -3, 4, -1, 2, 1, -5, 4]
         };
 
-        // Geometry. Column 0 is reserved for the initial curr_sum (Kadane);
-        // element i sits in column i + 1 in both methods so the tabs line up.
-        const WIDTH = 560;
-        const LEFT = 84;
-        const RIGHT = 548;
-        const WIN_LABEL_Y = 19;
-        const WIN_Y = 28;
-        const NUMS_Y = 40;
-        const NUMS_H = 36;
-        const ROW_Y = 110;
+        // Geometry. A narrow viewBox keeps every label at least 11px on screen
+        // in a 760px embed. Column 0 is reserved for the initial curr_sum
+        // (Kadane); element i sits in column i + 1 in both methods so the tabs line up.
+        const WIDTH = 420;
+        const LABEL_W = 80;
+        const RIGHT = 414;
+        const WIN_LABEL_Y = 15;
+        const WIN_Y = 22;
+        const IDX_Y = 42;
+        const NUMS_Y = 48;
+        const NUMS_H = 34;
+        const ROW_Y = 108;
         const ROW_H = 32;
-        const IDX_Y = 158;
-        const BEST_Y = 174;
-        const BEST_LABEL_Y = 191;
-        const FOOT_Y = 213;
-        const CAND_Y = 226;
-        const CAND_H = 28;
-        const CAND_GAP = 6;
-        const HEIGHT = CAND_Y + 2 * CAND_H + CAND_GAP + 12;
+        const ARC_Y = ROW_Y + ROW_H + 2;
+        const BEST_Y = 166;
+        const BEST_LABEL_Y = 184;
+        const CAND_Y = 194;
+        const CAND_H = 27;
+        const CAND_GAP = 5;
+        const HEIGHT = CAND_Y + 2 * CAND_H + CAND_GAP + 4;
+        const SMALL = 13.5;
 
         let nums;
         let n;
         let method = 'dp';
         let colW;
         let cellW;
+        let LEFT;
 
         const fmt = value => value == null ? '' : value === -Infinity || value === '-inf' ? '−∞' : value < 0 ? `−${-value}` : String(value);
         const paren = value => (value < 0 ? `(${fmt(value)})` : fmt(value));
@@ -278,11 +284,11 @@
           const active = state.i;
 
           scene.update(({ path, text }) => {
-            const label = (id, x, y, anchor, value, fill, size = 12) => {
+            const label = (id, x, y, anchor, value, fill, size = 14) => {
               const show = value !== '';
               const w = value.length * size * 0.62 + 10;
               let left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w + 5 : x - 5;
-              left = Math.max(4, Math.min(WIDTH - 4 - w, left));
+              left = Math.max(2, Math.min(WIDTH - 2 - w, left));
               const tx = anchor === 'middle' ? left + w / 2 : anchor === 'end' ? left + w - 5 : left + 5;
               path(`${id}-bg`, { d: show ? box(left, y - size, w, size + 5) : 'M0 0', fill: show ? PAPER : 'none', stroke: 'none' });
               text(id, { x: tx, y, 'text-anchor': anchor, 'font-size': size, class: 'mono', fill: show ? fill : 'none' }, value);
@@ -290,14 +296,15 @@
 
             // Band behind the element being decided.
             path('band', {
-              d: active != null ? box(xOf(active) - colW / 2 + 2, NUMS_Y - 4, colW - 4, ROW_Y + ROW_H - NUMS_Y + 8) : 'M0 0',
+              d: active != null ? box(xOf(active) - colW / 2 + 1, IDX_Y - 15, colW - 2, ROW_Y + ROW_H - IDX_Y + 19) : 'M0 0',
               fill: active != null ? BAND : 'none', stroke: 'none'
             });
 
             // Row titles.
-            text('title-nums', { x: LEFT - 10, y: NUMS_Y + NUMS_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'nums');
-            text('title-row', { x: LEFT - 10, y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, kadane ? 'curr_sum' : 'dp');
-            text('title-idx', { x: LEFT - 10, y: IDX_Y, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
+            const titleX = (kadane ? LEFT : LEFT + colW) - 8;
+            text('title-idx', { x: titleX, y: IDX_Y, 'text-anchor': 'end', 'font-size': SMALL, class: 'mono', fill: FAINT }, 'i');
+            text('title-nums', { x: titleX, y: NUMS_Y + NUMS_H / 2 + 5, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: MUTED }, 'nums');
+            text('title-row', { x: titleX, y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: MUTED }, kadane ? 'curr_sum' : 'dp');
 
             const best = state.best;
             const inBest = i => best && i >= best[0] && i <= best[1];
@@ -321,8 +328,8 @@
               if (baseSource) { stroke = INK; width = 2; }
               const shade = showBest && inBest(i);
               path(`num-${i}`, { d: box(x, NUMS_Y, cellW, NUMS_H), fill: shade ? MARK : PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
-              text(`num-v-${i}`, { x: xOf(i), y: NUMS_Y + NUMS_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 16, fill: INK }, fmt(num));
-              text(`idx-${i}`, { x: xOf(i), y: IDX_Y, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: current ? INK : FAINT }, String(i));
+              text(`num-v-${i}`, { x: xOf(i), y: NUMS_Y + NUMS_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, fill: INK }, fmt(num));
+              text(`idx-${i}`, { x: xOf(i), y: IDX_Y, 'text-anchor': 'middle', 'font-size': SMALL, class: 'mono', fill: current ? INK : FAINT }, String(i));
             });
 
             // The dp / curr_sum row. Kadane keeps one number, so older cells are drawn as faint history.
@@ -336,8 +343,9 @@
               if (initSource) { stroke = DASH; width = 1.3; dash = '4 3'; }
               path('init-cell', { d: box(x0, ROW_Y, cellW, ROW_H), fill: PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
               const initShown = state.phase !== 'start';
-              text('init-v', { x: cx(0), y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: initFocus ? 'mono msa-pop' : 'mono', fill: initShown ? (initFocus ? INK : FAINT) : 'none' }, '−∞');
-              text('init-label', { x: cx(0), y: IDX_Y, 'text-anchor': 'middle', 'font-size': 11, fill: FAINT }, '初始');
+              text('init-v', { x: cx(0), y: ROW_Y + ROW_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, class: initFocus ? 'mono msa-pop' : 'mono', fill: initShown ? (initFocus ? INK : FAINT) : 'none' }, '−∞');
+              // Column 0 has no nums cell, so its caption sits in the free gap above the cell.
+              text('init-label', { x: cx(0), y: ROW_Y - 8, 'text-anchor': 'middle', 'font-size': SMALL, fill: initFocus ? INK : FAINT }, '初始');
             }
 
             nums.forEach((_, i) => {
@@ -366,22 +374,24 @@
               else if (placeholder) color = FAINT;
               else color = current || answer ? INK : MUTED;
               path(`row-${i}`, { d: box(x, ROW_Y, cellW, ROW_H), fill: answer ? MARK : PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
-              text(`row-v-${i}`, { x: xOf(i), y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: isTarget ? 'mono msa-pop' : 'mono', fill: filled ? color : 'none' }, filled ? fmt(value) : '');
+              text(`row-v-${i}`, { x: xOf(i), y: ROW_Y + ROW_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, class: isTarget ? 'mono msa-pop' : 'mono', fill: filled ? color : 'none' }, filled ? fmt(value) : '');
             });
 
-            // Candidate arrows into the cell being written.
+            // Candidate arrows into the cell being written: nums[i] comes straight down
+            // through the gap between the rows; the carried sum arcs under the dp row
+            // from the previous cell, clear of both cell borders.
             const arrow = (id, d, winner) => path(id, {
-              d, fill: 'none', stroke: d === 'M0 0' ? 'none' : winner ? INK : FAINT, 'stroke-width': winner ? 1.6 : 1.2,
+              d, fill: 'none', stroke: d === 'M0 0' ? 'none' : winner ? INK : FAINT, 'stroke-width': winner ? 1.7 : 1.3,
               'stroke-dasharray': winner ? 'none' : '4 3', 'marker-end': d === 'M0 0' ? 'none' : winner ? 'url(#msa-win)' : 'url(#msa-lose)',
               class: d === 'M0 0' ? '' : 'msa-pop'
             });
             if (focus && (focus.kind === 'curr' || focus.kind === 'base')) {
               const x = xOf(active);
-              const ty = ROW_Y + ROW_H / 2;
-              arrow('arrow-fresh', `M${x} ${NUMS_Y + NUMS_H + 2} L${x} ${ROW_Y - 3}`, focus.kind === 'base' || focus.fresh);
+              arrow('arrow-fresh', `M${x} ${NUMS_Y + NUMS_H + 3} L${x} ${ROW_Y - 4}`, focus.kind === 'base' || focus.fresh);
               if (focus.kind === 'curr') {
-                const from = x - colW + cellW / 2 + 1;
-                arrow('arrow-extend', `M${from} ${ty} L${x - cellW / 2 - 2} ${ty}`, !focus.fresh);
+                const from = x - colW + 3;
+                const to = x - 3;
+                arrow('arrow-extend', `M${from} ${ARC_Y} Q${(from + to) / 2} ${ARC_Y + 26} ${to} ${ARC_Y + 3}`, !focus.fresh);
               } else arrow('arrow-extend', 'M0 0', false);
             } else {
               arrow('arrow-fresh', 'M0 0', false);
@@ -399,7 +409,7 @@
               const x2 = xOf(range[1]) + cellW / 2;
               const tick = up ? -6 : 6;
               path(id, { d: `M${x1} ${y + tick} V${y} H${x2} V${y + tick}`, fill: 'none', stroke: strong ? INK : MUTED, 'stroke-width': strong ? 1.6 : 1.2 });
-              label(`${id}-label`, (x1 + x2) / 2, labelY, 'middle', value, strong ? INK : MUTED, 13);
+              label(`${id}-label`, (x1 + x2) / 2, labelY, 'middle', value, strong ? INK : MUTED);
             };
             const currName = kadane ? 'curr_sum' : `dp[${active}]`;
             bracket('win', currWindow, WIN_Y, false, WIN_LABEL_Y,
@@ -408,19 +418,14 @@
             bracket('best', bestRange, BEST_Y, true, BEST_LABEL_Y,
               bestRange ? `max_sum = ${fmt(state.max)}` : '', state.phase === 'done' || (focus && focus.kind === 'max' && focus.better) || (focus && focus.kind === 'maxinit'));
 
-            const note = kadane
-              ? (state.phase === 'done' ? '底色 = 最佳子数组；curr_sum 那一行的旧值只是历史，代码不保存' : '代码只保留一个 curr_sum（当前格）；浅色旧值是画出来的历史')
-              : (state.phase === 'done' ? '底色 = 最佳子数组；答案是 dp 里最大的那一格' : 'dp[i]：恰好以 i 结尾的子数组的最大和，整行都存在数组里');
-            text('footer', { x: 20, y: FOOT_Y, 'text-anchor': 'start', 'font-size': 13, fill: state.phase === 'start' ? 'none' : MUTED }, note);
-
             // The two candidates of the current max(...) line.
             const rows = [];
             if (focus && focus.kind === 'curr') {
               const i = active;
               const extendExpr = kadane ? 'curr_sum + num' : `dp[${i - 1}] + nums[${i}]`;
               const numExpr = kadane ? 'num' : `nums[${i}]`;
-              rows.push({ tag: '→ 延续', body: `${extendExpr} = ${fmt(focus.prev)} + ${paren(focus.num)} = ${fmt(focus.extend)}`, win: !focus.fresh });
-              rows.push({ tag: '↓ 重新开始', body: `${numExpr} = ${fmt(focus.num)}`, win: focus.fresh });
+              rows.push({ tag: '延续', body: `${extendExpr} = ${fmt(focus.prev)} + ${paren(focus.num)} = ${fmt(focus.extend)}`, win: !focus.fresh });
+              rows.push({ tag: '重新开始', body: `${numExpr} = ${fmt(focus.num)}`, win: focus.fresh });
             } else if (focus && focus.kind === 'max') {
               const valueName = kadane ? 'curr_sum' : `dp[${active}]`;
               rows.push({ tag: '保持', body: `max_sum = ${fmt(focus.old)}`, win: !focus.better });
@@ -429,13 +434,14 @@
             for (let r = 0; r < 2; r += 1) {
               const row = rows[r];
               const y = CAND_Y + r * (CAND_H + CAND_GAP);
+              const mid = y + CAND_H / 2 + 5;
               path(`cand-${r}`, {
-                d: row ? box(20, y, WIDTH - 40, CAND_H) : 'M0 0', fill: row && row.win ? MARK : 'none',
+                d: row ? box(6, y, WIDTH - 12, CAND_H) : 'M0 0', fill: row && row.win ? MARK : 'none',
                 stroke: row ? (row.win ? INK : DASH) : 'none', 'stroke-width': row && row.win ? 1.6 : 1, 'stroke-dasharray': row && !row.win ? '4 3' : 'none'
               });
-              text(`cand-tag-${r}`, { x: 30, y: y + CAND_H / 2 + 5, 'text-anchor': 'start', 'font-size': 13, fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.tag : '');
-              text(`cand-body-${r}`, { x: 122, y: y + CAND_H / 2 + 5, 'text-anchor': 'start', 'font-size': 14, class: 'mono', fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.body : '');
-              text(`cand-win-${r}`, { x: WIDTH - 30, y: y + CAND_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, fill: row && row.win ? INK : 'none' }, row && row.win ? '✓ max 取它' : '');
+              text(`cand-tag-${r}`, { x: 14, y: mid, 'text-anchor': 'start', 'font-size': 14, fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.tag : '');
+              text(`cand-body-${r}`, { x: 86, y: mid, 'text-anchor': 'start', 'font-size': 14, class: 'mono', fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.body : '');
+              text(`cand-win-${r}`, { x: WIDTH - 14, y: mid, 'text-anchor': 'end', 'font-size': 14, fill: row && row.win ? INK : 'none' }, row && row.win ? '✓ max' : '');
             }
             if (state.phase === 'done' || state.phase === 'init' || state.phase === 'alloc' || (focus && (focus.kind === 'base' || focus.kind === 'maxinit'))) {
               const summary = state.phase === 'done'
@@ -443,11 +449,15 @@
                 : state.phase === 'init' ? 'max_sum = −∞，curr_sum = −∞'
                   : state.phase === 'alloc' ? `dp = [0] * ${n}`
                     : focus.kind === 'base' ? `dp[0] = nums[0] = ${fmt(nums[0])}` : `max_sum = dp[0] = ${fmt(nums[0])}`;
-              text('cand-summary', { x: WIDTH / 2, y: CAND_Y + CAND_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, summary);
+              text('cand-summary', { x: WIDTH / 2, y: CAND_Y + CAND_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: INK }, summary);
             } else {
               text('cand-summary', { x: 0, y: 0, fill: 'none' }, '');
             }
           });
+
+          note.textContent = kadane
+            ? (state.phase === 'done' ? '底色 = 最佳子数组。curr_sum 那一行的旧值只是画出来的历史，代码不保存。' : '代码只保留一个 curr_sum（当前格）；浅色旧值是画出来的历史。')
+            : (state.phase === 'done' ? '底色 = 最佳子数组；答案是 dp 里最大的那一格，不一定是最后一格。' : 'dp[i]：恰好以 i 结尾的子数组的最大和，整行都存在数组里。');
         }
 
         function render({ frame, state, step, frames }) {
@@ -507,12 +517,13 @@
           motion.cancel();
           nums = cases[select.value];
           n = nums.length;
-          colW = (RIGHT - LEFT) / (n + 1);
-          cellW = Math.min(colW - 14, 50);
+          colW = Math.min((RIGHT - LABEL_W) / (n + 1), 58);
+          LEFT = LABEL_W + ((RIGHT - LABEL_W) - (n + 1) * colW) / 2;
+          cellW = Math.min(colW - 7, 44);
           svg.setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
           svg.setAttribute('aria-label', method === 'kadane'
-            ? '上方是 nums 数组，顶部括号是当前子数组和它的 curr_sum；下一行是每一步之后的 curr_sum（浅色旧值只是历史，最左格是初始的 −∞）；底部括号和底色是目前最佳子数组与 max_sum。横向箭头表示接上前面的和，竖向箭头表示从 num 重新开始，实线是 max 选中的候选'
-            : '上方是 nums 数组，下一行是 dp 数组，dp[i] 是恰好以 i 结尾的子数组的最大和；顶部括号是 dp[i] 对应的子数组，底部括号和底色是目前最佳子数组与 max_sum。横向箭头来自 dp[i - 1]，竖向箭头来自 nums[i]，实线是 max 选中的候选');
+            ? '上方是下标 i 和 nums 数组，顶部括号是当前子数组和它的 curr_sum；下一行是每一步之后的 curr_sum（浅色旧值只是历史，最左格是初始的 −∞）；底部括号和底色是目前最佳子数组与 max_sum。下方的弧形箭头表示接上前面的和，竖向箭头表示从 num 重新开始，实线是 max 选中的候选'
+            : '上方是下标 i 和 nums 数组，下一行是 dp 数组，dp[i] 是恰好以 i 结尾的子数组的最大和；顶部括号是 dp[i] 对应的子数组，底部括号和底色是目前最佳子数组与 max_sum。dp 行下方的弧形箭头来自 dp[i - 1]，竖向箭头来自 nums[i]，实线是 max 选中的候选');
           scene.clear();
           const frames = buildFrames();
           if (initial) trace.setFrames(frames);
