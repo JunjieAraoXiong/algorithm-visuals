@@ -171,6 +171,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Find All Words on a Board / 在网格中找出所有单词](https://junjiearaoxiong.github.io/algorithm-visuals/find-all-words-on-a-board/)
 - [Map Sum Pairs / 键值映射前缀和](https://junjiearaoxiong.github.io/algorithm-visuals/map-sum-pairs/)
 - [Search Suggestions System / 搜索推荐系统](https://junjiearaoxiong.github.io/algorithm-visuals/search-suggestions-system/)
+- [Design File System / 设计文件系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-file-system/)
 
 ### 13 · Graphs / 图
 
@@ -210,6 +211,12 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Best Time to Buy and Sell Stock II / 买卖股票的最佳时机 II](https://junjiearaoxiong.github.io/algorithm-visuals/best-time-to-buy-and-sell-stock-ii/)
 - [Best Time to Buy and Sell Stock III / 买卖股票的最佳时机 III](https://junjiearaoxiong.github.io/algorithm-visuals/best-time-to-buy-and-sell-stock-iii/)
 - [Best Time to Buy and Sell Stock IV / 买卖股票的最佳时机 IV](https://junjiearaoxiong.github.io/algorithm-visuals/best-time-to-buy-and-sell-stock-iv/)
+- [Minimum Coin Combination / 最少硬币组合](https://junjiearaoxiong.github.io/algorithm-visuals/minimum-coin-combination/)
+- [Matrix Pathways / 矩阵路径](https://junjiearaoxiong.github.io/algorithm-visuals/matrix-pathways/)
+- [Neighborhood Burglary / 邻里盗窃](https://junjiearaoxiong.github.io/algorithm-visuals/neighborhood-burglary/)
+- [Longest Common Subsequence / 最长公共子序列](https://junjiearaoxiong.github.io/algorithm-visuals/longest-common-subsequence/)
+- [Maximum Subarray Sum / 最大子数组和](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-subarray-sum/)
+- [0/1 Knapsack / 0/1 背包](https://junjiearaoxiong.github.io/algorithm-visuals/knapsack/)
 
 ### 16 · Sort and Search / 排序与搜索
 
