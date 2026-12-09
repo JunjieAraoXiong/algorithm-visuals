@@ -3,16 +3,590 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="All O`one Data Structure 全 O(1) 的数据结构：用按 count 递增排列的双向链表存“计数桶”，每个桶里放计数相同的 key，key_bucket 把 key 直接映射到它的桶；inc / dec 只把 key 挪到相邻的桶，最大和最小分别在链表两端，四个操作都是 O(1)。" />
     <title>All O`one Data Structure · Algorithm Visuals</title>
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
   </head>
   <body>
-    <main>
+    <main id="allone-lab">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>All O`one Data Structure · 全 O(1) 的数据结构</h1></div></header>
-      <p>Placeholder: this visual is being built.</p>
+      <p class="problem">Design a structure that stores a count for each string key. <code>inc(key)</code> adds 1 (a new key starts at 1); <code>dec(key)</code> subtracts 1 and removes the key when its count reaches 0 (the key is guaranteed to exist); <code>getMaxKey()</code> / <code>getMinKey()</code> return any key with the largest / smallest count, or <code>""</code> when empty. Every call must run in O(1) average time.<span lang="zh-CN">示例：AllOne()，inc("hello")，inc("hello")，getMaxKey() → "hello"，getMinKey() → "hello"，inc("leet")，getMaxKey() → "hello"，getMinKey() → "leet"。key 由 1–10 个小写字母组成，最多 5 × 10^4 次调用。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="全 O(1) 数据结构逐步执行">
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="计数桶链表执行状态">
+            <svg data-scene viewBox="0 0 600 398" role="img" aria-label="上方是 key_bucket，每个 key 用灰色箭头指向它所在的桶；中间是从 head 到 tail 的双向链表，每个桶写着 count 和它的 keys 集合，上面的黑色箭头是 next，下面的是 prev；链表下方是局部变量；最下面一行是新建还没接入或刚被摘下的桶"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>本次调用</dt><dd data-value="call"></dd></div>
+              <div><dt>key_bucket</dt><dd data-value="map"></dd></div>
+              <div><dt>链表</dt><dd data-value="chain"></dd></div>
+            </dl>
+            <div class="calls"><strong>输出（按调用顺序）</strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="allone-code-title">
+          <h2 id="allone-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="计数桶双向链表解法的完整 Python 实现"><code><span class="code-line"># Part 1. Count buckets and the state kept between calls</span><span class="code-line">class Bucket:</span><span class="code-line">    def __init__(self, count: int) -&gt; None:</span><span class="code-line">        self.count = count</span><span class="code-line">        self.keys = set()  # keys whose count is exactly self.count</span><span class="code-line">        self.prev = None</span><span class="code-line">        self.next = None</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class AllOne:</span><span class="code-line" data-source-key="c-sig">    def __init__(self) -&gt; None:</span><span class="code-line" data-source-key="c-head">        self.head = Bucket(0)  # sentinel: count 0, before every real bucket</span><span class="code-line" data-source-key="c-tail">        self.tail = Bucket(float("inf"))  # sentinel after every real bucket</span><span class="code-line" data-source-key="c-link1">        self.head.next = self.tail</span><span class="code-line" data-source-key="c-link2">        self.tail.prev = self.head</span><span class="code-line" data-source-key="c-map">        self.key_bucket = {}  # key -&gt; the bucket that holds it</span><span class="code-line"> </span><span class="code-line">    # Part 2. Splice a bucket into or out of the list</span><span class="code-line" data-source-key="ia-sig">    def _insert_after(self, node: Bucket, count: int) -&gt; Bucket:</span><span class="code-line" data-source-key="ia-new">        new = Bucket(count)</span><span class="code-line" data-source-key="ia-prev">        new.prev = node</span><span class="code-line" data-source-key="ia-next">        new.next = node.next</span><span class="code-line" data-source-key="ia-link-prev">        node.next.prev = new</span><span class="code-line" data-source-key="ia-link-next">        node.next = new</span><span class="code-line" data-source-key="ia-return">        return new</span><span class="code-line"> </span><span class="code-line" data-source-key="rm-sig">    def _remove(self, node: Bucket) -&gt; None:</span><span class="code-line" data-source-key="rm-next">        node.prev.next = node.next</span><span class="code-line" data-source-key="rm-prev">        node.next.prev = node.prev</span><span class="code-line"> </span><span class="code-line">    # Part 3. inc: move the key one bucket to the right</span><span class="code-line" data-source-key="i-sig">    def inc(self, key: str) -&gt; None:</span><span class="code-line" data-source-key="i-cur">        cur = self.key_bucket.get(key, self.head)  # a new key starts at count 0</span><span class="code-line" data-source-key="i-nxt">        nxt = cur.next</span><span class="code-line" data-source-key="i-if">        if nxt.count != cur.count + 1:  # no bucket for count + 1 yet</span><span class="code-line" data-source-key="i-insert">            nxt = self._insert_after(cur, cur.count + 1)</span><span class="code-line" data-source-key="i-add">        nxt.keys.add(key)</span><span class="code-line" data-source-key="i-map">        self.key_bucket[key] = nxt</span><span class="code-line" data-source-key="i-ifhead">        if cur is not self.head:</span><span class="code-line" data-source-key="i-discard">            cur.keys.remove(key)</span><span class="code-line" data-source-key="i-empty">            if not cur.keys:  # never leave an empty bucket behind</span><span class="code-line" data-source-key="i-remove">                self._remove(cur)</span><span class="code-line"> </span><span class="code-line">    # Part 4. dec: move the key one bucket to the left, or drop it at 0</span><span class="code-line" data-source-key="d-sig">    def dec(self, key: str) -&gt; None:</span><span class="code-line" data-source-key="d-cur">        cur = self.key_bucket[key]  # dec is only called on a key that exists</span><span class="code-line" data-source-key="d-if1">        if cur.count == 1:</span><span class="code-line" data-source-key="d-del">            del self.key_bucket[key]  # count becomes 0: the key leaves</span><span class="code-line" data-source-key="d-else">        else:</span><span class="code-line" data-source-key="d-prv">            prv = cur.prev</span><span class="code-line" data-source-key="d-if">            if prv.count != cur.count - 1:  # no bucket for count - 1 yet</span><span class="code-line" data-source-key="d-insert">                prv = self._insert_after(prv, cur.count - 1)</span><span class="code-line" data-source-key="d-add">            prv.keys.add(key)</span><span class="code-line" data-source-key="d-map">            self.key_bucket[key] = prv</span><span class="code-line" data-source-key="d-discard">        cur.keys.remove(key)</span><span class="code-line" data-source-key="d-empty">        if not cur.keys:</span><span class="code-line" data-source-key="d-remove">            self._remove(cur)</span><span class="code-line"> </span><span class="code-line">    # Part 5. Reads: the max and min buckets sit at the two ends</span><span class="code-line" data-source-key="mx-sig">    def getMaxKey(self) -&gt; str:</span><span class="code-line" data-source-key="mx-if">        if self.tail.prev is self.head:  # no keys at all</span><span class="code-line" data-source-key="mx-empty">            return ""</span><span class="code-line" data-source-key="mx-ret">        return next(iter(self.tail.prev.keys))  # any key with the max count</span><span class="code-line"> </span><span class="code-line" data-source-key="mn-sig">    def getMinKey(self) -&gt; str:</span><span class="code-line" data-source-key="mn-if">        if self.head.next is self.tail:</span><span class="code-line" data-source-key="mn-empty">            return ""</span><span class="code-line" data-source-key="mn-ret">        return next(iter(self.head.next.keys))  # any key with the min count</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="allone-derive"><h2 id="allone-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase":"idea","title":"Restate: counts that move by one, four O(1) calls","say":"I store a count per string key. `inc` adds 1 and creates the key at 1; `dec` subtracts 1 and deletes the key when it hits 0. `getMaxKey` and `getMinKey` return a key with the largest or smallest count, or `\"\"` when nothing is stored. All four must be O(1) on average.","ask":{"q":"If several keys share the maximum count, which one do I return?","a":"Any one of them. The problem accepts any key with that count, so I do not need a tie-break rule."},"points":["`dec` is only called on a key that exists, so I never handle a missing key there.","Up to 5 × 10^4 calls, so a scan over all keys inside a read could cost billions of steps in total."]},
+{"phase":"idea","title":"Straightforward version: a count dict","say":"A dict from key to count makes `inc` and `dec` O(1). The reads are the problem: `max` and `min` scan every key.","code":"class AllOne:\n    def __init__(self) -> None:\n        self.count = {}  # key -> count\n\n    def inc(self, key: str) -> None:\n        self.count[key] = self.count.get(key, 0) + 1\n\n    def dec(self, key: str) -> None:\n        self.count[key] -= 1\n        if self.count[key] == 0:\n            del self.count[key]\n\n    def getMaxKey(self) -> str:\n        return max(self.count, key=self.count.get, default=\"\")\n\n    def getMinKey(self) -> str:\n        return min(self.count, key=self.count.get, default=\"\")\n","codeLabel":"Brute force","fresh":true,"points":["`getMaxKey` and `getMinKey` are O(n) for n distinct keys."]},
+{"phase":"choose","title":"What would make the reads O(1)?","say":"I need the keys kept in count order, cheaply, while counts keep changing. The decisive fact: every change is exactly +1 or −1, so a key only ever moves to the neighbouring count.","choices":[{"option":"Max heap and min heap of (count, key)","verdict":"no","reason":"Each change pushes a new entry in O(log n) and leaves a stale one behind that has to be lazily skipped later."},{"option":"Sorted list of (count, key)","verdict":"no","reason":"Remove and reinsert is O(log n), and still more than the O(1) the problem asks for."},{"option":"Doubly linked list of count buckets plus key -> bucket","verdict":"yes","reason":"A bucket holds every key with one count. Buckets stay in increasing count order, so min is `head.next` and max is `tail.prev`. A ±1 change moves the key to an adjacent bucket, found by one pointer."}]},
+{"phase":"choose","title":"The invariant and the lookup direction","say":"From `head` to `tail` the real buckets have strictly increasing counts, and no real bucket is empty. `key_bucket` goes from key to bucket: given a key I land on its bucket, and from there `.next` or `.prev` is the only place the count ± 1 bucket can be.","ask":{"q":"Why doubly linked?","a":"An emptied bucket must be unlinked, and a new bucket is spliced in next to `cur`. Both need the neighbour on each side, and a singly linked list cannot reach the previous bucket in O(1)."},"points":["Sentinels `head` (count 0) and `tail` (count infinity) remove the special cases: a new key starts from `head`, and an empty structure is just `head <-> tail`."]},
+{"phase":"code","title":"Plan as comments, one Part per piece","say":"I lay out the five Parts first: the state, two splice helpers, `inc`, `dec` and the reads.","code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        # count, the set of keys with that count, prev, next\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        # head (count 0) <-> tail (count inf), key -> bucket map\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        # new bucket between node and node.next\n\n    def _remove(self, node: Bucket) -> None:\n        # join node's two neighbours\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        # cur = key's bucket (head if new); target is cur.next if its count\n        # is cur.count + 1, else a new bucket; drop cur if it empties\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        # count 1: forget the key; else target is cur.prev or a new bucket;\n        # drop cur if it empties\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        # any key of tail.prev, or \"\"\n\n    def getMinKey(self) -> str:\n        # any key of head.next, or \"\"\n","codeLabel":"Python","fresh":true},
+{"phase":"code","title":"Part 1. Buckets and the state","say":"A bucket is a count, a set of keys, and two links. The structure keeps the two sentinels linked to each other and the key -> bucket map.","notes":[{"match":"self.keys = set()","note":"A set gives O(1) add and remove for the key that is moving."},{"match":"float(\"inf\")","note":"`tail.count` never equals `cur.count + 1`, so `inc` never mistakes `tail` for the count + 1 bucket."}],"code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        self.count = count\n        self.keys = set()  # keys whose count is exactly self.count\n        self.prev = None\n        self.next = None\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        self.head = Bucket(0)  # sentinel: count 0, before every real bucket\n        self.tail = Bucket(float(\"inf\"))  # sentinel after every real bucket\n        self.head.next = self.tail\n        self.tail.prev = self.head\n        self.key_bucket = {}  # key -> the bucket that holds it\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        # new bucket between node and node.next\n\n    def _remove(self, node: Bucket) -> None:\n        # join node's two neighbours\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        # cur = key's bucket (head if new); target is cur.next if its count\n        # is cur.count + 1, else a new bucket; drop cur if it empties\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        # count 1: forget the key; else target is cur.prev or a new bucket;\n        # drop cur if it empties\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        # any key of tail.prev, or \"\"\n\n    def getMinKey(self) -> str:\n        # any key of head.next, or \"\"\n"},
+{"phase":"code","title":"Part 2. Splice helpers","say":"`_insert_after` creates a bucket and wires it between `node` and `node.next`; `_remove` joins a bucket's two neighbours. Both are a fixed number of pointer writes.","notes":[{"match":"node.next.prev = new","note":"This reads `node.next` before the next line overwrites it, so the right neighbour is still reachable."}],"code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        self.count = count\n        self.keys = set()  # keys whose count is exactly self.count\n        self.prev = None\n        self.next = None\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        self.head = Bucket(0)  # sentinel: count 0, before every real bucket\n        self.tail = Bucket(float(\"inf\"))  # sentinel after every real bucket\n        self.head.next = self.tail\n        self.tail.prev = self.head\n        self.key_bucket = {}  # key -> the bucket that holds it\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        new = Bucket(count)\n        new.prev = node\n        new.next = node.next\n        node.next.prev = new\n        node.next = new\n        return new\n\n    def _remove(self, node: Bucket) -> None:\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        # cur = key's bucket (head if new); target is cur.next if its count\n        # is cur.count + 1, else a new bucket; drop cur if it empties\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        # count 1: forget the key; else target is cur.prev or a new bucket;\n        # drop cur if it empties\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        # any key of tail.prev, or \"\"\n\n    def getMinKey(self) -> str:\n        # any key of head.next, or \"\"\n"},
+{"phase":"code","title":"Part 3. inc","say":"I find the current bucket (`head` for a new key), make sure the count + 1 bucket exists right after it, move the key there, and unlink the old bucket if it is now empty.","notes":[{"match":"self.key_bucket.get(key, self.head)","note":"`head` has count 0, so a new key follows exactly the same path as an existing one."},{"match":"if nxt.count != cur.count + 1","note":"Strictly increasing counts mean the count + 1 bucket, if it exists, can only be `cur.next`."},{"match":"if cur is not self.head","note":"`head` never holds keys; removing from it would raise KeyError."}],"code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        self.count = count\n        self.keys = set()  # keys whose count is exactly self.count\n        self.prev = None\n        self.next = None\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        self.head = Bucket(0)  # sentinel: count 0, before every real bucket\n        self.tail = Bucket(float(\"inf\"))  # sentinel after every real bucket\n        self.head.next = self.tail\n        self.tail.prev = self.head\n        self.key_bucket = {}  # key -> the bucket that holds it\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        new = Bucket(count)\n        new.prev = node\n        new.next = node.next\n        node.next.prev = new\n        node.next = new\n        return new\n\n    def _remove(self, node: Bucket) -> None:\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        cur = self.key_bucket.get(key, self.head)  # a new key starts at count 0\n        nxt = cur.next\n        if nxt.count != cur.count + 1:  # no bucket for count + 1 yet\n            nxt = self._insert_after(cur, cur.count + 1)\n        nxt.keys.add(key)\n        self.key_bucket[key] = nxt\n        if cur is not self.head:\n            cur.keys.remove(key)\n            if not cur.keys:  # never leave an empty bucket behind\n                self._remove(cur)\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        # count 1: forget the key; else target is cur.prev or a new bucket;\n        # drop cur if it empties\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        # any key of tail.prev, or \"\"\n\n    def getMinKey(self) -> str:\n        # any key of head.next, or \"\"\n"},
+{"phase":"code","title":"Part 4. dec","say":"At count 1 the key leaves the map entirely. Otherwise I mirror `inc` toward `prev`. Either way the key leaves its old bucket, and an emptied bucket is unlinked.","notes":[{"match":"del self.key_bucket[key]","note":"Count 0 means the key is gone, not parked in a count-0 bucket."},{"match":"prv = self._insert_after(prv, cur.count - 1)","note":"Inserting after `prv` places the new bucket directly before `cur`."}],"code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        self.count = count\n        self.keys = set()  # keys whose count is exactly self.count\n        self.prev = None\n        self.next = None\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        self.head = Bucket(0)  # sentinel: count 0, before every real bucket\n        self.tail = Bucket(float(\"inf\"))  # sentinel after every real bucket\n        self.head.next = self.tail\n        self.tail.prev = self.head\n        self.key_bucket = {}  # key -> the bucket that holds it\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        new = Bucket(count)\n        new.prev = node\n        new.next = node.next\n        node.next.prev = new\n        node.next = new\n        return new\n\n    def _remove(self, node: Bucket) -> None:\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        cur = self.key_bucket.get(key, self.head)  # a new key starts at count 0\n        nxt = cur.next\n        if nxt.count != cur.count + 1:  # no bucket for count + 1 yet\n            nxt = self._insert_after(cur, cur.count + 1)\n        nxt.keys.add(key)\n        self.key_bucket[key] = nxt\n        if cur is not self.head:\n            cur.keys.remove(key)\n            if not cur.keys:  # never leave an empty bucket behind\n                self._remove(cur)\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        cur = self.key_bucket[key]  # dec is only called on a key that exists\n        if cur.count == 1:\n            del self.key_bucket[key]  # count becomes 0: the key leaves\n        else:\n            prv = cur.prev\n            if prv.count != cur.count - 1:  # no bucket for count - 1 yet\n                prv = self._insert_after(prv, cur.count - 1)\n            prv.keys.add(key)\n            self.key_bucket[key] = prv\n        cur.keys.remove(key)\n        if not cur.keys:\n            self._remove(cur)\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        # any key of tail.prev, or \"\"\n\n    def getMinKey(self) -> str:\n        # any key of head.next, or \"\"\n"},
+{"phase":"code","title":"Part 5. Reads","say":"The largest count is the last real bucket and the smallest is the first. Any key from that bucket is a valid answer.","notes":[{"match":"next(iter(self.tail.prev.keys))","note":"Takes one element of the set in O(1); which one is up to Python, and any is accepted."}],"code":"# Part 1. Count buckets and the state kept between calls\nclass Bucket:\n    def __init__(self, count: int) -> None:\n        self.count = count\n        self.keys = set()  # keys whose count is exactly self.count\n        self.prev = None\n        self.next = None\n\n\nclass AllOne:\n    def __init__(self) -> None:\n        self.head = Bucket(0)  # sentinel: count 0, before every real bucket\n        self.tail = Bucket(float(\"inf\"))  # sentinel after every real bucket\n        self.head.next = self.tail\n        self.tail.prev = self.head\n        self.key_bucket = {}  # key -> the bucket that holds it\n\n    # Part 2. Splice a bucket into or out of the list\n    def _insert_after(self, node: Bucket, count: int) -> Bucket:\n        new = Bucket(count)\n        new.prev = node\n        new.next = node.next\n        node.next.prev = new\n        node.next = new\n        return new\n\n    def _remove(self, node: Bucket) -> None:\n        node.prev.next = node.next\n        node.next.prev = node.prev\n\n    # Part 3. inc: move the key one bucket to the right\n    def inc(self, key: str) -> None:\n        cur = self.key_bucket.get(key, self.head)  # a new key starts at count 0\n        nxt = cur.next\n        if nxt.count != cur.count + 1:  # no bucket for count + 1 yet\n            nxt = self._insert_after(cur, cur.count + 1)\n        nxt.keys.add(key)\n        self.key_bucket[key] = nxt\n        if cur is not self.head:\n            cur.keys.remove(key)\n            if not cur.keys:  # never leave an empty bucket behind\n                self._remove(cur)\n\n    # Part 4. dec: move the key one bucket to the left, or drop it at 0\n    def dec(self, key: str) -> None:\n        cur = self.key_bucket[key]  # dec is only called on a key that exists\n        if cur.count == 1:\n            del self.key_bucket[key]  # count becomes 0: the key leaves\n        else:\n            prv = cur.prev\n            if prv.count != cur.count - 1:  # no bucket for count - 1 yet\n                prv = self._insert_after(prv, cur.count - 1)\n            prv.keys.add(key)\n            self.key_bucket[key] = prv\n        cur.keys.remove(key)\n        if not cur.keys:\n            self._remove(cur)\n\n    # Part 5. Reads: the max and min buckets sit at the two ends\n    def getMaxKey(self) -> str:\n        if self.tail.prev is self.head:  # no keys at all\n            return \"\"\n        return next(iter(self.tail.prev.keys))  # any key with the max count\n\n    def getMinKey(self) -> str:\n        if self.head.next is self.tail:\n            return \"\"\n        return next(iter(self.head.next.keys))  # any key with the min count\n"},
+{"phase":"test","title":"Dry run Example 1","say":"`inc(\"hello\")`: cur = head, head.next is tail (count inf ≠ 1), so I insert bucket 1 and put \"hello\" there. Second `inc(\"hello\")`: cur = bucket 1, its next is tail, so I insert bucket 2, move \"hello\", and unlink the empty bucket 1. Both reads land on bucket 2: \"hello\". `inc(\"leet\")`: cur = head, head.next is bucket 2 (≠ 1), so a new bucket 1 goes between them. Now `getMaxKey` reads tail.prev = bucket 2, \"hello\", and `getMinKey` reads head.next = bucket 1, \"leet\".","focus":["if nxt.count != cur.count + 1:","return next(iter(self.tail.prev.keys))","return next(iter(self.head.next.keys))"]},
+{"phase":"test","title":"dec cases","say":"inc a, inc a, dec a: bucket 2's prev is head (count 0 ≠ 1), so dec creates bucket 1 before it and unlinks bucket 2. dec on a count-1 key deletes it from `key_bucket`, and when its bucket empties the list goes back to `head <-> tail`, so `getMaxKey` returns `\"\"`. With x at 1 and y at 2, `dec(\"y\")` joins the existing bucket 1, which then holds both keys.","focus":["if cur.count == 1:","if prv.count != cur.count - 1:","if not cur.keys:"]},
+{"phase":"wrap","title":"Complexity and trade-off","say":"Every call does at most one dict lookup and write, one set add and remove, one `_insert_after` and one `_remove`: O(1), with no loop. Space is O(n) for n distinct keys: n map entries, n set members, at most n non-empty buckets.","ask":{"q":"Could I use heaps instead?","a":"Yes, two heaps with lazy deletion give O(log n) per call. The bucket list is O(1) only because counts move by exactly one; if a call could add an arbitrary amount, I would switch to a sorted structure."}}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="allone-why"><h2 id="allone-why">为什么四个操作都是 O(1)</h2><p class="section-intro">不变量：从 <code>head</code> 沿 <code>.next</code> 走到 <code>tail</code>，真实的桶按 <code>count</code> 严格递增，除了两个哨兵没有空桶；每个 key 恰好在一个桶的 <code>keys</code> 里，<code>key_bucket[key]</code> 就指向那个桶。一次 <code>inc</code> / <code>dec</code> 只让计数变 1，所以 key 只会搬到紧挨着的桶：要么 <code>cur.next</code> / <code>cur.prev</code> 的 count 正好合适，直接放进去；要么那里缺这个 count，就在 <code>cur</code> 旁边新建一个桶。旧桶空了立刻摘掉，不变量重新成立。最大的 count 一定在 <code>tail.prev</code>，最小的一定在 <code>head.next</code>，读的时候不用找。</p><div class="card-grid"><article class="paper-card"><strong>为什么桶要用双向链表</strong><p>新建桶要插在 <code>cur</code> 后面，删除空桶要把它的左右邻居接起来。<code>key_bucket</code> 直接给出 <code>cur</code>，再有 <code>.prev</code> 就能在 O(1) 内改好两边的指针；单向链表找前一个桶得从头走。哨兵 <code>head</code>（count 0）和 <code>tail</code>（count ∞）让新 key、空结构和两端都不用特判。</p></article><article class="paper-card"><strong>和堆 / 有序表比</strong><p>按 count 排序的最小堆、最大堆或 <code>SortedList</code> 也能找最大最小，但每次计数变化都要 O(log n) 调整，堆还得懒删除过期的项。这里换来 O(1) 的代价是更多指针和一个专门的桶类：只有“每次只变 1”的计数才能这样做。</p></article><article class="paper-card"><strong>Time · 每个操作 O(1)</strong><p>一次调用最多做：一次字典查找和写入、一次集合加入和删除、一次 <code>_insert_after</code>（4 个指针）和一次 <code>_remove</code>（2 个指针）。没有任何循环。<code>next(iter(keys))</code> 取集合里的任意一个元素，也是 O(1)。</p></article><article class="paper-card"><strong>Space · O(n)</strong><p>n 是当前不同 key 的个数：<code>key_bucket</code> 有 n 项，所有集合合起来也是 n 个 key，桶不会是空的，所以最多 n 个桶，外加两个哨兵。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../lru-cache/">LRU 缓存（双向链表 + 哈希表）</a><a href="../design-linked-list/">设计链表</a><a href="../insert-delete-getrandom-o1/">O(1) 插入、删除和随机获取</a><a href="../top-k-frequent-elements/">前 K 个高频元素</a><a href="../?chapter=linked-lists">Linked Lists 章节</a><a href="../">返回目录</a></nav>
     </main>
+
     <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#allone-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('ao-link', { fill: '#333', viewBox: '0 0 8 8', markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('ao-link-strong', { fill: '#333', viewBox: '0 0 8 8', markerWidth: 4, markerHeight: 4 });
+        scene.defineMarker('ao-ref', { fill: '#555' });
+        scene.defineMarker('ao-stale', { fill: '#777', viewBox: '0 0 8 8', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const LINE = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const KEPT = '#e9e5d9';
+
+        const cases = {
+          ex1: { label: '示例 1：inc hello 两次，再 inc leet', calls: [['AllOne'], ['inc', 'hello'], ['inc', 'hello'], ['getMaxKey'], ['getMinKey'], ['inc', 'leet'], ['getMaxKey'], ['getMinKey']] },
+          dec: { label: '示例 2：dec 新建桶，计数降到 0 后 key 消失', calls: [['AllOne'], ['inc', 'a'], ['inc', 'a'], ['dec', 'a'], ['inc', 'b'], ['dec', 'a'], ['dec', 'b'], ['getMaxKey']] },
+          tie: { label: '示例 3：dec 并入已有的桶，一个桶里有两个 key', calls: [['AllOne'], ['inc', 'x'], ['inc', 'y'], ['inc', 'y'], ['dec', 'y'], ['getMaxKey'], ['getMinKey']] }
+        };
+        const q = key => `"${key}"`;
+        const callText = ([op, key]) => op === 'AllOne' ? 'AllOne()' : key === undefined ? `${op}()` : `${op}(${q(key)})`;
+
+        // ---------- The model: a mirror of the Python object that records one frame per meaningful line ----------
+        function buildFrames(config) {
+          const frames = [];
+          const S = { nodes: {}, map: [], gone: null, vars: [], emph: {}, call: '', outputs: [], result: null, built: false, maxCount: 1 };
+          let serial = 0;
+          const N = id => S.nodes[id];
+          const cnt = id => id === 'tail' ? Infinity : N(id).count;
+          const cntText = id => id === 'tail' ? '∞' : String(N(id).count);
+          const nm = id => id === 'head' ? 'head' : id === 'tail' ? 'tail' : `桶 ${N(id).count}`;
+          const setText = id => N(id).keys.length ? `{${N(id).keys.map(q).join(', ')}}` : 'set()';
+          const mapGet = key => (S.map.find(([k]) => k === key) || [])[1];
+          const mapSet = (key, id) => { const entry = S.map.find(([k]) => k === key); if (entry) entry[1] = id; else S.map.push([key, id]); };
+          const setVar = (name, target) => { const v = S.vars.find(x => x.name === name); if (v) v.target = target; else S.vars.push({ name, target }); };
+          const dropVar = name => { S.vars = S.vars.filter(x => x.name !== name); };
+          const add = (keys, label, line, text, emph = {}) => { S.emph = emph; frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(S) }); };
+          const chain = () => { const out = []; let id = N('head').next; let guard = 0; while (id && id !== 'tail' && guard++ < 50) { out.push(id); id = N(id).next; } return out; };
+          const chainText = () => ['head', ...chain().map(id => `${N(id).count}${setText(id)}`), 'tail'].join(' ⇄ ');
+          const startCall = call => {
+            for (const id of Object.keys(S.nodes)) if (N(id).removed) delete S.nodes[id];
+            S.vars = []; S.gone = null; S.result = null; S.call = call;
+          };
+          const outputs = value => { S.outputs.push(value); };
+
+          function insertAfter(nodeId, count, callerVar, callerKey, callerLine) {
+            const id = `b${++serial}`;
+            S.maxCount = Math.max(S.maxCount, count);
+            S.nodes[id] = { id, count, keys: [], prev: null, next: null, removed: false, fresh: true };
+            setVar('node', nodeId);
+            setVar('new', id);
+            add([callerKey, 'ia-new'], `新建桶 ${count}`, `${callerLine}  →  new = Bucket(${count})`,
+              `进入 _insert_after(node=${nm(nodeId)}, count=${count})。先造一个 count = ${count}、keys 为空的新桶。它还没接进链表：它的 prev / next 是 None，也没有别的桶指向它。`, { nodes: [id] });
+            const after = N(nodeId).next;
+            N(id).prev = nodeId;
+            N(id).next = after;
+            add(['ia-prev', 'ia-next'], 'new 指向两边', `new.prev = node  # ${nm(nodeId)}；new.next = node.next  # ${nm(after)}`,
+              `只改新桶自己的两个字段：new.prev 指向 ${nm(nodeId)}，new.next 指向 ${nm(after)}。这时从 head 沿 next 走还走不到它，链表本身没变。`, { links: [[id, 'prev'], [id, 'next']] });
+            N(after).prev = id;
+            N(nodeId).next = id;
+            N(id).fresh = false;
+            add(['ia-link-prev', 'ia-link-next'], '邻居改指 new', `node.next.prev = new；node.next = new`,
+              `再改两个邻居：${nm(after)}.prev 和 ${nm(nodeId)}.next 都改指新桶，新桶正式接入 ${nm(nodeId)} 和 ${nm(after)} 之间。先读 node.next.prev 再改 node.next，顺序反了就找不到原来的右邻居。`, { links: [[after, 'prev'], [nodeId, 'next']], nodes: [id] });
+            dropVar('node');
+            dropVar('new');
+            setVar(callerVar, id);
+            add(['ia-return', callerKey], `${callerVar} = 新桶 ${count}`, `return new  →  ${callerVar} = 桶 ${count}`,
+              `_insert_after 返回新桶，${callerVar} 改指 count = ${count} 的桶。现在链表里有 count = ${count} 的桶了，而且它就在正确的位置：左边比它小，右边比它大。`, { vars: [callerVar] });
+            return id;
+          }
+
+          function removeBucket(id, callerKey) {
+            const p = N(id).prev;
+            const n = N(id).next;
+            N(p).next = n;
+            N(n).prev = p;
+            N(id).removed = true;
+            setVar('node', id);
+            return { p, n };
+          }
+
+          function ctor() {
+            startCall('AllOne()');
+            S.nodes.head = { id: 'head', count: 0, keys: [], prev: null, next: null };
+            S.nodes.tail = { id: 'tail', count: null, keys: [], prev: null, next: null };
+            add(['c-sig', 'c-head', 'c-tail'], 'AllOne()：两个哨兵', 'self.head = Bucket(0)；self.tail = Bucket(float("inf"))',
+              'AllOne() 先造两个哨兵桶。head 的 count 是 0，代表“还没出现的 key”；tail 的 count 是 ∞，比任何真实计数都大。它们永远不放 key，也永远不会被删。', { nodes: ['head', 'tail'] });
+            N('head').next = 'tail';
+            N('tail').prev = 'head';
+            add(['c-link1', 'c-link2'], 'head ⇄ tail', 'self.head.next = self.tail；self.tail.prev = self.head',
+              '两个哨兵互相指：空结构就是 head ⇄ tail。之后所有真实的桶都插在它们中间，按 count 从左到右严格递增。', { links: [['head', 'next'], ['tail', 'prev']] });
+            S.built = true;
+            outputs('null');
+            add(['c-map'], 'key_bucket = {}', 'self.key_bucket = {}',
+              'key_bucket 是 key → 它所在的桶。查方向是从 key 找桶：给一个 key，一步拿到它的桶，也就拿到了它的计数 count 和左右邻居。构造结束，输出 null。');
+          }
+
+          function inc(key) {
+            startCall(`inc(${q(key)})`);
+            const had = mapGet(key);
+            add(['i-sig'], '开始', `inc(key=${q(key)})`,
+              had ? `${q(key)} 现在的计数是 ${N(had).count}，要变成 ${N(had).count + 1}：它要从桶 ${N(had).count} 搬到桶 ${N(had).count + 1}。` : `${q(key)} 还不在结构里，计数从 0 变成 1：它要进 count = 1 的桶。`);
+            const cur = had || 'head';
+            setVar('cur', cur);
+            add(['i-cur'], `cur = ${nm(cur)}`, `cur = self.key_bucket.get(${q(key)}, self.head)  # ${nm(cur)}`,
+              had ? `从 key_bucket 一步找到 ${q(key)} 的桶：cur = 桶 ${N(cur).count}。` : `${q(key)} 不在 key_bucket 里，get 返回默认值 self.head。head 的 count 是 0，正好当作新 key 的“旧桶”，后面的代码就不用为新 key 单独写一遍。`, { vars: ['cur'] });
+            let nxt = N(cur).next;
+            setVar('nxt', nxt);
+            add(['i-nxt'], `nxt = ${nm(nxt)}`, `nxt = cur.next  # ${nm(nxt)}`,
+              `cur 右边的邻居是 ${nm(nxt)}。如果链表里有 count = ${cnt(cur) + 1} 的桶，它只能在这里，因为桶按 count 严格递增，中间不会隔着别的桶。`, { vars: ['nxt'] });
+            const need = cnt(nxt) !== cnt(cur) + 1;
+            add(['i-if'], need ? `缺桶 ${cnt(cur) + 1}` : `桶 ${cnt(cur) + 1} 已存在`, `nxt.count = ${cntText(nxt)} != cur.count + 1 = ${cnt(cur) + 1}  →  ${need ? 'True' : 'False'}`,
+              need ? `${nm(nxt)} 的 count 是 ${cntText(nxt)}，不是 ${cnt(cur) + 1}，说明还没有 count = ${cnt(cur) + 1} 的桶。要在 cur 后面新建一个。` : `${nm(nxt)} 的 count 正好是 ${cnt(cur) + 1}，直接把 ${q(key)} 放进去，不用新建桶。`, { nodes: [nxt] });
+            if (need) nxt = insertAfter(cur, cnt(cur) + 1, 'nxt', 'i-insert', 'nxt = self._insert_after(cur, cur.count + 1)');
+            N(nxt).keys.push(key);
+            add(['i-add'], `${q(key)} 进桶 ${N(nxt).count}`, `nxt.keys.add(${q(key)})  # ${setText(nxt)}`,
+              `把 ${q(key)} 加进桶 ${N(nxt).count} 的集合。${N(nxt).keys.length > 1 ? `这个桶现在有 ${N(nxt).keys.length} 个 key，它们的计数都是 ${N(nxt).count}。` : ''}${had ? `注意 ${q(key)} 此刻还在旧桶 ${N(cur).count} 里，下面会删掉。` : ''}`, { set: nxt });
+            mapSet(key, nxt);
+            add(['i-map'], `key_bucket[${q(key)}] = 桶 ${N(nxt).count}`, `self.key_bucket[${q(key)}] = nxt  # 桶 ${N(nxt).count}`,
+              had ? `把 ${q(key)} 在 key_bucket 里的箭头改指桶 ${N(nxt).count}。以后再找 ${q(key)}，一步就到新桶。` : `key_bucket 新增一项：${q(key)} → 桶 ${N(nxt).count}。`, { keys: [key] });
+            if (cur === 'head') {
+              outputs('null');
+              add(['i-ifhead'], 'cur 是 head：结束', 'cur is not self.head  →  False',
+                `cur 是哨兵 head，它从来不存 key，没有东西要删。inc 结束，返回 None（输出 null）。现在：${chainText()}。`);
+              return;
+            }
+            add(['i-ifhead'], 'cur 是真实的桶', 'cur is not self.head  →  True', `cur 是真实的桶 ${N(cur).count}，${q(key)} 要从这里移走。`);
+            N(cur).keys = N(cur).keys.filter(k => k !== key);
+            add(['i-discard'], `${q(key)} 离开桶 ${N(cur).count}`, `cur.keys.remove(${q(key)})  # ${setText(cur)}`,
+              `把 ${q(key)} 从旧桶删掉。${N(cur).keys.length ? `旧桶还有 ${setText(cur)}。` : '旧桶变成了空集合 set()。'}`, { set: cur });
+            if (N(cur).keys.length) {
+              outputs('null');
+              add(['i-empty'], '旧桶非空：结束', 'not cur.keys  →  False',
+                `旧桶里还有 key，保留它。inc 结束，返回 None（输出 null）。现在：${chainText()}。`);
+              return;
+            }
+            add(['i-empty'], '旧桶空了', 'not cur.keys  →  True', `空桶不能留在链表里：否则 head.next / tail.prev 可能是空桶，读最小 / 最大时就拿不到 key。`, { nodes: [cur] });
+            const { p, n } = removeBucket(cur);
+            outputs('null');
+            add(['i-remove', 'rm-next', 'rm-prev'], `摘下空桶 ${N(cur).count}`, `_remove(cur)：node.prev.next = node.next；node.next.prev = node.prev`,
+              `把空桶的左右邻居接起来：${nm(p)}.next 改指 ${nm(n)}，${nm(n)}.prev 改指 ${nm(p)}。被摘下的桶自己的 prev / next 还留着旧值（虚线），但从 head 已经走不到它。inc 结束，输出 null。现在：${chainText()}。`, { links: [[p, 'next'], [n, 'prev']] });
+          }
+
+          function dec(key) {
+            startCall(`dec(${q(key)})`);
+            const cur = mapGet(key);
+            add(['d-sig'], '开始', `dec(key=${q(key)})`,
+              `${q(key)} 现在的计数是 ${N(cur).count}，要变成 ${N(cur).count - 1}${N(cur).count === 1 ? '，也就是从结构里消失' : `：它要从桶 ${N(cur).count} 搬到桶 ${N(cur).count - 1}`}。`);
+            setVar('cur', cur);
+            add(['d-cur'], `cur = 桶 ${N(cur).count}`, `cur = self.key_bucket[${q(key)}]  # 桶 ${N(cur).count}`,
+              `题目保证 dec 的 key 一定存在，所以直接用 key_bucket[${q(key)}] 拿到它的桶 cur = 桶 ${N(cur).count}。`, { vars: ['cur'] });
+            const c = N(cur).count;
+            if (c === 1) {
+              add(['d-if1'], '计数将变成 0', 'cur.count == 1  →  True', `${q(key)} 的计数是 1，减 1 后是 0：不搬去任何桶，直接从结构里删掉。`, { nodes: [cur] });
+              S.gone = { key, from: cur, index: S.map.findIndex(([k]) => k === key) };
+              S.map = S.map.filter(([k]) => k !== key);
+              add(['d-del'], `删除 ${q(key)}`, `del self.key_bucket[${q(key)}]`,
+                `从 key_bucket 删掉 ${q(key)} 这一项（划掉的方框）。之后 get(${q(key)}) 就找不到它了，再 inc 会当作新 key 从 0 开始。`, { keys: [key] });
+              S.gone = null;
+            } else {
+              add(['d-if1', 'd-else'], `计数将变成 ${c - 1}`, 'cur.count == 1  →  False', `计数 ${c} 减 1 后是 ${c - 1}，${q(key)} 要留在结构里，搬到 count = ${c - 1} 的桶。`);
+              let prv = N(cur).prev;
+              setVar('prv', prv);
+              add(['d-prv'], `prv = ${nm(prv)}`, `prv = cur.prev  # ${nm(prv)}`,
+                `count = ${c - 1} 的桶如果存在，只能是 cur 左边的邻居 ${nm(prv)}。`, { vars: ['prv'] });
+              const need = cnt(prv) !== c - 1;
+              add(['d-if'], need ? `缺桶 ${c - 1}` : `桶 ${c - 1} 已存在`, `prv.count = ${cntText(prv)} != cur.count - 1 = ${c - 1}  →  ${need ? 'True' : 'False'}`,
+                need ? `${nm(prv)} 的 count 是 ${cntText(prv)}，不是 ${c - 1}：还没有 count = ${c - 1} 的桶，要在 ${nm(prv)} 后面（也就是 cur 前面）新建一个。` : `${nm(prv)} 的 count 正好是 ${c - 1}，直接并进这个已有的桶。`, { nodes: [prv] });
+              if (need) prv = insertAfter(prv, c - 1, 'prv', 'd-insert', 'prv = self._insert_after(prv, cur.count - 1)');
+              N(prv).keys.push(key);
+              add(['d-add'], `${q(key)} 进桶 ${c - 1}`, `prv.keys.add(${q(key)})  # ${setText(prv)}`,
+                `${q(key)} 加进桶 ${c - 1}。${N(prv).keys.length > 1 ? `这个桶现在有 ${N(prv).keys.length} 个 key，计数都是 ${c - 1}。` : ''}`, { set: prv });
+              mapSet(key, prv);
+              add(['d-map'], `key_bucket[${q(key)}] = 桶 ${c - 1}`, `self.key_bucket[${q(key)}] = prv  # 桶 ${c - 1}`,
+                `${q(key)} 在 key_bucket 里的箭头改指桶 ${c - 1}。`, { keys: [key] });
+            }
+            N(cur).keys = N(cur).keys.filter(k => k !== key);
+            add(['d-discard'], `${q(key)} 离开桶 ${c}`, `cur.keys.remove(${q(key)})  # ${setText(cur)}`,
+              `两条分支都走到这里：${q(key)} 离开旧桶 ${c}。${N(cur).keys.length ? `旧桶还有 ${setText(cur)}。` : '旧桶变成了空集合 set()。'}`, { set: cur });
+            if (N(cur).keys.length) {
+              outputs('null');
+              add(['d-empty'], '旧桶非空：结束', 'not cur.keys  →  False', `旧桶里还有 key，保留。dec 结束，返回 None（输出 null）。现在：${chainText()}。`);
+              return;
+            }
+            add(['d-empty'], '旧桶空了', 'not cur.keys  →  True', '旧桶空了，要从链表里摘掉，保证 head.next 和 tail.prev 永远是有 key 的桶（或者哨兵）。', { nodes: [cur] });
+            const { p, n } = removeBucket(cur);
+            outputs('null');
+            add(['d-remove', 'rm-next', 'rm-prev'], `摘下空桶 ${c}`, `_remove(cur)：node.prev.next = node.next；node.next.prev = node.prev`,
+              `${nm(p)}.next 改指 ${nm(n)}，${nm(n)}.prev 改指 ${nm(p)}，空桶 ${c} 离开链表（虚线是它残留的旧指针）。dec 结束，输出 null。现在：${chainText()}${chain().length ? '' : '，结构又空了'}。`, { links: [[p, 'next'], [n, 'prev']] });
+          }
+
+          function read(which) {
+            const max = which === 'max';
+            startCall(max ? 'getMaxKey()' : 'getMinKey()');
+            const end = max ? N('tail').prev : N('head').next;
+            const empty = max ? end === 'head' : end === 'tail';
+            const link = max ? ['tail', 'prev'] : ['head', 'next'];
+            const expr = max ? 'self.tail.prev is self.head' : 'self.head.next is self.tail';
+            const sig = max ? 'mx' : 'mn';
+            add([`${sig}-sig`, `${sig}-if`], max ? '看 tail.prev' : '看 head.next', `${expr}  →  ${empty ? 'True' : 'False'}`,
+              empty ? `${max ? 'tail.prev 是 head' : 'head.next 是 tail'}：两个哨兵中间没有桶，结构里没有 key。` : `${max ? '最大的 count 一定在最右边的真实桶，也就是 tail.prev' : '最小的 count 一定在最左边的真实桶，也就是 head.next'}：桶 ${N(end).count}。不用扫描，沿一个指针就到。`,
+              { links: [link], nodes: empty ? [] : [end] });
+            if (empty) {
+              S.result = '返回 ""';
+              outputs('""');
+              add([`${sig}-empty`], '返回 ""', 'return ""', '没有 key 时按题目要求返回空字符串 ""。');
+              return;
+            }
+            const keys = N(end).keys;
+            if (keys.length === 1) {
+              S.result = `返回 ${q(keys[0])}`;
+              outputs(q(keys[0]));
+              add([`${sig}-ret`], `返回 ${q(keys[0])}`, `return next(iter(${max ? 'self.tail.prev' : 'self.head.next'}.keys))  # ${q(keys[0])}`,
+                `桶 ${N(end).count} 的集合只有 ${q(keys[0])}，next(iter(...)) 取出它。${q(keys[0])} 的计数 ${N(end).count} 是${max ? '最大' : '最小'}的，返回 ${q(keys[0])}。`, { nodes: [end], set: end });
+              return;
+            }
+            S.result = `返回 ${keys.map(q).join(' 或 ')}（任意一个都对）`;
+            outputs(keys.map(q).join('/'));
+            add([`${sig}-ret`], '返回任意一个 key', `return next(iter(${max ? 'self.tail.prev' : 'self.head.next'}.keys))  # ${keys.map(q).join(' 或 ')}`,
+              `桶 ${N(end).count} 里有 ${setText(end)}，它们的计数都是 ${N(end).count}。next(iter(...)) 取集合里的某一个，具体是哪个由 Python 的集合决定，不固定；题目接受任意一个，所以任意一个都对。`, { nodes: [end], set: end });
+          }
+
+          for (const call of config.calls) {
+            if (call[0] === 'AllOne') ctor();
+            else if (call[0] === 'inc') inc(call[1]);
+            else if (call[0] === 'dec') dec(call[1]);
+            else read(call[0] === 'getMaxKey' ? 'max' : 'min');
+          }
+          const maxCount = Math.max(...frames.map(f => f.state.maxCount));
+          frames.forEach(f => { f.state.maxCount = maxCount; });
+          return frames;
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({
+          ...el,
+          rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }),
+          line: (id, { x1, y1, x2, y2, ...rest }) => el.path(id, { d: `M${x1} ${y1} L${x2} ${y2}`, fill: 'none', ...rest })
+        });
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const f1 = v => Math.round(v * 10) / 10;
+
+        const HEAD_X = 46, TAIL_X = 554, CY = 150, DY = 292, KEY_Y = 40;
+        const BW = 112, BH = 60, SW = 52, SH = 40;
+        const slotX = (count, maxCount) => HEAD_X + (TAIL_X - HEAD_X) * count / (maxCount + 1);
+        const labelW = name => Math.max(38, name.length * 7.5 + 16);
+        const keyW = key => Math.max(42, (key.length + 2) * 7.5 + 14);
+
+        function reachable(state) {
+          const out = new Set();
+          let id = state.nodes.head?.next;
+          let guard = 0;
+          while (id && id !== 'tail' && guard++ < 50) { out.add(id); id = state.nodes[id].next; }
+          return out;
+        }
+
+        function layout(state) {
+          const nodes = {};
+          const inChain = reachable(state);
+          for (const id of Object.keys(state.nodes)) {
+            if (id === 'head') nodes[id] = { x: HEAD_X, y: CY, w: SW, h: SH };
+            else if (id === 'tail') nodes[id] = { x: TAIL_X, y: CY, w: SW, h: SH };
+            else nodes[id] = { x: slotX(state.nodes[id].count, state.maxCount), y: inChain.has(id) ? CY : DY, w: BW, h: BH };
+          }
+          const keys = {};
+          const groups = {};
+          const entries = state.map.slice();
+          if (state.gone) entries.splice(state.gone.index, 0, [state.gone.key, state.gone.from]);
+          entries.forEach(([key, id]) => { (groups[id] ||= []).push(key); });
+          for (const [id, list] of Object.entries(groups)) {
+            const widths = list.map(keyW);
+            const total = widths.reduce((a, b) => a + b, 0) + 8 * (list.length - 1);
+            let x = nodes[id].x - total / 2;
+            list.forEach((key, i) => { keys[key] = { x: x + widths[i] / 2, y: KEY_Y, w: widths[i], target: id }; x += widths[i] + 8; });
+          }
+          const vars = {};
+          const byTarget = {};
+          state.vars.forEach(v => { (byTarget[v.target] ||= []).push(v.name); });
+          for (const [id, names] of Object.entries(byTarget)) {
+            const n = nodes[id];
+            const widths = names.map(labelW);
+            const total = widths.reduce((a, b) => a + b, 0) + 6 * (names.length - 1);
+            let x = Math.max(4, Math.min(596 - total, n.x - total / 2));
+            const y = n.y + n.h / 2 + 30;
+            names.forEach((name, i) => { vars[name] = { x: x + widths[i] / 2, y, w: widths[i], target: id }; x += widths[i] + 6; });
+          }
+          return { nodes, keys, vars };
+        }
+
+
+        function draw(state, anim) {
+          const to = layout(state);
+          const from = anim?.from;
+          const t = anim ? anim.t : 1;
+          const box = {};
+          const fade = {};
+          for (const [id, b] of Object.entries(to.nodes)) {
+            const a = from?.nodes[id];
+            box[id] = a ? { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: b.w, h: b.h } : b;
+            fade[id] = from && !a ? t : 1;
+          }
+          const emph = state.emph || {};
+          const strongLinks = new Set((emph.links || []).map(([id, field]) => `${id}.${field}`));
+          const strongNodes = new Set(emph.nodes || []);
+
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect, line } = el;
+
+            // stored links: every bucket's own .next / .prev field
+            for (const [id, node] of Object.entries(state.nodes)) {
+              for (const field of ['next', 'prev']) {
+                const target = node[field];
+                if (!target || !box[target]) continue;
+                const a = box[id], b = box[target];
+                const stale = node.removed;
+                const strong = strongLinks.has(`${id}.${field}`);
+                let sx, sy, ex, ey, nx, ny;
+                if (Math.abs(a.y - b.y) < 1) {
+                  const dx = b.x - a.x, len = Math.abs(dx) || 1;
+                  const ux = dx / len;
+                  nx = 0; ny = ux;
+                  const o = 6;
+                  sx = a.x + ux * (a.w / 2 + 3); sy = a.y - ny * o;
+                  ex = b.x - ux * (b.w / 2 + 4); ey = b.y - ny * o;
+                  if (Math.abs(ex - sx) < 10) continue;
+                } else {
+                  // a bucket off the chain: leave from its top corner, enter the neighbour's facing side low down
+                  const side = Math.sign(b.x - a.x) || (field === 'next' ? 1 : -1);
+                  const below = a.y > b.y ? 1 : -1;
+                  sx = a.x + side * a.w * 0.3; sy = a.y - below * (a.h / 2 + 2);
+                  ex = b.x - side * (b.w / 2 + 4); ey = b.y + below * (b.h / 2 - 7);
+                  const len = Math.hypot(ex - sx, ey - sy) || 1;
+                  nx = -(ey - sy) / len; ny = (ex - sx) / len;
+                }
+                path(`link-${id}-${field}`, { d: `M${f1(sx)} ${f1(sy)} L${f1(ex)} ${f1(ey)}`, fill: 'none', stroke: stale ? DASH : LINE, 'stroke-width': stale ? 1.1 : strong ? 2.4 : 1.5, 'stroke-dasharray': stale ? '4 4' : null, 'stroke-linecap': 'round', 'marker-end': `url(#${stale ? 'ao-stale' : strong ? 'ao-link-strong' : 'ao-link'})`, opacity: Math.min(fade[id], fade[target]) });
+                if (a.y !== b.y || stale) {
+                  const mx = (sx + ex) / 2 - nx * 12, my = (sy + ey) / 2 - ny * 12 + 4;
+                  text(`link-name-${id}-${field}`, { x: f1(mx), y: f1(my), 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: stale ? DASH : MUTED, opacity: Math.min(fade[id], fade[target]) }, field);
+                }
+              }
+            }
+            // name the two directions once, on the first pair of the chain
+            if (state.nodes.head && state.nodes.head.next && box[state.nodes.head.next] && box[state.nodes.head.next].y === CY) {
+              const right = box[state.nodes.head.next];
+              const midX = (HEAD_X + SW / 2 + right.x - right.w / 2) / 2;
+              text('dir-next', { x: f1(midX), y: CY - 12, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: MUTED }, 'next');
+              text('dir-prev', { x: f1(midX), y: CY + 22, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: MUTED }, 'prev');
+            }
+
+            // buckets
+            for (const [id, node] of Object.entries(state.nodes)) {
+              const b = box[id];
+              const op = fade[id];
+              const strong = strongNodes.has(id);
+              if (id === 'head' || id === 'tail') {
+                rect(`node-${id}`, { x: b.x - b.w / 2, y: b.y - b.h / 2, width: b.w, height: b.h, rx: 3, fill: PAPER, stroke: LINE, 'stroke-width': strong ? 2.6 : 1.5, opacity: op });
+                text(`node-name-${id}`, { x: b.x, y: b.y + 4.5, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK, opacity: op }, id);
+                text(`node-count-${id}`, { x: b.x, y: b.y - b.h / 2 - 7, 'text-anchor': 'middle', 'font-size': 10.5, class: 'mono', fill: MUTED, opacity: op }, id === 'head' ? 'count 0' : 'count ∞');
+                continue;
+              }
+              const loose = node.fresh || node.removed;
+              rect(`node-${id}`, { x: b.x - b.w / 2, y: b.y - b.h / 2, width: b.w, height: b.h, rx: 6, fill: PAPER, stroke: node.removed ? FAINT : LINE, 'stroke-width': strong ? 2.6 : 1.5, 'stroke-dasharray': loose ? '5 4' : null, opacity: op });
+              line(`node-rule-${id}`, { x1: b.x - b.w / 2 + 8, x2: b.x + b.w / 2 - 8, y1: b.y - 4, y2: b.y - 4, stroke: RULE, 'stroke-width': 1, opacity: op });
+              text(`node-count-${id}`, { x: b.x, y: b.y - 11, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: node.removed ? DASH : MUTED, opacity: op }, `count = ${node.count}`);
+              const setStr = node.keys.length ? `{${node.keys.map(q).join(', ')}}` : 'set()';
+              const changedSet = emph.set === id;
+              if (changedSet) rect(`node-set-mark-${id}`, { x: b.x - b.w / 2 + 6, y: b.y + 1, width: b.w - 12, height: 22, rx: 3, fill: KEPT, stroke: DASH, 'stroke-dasharray': '3 3', 'stroke-width': 1, opacity: op });
+              else rect(`node-set-mark-${id}`, { x: b.x, y: b.y + 12, width: 0, height: 0, fill: 'none', stroke: 'none' });
+              text(`node-set-${id}`, { x: b.x, y: b.y + 17, 'text-anchor': 'middle', 'font-size': node.keys.length > 1 ? 12 : 13.5, class: 'mono', fill: node.removed ? DASH : INK, opacity: op }, setStr);
+              const note = node.fresh ? '新建，还没接入链表' : node.removed ? '已摘下：从 head 走不到' : '';
+              text(`node-note-${id}`, { x: b.x + b.w / 2 + 8, y: b.y + 4, 'font-size': 11, fill: MUTED, opacity: op }, note);
+            }
+            // buckets that just left the structure fade where they were
+            if (from) {
+              for (const [id, a] of Object.entries(from.nodes)) {
+                if (to.nodes[id]) continue;
+                rect(`node-${id}`, { x: a.x - a.w / 2, y: a.y - a.h / 2, width: a.w, height: a.h, rx: 6, fill: PAPER, stroke: FAINT, 'stroke-dasharray': '5 4', 'stroke-width': 1.2, opacity: 1 - t });
+              }
+            }
+
+            // key_bucket: key -> bucket references (thin gray)
+            if (state.built) {
+              text('map-title', { x: 8, y: KEY_Y + 4, 'font-size': 12, class: 'mono', fill: MUTED }, Object.keys(to.keys).length ? 'key_bucket' : 'key_bucket = {}');
+            }
+            const strongKeys = new Set(emph.keys || []);
+            for (const [key, k] of Object.entries(to.keys)) {
+              const a = from?.keys[key];
+              const x = a ? lerp(a.x, k.x, t) : k.x;
+              const op = from && !a ? t : 1;
+              const gone = state.gone && state.gone.key === key;
+              const strong = strongKeys.has(key);
+              rect(`key-${key}`, { x: x - k.w / 2, y: KEY_Y - 11, width: k.w, height: 22, rx: 4, fill: PAPER, stroke: gone ? DASH : strong ? INK : FAINT, 'stroke-width': strong && !gone ? 1.6 : 1, 'stroke-dasharray': gone ? '4 3' : null, opacity: op });
+              text(`key-text-${key}`, { x, y: KEY_Y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: gone ? DASH : INK, opacity: op }, q(key));
+              if (gone) {
+                line(`key-cross-${key}`, { x1: x - k.w / 2 - 3, y1: KEY_Y + 9, x2: x + k.w / 2 + 3, y2: KEY_Y - 9, stroke: DASH, 'stroke-width': 1.2 });
+                text(`key-gone-${key}`, { x, y: KEY_Y - 17, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, '已删除');
+                continue;
+              }
+              const target = box[k.target];
+              const endX = target.x + (x - target.x) * 0.45;
+              path(`key-ref-${key}`, { d: `M${f1(x)} ${KEY_Y + 12} L${f1(endX)} ${f1(target.y - target.h / 2 - 4)}`, fill: 'none', stroke: MUTED, 'stroke-width': strong ? 1.6 : 1.1, 'marker-end': 'url(#ao-ref)', opacity: op });
+            }
+            if (from) {
+              for (const [key, a] of Object.entries(from.keys)) {
+                if (to.keys[key]) continue;
+                rect(`key-${key}`, { x: a.x - a.w / 2, y: KEY_Y - 11, width: a.w, height: 22, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-dasharray': '4 3', opacity: 1 - t });
+              }
+            }
+
+            // local variables: labels under their bucket, thin gray arrow up
+            const strongVars = new Set(emph.vars || []);
+            for (const [name, v] of Object.entries(to.vars)) {
+              const a = from?.vars[name];
+              const x = a ? lerp(a.x, v.x, t) : v.x;
+              const y = a ? lerp(a.y, v.y, t) : v.y;
+              const op = from && !a ? t : 1;
+              const target = box[v.target];
+              const strong = strongVars.has(name);
+              rect(`var-${name}`, { x: x - v.w / 2, y: y - 10, width: v.w, height: 20, rx: 4, fill: PAPER, stroke: strong ? INK : FAINT, 'stroke-width': strong ? 1.5 : 1, opacity: op });
+              text(`var-text-${name}`, { x, y: y + 4.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK, opacity: op }, name);
+              const endX = target.x + (x - target.x) * (target.w > 60 ? 0.5 : 0.3);
+              path(`var-ref-${name}`, { d: `M${f1(x)} ${f1(y - 11)} L${f1(endX)} ${f1(target.y + target.h / 2 + 4)}`, fill: 'none', stroke: MUTED, 'stroke-width': strong ? 1.5 : 1.1, 'marker-end': 'url(#ao-ref)', opacity: op });
+            }
+
+            const emptyInChain = [...reachable(state)].find(id => !state.nodes[id].keys.length);
+            text('invariant', { x: 8, y: 388, 'font-size': 11, fill: MUTED }, !state.built ? ''
+              : emptyInChain ? `桶 ${state.nodes[emptyInChain].count} 暂时是空的，这次调用结束前会恢复：链表里没有空桶`
+              : '从左到右 count 严格递增，链表里没有空桶');
+            text('result-text', { x: 592, y: 388, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: INK }, state.result || '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = `${state.call} · ${frame.stepLabel}`;
+          $('[data-value="call"]').textContent = state.call;
+          $('[data-value="map"]').textContent = state.built ? `{${state.map.map(([k, id]) => `${q(k)}: 桶 ${state.nodes[id].count}`).join(', ')}}` : '—';
+          const ids = [];
+          let id = state.nodes.head?.next;
+          let guard = 0;
+          while (id && id !== 'tail' && guard++ < 50) { ids.push(id); id = state.nodes[id].next; }
+          $('[data-value="chain"]').textContent = state.nodes.head?.next ? ['head', ...ids.map(b => `${state.nodes[b].count}{${state.nodes[b].keys.join(',')}}`), 'tail'].join(' ⇄ ') : '—';
+          $('[data-side]').textContent = `[${state.outputs.join(', ')}]`;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = layout(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 380, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.state.call} · ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...Object.entries(cases).map(([key, c]) => new Option(c.label, key)));
+        const requested = new URLSearchParams(location.search).get('case');
+        if (requested && requested in cases) select.value = requested;
+        const install = initial => {
+          motion.cancel();
+          const frames = buildFrames(cases[select.value]);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        install(true);
+        window.__allOneCases = { cases, buildFrames, callText };
+      })();
+    </script>
   </body>
 </html>
