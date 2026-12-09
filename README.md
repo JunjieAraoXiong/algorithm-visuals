@@ -114,6 +114,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Task Scheduler / 任务调度器](https://junjiearaoxiong.github.io/algorithm-visuals/task-scheduler/)
 - [Process Tasks Using Servers / 使用服务器处理任务](https://junjiearaoxiong.github.io/algorithm-visuals/process-tasks-using-servers/)
 - [Movie Recommendations: Top K / 电影推荐：前 K 部](https://junjiearaoxiong.github.io/algorithm-visuals/movie-recommendations-top-k/)
+- [Design a Food Rating System / 设计食物评分系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-a-food-rating-system/)
 
 ### 09 · Intervals / 区间
 

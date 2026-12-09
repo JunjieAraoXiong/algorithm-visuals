@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design a Food Rating System 设计食物评分系统：每种菜系一个堆，存 (-rating, food)，改分时只压入新记录，查询时弹掉评分与当前不符的过期堆顶（惰性删除）；追问：用有序集合直接删除旧记录。" />
+    <title>Design a Food Rating System · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 580px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .keep { white-space: pre; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls ol { margin: 0; padding-left: 20px; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .code-line.code-comment { color: #777; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="food-ratings-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Design a Food Rating System · 设计食物评分系统</h1></div></header>
+      <p class="problem">Implement <code>FoodRatings(foods, cuisines, ratings)</code>, where food <code>foods[i]</code> belongs to cuisine <code>cuisines[i]</code> and starts with rating <code>ratings[i]</code>. <code>changeRating(food, newRating)</code> changes one food's rating. <code>highestRated(cuisine)</code> returns the highest-rated food of that cuisine; on a tie, the lexicographically smaller name. Food names are distinct.<span lang="zh-CN">示例：foods = [kimchi, miso, sushi, moussaka, ramen, bulgogi]，cuisines = [korean, japanese, japanese, greek, japanese, korean]，ratings = [9, 12, 8, 15, 14, 7]。highestRated("korean") → "kimchi"，highestRated("japanese") → "ramen"；changeRating("sushi", 16) 后 → "sushi"；changeRating("ramen", 16) 后两者同为 16 分，返回名字更小的 "ramen"。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="食物评分系统逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="heap" aria-label="堆 + 惰性删除 Heap" aria-pressed="true"><span>堆 + 惰性删除 Heap</span><small>改分只压入，查询时弹掉过期堆顶</small></button>
+<button type="button" class="method-choice" data-method="sorted" aria-label="有序集合 SortedList" aria-pressed="false"><span>有序集合 SortedList</span><small>追问：直接删除旧记录</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="食物评分示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="食物评分系统执行状态">
+            <svg data-scene viewBox="0 0 580 362" role="img" aria-label="上方表格是每道菜的菜系和当前评分；下方每一行是一个菜系的堆（或有序集合），格子里上面是 -rating，下面是 food，下标 0 是堆顶；虚线格子标着过期，表示它记录的评分已经不是当前评分"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>food</dt><dd data-value="food"></dd></div>
+              <div><dt>cuisine</dt><dd data-value="cuisine"></dd></div>
+              <div><dt>返回值</dt><dd data-value="result"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="food-ratings-code-title">
+          <h2 id="food-ratings-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="堆加惰性删除的完整 Python 实现"><code data-method-code="heap" data-code-label="堆加惰性删除的完整 Python 实现"><span class="code-line" data-line-number="1">import heapq</span><span class="code-line" data-line-number="2">from collections import defaultdict</span><span class="code-line" data-line-number="3"> </span><span class="code-line" data-line-number="4">class FoodRatings:</span><span class="code-line" data-line-number="5">    def __init__(self, foods: list[str], cuisines: list[str], ratings: list[int]):</span><span class="code-line" data-line-number="6" data-source-key="i-rating-init">        self.rating = {}   # food -&gt; current rating</span><span class="code-line" data-line-number="7" data-source-key="i-cuisine-init">        self.cuisine = {}  # food -&gt; cuisine</span><span class="code-line" data-line-number="8" data-source-key="i-heaps-init">        self.heaps = defaultdict(list)  # cuisine -&gt; [(-rating, food)]</span><span class="code-line" data-line-number="9" data-source-key="i-loop">        for food, cuisine, rating in zip(foods, cuisines, ratings):</span><span class="code-line" data-line-number="10" data-source-key="i-rating">            self.rating[food] = rating</span><span class="code-line" data-line-number="11" data-source-key="i-cuisine">            self.cuisine[food] = cuisine</span><span class="code-line" data-line-number="12" data-source-key="i-push">            heapq.heappush(self.heaps[cuisine], (-rating, food))</span><span class="code-line" data-line-number="13"> </span><span class="code-line" data-line-number="14">    def changeRating(self, food: str, newRating: int) -&gt; None:</span><span class="code-line" data-line-number="15" data-source-key="c-rating">        self.rating[food] = newRating</span><span class="code-line" data-line-number="16">        # The old entry stays in the heap; highestRated skips it later.</span><span class="code-line" data-line-number="17" data-source-key="c-push">        heapq.heappush(self.heaps[self.cuisine[food]], (-newRating, food))</span><span class="code-line" data-line-number="18"> </span><span class="code-line" data-line-number="19">    def highestRated(self, cuisine: str) -&gt; str:</span><span class="code-line" data-line-number="20" data-source-key="h-heap">        heap = self.heaps[cuisine]</span><span class="code-line" data-line-number="21" data-source-key="h-while">        while -heap[0][0] != self.rating[heap[0][1]]:</span><span class="code-line" data-line-number="22" data-source-key="h-pop">            heapq.heappop(heap)  # stale entry</span><span class="code-line" data-line-number="23" data-source-key="h-return">        return heap[0][1]</span></code></pre><template data-method-template><code data-method-code="sorted" data-code-label="有序集合解法的完整 Python 实现"><span class="code-line" data-line-number="1">from collections import defaultdict</span><span class="code-line" data-line-number="2">from sortedcontainers import SortedList</span><span class="code-line" data-line-number="3"> </span><span class="code-line" data-line-number="4">class FoodRatings:</span><span class="code-line" data-line-number="5">    def __init__(self, foods: list[str], cuisines: list[str], ratings: list[int]):</span><span class="code-line" data-line-number="6" data-source-key="s-rating-init">        self.rating = {}   # food -&gt; current rating</span><span class="code-line" data-line-number="7" data-source-key="s-cuisine-init">        self.cuisine = {}  # food -&gt; cuisine</span><span class="code-line" data-line-number="8" data-source-key="s-sorted-init">        self.sorted = defaultdict(SortedList)  # cuisine -&gt; (-rating, food)</span><span class="code-line" data-line-number="9" data-source-key="s-loop">        for food, cuisine, rating in zip(foods, cuisines, ratings):</span><span class="code-line" data-line-number="10" data-source-key="s-rating">            self.rating[food] = rating</span><span class="code-line" data-line-number="11" data-source-key="s-cuisine">            self.cuisine[food] = cuisine</span><span class="code-line" data-line-number="12" data-source-key="s-add">            self.sorted[cuisine].add((-rating, food))</span><span class="code-line" data-line-number="13"> </span><span class="code-line" data-line-number="14">    def changeRating(self, food: str, newRating: int) -&gt; None:</span><span class="code-line" data-line-number="15" data-source-key="sc-get">        entries = self.sorted[self.cuisine[food]]</span><span class="code-line" data-line-number="16" data-source-key="sc-remove">        entries.remove((-self.rating[food], food))</span><span class="code-line" data-line-number="17" data-source-key="sc-rating">        self.rating[food] = newRating</span><span class="code-line" data-line-number="18" data-source-key="sc-add">        entries.add((-newRating, food))</span><span class="code-line" data-line-number="19"> </span><span class="code-line" data-line-number="20">    def highestRated(self, cuisine: str) -&gt; str:</span><span class="code-line" data-line-number="21" data-source-key="sh-return">        return self.sorted[cuisine][0][1]</span></code></template>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="fr-derive"><h2 id="fr-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem and pin down ties","say":"Each food has a fixed cuisine and a rating that `changeRating` can overwrite. `highestRated(cuisine)` returns the best food of that cuisine right now.","ask":{"q":"If two foods of the same cuisine share the top rating, which one is returned?","a":"The lexicographically smaller name. After `ramen` and `sushi` both reach 16, the answer is `ramen`."},"points":["Up to 2·10^4 foods and 2·10^4 calls mixed between the two methods, and food names are unique, so a name identifies a food."]},{"phase":"idea","title":"Brute force: scan the cuisine on every query","say":"Keep each food's cuisine and rating in dicts. `changeRating` is one assignment; `highestRated` scans every food and keeps the best one of that cuisine.","code":"class FoodRatings:\n    def __init__(self, foods, cuisines, ratings):\n        self.rating = dict(zip(foods, ratings))\n        self.cuisine = dict(zip(foods, cuisines))\n\n    def changeRating(self, food, newRating):\n        self.rating[food] = newRating\n\n    def highestRated(self, cuisine):\n        best = None\n        for food, rating in self.rating.items():\n            if self.cuisine[food] != cuisine:\n                continue\n            if best is None or (-rating, food) < (-self.rating[best], best):\n                best = food\n        return best\n","codeLabel":"Brute force","notes":[{"match":"(-rating, food) < (-self.rating[best], best)","note":"Comparing `(-rating, food)` tuples puts the higher rating first and, on a tie, the smaller name."}],"points":["Each query is O(n), so 2·10^4 queries over 2·10^4 foods is about 4·10^8 steps: too slow."]},{"phase":"choose","title":"What keeps the best food of a cuisine ready?","say":"Queries need the top of one cuisine, and updates change one food's rank, so I want one ordered structure per cuisine.","choices":[{"option":"A sorted list per cuisine, re-sorted after each change","verdict":"no","reason":"Every `changeRating` costs O(k log k) for a cuisine of k foods, which is worse than the scan when one cuisine holds everything."},{"option":"A sorted set per cuisine (`SortedList`, Java `TreeSet`)","verdict":"no","reason":"Correct and O(log k) per call, but `sortedcontainers` is not in Python's standard library. The second method on this page traces it, as the follow-up."},{"option":"A heap per cuisine with lazy deletion","verdict":"yes","reason":"`heapq` is built in. A heap cannot find and remove an old entry cheaply, so `changeRating` just pushes a new one and the query discards outdated tops."}]},{"phase":"choose","title":"What exactly goes into the heap?","say":"`heapq` is a min-heap and the order must also break ties by name.","ask":{"q":"Why push `(-rating, food)` rather than `(rating, food)`?","a":"Negating the rating makes the highest rating the smallest tuple, so it sits at `heap[0]`. When ratings tie, Python compares the second item, so the smaller name wins exactly as the problem requires, with no custom comparator."}},{"phase":"code","title":"Write the plan as comments","say":"I write the three methods with one comment per step, then fill them in.","code":"class FoodRatings:\n    def __init__(self, foods, cuisines, ratings):\n        # 1. food -> rating, food -> cuisine, cuisine -> heap of (-rating, food)\n\n    def changeRating(self, food, newRating):\n        # 2. Record the new rating and push a new entry\n\n    def highestRated(self, cuisine):\n        # 3. Return the food at the top of the cuisine's heap\n","codeLabel":"Heap","fresh":true},{"phase":"code","title":"First draft","say":"Build the three maps, push on every change, and read `heap[0]` on a query.","notes":[{"match":"defaultdict(list)","note":"A new cuisine gets an empty list, which `heapq` treats as an empty heap."},{"match":"self.rating[food] = newRating","note":"`rating` always holds the current value, whatever the heaps contain."}],"code":"import heapq\nfrom collections import defaultdict\n\nclass FoodRatings:\n    def __init__(self, foods, cuisines, ratings):\n        self.rating = {}\n        self.cuisine = {}\n        self.heaps = defaultdict(list)\n        for food, cuisine, rating in zip(foods, cuisines, ratings):\n            self.rating[food] = rating\n            self.cuisine[food] = cuisine\n            heapq.heappush(self.heaps[cuisine], (-rating, food))\n\n    def changeRating(self, food, newRating):\n        self.rating[food] = newRating\n        heapq.heappush(self.heaps[self.cuisine[food]], (-newRating, food))\n\n    def highestRated(self, cuisine):\n        return self.heaps[cuisine][0][1]\n"},{"phase":"test","title":"Lower a rating, then query","say":"LeetCode's example only raises ratings, and the draft passes it. Now lower one: the japanese heap starts with `(-14, 'ramen')` on top. `changeRating(\"ramen\", 10)` pushes `(-10, 'ramen')`, but the old `(-14, 'ramen')` is still the smallest tuple.","ask":{"q":"What should `highestRated(\"japanese\")` return now?","a":"`miso`, rated 12. The draft returns `ramen`, because `heap[0]` is the outdated entry from when ramen was 14."},"focus":["return self.heaps[cuisine][0][1]"]},{"phase":"code","title":"Fix: discard outdated tops","say":"An entry is current only if its rating equals `self.rating[food]`. Before answering, pop the top while it is outdated.","notes":[{"match":"while -heap[0][0] != self.rating[heap[0][1]]:","note":"The heap never empties here: the newest entry of every food is current, and the cuisine has at least one food."},{"match":"heapq.heappop(heap)","note":"Outdated entries deeper in the heap stay until they reach the top. That is the lazy part."}],"code":"import heapq\nfrom collections import defaultdict\n\nclass FoodRatings:\n    def __init__(self, foods, cuisines, ratings):\n        self.rating = {}\n        self.cuisine = {}\n        self.heaps = defaultdict(list)\n        for food, cuisine, rating in zip(foods, cuisines, ratings):\n            self.rating[food] = rating\n            self.cuisine[food] = cuisine\n            heapq.heappush(self.heaps[cuisine], (-rating, food))\n\n    def changeRating(self, food, newRating):\n        self.rating[food] = newRating\n        heapq.heappush(self.heaps[self.cuisine[food]], (-newRating, food))\n\n    def highestRated(self, cuisine):\n        heap = self.heaps[cuisine]\n        while -heap[0][0] != self.rating[heap[0][1]]:\n            heapq.heappop(heap)\n        return heap[0][1]\n"},{"phase":"test","title":"Re-run the failing case","say":"The top `(-14, 'ramen')` says 14 but `rating['ramen']` is 10, so it is popped. The new top `(-12, 'miso')` matches `rating['miso']`, so the answer is `miso`.","points":["If ramen later goes back to 14, an old `(-14, 'ramen')` would count as current again. That is still correct: it describes ramen's real rating, and the duplicate is popped or ignored later."],"focus":["while -heap[0][0] != self.rating[heap[0][1]]:","heapq.heappop(heap)"]},{"phase":"wrap","title":"Complexity, and the sorted-set follow-up","say":"`__init__` is O(n log n). `changeRating` is O(log m) for a heap of m entries. `highestRated` pops each entry at most once over its lifetime, so it is O(log m) amortized. Space is O(n + c) for c calls to `changeRating`, because outdated entries wait in the heaps.","ask":{"q":"How do you avoid keeping outdated entries at all?","a":"Use a sorted set per cuisine: `changeRating` removes the exact old tuple `(-old, food)` and adds the new one, both O(log k), and the query reads index 0. Space stays O(n)."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="fr-why"><h2 id="fr-why">旧记录为什么可以先留在堆里</h2><p class="section-intro">堆只能高效地看和弹出堆顶，找到并删除中间的某一项要 O(k)。惰性删除把删除推迟到它真正碍事的时候：只有走到堆顶的过期记录才会影响答案，而那时弹出它只要 O(log k)。判断是否过期只看一件事：这条记录的评分是否等于 <code>self.rating</code> 里的当前评分。</p><div class="card-grid"><article class="paper-card"><strong>(-rating, food) 的顺序</strong><p><code>heapq</code> 是小顶堆。评分取负，最高分就成了最小的元组；评分相同时 Python 比较第二项，名字更小的排前面，正好是题目要求的平局规则，不需要自定义比较器。</p></article><article class="paper-card"><strong>改回旧分也没关系</strong><p>如果 ramen 从 14 改到 10 又改回 14，旧的 (-14, 'ramen') 会重新“有效”。它描述的正是 ramen 的真实评分，返回它不会出错；多出来的重复项之后会被弹掉或一直留在下面。</p></article><article class="paper-card"><strong>复杂度</strong><p><code>changeRating</code> O(log m)，m 是堆里的记录数。每条记录最多被弹出一次，所以 <code>highestRated</code> 均摊 O(log m)。代价是空间：每次改分都多一条记录，总共 O(n + 改分次数)。</p></article><article class="paper-card"><strong>有序集合：不留过期记录</strong><p><code>SortedList</code>（Java 用 <code>TreeSet</code>）可以按值删除。改分时先用旧评分删掉 <code>(-old, food)</code>，再加入新元组，都是 O(log k)，查询读下标 0。注意必须先删再改 <code>self.rating</code>，否则就拼不出旧元组。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../median-of-an-integer-stream/">整数流的中位数</a><a href="../k-most-frequent-strings/">前 K 个高频字符串</a><a href="../process-tasks-using-servers/">使用服务器处理任务</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const FOCUS = '#e9e5d9';
+        const DASH = '#777';
+        const root = document.querySelector('#food-ratings-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const FOODS = ['kimchi', 'miso', 'sushi', 'moussaka', 'ramen', 'bulgogi'];
+        const CUISINES = ['korean', 'japanese', 'japanese', 'greek', 'japanese', 'korean'];
+        const RATINGS = [9, 12, 8, 15, 14, 7];
+        const CASES = {
+          book: { label: '题目示例：sushi 与 ramen 升到 16 分', calls: [['highest', 'korean'], ['highest', 'japanese'], ['change', 'sushi', 16], ['highest', 'japanese'], ['change', 'ramen', 16], ['highest', 'japanese']] },
+          lazy: { label: '降分：过期记录留在堆顶', calls: [['highest', 'japanese'], ['change', 'ramen', 10], ['highest', 'japanese'], ['change', 'miso', 5], ['highest', 'japanese']] }
+        };
+        const callText = ([method, a, b]) => method === 'change' ? `changeRating("${a}", ${b})` : `highestRated("${a}")`;
+        const tup = ([neg, food]) => `(${neg}, '${food}')`;
+        const less = (a, b) => a[0] !== b[0] ? a[0] < b[0] : a[1] < b[1];
+
+        // Python's heapq, so every array position matches what heapq produces.
+        function siftDown(heap, start, pos) {
+          const item = heap[pos];
+          while (pos > start) {
+            const parentPos = (pos - 1) >> 1;
+            if (!less(item, heap[parentPos])) break;
+            heap[pos] = heap[parentPos];
+            pos = parentPos;
+          }
+          heap[pos] = item;
+        }
+        function siftUp(heap, pos) {
+          const end = heap.length;
+          const start = pos;
+          const item = heap[pos];
+          let child = 2 * pos + 1;
+          while (child < end) {
+            const right = child + 1;
+            if (right < end && !less(heap[child], heap[right])) child = right;
+            heap[pos] = heap[child];
+            pos = child;
+            child = 2 * pos + 1;
+          }
+          heap[pos] = item;
+          siftDown(heap, start, pos);
+        }
+        const heappush = (heap, item) => { heap.push(item); siftDown(heap, 0, heap.length - 1); return heap.indexOf(item); };
+        const heappop = heap => {
+          const last = heap.pop();
+          if (!heap.length) return last;
+          const top = heap[0];
+          heap[0] = last;
+          siftUp(heap, 0);
+          return top;
+        };
+        const sortedAdd = (list, item) => {
+          const index = list.findIndex(other => less(item, other));
+          if (index < 0) { list.push(item); return list.length - 1; }
+          list.splice(index, 0, item);
+          return index;
+        };
+
+        let calls;
+
+        function buildFrames(method) {
+          const isHeap = method === 'heap';
+          const frames = [];
+          const s = { method, rating: {}, cuisineOf: {}, rows: {}, order: [], callIndex: -1, returns: [], result: null, food: null, cuisine: null, focus: null, marks: [], ratingMark: null, popped: null, removed: null };
+          const add = (sourceKeys, stepLabel, line, text, extra = {}) => frames.push({ sourceKeys, stepLabel, line, text, state: clone({ ...s, ...extra }) });
+          const finish = result => { s.returns.push(result); s.result = result; };
+
+          add(isHeap ? ['i-rating-init', 'i-cuisine-init', 'i-heaps-init'] : ['s-rating-init', 's-cuisine-init', 's-sorted-init'], 'FoodRatings(...)',
+            isHeap ? 'self.heaps = defaultdict(list)' : 'self.sorted = defaultdict(SortedList)',
+            isHeap ? '两个字典记录每道菜的当前评分和菜系；每个菜系一个堆，堆里放 (-rating, food)。' : '两个字典记录每道菜的当前评分和菜系；每个菜系一个有序集合，按 (-rating, food) 从小到大排列。');
+          FOODS.forEach((food, i) => {
+            const cuisine = CUISINES[i];
+            const rating = RATINGS[i];
+            s.rating[food] = rating;
+            s.cuisineOf[food] = cuisine;
+            if (!s.rows[cuisine]) { s.rows[cuisine] = []; s.order.push(cuisine); }
+            const entry = [-rating, food];
+            const index = isHeap ? heappush(s.rows[cuisine], entry) : sortedAdd(s.rows[cuisine], entry);
+            add(isHeap ? ['i-loop', 'i-rating', 'i-cuisine', 'i-push'] : ['s-loop', 's-rating', 's-cuisine', 's-add'], `初始化 ${food}`,
+              isHeap ? `heapq.heappush(self.heaps['${cuisine}'], ${tup(entry)})` : `self.sorted['${cuisine}'].add(${tup(entry)})`,
+              `记下 ${food} 的菜系 '${cuisine}' 和评分 ${rating}，再把 ${tup(entry)} 放进 '${cuisine}' 那一行` + (isHeap ? (index === 0 ? '，它是这一行最小的元组，成为堆顶。' : `，它停在下标 ${index}。`) : `，排在下标 ${index}。`),
+              { food, cuisine, marks: [{ cuisine, index }] });
+          });
+
+          calls.forEach((call, callIndex) => {
+            const [kind, arg, newRating] = call;
+            const label = callText(call);
+            Object.assign(s, { callIndex, result: null, food: null, cuisine: null, focus: null, marks: [], ratingMark: null, popped: null, removed: null });
+            if (kind === 'change') {
+              const food = arg;
+              const cuisine = s.cuisineOf[food];
+              const old = s.rating[food];
+              const row = s.rows[cuisine];
+              s.food = food;
+              s.cuisine = cuisine;
+              const entry = [-newRating, food];
+              if (isHeap) {
+                s.rating[food] = newRating;
+                add(['c-rating'], `${label} · 更新评分`, `self.rating['${food}'] = ${newRating}`, `只改字典：${food} 的当前评分 ${old} → ${newRating}。堆里的 (-${old}, '${food}') 不动，从现在起它是过期记录。`, { ratingMark: food });
+                const before = row[0];
+                const index = heappush(row, entry);
+                const tie = index === 0 && before && before[0] === entry[0];
+                finish(null);
+                add(['c-push'], `${label} · 压入新记录`, `heapq.heappush(self.heaps['${cuisine}'], ${tup(entry)})`, index === 0
+                  ? (tie ? `压入 ${tup(entry)}。它和原堆顶 ${tup(before)} 评分相同，比较第二项 '${food}' < '${before[1]}'，所以新记录上浮到堆顶。` : `压入 ${tup(entry)}，它是最小的元组，上浮到堆顶。`)
+                  : `压入 ${tup(entry)}，它停在下标 ${index}。`, { marks: [{ cuisine, index }] });
+                return;
+              }
+              const oldEntry = [-old, food];
+              const position = row.findIndex(item => item[0] === oldEntry[0] && item[1] === food);
+              row.splice(position, 1);
+              add(['sc-get', 'sc-remove'], `${label} · 删除旧记录`, `entries.remove(${tup(oldEntry)})`, `entries 是 '${cuisine}' 的有序集合。按值找到旧记录 ${tup(oldEntry)}（下标 ${position}）并删除。要先删再改 self.rating，因为旧元组要用旧评分 ${old} 拼出来。`, { removed: { cuisine, entry: oldEntry } });
+              s.rating[food] = newRating;
+              add(['sc-rating'], `${label} · 更新评分`, `self.rating['${food}'] = ${newRating}`, `${food} 的当前评分 ${old} → ${newRating}。`, { ratingMark: food });
+              const index = sortedAdd(row, entry);
+              const neighbour = row[index + 1];
+              finish(null);
+              add(['sc-add'], `${label} · 加入新记录`, `entries.add(${tup(entry)})`, `加入 ${tup(entry)}，有序集合保持排序，它排在下标 ${index}` + (neighbour && neighbour[0] === entry[0] ? `：和 ${tup(neighbour)} 同分，'${food}' 名字更小，排在前面。` : '。'), { marks: [{ cuisine, index }] });
+              return;
+            }
+
+            const cuisine = arg;
+            const row = s.rows[cuisine];
+            s.cuisine = cuisine;
+            const answerText = () => {
+              const [neg, food] = row[0];
+              const tied = row.slice(1).filter(([n, f]) => n === neg && s.rating[f] === -n && f !== food).map(([, f]) => f);
+              return tied.length ? `'${food}' 和 ${tied.map(f => `'${f}'`).join('、')} 同为 ${-neg} 分，元组比较第二项时 '${food}' 更小，所以它在最前面。` : `返回 '${food}'（${-neg} 分），它是 '${cuisine}' 当前评分最高的菜。`;
+            };
+            if (!isHeap) {
+              finish(row[0][1]);
+              s.food = row[0][1];
+              add(['sh-return'], `${label} 返回 '${s.result}'`, `return self.sorted['${cuisine}'][0][1]  # '${s.result}'`, `有序集合里没有过期记录，下标 0 就是答案。${answerText()}`, { focus: { cuisine, index: 0 } });
+              return;
+            }
+            add(['h-heap'], `${label} · heap`, `heap = self.heaps['${cuisine}']`, `取出 '${cuisine}' 的堆。堆只保证 heap[0] 是最小的元组：评分最高、同分时名字最小。其余位置不排序。`);
+            for (;;) {
+              const top = row[0];
+              const current = s.rating[top[1]];
+              const valid = -top[0] === current;
+              add(['h-while'], `${label} · 检查堆顶 ${tup(top)}`, `-heap[0][0] != self.rating['${top[1]}']  # ${-top[0]} != ${current} → ${valid ? 'False' : 'True'}`, valid
+                ? `堆顶 ${tup(top)} 记录的评分 ${-top[0]} 等于 ${top[1]} 的当前评分，是有效记录，循环结束。`
+                : `堆顶 ${tup(top)} 记录的评分是 ${-top[0]}，但 ${top[1]} 现在是 ${current} 分：这是改分前留下的过期记录。`, { focus: { cuisine, index: 0 }, food: top[1] });
+              if (valid) break;
+              const popped = heappop(row);
+              add(['h-pop'], `${label} · 弹出过期记录`, `heapq.heappop(heap)  # ${tup(popped)}`, `弹出过期记录 ${tup(popped)}。堆重新调整，剩下最小的元组 ${tup(row[0])} 上到堆顶。`, { popped: { cuisine, entry: popped }, food: popped[1] });
+            }
+            s.food = row[0][1];
+            finish(row[0][1]);
+            add(['h-return'], `${label} 返回 '${s.result}'`, `return heap[0][1]  # '${s.result}'`, answerText(), { focus: { cuisine, index: 0 } });
+          });
+          return frames;
+        }
+
+        // ---------- Drawing ----------
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const TABLE = { left: 104, col: 76, top: 34, row: 24 };
+        const ROWS = { left: 104, cell: 76, gap: 6, top: 150, pitch: 74, height: 40 };
+
+        function draw(state) {
+          scene.update(({ path, text }) => {
+            if (state.callIndex >= 0) {
+              const call = calls[state.callIndex];
+              const shown = state.result == null ? callText(call) : `${callText(call)}  → '${state.result}'`;
+              text('call', { x: 16, y: 20, 'font-size': 14, class: 'mono keep', fill: INK }, shown);
+            }
+            // Table: one column per food, filled in as __init__ reaches it.
+            [['food', 'food'], ['self.cuisine', 'cuisine'], ['self.rating', 'rating']].forEach(([name], r) => {
+              text(`table-name-${r}`, { x: TABLE.left - 8, y: TABLE.top + r * TABLE.row + 16, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: MUTED }, name);
+            });
+            FOODS.forEach((food, i) => {
+              if (!(food in state.rating)) return;
+              const x = TABLE.left + i * TABLE.col;
+              const active = state.food === food;
+              [food, state.cuisineOf[food], String(state.rating[food])].forEach((value, r) => {
+                const y = TABLE.top + r * TABLE.row;
+                const ratingCell = r === 2;
+                path(`table-${food}-${r}`, { d: box(x, y, TABLE.col, TABLE.row), fill: active && ratingCell ? FOCUS : PAPER, stroke: active && ratingCell ? INK : FAINT, 'stroke-width': active && ratingCell ? 2 : 1 });
+                text(`table-${food}-${r}-text`, { x: x + TABLE.col / 2, y: y + 16, 'text-anchor': 'middle', 'font-size': 12, class: r === 0 ? '' : 'mono', fill: r === 0 && !active ? MUTED : INK }, value);
+              });
+              if (state.ratingMark === food) path(`table-mark-${food}`, { d: box(x - 4, TABLE.top + 2 * TABLE.row - 4, TABLE.col + 8, TABLE.row + 8), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
+            });
+
+            // One row per cuisine: the heap array (index 0 is the top) or the sorted list.
+            text('rows-title', { x: 16, y: ROWS.top - 18, 'font-size': 12, class: 'mono', fill: MUTED }, state.method === 'heap' ? 'self.heaps：下标 0 是堆顶，其余位置不排序' : 'self.sorted：从小到大排好');
+            state.order.forEach((cuisine, r) => {
+              const top = ROWS.top + r * ROWS.pitch;
+              const current = state.cuisine === cuisine;
+              text(`row-name-${cuisine}`, { x: ROWS.left - 8, y: top + ROWS.height / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: current ? INK : MUTED }, `'${cuisine}'`);
+              const entries = state.rows[cuisine];
+              entries.forEach(([neg, food], i) => {
+                const x = ROWS.left + i * (ROWS.cell + ROWS.gap);
+                const stale = -neg !== state.rating[food];
+                const focused = state.focus && state.focus.cuisine === cuisine && state.focus.index === i;
+                path(`cell-${cuisine}-${i}`, { d: box(x, top, ROWS.cell, ROWS.height), fill: focused ? FOCUS : PAPER, stroke: focused ? INK : stale ? FAINT : MUTED, 'stroke-width': focused ? 2 : 1, 'stroke-dasharray': stale ? '4 3' : 'none' });
+                text(`cell-${cuisine}-${i}-neg`, { x: x + ROWS.cell / 2, y: top + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: stale ? FAINT : INK }, String(neg));
+                text(`cell-${cuisine}-${i}-food`, { x: x + ROWS.cell / 2, y: top + 33, 'text-anchor': 'middle', 'font-size': 13, fill: stale ? FAINT : INK }, food);
+                text(`cell-${cuisine}-${i}-index`, { x: x + ROWS.cell / 2, y: top + ROWS.height + 13, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, stale ? `${i} 过期` : String(i));
+                if (state.marks.some(mark => mark.cuisine === cuisine && mark.index === i)) {
+                  path(`mark-${cuisine}-${i}`, { d: box(x - 4, top - 4, ROWS.cell + 8, ROWS.height + 8), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
+                }
+              });
+              const gone = state.popped?.cuisine === cuisine ? ['heappop →', state.popped.entry] : state.removed?.cuisine === cuisine ? ['remove →', state.removed.entry] : null;
+              if (gone) {
+                const x = ROWS.left + entries.length * (ROWS.cell + ROWS.gap) + 10;
+                text(`gone-${cuisine}`, { x, y: top + ROWS.height / 2 + 5, 'font-size': 12, class: 'mono keep', fill: MUTED }, `${gone[0]} ${tup(gone[1])}`);
+              }
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="food"]').textContent = state.food ? `'${state.food}'` : '—';
+          $('[data-value="cuisine"]').textContent = state.cuisine ? `'${state.cuisine}'` : '—';
+          $('[data-value="result"]').textContent = state.result ? `'${state.result}'` : '—';
+          $('[data-calls]').replaceChildren(...calls.map((call, index) => {
+            const item = document.createElement('li');
+            const done = index < state.returns.length;
+            const value = state.returns[index];
+            item.textContent = done && value != null ? `${callText(call)} → '${value}'` : callText(call);
+            item.className = index === state.callIndex ? 'is-current' : done ? '' : 'is-pending';
+            if (index === state.callIndex) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        // One code scroller; the method switch swaps in that method's program.
+        const codeScroll = $('[data-code-scroll]');
+        const programs = Object.fromEntries([
+          codeScroll.querySelector('[data-method-code]'),
+          ...[...root.querySelectorAll('template[data-method-template]')].map(template => template.content.querySelector('[data-method-code]'))
+        ].map(code => [code.dataset.methodCode, code]));
+        for (const program of Object.values(programs)) {
+          program.querySelectorAll('.code-line').forEach(line => {
+            if (line.textContent.trimStart().startsWith('#')) line.classList.add('code-comment');
+          });
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          getCodeLines: () => [...codeScroll.querySelectorAll('[data-source-key]')],
+          getCodeScroll: () => codeScroll,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...Object.entries(CASES).map(([value, example]) => new Option(example.label, value)));
+        const requestedCase = new URLSearchParams(location.search).get('case');
+        if (requestedCase in CASES) select.value = requestedCase;
+        let method = 'heap';
+        const install = initial => {
+          calls = CASES[select.value].calls;
+          motion.cancel();
+          const frames = buildFrames(method);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const useMethod = value => {
+          method = value;
+          const program = programs[method];
+          if (codeScroll.firstElementChild !== program) {
+            codeScroll.replaceChildren(program);
+            codeScroll.scrollTop = 0;
+          }
+          codeScroll.setAttribute('aria-label', program.dataset.codeLabel);
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'heap', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+      })();
+    </script>
+  </body>
+</html>
