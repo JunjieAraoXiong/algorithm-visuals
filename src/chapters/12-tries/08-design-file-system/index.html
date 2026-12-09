@@ -59,7 +59,7 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="文件系统执行状态">
-            <svg data-scene viewBox="0 0 580 320" role="img" aria-label="字典树解法：左侧每个节点上半格是路径名、下半格是 value，右侧是切分后的 parts。哈希表解法：上方是 path 的每个字符与 rfind 找到的最后一个斜杠，下方是 self.paths 字典"></svg>
+            <svg data-scene viewBox="0 0 580 280" role="img" aria-label="字典树解法：左侧每个节点上半格是路径名、下半格是 value，右侧是切分后的 parts。哈希表解法：上方是 path 的每个字符与 rfind 找到的最后一个斜杠，下方是 self.paths 字典"></svg>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
           <div class="state-grid">
@@ -80,9 +80,9 @@
       </div>
 
       <section class="section derivation" data-derivation aria-labelledby="fs-derive"><h2 id="fs-derive">From idea to code · 从思路到代码</h2>
-        <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem and pin down what may fail","say":"`createPath(path, value)` adds `path` with its value and returns True, but only if `path` is new and its parent path already exists. `get(path)` returns the stored value, or -1 if `path` was never created.","ask":{"q":"If `/a` does not exist, does `createPath(\"/a/b\", 2)` create it along the way?","a":"No. Unlike `mkdir -p`, it returns False and creates nothing. That is why `createPath(\"/c/d\", 1)` fails in the second example."},"points":["Paths are valid: `/` followed by lowercase letters, one or more times, at most 100 characters. At most 10^4 calls in total."]},{"phase":"idea","title":"Two checks per create","say":"Every `createPath` asks two questions: is `path` already there, and is its parent there? The parent is `path` with its last `/name` cut off, so the parent of `/leet/code` is `/leet`.","points":["The parent of a top-level path such as `/leet` is the root `/`, which always exists even though no one creates it."]},{"phase":"choose","title":"How do I store the paths?","say":"Both checks are membership tests on whole paths, so I want lookups by path to be cheap.","choices":[{"option":"A list of `(path, value)` pairs","verdict":"no","reason":"Every check scans the list, so each call is O(n·L) for n stored paths of length L."},{"option":"A dict from the full path string to its value","verdict":"yes","reason":"Both checks become one dict lookup each, after an O(L) slice to get the parent."}]},{"phase":"code","title":"Write the plan as comments","say":"I write the class and the method signatures first, with one comment per step, then replace each comment with code.","code":"class FileSystem:\n    def __init__(self):\n        # 1. A dict from full path to value\n\n    def createPath(self, path: str, value: int) -> bool:\n        # 2. Fail if path exists\n        # 3. Cut off the last /name to get the parent; fail if it is missing\n        # 4. Store the value\n\n    def get(self, path: str) -> int:\n        # 5. Look the path up, -1 if absent\n","codeLabel":"Hash map","fresh":true},{"phase":"code","title":"First draft","say":"`rfind('/')` finds the start of the last component, and everything before it is the parent.","notes":[{"match":"path.rfind('/')","note":"For `/leet/code` this is index 5, so the slice is `/leet`."},{"match":"self.paths.get(path, -1)","note":"`dict.get` with a default covers the missing case in one call."}],"code":"class FileSystem:\n    def __init__(self):\n        self.paths = {}  # full path -> value\n\n    def createPath(self, path: str, value: int) -> bool:\n        if path in self.paths:\n            return False\n        parent = path[:path.rfind('/')]\n        if parent not in self.paths:\n            return False\n        self.paths[path] = value\n        return True\n\n    def get(self, path: str) -> int:\n        return self.paths.get(path, -1)\n"},{"phase":"test","title":"Dry run the first call","say":"`createPath(\"/leet\", 1)`: `/leet` is not in the dict, and `rfind('/')` is 0, so `parent` is the empty string. The empty string is not in the dict either, so the draft returns False.","ask":{"q":"What should `createPath(\"/leet\", 1)` return?","a":"True. Its parent is the root, which always exists, but the root is never stored in the dict, so the draft can never create a top-level path, and therefore nothing at all."},"focus":["parent = path[:path.rfind('/')]","if parent not in self.paths:"]},{"phase":"code","title":"Fix: the empty parent is the root","say":"An empty `parent` means the root, so the check only runs when `parent` is non-empty.","notes":[{"match":"if parent and parent not in self.paths:","note":"Equivalent alternative: start with `self.paths = {'': -1}` so the root is stored like any other path."}],"code":"class FileSystem:\n    def __init__(self):\n        self.paths = {}  # full path -> value\n\n    def createPath(self, path: str, value: int) -> bool:\n        if path in self.paths:\n            return False  # path already exists\n        parent = path[:path.rfind('/')]\n        if parent and parent not in self.paths:\n            return False  # parent path is missing\n        self.paths[path] = value\n        return True\n\n    def get(self, path: str) -> int:\n        return self.paths.get(path, -1)\n"},{"phase":"test","title":"Re-run the second example","say":"`/leet` has an empty parent and is stored. `/leet/code` has parent `/leet`, which is in the dict, so it is stored. `get(\"/leet/code\")` returns 2. `/c/d` has parent `/c`, which is missing, so it returns False, and `get(\"/c\")` returns -1.","focus":["if parent and parent not in self.paths:","return self.paths.get(path, -1)"]},{"phase":"choose","title":"Follow-up: list or delete a directory's children","say":"Interviewers often extend this to `ls(path)` or deleting a folder, as in LeetCode 588, Design In-Memory File System. The dict has no idea which paths are children of which.","choices":[{"option":"Scan every dict key with `startswith(path + '/')`","verdict":"no","reason":"Every `ls` becomes O(n·L), and it also returns grandchildren unless you filter them out."},{"option":"A trie with one node per path component","verdict":"yes","reason":"A node's `children` dict is exactly its directory listing, and walking the components performs the parent check for free."}]},{"phase":"code","title":"The trie version","say":"Split the path into components. Every component except the last must already be a child on the way down; the last must not exist yet.","notes":[{"match":"path.split('/')[1:]","note":"`'/leet/code'.split('/')` is `['', 'leet', 'code']`; `[1:]` drops the empty string before the first `/`."},{"match":"for name in parts[:-1]:","note":"Only the parent components. A missing one means the parent path does not exist."},{"match":"if last in node.children:","note":"`node` is now the parent, so this is the already-exists check."}],"code":"class TrieNode:\n    def __init__(self, value=-1):\n        self.children = {}  # name -> TrieNode\n        self.value = value\n\nclass FileSystem:\n    def __init__(self):\n        self.root = TrieNode()\n\n    def createPath(self, path: str, value: int) -> bool:\n        parts = path.split('/')[1:]\n        node = self.root\n        for name in parts[:-1]:\n            if name not in node.children:\n                return False  # parent path is missing\n            node = node.children[name]\n        last = parts[-1]\n        if last in node.children:\n            return False  # path already exists\n        node.children[last] = TrieNode(value)\n        return True\n\n    def get(self, path: str) -> int:\n        node = self.root\n        for name in path.split('/')[1:]:\n            if name not in node.children:\n                return -1\n            node = node.children[name]\n        return node.value\n","codeLabel":"Trie","fresh":true},{"phase":"wrap","title":"Complexity","say":"Hash map: `createPath` and `get` are O(L) for a path of length L, for slicing and hashing the string. Trie: also O(L), one dict step per component. Space is O(total length of all created paths) for both; the dict stores each full path again, while the trie stores each component once.","ask":{"q":"Which version would you write first in an interview?","a":"The dict: it is six lines and obviously correct. Mention the trie when the interviewer asks for listing or deleting a directory, because then the parent-child structure has to be stored explicitly."}}]</script>
+        <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem and pin down what may fail","say":"`createPath(path, value)` adds `path` with its value and returns True, but only if `path` is new and its parent path already exists. `get(path)` returns the stored value, or -1 if `path` was never created.","ask":{"q":"If `/a` does not exist, does `createPath(\"/a/b\", 2)` create it along the way?","a":"No. Unlike `mkdir -p`, it returns False and creates nothing. That is why `createPath(\"/c/d\", 1)` fails in the second example."},"points":["Paths are valid: `/` followed by lowercase letters, one or more times, at most 100 characters. At most 10^4 calls in total."]},{"phase":"idea","title":"Two checks per create","say":"Every `createPath` asks two questions: is `path` already there, and is its parent there? The parent is `path` with its last `/name` cut off, so the parent of `/leet/code` is `/leet`.","points":["The parent of a top-level path such as `/leet` is the root `/`, which always exists even though no one creates it."]},{"phase":"choose","title":"How do I store the paths?","say":"Both checks are membership tests on whole paths, so I want lookups by path to be cheap.","choices":[{"option":"A list of `(path, value)` pairs","verdict":"no","reason":"Every check scans the list, so each call is O(n·L) for n stored paths of length L."},{"option":"A dict from the full path string to its value","verdict":"yes","reason":"Both checks become one dict lookup each, after an O(L) slice to get the parent."}]},{"phase":"code","title":"Write the plan as comments","say":"I write the class and the method signatures first, with one comment per step, then replace each comment with code.","code":"class FileSystem:\n    def __init__(self):\n        # 1. A dict from full path to value\n\n    def createPath(self, path: str, value: int) -> bool:\n        # 2. Fail if path exists\n        # 3. Cut off the last /name to get the parent; fail if it is missing\n        # 4. Store the value\n\n    def get(self, path: str) -> int:\n        # 5. Look the path up, -1 if absent\n","codeLabel":"Hash map","fresh":true},{"phase":"code","title":"First draft","say":"`rfind('/')` finds the start of the last component, and everything before it is the parent.","notes":[{"match":"path.rfind('/')","note":"For `/leet/code` this is index 5, so the slice is `/leet`."},{"match":"self.paths.get(path, -1)","note":"`dict.get` with a default covers the missing case in one call."}],"code":"class FileSystem:\n    def __init__(self):\n        self.paths = {}  # full path -> value\n\n    def createPath(self, path: str, value: int) -> bool:\n        if path in self.paths:\n            return False\n        parent = path[:path.rfind('/')]\n        if parent not in self.paths:\n            return False\n        self.paths[path] = value\n        return True\n\n    def get(self, path: str) -> int:\n        return self.paths.get(path, -1)\n"},{"phase":"test","title":"Dry run the first call","say":"`createPath(\"/leet\", 1)`: `/leet` is not in the dict, and `rfind('/')` is 0, so `parent` is the empty string. The empty string is not in the dict either, so the draft returns False.","ask":{"q":"What should `createPath(\"/leet\", 1)` return?","a":"True. Its parent is the root, which always exists, but the root is never stored in the dict, so the draft can never create a top-level path, and therefore nothing at all."},"focus":["parent = path[:path.rfind('/')]","if parent not in self.paths:"]},{"phase":"code","title":"Fix: the empty parent is the root","say":"An empty `parent` means the root, so the check only runs when `parent` is non-empty.","notes":[{"match":"if parent and parent not in self.paths:","note":"Equivalent alternative: start with `self.paths = {'': -1}` so the root is stored like any other path."}],"code":"class FileSystem:\n    def __init__(self):\n        self.paths = {}  # full path -> value\n\n    def createPath(self, path: str, value: int) -> bool:\n        if path in self.paths:\n            return False  # path already exists\n        parent = path[:path.rfind('/')]\n        if parent and parent not in self.paths:\n            return False  # parent path is missing\n        self.paths[path] = value\n        return True\n\n    def get(self, path: str) -> int:\n        return self.paths.get(path, -1)\n"},{"phase":"test","title":"Re-run the second example","say":"`/leet` has an empty parent and is stored. `/leet/code` has parent `/leet`, which is in the dict, so it is stored. `get(\"/leet/code\")` returns 2. `/c/d` has parent `/c`, which is missing, so it returns False, and `get(\"/c\")` returns -1.","focus":["if parent and parent not in self.paths:","return self.paths.get(path, -1)"]},{"phase":"choose","title":"Follow-up: list or delete a directory's children","say":"Interviewers often extend this to `ls(path)` or deleting a folder, as in LeetCode 588, Design In-Memory File System. The dict has no idea which paths are children of which.","choices":[{"option":"Scan every dict key with `startswith(path + '/')`","verdict":"no","reason":"Every `ls` becomes O(n·L), and it also returns grandchildren unless you filter them out."},{"option":"A trie with one node per path component","verdict":"yes","reason":"A node's `children` dict is exactly its directory listing, and walking the components performs the parent check for free."}]},{"phase":"code","title":"The trie version","say":"Split the path into components. Every component except the last must already be a child on the way down; the last must not exist yet.","notes":[{"match":"path.split('/')[1:]","note":"`'/leet/code'.split('/')` is `['', 'leet', 'code']`; `[1:]` drops the empty string before the first `/`."},{"match":"for name in parts[:-1]:","note":"Only the parent components. A missing one means the parent path does not exist."},{"match":"if last in node.children:","note":"`node` is now the parent, so this is the already-exists check."}],"code":"class TrieNode:\n    def __init__(self, value=-1):\n        self.children = {}  # name -> TrieNode\n        self.value = value\n\nclass FileSystem:\n    def __init__(self):\n        self.root = TrieNode()\n\n    def createPath(self, path: str, value: int) -> bool:\n        parts = path.split('/')[1:]\n        node = self.root\n        for name in parts[:-1]:\n            if name not in node.children:\n                return False  # parent path is missing\n            node = node.children[name]\n        last = parts[-1]\n        if last in node.children:\n            return False  # path already exists\n        node.children[last] = TrieNode(value)\n        return True\n\n    def get(self, path: str) -> int:\n        node = self.root\n        for name in path.split('/')[1:]:\n            if name not in node.children:\n                return -1\n            node = node.children[name]\n        return node.value\n","codeLabel":"Trie","fresh":true},{"phase":"wrap","title":"Complexity","say":"Hash map: `createPath` and `get` are O(L) for a path of length L, for slicing and hashing the string. Trie: also O(L), one dict step per component. Space is O(total length of all created paths) for both; the dict stores each full path again, while the trie stores each component once.","ask":{"q":"Which version would you write first in an interview?","a":"The dict: it is short and obviously correct. Mention the trie when the interviewer asks for listing or deleting a directory, because then the parent-child structure has to be stored explicitly."}}]</script>
       </section>
-      <section class="section" aria-labelledby="fs-why"><h2 id="fs-why">父路径必须先存在</h2><p class="section-intro"><code>createPath</code> 不会顺路补建中间目录，所以每次创建只需回答两个问题：<code>path</code> 本身是否已存在，以及它去掉最后一段后的父路径是否存在。两种写法的区别只在于“父路径”怎么找到。</p><div class="card-grid"><article class="paper-card"><strong>哈希表：截出父路径</strong><p>字典只存完整路径，父子关系不显式保存。<code>path[:path.rfind('/')]</code> 把 "/leet/code" 截成 "/leet"，再查一次字典。顶层路径截出空串 ""，代表根，根总是存在，所以条件写成 <code>if parent and ...</code>。</p></article><article class="paper-card"><strong>字典树：沿路径段往下走</strong><p>每个节点的 <code>children</code> 按路径名保存子节点。<code>parts[:-1]</code> 的每一段都必须能走下去，否则父路径缺失；走完后 <code>node</code> 就是父节点，最后一段 <code>last</code> 不能已经在它的 <code>children</code> 里。</p></article><article class="paper-card"><strong>两次 False 互不干扰</strong><p>先判“已存在”还是先判“父路径缺失”都可以：已存在的路径，父路径一定存在。失败时什么都不写，所以旧值保持不变，例如重复的 <code>createPath("/a/b", 5)</code> 之后 <code>get("/a/b")</code> 仍是 2。</p></article><article class="paper-card"><strong>什么时候需要字典树</strong><p>两种写法的 <code>createPath</code> 和 <code>get</code> 都是 O(L)。如果还要列出或删除某个目录下的子路径（LeetCode 588），字典树节点的 <code>children</code> 就是目录列表，哈希表则要扫描所有键。</p></article></div></section>
+      <section class="section" aria-labelledby="fs-why"><h2 id="fs-why">失败时什么都不写</h2><p class="section-intro">两种写法都先判“已存在”再判“父路径缺失”，顺序反过来也一样：已存在的路径，父路径一定存在。任何一项失败都直接返回 <code>False</code>，不改动字典或字典树，所以旧值保持不变：重复的 <code>createPath("/a/b", 5)</code> 之后，<code>get("/a/b")</code> 仍是 2。</p></section>
       <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-trie/">设计字典树</a><a href="../map-sum-pairs/">键值映射前缀和</a><a href="../design-hashmap/">设计哈希映射</a><a href="../?chapter=tries">Tries 章节</a><a href="../">返回目录</a></nav>
     </main>
 
@@ -150,7 +150,7 @@
 
         function setCase(name) {
           calls = CASES[name].calls;
-          positions = layoutTree(createdPaths(calls), { left: 60, right: 320, top: 70, gap: 84 });
+          positions = layoutTree(createdPaths(calls), { left: 60, right: 320, top: 34, gap: 84 });
         }
 
         // ---------- Trie trace ----------
@@ -159,6 +159,8 @@
           const state = { method: 'trie', nodes: {}, node: null, parts: [], index: -1, marker: '', callIndex: -1, returns: [], result: null, edge: null, miss: null, marks: [] };
           const add = (sourceKeys, stepLabel, line, text, extra = {}) => frames.push({ sourceKeys, stepLabel, line, text, state: clone({ ...state, ...extra }) });
           const finish = result => { state.returns.push(result); state.result = result; };
+          let firstCreate = true;
+          let firstWrite = true;
           add(['t-init'], 'FileSystem()', 'self.root = TrieNode()', '根节点代表 "/"，它本身不对应任何可查询的路径。之后每个子节点代表一段路径名，节点里存这条路径的 value。');
 
           calls.forEach((call, callIndex) => {
@@ -167,7 +169,8 @@
             Object.assign(state, { callIndex, parts: path.split('/').slice(1), index: -1, marker: '', result: null, node: null });
             const parts = state.parts;
             if (method === 'create') {
-              add(['t-split'], `${label} · 切分`, `parts = ${pyList(parts)}`, `"${path}".split('/') 的第一项是开头 '/' 之前的空串，[1:] 去掉它。最后一段 '${parts.at(-1)}' 是要新建的名字，${parts.length > 1 ? `前面的 ${pyList(parts.slice(0, -1))} 必须都已存在` : '它前面没有别的段'}。`);
+              add(['t-split'], `${label} · 切分`, `parts = ${pyList(parts)}`, `${firstCreate ? `"${path}".split('/') 的第一项是开头 '/' 之前的空串，[1:] 去掉它。` : ''}最后一段 '${parts.at(-1)}' 是要新建的名字，${parts.length > 1 ? `前面的 ${pyList(parts.slice(0, -1))} 必须都已存在` : '它前面没有别的段'}。`);
+              firstCreate = false;
               state.node = '';
               add(['t-start'], `${label} · node = self.root`, 'node = self.root', parts.length > 1 ? '从根开始，沿着父路径的每一段往下走。' : '从根开始。');
               for (let i = 0; i < parts.length - 1; i += 1) {
@@ -196,7 +199,8 @@
                 return;
               }
               state.nodes[target] = value;
-              add(['t-dup-if', 't-create'], `${label} · 新建 "${target}"`, `node.children['${last}'] = TrieNode(${value})`, `'${last}' 还不存在：在 ${where(state.node)} 下新建子节点，value = ${value}。这是这次调用唯一写入的地方。`, { marks: [target], edge: target });
+              add(['t-dup-if', 't-create'], `${label} · 新建 "${target}"`, `node.children['${last}'] = TrieNode(${value})`, `'${last}' 还不存在：在 ${where(state.node)} 下新建子节点，value = ${value}。${firstWrite ? '这是这次调用唯一写入的地方。' : ''}`, { marks: [target], edge: target });
+              firstWrite = false;
               finish(true);
               add(['t-true'], `${label} 返回 True`, 'return True', `"${target}" 创建成功。`, { marks: [target] });
               return;
@@ -231,6 +235,7 @@
           const state = { method: 'hash', paths: [], path: null, cut: null, parent: null, lookup: null, callIndex: -1, returns: [], result: null, marks: [] };
           const add = (sourceKeys, stepLabel, line, text, extra = {}) => frames.push({ sourceKeys, stepLabel, line, text, state: clone({ ...state, ...extra }) });
           const finish = result => { state.returns.push(result); state.result = result; };
+          let firstWrite = true;
           const has = key => state.paths.some(([path]) => path === key);
           const valueOf = key => state.paths.find(([path]) => path === key)[1];
           add(['h-init'], 'FileSystem()', 'self.paths = {}', '字典的键是完整路径字符串，值是它的 value。目录之间的父子关系不单独保存，需要时从字符串里截出来。');
@@ -250,7 +255,7 @@
               add(['h-dup-if', 'h-dup'], `${label} 返回 False`, 'return False  # path already exists', `"${path}" 已经是字典的键：路径已存在，返回 False，原来的值 ${valueOf(path)} 不变。`, { lookup: { key: path, found: true } });
               return;
             }
-            add(['h-dup-if'], `${label} · 是否已存在`, `"${path}" in self.paths  # False`, `"${path}" 还不在字典中，接着检查父路径。`, { lookup: { key: path, found: false } });
+            add(['h-dup-if'], `${label} · 是否已存在`, `"${path}" in self.paths  # False`, `"${path}" 还不在字典中，接着检查父路径。`, { lookup: { key: path, found: false, proceed: true } });
             state.cut = path.lastIndexOf('/');
             state.parent = path.slice(0, state.cut);
             add(['h-parent'], `${label} · parent = "${state.parent}"`, `parent = path[:${state.cut}]  # "${state.parent}"`, state.cut
@@ -266,7 +271,8 @@
               add(['h-parent-if'], `${label} · 父路径存在`, `"${state.parent}" in self.paths  # True`, `父路径 "${state.parent}" 在字典中，可以创建。`, { lookup: { key: state.parent, found: true } });
             }
             state.paths.push([path, value]);
-            add(['h-store'], `${label} · 写入`, `self.paths["${path}"] = ${value}`, `两项检查都通过，把 "${path}" → ${value} 写进字典。这是这次调用唯一写入的地方。`, { marks: [path] });
+            add(['h-store'], `${label} · 写入`, `self.paths["${path}"] = ${value}`, `两项检查都通过，把 "${path}" → ${value} 写进字典。${firstWrite ? '这是这次调用唯一写入的地方。' : ''}`, { marks: [path] });
+            firstWrite = false;
             finish(true);
             add(['h-true'], `${label} 返回 True`, 'return True', `"${path}" 创建成功。`, { marks: [path] });
           });
@@ -283,7 +289,7 @@
         function drawParts(draw, state) {
           const { path, text } = draw;
           const left = 360;
-          const top = 96;
+          const top = 60;
           text('parts-name', { x: left, y: top - 26, 'font-size': 12, class: 'mono', fill: MUTED }, calls[state.callIndex][0] === 'create' ? 'parts' : "path.split('/')[1:]");
           let x = left;
           state.parts.forEach((name, i) => {
@@ -291,7 +297,7 @@
             const active = i === state.index;
             path(`part-${i}`, { d: T.box(x, top, width, 32), fill: active ? FOCUS : PAPER, stroke: active ? INK : FAINT, 'stroke-width': active ? 2 : 1 });
             text(`part-text-${i}`, { x: x + width / 2, y: top + 21, 'text-anchor': 'middle', 'font-size': 15, class: 'mono', fill: active || i < state.index ? INK : MUTED }, name);
-            text(`part-index-${i}`, { x: x + width / 2, y: top + 46, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, String(i));
+            text(`part-index-${i}`, { x: x + width / 2, y: top + 47, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(i));
             if (active && state.marker) text('part-marker', { x: x + width / 2, y: top - 7, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, state.marker);
             x += width + 6;
           });
@@ -315,7 +321,7 @@
             const a = positions[state.miss.from];
             const startY = a.y + (state.miss.from ? BOX_H / 2 : ROOT_R);
             path('miss', { d: `M${a.x + 6} ${startY} L${a.x + 40} ${startY + 34}`, stroke: FAINT, 'stroke-width': 1.2, 'stroke-dasharray': '4 4', fill: 'none' });
-            text('miss-label', { x: a.x + 44, y: startY + 46, 'font-size': 12, class: 'mono', fill: MUTED }, `'${state.miss.name}' ✗`);
+            text('miss-label', { x: a.x + 44, y: startY + 46, 'font-size': 13, class: 'mono', fill: MUTED }, `'${state.miss.name}' ✗`);
           }
           const rootAt = positions[''];
           circle('node-root', { cx: rootAt.x, cy: rootAt.y, r: ROOT_R, fill: state.node === '' ? FOCUS : PAPER, stroke: INK, 'stroke-width': state.node === '' ? 2.2 : 1.3 });
@@ -327,7 +333,7 @@
             path(`node-${node}`, { d: T.pill(x - w, y - BOX_H / 2, 2 * w, BOX_H), fill: current ? FOCUS : PAPER, stroke: INK, 'stroke-width': current ? 2.2 : 1.3 });
             path(`divider-${node}`, { d: `M${x - w} ${y + 3} H${x + w}`, stroke: FAINT, 'stroke-width': 1, fill: 'none' });
             text(`name-${node}`, { x, y: y - 4, 'text-anchor': 'middle', 'font-size': 14, fill: INK }, nameOf(node));
-            text(`value-${node}`, { x, y: y + 16, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, String(state.nodes[node]));
+            text(`value-${node}`, { x, y: y + 16, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(state.nodes[node]));
             if (state.marks.includes(node)) path(`focus-${node}`, { d: T.box(x - w - 5, y - BOX_H / 2 - 5, 2 * w + 10, BOX_H + 10), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
           }
           if (labelAt && state.node != null) T.drawPointer(draw, 'node', 'node', labelAt, positions[state.node], halfWidth(state.node));
@@ -337,25 +343,27 @@
         function drawHashScene(draw, state) {
           const { path, text } = draw;
           if (state.path != null) {
-            const top = 66;
+            const top = 30;
             const cell = 26;
-            const { left } = T.drawCells(draw, 'path', { label: 'path', chars: state.path, center: 300, top, cell, index: state.cut ?? -1, marker: state.cut != null ? "rfind('/')" : '', fontSize: 15 });
+            const { left } = T.drawCells(draw, 'path', { label: 'path', chars: state.path, center: 300, top, cell, index: state.cut ?? -1, marker: state.cut != null ? "rfind('/')" : '', fontSize: 15, showIndex: false });
+            [...state.path].forEach((_, i) => text(`path-index-${i}`, { x: left + i * cell + cell / 2, y: top + cell + 14, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(i)));
             if (state.cut != null) {
-              const y = top + cell + 20;
+              const y = top + cell + 22;
               if (state.cut > 0) {
                 path('parent-brace', { d: `M${left} ${y} V${y + 6} H${left + state.cut * cell} V${y}`, stroke: MUTED, 'stroke-width': 1, fill: 'none' });
-                text('parent-label', { x: left + state.cut * cell / 2, y: y + 22, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, `parent = "${state.parent}"`);
+                text('parent-label', { x: left + state.cut * cell / 2, y: y + 22, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, `parent = "${state.parent}"`);
               } else {
-                text('parent-label', { x: left, y: y + 16, 'font-size': 12, class: 'mono', fill: INK }, 'parent = ""  (根)');
+                text('parent-label', { x: left, y: y + 16, 'font-size': 13, class: 'mono', fill: INK }, 'parent = ""  (根)');
               }
             }
           }
           const left = 150;
           const width = 300;
           const rowH = 28;
-          const top = 172;
-          text('paths-title', { x: left, y: top - 8, 'font-size': 12, class: 'mono', fill: MUTED }, 'self.paths');
-          if (!state.paths.length) text('paths-empty', { x: left + 12, y: top + 19, 'font-size': 14, class: 'mono', fill: FAINT }, '{}');
+          const top = 134;
+          const missing = state.lookup && !state.lookup.found;
+          text('paths-title', { x: left, y: top - 8, 'font-size': 13, class: 'mono', fill: MUTED }, 'self.paths');
+          if (!state.paths.length && !missing) text('paths-empty', { x: left + 12, y: top + 19, 'font-size': 14, class: 'mono', fill: FAINT }, '{}');
           state.paths.forEach(([key, value], row) => {
             const y = top + row * rowH;
             const hit = state.lookup && state.lookup.found && state.lookup.key === key;
@@ -364,19 +372,20 @@
             text(`row-value-${key}`, { x: left + width - 12, y: y + 19, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, String(value));
             if (state.marks.includes(key)) path(`row-focus-${key}`, { d: T.box(left - 5, y - 4, width + 10, rowH + 8), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4' });
           });
-          if (state.lookup && !state.lookup.found) {
+          if (missing) {
             const y = top + state.paths.length * rowH + 8;
             path('row-miss', { d: T.box(left, y, width, rowH), fill: 'none', stroke: FAINT, 'stroke-dasharray': '4 4' });
-            text('row-miss-text', { x: left + 12, y: y + 19, 'font-size': 14, class: 'mono keep', fill: MUTED }, `"${state.lookup.key}"  ✗ 不是键`);
+            text('row-miss-text', { x: left + 12, y: y + 19, 'font-size': 14, class: 'mono keep', fill: MUTED }, state.lookup.proceed ? `"${state.lookup.key}" 不在字典中 → 继续` : `"${state.lookup.key}"  ✗ 不是键`);
           }
         }
 
         function draw(state, labelAt = state.method === 'trie' ? labelPosition(state.node) : null) {
+          // The hash scene only uses the middle of the canvas; crop it so it
+          // stays readable in narrow panels.
+          const hash = state.method === 'hash';
+          svg.setAttribute('viewBox', hash ? '100 0 380 270' : '0 0 580 280');
+          svg.style.maxWidth = hash ? '440px' : '';
           scene.update(helpers => {
-            if (state.callIndex >= 0) {
-              const call = calls[state.callIndex];
-              helpers.text('call', { x: 16, y: 26, 'font-size': 14, class: 'mono keep', fill: INK }, state.result == null ? callText(call) : `${callText(call)}  → ${show(state.result)}`);
-            }
             if (state.method === 'trie') drawTrieScene(helpers, state, labelAt);
             else drawHashScene(helpers, state);
           });
