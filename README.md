@@ -60,6 +60,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Design Linked List / 设计链表](https://junjiearaoxiong.github.io/algorithm-visuals/design-linked-list/)
 - [Rotate List / 旋转链表](https://junjiearaoxiong.github.io/algorithm-visuals/rotate-list/)
 - [Add Two Numbers / 两数相加](https://junjiearaoxiong.github.io/algorithm-visuals/add-two-numbers/)
+- [All O`one Data Structure / 全 O(1) 的数据结构](https://junjiearaoxiong.github.io/algorithm-visuals/all-oone-data-structure/)
 
 ### 04 · Fast and Slow Pointers / 快慢指针
 
@@ -116,6 +117,10 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Movie Recommendations: Top K / 电影推荐：前 K 部](https://junjiearaoxiong.github.io/algorithm-visuals/movie-recommendations-top-k/)
 - [Kth Largest Element in an Array / 数组中的第 K 个最大元素](https://junjiearaoxiong.github.io/algorithm-visuals/kth-largest-element-in-an-array/)
 - [Top K Frequent Elements / 前 K 个高频元素](https://junjiearaoxiong.github.io/algorithm-visuals/top-k-frequent-elements/)
+- [Design a Food Rating System / 设计食物评分系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-a-food-rating-system/)
+- [Design a Number Container System / 设计数字容器系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-a-number-container-system/)
+- [Stock Price Fluctuation / 股票价格波动](https://junjiearaoxiong.github.io/algorithm-visuals/stock-price-fluctuation/)
+- [Design Movie Rental System / 设计电影租借系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-movie-rental-system/)
 
 ### 09 · Intervals / 区间
 
