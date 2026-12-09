@@ -3,16 +3,471 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Stock Price Fluctuation 股票价格波动：price_at 字典保存每个时间戳更正后的价格，latest 记录最大时间戳；最小堆和最大堆各存一份 (价格, 时间戳)，更正留下的旧元组在查询时才被识别为过期并弹出（懒删除），逐帧演示两个堆和时间戳表。" />
     <title>Stock Price Fluctuation · Algorithm Visuals</title>
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; white-space: pre-line; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
   </head>
   <body>
-    <main>
+    <main id="stock-lab">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Stock Price Fluctuation · 股票价格波动</h1></div></header>
-      <p>Placeholder: this visual is being built.</p>
+      <p class="problem">Records <code>(timestamp, price)</code> of one stock arrive out of order, and a later record with the same timestamp corrects the earlier price. Implement <code>StockPrice</code>: <code>update(timestamp, price)</code> records or corrects a price; <code>current()</code> returns the price at the latest timestamp; <code>maximum()</code> and <code>minimum()</code> return the highest and lowest price among the current records.<span lang="zh-CN">示例 1：update(1, 10)，update(2, 5)，current() → 5，maximum() → 10，update(1, 3)（把时间戳 1 更正为 3），maximum() → 5，update(4, 2)，minimum() → 2。1 ≤ timestamp, price ≤ 10^9，最多 10^5 次调用；查询前至少调用过一次 update。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="股票价格波动逐步执行">
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="股票价格波动执行状态">
+            <svg data-scene viewBox="0 0 600 440" role="img" aria-label="上方是 price_at 表（时间戳到更正后价格），latest 标签指向最大的时间戳，右上是当前调用；下方左边是最小堆，右边是最大堆，每个堆画成树形和数组形式，虚线并标着过期的是更正前留下的元组"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>latest</dt><dd data-value="latest"></dd></div>
+              <div><dt>len(min_heap)</dt><dd data-value="min"></dd></div>
+              <div><dt>len(max_heap)</dt><dd data-value="max"></dd></div>
+              <div><dt>过期元组</dt><dd data-value="stale"></dd></div>
+            </dl>
+            <div class="calls"><strong>调用记录</strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stock-code-title">
+          <h2 id="stock-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="StockPrice 的完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class StockPrice:</span><span class="code-line" data-source-key="init-sig">    def __init__(self):</span><span class="code-line">        # Part 1. State that survives between calls</span><span class="code-line" data-source-key="init-map">        self.price_at = {}  # timestamp -&gt; latest corrected price</span><span class="code-line" data-source-key="init-latest">        self.latest = 0  # largest timestamp seen so far</span><span class="code-line" data-source-key="init-max">        self.max_heap = []  # (-price, timestamp): highest price on top</span><span class="code-line" data-source-key="init-min">        self.min_heap = []  # (price, timestamp): lowest price on top</span><span class="code-line"> </span><span class="code-line" data-source-key="up-sig">    def update(self, timestamp: int, price: int) -&gt; None:</span><span class="code-line">        # Part 2. Record the price; a correction leaves its old pair behind</span><span class="code-line" data-source-key="up-map">        self.price_at[timestamp] = price</span><span class="code-line" data-source-key="up-latest">        self.latest = max(self.latest, timestamp)</span><span class="code-line" data-source-key="up-max">        heapq.heappush(self.max_heap, (-price, timestamp))</span><span class="code-line" data-source-key="up-min">        heapq.heappush(self.min_heap, (price, timestamp))</span><span class="code-line"> </span><span class="code-line" data-source-key="cur-sig">    def current(self) -&gt; int:</span><span class="code-line">        # Part 3. The latest price is one dictionary lookup</span><span class="code-line" data-source-key="cur-ret">        return self.price_at[self.latest]</span><span class="code-line"> </span><span class="code-line" data-source-key="max-sig">    def maximum(self) -&gt; int:</span><span class="code-line">        # Part 4. Pop stale tops until the top pair matches price_at</span><span class="code-line" data-source-key="max-while">        while self.price_at[self.max_heap[0][1]] != -self.max_heap[0][0]:</span><span class="code-line" data-source-key="max-pop">            heapq.heappop(self.max_heap)</span><span class="code-line" data-source-key="max-ret">        return -self.max_heap[0][0]</span><span class="code-line"> </span><span class="code-line" data-source-key="min-sig">    def minimum(self) -&gt; int:</span><span class="code-line">        # Part 5. Same check on the min heap, without the sign flip</span><span class="code-line" data-source-key="min-while">        while self.price_at[self.min_heap[0][1]] != self.min_heap[0][0]:</span><span class="code-line" data-source-key="min-pop">            heapq.heappop(self.min_heap)</span><span class="code-line" data-source-key="min-ret">        return self.min_heap[0][0]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="stock-derive"><h2 id="stock-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase": "idea", "title": "Restate the four calls and what must survive", "say": "`update` records a price for a timestamp, and a second record for the same timestamp replaces the first. `current` is the price at the largest timestamp so far, `maximum` and `minimum` range over the current price of every timestamp. So between calls I must keep each timestamp's latest price and the largest timestamp.", "ask": {"q": "Does a correction replace the old price everywhere, or count as one more record?", "a": "It replaces it. After `update(1, 3)` the 10 recorded for timestamp 1 no longer counts for `maximum` or `minimum`."}, "points": ["Up to 10^5 calls in total, so each call needs to be about O(log n); an O(n) scan per query could cost 10^10."]}
+,
+{"phase": "idea", "title": "Why a running max and min are not enough", "say": "Without corrections I could keep one running maximum. In Example 1 the maximum is 10 at timestamp 1, and then `update(1, 3)` lowers exactly that price. A single stored number cannot tell me the runner-up, so I would have to rescan every timestamp: O(n) per correction.", "points": ["What I really need is the best price together with the next candidates, and a way to tell whether a candidate is still true."]}
+,
+{"phase": "choose", "title": "Which structure answers max and min under corrections?", "say": "`price_at` already answers `current` in O(1). For the extremes I weigh three options.", "choices": [{"option": "Scan `price_at.values()` on every query", "verdict": "no", "reason": "O(n) per `maximum` or `minimum`; with 10^5 calls that is up to 10^10 steps."}, {"option": "SortedList of prices plus a count per price", "verdict": "no", "reason": "O(log n) for every call and no stale data, but `sortedcontainers` is a third-party library and each correction must remove the old price first. I mention it as the alternative."}, {"option": "Max heap and min heap of `(price, timestamp)` pairs, with lazy deletion", "verdict": "yes", "reason": "`heapq` is built in. A correction just pushes a new pair; an outdated pair is thrown away only when it reaches the top and a query looks at it."}]}
+,
+{"phase": "choose", "title": "The staleness test", "say": "A heap pair `(price, timestamp)` is valid exactly when `price_at[timestamp] == price`. `price_at` always holds the corrected price, so any pair left over from before a correction fails the test. I only test the top: buried stale pairs cannot change the answer until they rise to the top.", "ask": {"q": "Why store the timestamp in the heap at all?", "a": "Without it I cannot look the pair up in `price_at`. The price alone cannot tell me whether the 10 on top still belongs to some timestamp."}, "points": ["`heapq` is a min heap, so the max heap stores `-price`: the smallest `-price` is the largest price."]}
+,
+{"phase": "code", "title": "Plan as Part comments", "codeLabel": "Python", "fresh": true, "say": "Five Parts: the state, `update`, `current`, then the two queries with the same pop loop.", "code": "import heapq\n\n\nclass StockPrice:\n    def __init__(self):\n        # Part 1. State that survives between calls\n\n    def update(self, timestamp: int, price: int) -> None:\n        # Part 2. Record the price; a correction leaves its old pair behind\n\n    def current(self) -> int:\n        # Part 3. The latest price is one dictionary lookup\n\n    def maximum(self) -> int:\n        # Part 4. Pop stale tops until the top pair matches price_at\n\n    def minimum(self) -> int:\n        # Part 5. Same check on the min heap, without the sign flip\n"}
+,
+{"phase": "code", "title": "Parts 1 to 3: state, update, current", "say": "`update` overwrites the dict entry, moves `latest` forward only, and pushes the new pair into both heaps. `current` is a lookup at `latest`.", "notes": [{"match": "self.latest = 0", "note": "Timestamps are at least 1, so 0 means no timestamp yet."}, {"match": "self.price_at[timestamp] = price", "note": "Overwriting is the whole correction; the old heap pairs stay and become stale."}, {"match": "max(self.latest, timestamp)", "note": "A correction to an older timestamp must not move `latest` backwards."}], "code": "import heapq\n\n\nclass StockPrice:\n    def __init__(self):\n        # Part 1. State that survives between calls\n        self.price_at = {}  # timestamp -> latest corrected price\n        self.latest = 0  # largest timestamp seen so far\n        self.max_heap = []  # (-price, timestamp): highest price on top\n        self.min_heap = []  # (price, timestamp): lowest price on top\n\n    def update(self, timestamp: int, price: int) -> None:\n        # Part 2. Record the price; a correction leaves its old pair behind\n        self.price_at[timestamp] = price\n        self.latest = max(self.latest, timestamp)\n        heapq.heappush(self.max_heap, (-price, timestamp))\n        heapq.heappush(self.min_heap, (price, timestamp))\n\n    def current(self) -> int:\n        # Part 3. The latest price is one dictionary lookup\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        # Part 4. Pop stale tops until the top pair matches price_at\n\n    def minimum(self) -> int:\n        # Part 5. Same check on the min heap, without the sign flip\n"}
+,
+{"phase": "code", "title": "Parts 4 and 5: pop stale tops, then read", "say": "Each query loops while the top pair disagrees with `price_at`, popping it. When the loop stops, the top is valid and it is the answer.", "notes": [{"match": "!= -self.max_heap[0][0]", "note": "The max heap stores `-price`, so I negate before comparing with the real price."}, {"match": "heapq.heappop(self.max_heap)", "note": "A popped pair is outdated forever: its timestamp already has a newer price, so nothing is lost."}, {"match": "return self.min_heap[0][0]", "note": "The loop never empties the heap: the newest pair of every timestamp is always valid and still inside."}], "code": "import heapq\n\n\nclass StockPrice:\n    def __init__(self):\n        # Part 1. State that survives between calls\n        self.price_at = {}  # timestamp -> latest corrected price\n        self.latest = 0  # largest timestamp seen so far\n        self.max_heap = []  # (-price, timestamp): highest price on top\n        self.min_heap = []  # (price, timestamp): lowest price on top\n\n    def update(self, timestamp: int, price: int) -> None:\n        # Part 2. Record the price; a correction leaves its old pair behind\n        self.price_at[timestamp] = price\n        self.latest = max(self.latest, timestamp)\n        heapq.heappush(self.max_heap, (-price, timestamp))\n        heapq.heappush(self.min_heap, (price, timestamp))\n\n    def current(self) -> int:\n        # Part 3. The latest price is one dictionary lookup\n        return self.price_at[self.latest]\n\n    def maximum(self) -> int:\n        # Part 4. Pop stale tops until the top pair matches price_at\n        while self.price_at[self.max_heap[0][1]] != -self.max_heap[0][0]:\n            heapq.heappop(self.max_heap)\n        return -self.max_heap[0][0]\n\n    def minimum(self) -> int:\n        # Part 5. Same check on the min heap, without the sign flip\n        while self.price_at[self.min_heap[0][1]] != self.min_heap[0][0]:\n            heapq.heappop(self.min_heap)\n        return self.min_heap[0][0]\n"}
+,
+{"phase": "test", "title": "Dry run Example 1", "say": "After `update(1, 10)` and `update(2, 5)`, `price_at = {1: 10, 2: 5}` and `latest = 2`, so `current()` returns 5. `maximum()` finds `(-10, 1)` on top and `price_at[1] = 10`, so it returns 10. `update(1, 3)` overwrites timestamp 1; `(-10, 1)` is now stale. The next `maximum()` pops it, finds `(-5, 2)` valid and returns 5. `update(4, 2)` makes `latest = 4`, and `minimum()` finds `(2, 4)` valid on top: 2. The stale `(10, 1)` is still buried in the min heap, and that is fine.", "focus": ["self.price_at[timestamp] = price", "while self.price_at[self.max_heap[0][1]]", "heapq.heappop(self.max_heap)"]}
+,
+{"phase": "test", "title": "Edge cases", "say": "A correction to an older timestamp leaves `latest` alone. Several stale pairs can sit on top in a row; the `while` pops them all. If a timestamp is corrected back to an old price, the old pair matches `price_at` again and counts as valid, which is correct because it states the true price.", "focus": ["self.latest = max(self.latest, timestamp)", "while self.price_at[self.min_heap[0][1]]"]}
+,
+{"phase": "wrap", "title": "Complexity", "say": "`update` is O(log n) for two pushes. `current` is O(1). A query is O(log n) amortized: every pushed pair is popped at most once over the whole run, so all pops together cost O(u log u) for u updates. Space is O(u): each heap keeps every pushed pair until it is popped.", "ask": {"q": "Memory grows with corrections. Can you bound it?", "a": "Use the SortedList with counts: each correction removes the old price, so memory stays O(number of distinct timestamps). Or rebuild a heap from `price_at` when its size passes twice the number of timestamps, which keeps memory linear in the live records at amortized O(1) extra per update."}}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="stock-why"><h2 id="stock-why">为什么只检查堆顶就够</h2><p class="section-intro">不变量：<code>price_at</code> 永远是每个时间戳最新的价格；每个时间戳最新的那一对 <code>(price, timestamp)</code> 一定还在两个堆里，从没被弹出过。堆里其余的元组都是更正前留下的过期项。查询时如果堆顶和 <code>price_at</code> 对得上，它就是某个时间戳的真实价格，而且堆里没有比它更好的元组，所以它就是答案；对不上就说明它是旧价格，以后也不会再用到，弹掉即可。埋在下面的过期项不影响答案，等它们浮到堆顶时再处理。</p><div class="card-grid"><article class="paper-card"><strong>为什么只记一个最大值会出错</strong><p>示例 1 中 maximum() 是时间戳 1 的 10。update(1, 3) 把这个最大值本身改小了，一个变量不知道第二名是谁，只能重新扫描所有时间戳，每次更正 O(n)。堆把“候选名单”都留着，所以更正后下一名就在堆顶附近。</p></article><article class="paper-card"><strong>过期判断比较的是价格</strong><p>判断条件是 <code>price_at[t] == 堆顶价格</code>。更正成新价后旧元组立刻失效；如果之后又改回原来的价格，旧元组和真实价格一致，算作有效也正确。同一价格重复 update 只会多一份有效副本，答案不变。</p></article><article class="paper-card"><strong>Time · update O(log n)，查询均摊 O(log n)</strong><p>update 做两次 heappush。maximum / minimum 可能连续弹出多个过期项，但每个被 push 的元组最多被 pop 一次，所以 u 次 update 之后所有 pop 加起来最多 O(u log u)。current 是一次字典查找 O(1)。</p></article><article class="paper-card"><strong>Space · O(u)，与有序表的取舍</strong><p>两个堆保留所有 push 过且还没弹出的元组，更正越多越占内存。SortedList 加价格计数可以在更正时立刻删除旧价，内存只和时间戳个数有关，但需要第三方库 sortedcontainers；面试里用标准库 heapq 写懒删除更直接。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-food-rating-system/">设计食物评分系统（懒删除）</a><a href="../design-a-number-container-system/">设计数字容器系统（懒删除）</a><a href="../median-of-an-integer-stream/">整数流的中位数（双堆）</a><a href="../kth-largest-element-in-an-array/">数组中的第 K 个最大元素</a><a href="../lru-cache/">LRU Cache（设计题）</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
     </main>
+
     <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stock-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('stock-ref', { fill: '#555' });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+
+        const cases = {
+          ex1: {
+            label: '示例 1：LeetCode 官方调用序列',
+            calls: [['update', 1, 10], ['update', 2, 5], ['current', 5], ['maximum', 10], ['update', 1, 3], ['maximum', 5], ['update', 4, 2], ['minimum', 2]]
+          },
+          fix: {
+            label: '示例 2：更正非最新时间戳，再更正当前最小值',
+            calls: [['update', 1, 4], ['update', 2, 8], ['update', 3, 6], ['current', 6], ['update', 2, 1], ['maximum', 6], ['minimum', 1], ['update', 2, 7], ['minimum', 4], ['maximum', 7]]
+          },
+          chain: {
+            label: '示例 3：连续两个过期堆顶',
+            calls: [['update', 1, 9], ['update', 2, 8], ['update', 1, 2], ['update', 2, 3], ['update', 3, 5], ['maximum', 5], ['minimum', 2], ['current', 5]]
+          }
+        };
+
+        // ---------- heapq, exactly as CPython implements it ----------
+        const keyOf = (kind, e) => kind === 'max' ? [-e.p, e.t] : [e.p, e.t];
+        const less = (kind, a, b) => { const x = keyOf(kind, a), y = keyOf(kind, b); return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); };
+        function siftdown(kind, heap, start, pos) {
+          const item = heap[pos];
+          while (pos > start) {
+            const parent = (pos - 1) >> 1;
+            if (less(kind, item, heap[parent])) { heap[pos] = heap[parent]; pos = parent; continue; }
+            break;
+          }
+          heap[pos] = item;
+          return pos;
+        }
+        function siftup(kind, heap, pos) {
+          const end = heap.length, start = pos, item = heap[pos];
+          let child = 2 * pos + 1;
+          while (child < end) {
+            const right = child + 1;
+            if (right < end && !less(kind, heap[child], heap[right])) child = right;
+            heap[pos] = heap[child];
+            pos = child;
+            child = 2 * pos + 1;
+          }
+          heap[pos] = item;
+          return siftdown(kind, heap, start, pos);
+        }
+        function heappush(kind, heap, item) { heap.push(item); return siftdown(kind, heap, 0, heap.length - 1); }
+        function heappop(kind, heap) {
+          const last = heap.pop();
+          if (!heap.length) return last;
+          const top = heap[0];
+          heap[0] = last;
+          siftup(kind, heap, 0);
+          return top;
+        }
+
+        const pair = (kind, e) => kind === 'max' ? `(${-e.p}, ${e.t})` : `(${e.p}, ${e.t})`;
+        const priceOf = (state, t) => { const row = state.priceAt.find(r => r[0] === t); return row ? row[1] : undefined; };
+        const isStale = (state, e) => priceOf(state, e.t) !== e.p;
+        const NAME = { max: 'max_heap', min: 'min_heap' };
+
+        function buildFrames(config) {
+          const frames = [];
+          const state = { callIndex: -1, call: 'StockPrice()', ret: null, calls: [], priceAt: [], latest: 0, max: [], min: [], look: null, changed: null, old: null, focus: null, verdict: null, pushed: null };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const reset = () => { state.look = null; state.changed = null; state.old = null; state.focus = null; state.verdict = null; state.pushed = null; };
+          add(['init-sig', 'init-map', 'init-latest', 'init-max', 'init-min'], 'StockPrice()', 'StockPrice()',
+            '创建对象：price_at 是空字典，latest = 0（时间戳至少为 1，所以 0 表示还没有记录），两个堆都是空列表。');
+          let nextId = 0;
+          config.calls.forEach((call, ci) => {
+            reset();
+            state.callIndex = ci;
+            state.ret = null;
+            const [op] = call;
+            if (op === 'update') {
+              const [, t, p] = call;
+              state.call = `update(${t}, ${p})`;
+              state.calls.push(state.call);
+              const old = priceOf(state, t);
+              if (old === undefined) state.priceAt.push([t, p]);
+              else state.priceAt.find(r => r[0] === t)[1] = p;
+              state.changed = t;
+              state.old = old === undefined ? null : old;
+              add(['up-sig', 'up-map'], `update(${t}, ${p})`, `price_at[${t}] = ${p}`, old === undefined
+                ? `时间戳 ${t} 第一次出现，price_at 新增一项 ${t} → ${p}。`
+                : old === p ? `时间戳 ${t} 已经是 ${p}，覆盖后不变。`
+                  : `时间戳 ${t} 原来是 ${old}，这是一次更正：直接覆盖成 ${p}。堆里的 (${-old}, ${t}) 和 (${old}, ${t}) 不删也不改，从现在起它们和 price_at 对不上，成为过期元组（虚线）。`);
+              reset();
+              const before = state.latest;
+              state.latest = Math.max(state.latest, t);
+              add(['up-latest'], `latest = ${state.latest}`, `latest = max(${before}, ${t}) = ${state.latest}`, t > before
+                ? `${t} 比 ${before} 大，latest 移到 ${t}，current() 以后读这一列。`
+                : `${t} < ${before}：这是对较早时间戳的记录，latest 保持 ${before}，current() 不受影响。`);
+              for (const kind of ['max', 'min']) {
+                reset();
+                const heap = state[kind];
+                const item = { id: nextId, p, t };
+                const end = heap.length;
+                const at = heappush(kind, heap, item);
+                state.pushed = `${kind}:${item.id}`;
+                state.focus = { kind, idx: [at] };
+                const moved = at === end ? `它不小于父节点，留在 ${NAME[kind]}[${end}]` : `它比父节点小，上浮到 ${NAME[kind]}[${at}]`;
+                const why = kind === 'max' ? `heapq 只有最小堆，存 -price 后，-price 最小的就是价格最高的。` : `按 (price, timestamp) 比较，价格最低的在顶。`;
+                const copies = heap.filter(e => e.t === t).length;
+                const dup = old !== undefined && old !== p ? `时间戳 ${t} 现在在这个堆里有 ${copies} 份：只有刚放进去的有效，其余都过期。` : '';
+                add([kind === 'max' ? 'up-max' : 'up-min'], `push ${pair(kind, item)}`, `heappush(${NAME[kind]}, ${pair(kind, item)})`,
+                  `把 ${pair(kind, item)} 放到末尾 ${NAME[kind]}[${end}]，${moved}。${why}${dup}`);
+              }
+              nextId += 1;
+              return;
+            }
+            const expected = call[1];
+            if (op === 'current') {
+              state.call = 'current()';
+              state.calls.push('current()');
+              state.look = state.latest;
+              state.ret = priceOf(state, state.latest);
+              if (state.ret !== expected) throw new Error(`current expected ${expected}, got ${state.ret}`);
+              state.calls[state.calls.length - 1] = `current() → ${state.ret}`;
+              add(['cur-sig', 'cur-ret'], `current() → ${state.ret}`, `return price_at[latest] = price_at[${state.latest}] = ${state.ret}`,
+                `latest = ${state.latest} 是最大的时间戳，查表得到 ${state.ret}。和堆无关，O(1)。`);
+              return;
+            }
+            const kind = op === 'maximum' ? 'max' : 'min';
+            const P = kind === 'max' ? 'max' : 'min';
+            const heap = state[kind];
+            state.call = `${op}()`;
+            state.calls.push(`${op}()`);
+            let first = true;
+            for (;;) {
+              reset();
+              const top = heap[0];
+              const now = priceOf(state, top.t);
+              const stale = now !== top.p;
+              state.look = top.t;
+              state.focus = { kind, idx: [0] };
+              state.verdict = stale ? 'stale' : 'ok';
+              const shown = kind === 'max' ? `-${NAME[kind]}[0][0] = ${top.p}` : `${NAME[kind]}[0][0] = ${top.p}`;
+              add(first ? [`${P}-sig`, `${P}-while`] : [`${P}-while`], `${op}：检查 ${pair(kind, top)}`,
+                `price_at[${top.t}] = ${now} ${stale ? '!=' : '=='} ${top.p}  →  ${stale ? 'True' : 'False'}`,
+                stale ? `堆顶 ${pair(kind, top)} 说时间戳 ${top.t} 的价格是 ${top.p}，但 price_at[${top.t}] 已经是 ${now}：这是更正前留下的过期元组，循环继续。`
+                  : `堆顶 ${pair(kind, top)}：price_at[${top.t}] = ${now}，和 ${shown} 一致，是有效记录，循环结束。`);
+              first = false;
+              if (!stale) break;
+              reset();
+              const lastBefore = heap[heap.length - 1];
+              heappop(kind, heap);
+              state.focus = heap.length ? { kind, idx: [0] } : null;
+              add([`${P}-pop`], `弹出 ${pair(kind, top)}`, `heappop(${NAME[kind]})  # ${pair(kind, top)}`,
+                `弹出过期的 ${pair(kind, top)}，它以后永远不会再有效。${heap.length > 1 ? `末尾的 ${pair(kind, lastBefore)} 补到堆顶再下沉，` : ''}新的堆顶是 ${pair(kind, heap[0])}，回到 while 再检查一次。`);
+            }
+            reset();
+            state.focus = { kind, idx: [0] };
+            state.ret = heap[0].p;
+            if (state.ret !== expected) throw new Error(`${op} expected ${expected}, got ${state.ret}`);
+            state.calls[state.calls.length - 1] = `${op}() → ${state.ret}`;
+            const stillStale = heap.filter(e => isStale(state, e)).length;
+            add([`${P}-ret`], `${op}() → ${state.ret}`, `return ${kind === 'max' ? '-' : ''}${NAME[kind]}[0][0]  # ${state.ret}`,
+              `堆顶有效，返回 ${state.ret}。${stillStale ? `${NAME[kind]} 里还埋着 ${stillStale} 个过期元组，它们不在堆顶，不影响答案，留到浮上来时再弹。` : ''}`);
+          });
+          return frames;
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        // price_at table
+        const TABLE_Y = 46, ROW_H = 28;
+        const colX = i => 150 + i * 62;
+        // heaps: min heap on the left half, max heap on the right half
+        const OX = { min: 0, max: 300 };
+        const LEVEL_Y = [198, 260, 322];
+        const NODE_W = 62, NODE_H = 36;
+        const treeXY = (kind, i) => {
+          const level = i === 0 ? 0 : i < 3 ? 1 : 2;
+          const first = (1 << level) - 1;
+          const slots = 1 << level;
+          return { x: OX[kind] + (300 / slots) * (i - first + 0.5), y: LEVEL_Y[level] };
+        };
+        const ARR_Y = 402;
+        const arrXY = (kind, i) => ({ x: OX[kind] + 34 + i * 58, y: ARR_Y });
+
+        function tokensOf(state) {
+          const out = {};
+          for (const kind of ['min', 'max']) {
+            state[kind].forEach((e, i) => {
+              const stale = isStale(state, e);
+              out[`${kind}:${e.id}`] = { ...treeXY(kind, i), kind, e, stale };
+              out[`${kind}a:${e.id}`] = { ...arrXY(kind, i), kind, e, stale };
+            });
+          }
+          const li = state.priceAt.findIndex(r => r[0] === state.latest);
+          out['label:latest'] = { x: li >= 0 ? colX(li) : colX(0), y: 0 };
+          return out;
+        }
+        function spawnOf(state, key) {
+          const kind = key.startsWith('max') ? 'max' : 'min';
+          const id = Number(key.split(':')[1]);
+          const e = state[kind].find(x => x.id === id);
+          const ci = state.priceAt.findIndex(r => r[0] === e.t);
+          return { x: colX(ci), y: TABLE_Y + ROW_H * 1.5 };
+        }
+
+        function drawToken(el, key, x, y, tok, opacity = 1) {
+          const { rect, text } = el;
+          const small = key.includes('a:');
+          const w = small ? 56 : NODE_W, h = NODE_H;
+          rect(`tok-${key}`, { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 4, fill: tok.stale ? PAPER : KEPT, stroke: tok.stale ? FAINT : INK, 'stroke-width': tok.strong ? 2.4 : 1.1, 'stroke-dasharray': tok.stale ? '4 3' : null, opacity });
+          text(`tokv-${key}`, { x, y: tok.stale ? y - 1 : y + 4.5, 'text-anchor': 'middle', 'font-size': small ? 11 : 12, class: 'mono', fill: tok.stale ? MUTED : INK, opacity }, pair(tok.kind, tok.e));
+          text(`toks-${key}`, { x, y: y + 13, 'text-anchor': 'middle', 'font-size': 10, fill: MUTED, opacity: tok.stale ? opacity : 0 }, '过期');
+        }
+
+        function draw(state, anim) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect } = el;
+
+            // price_at table
+            text('map-title', { x: 12, y: 30, 'font-size': 12, class: 'mono', fill: MUTED }, 'price_at');
+            text('map-row-t', { x: 12, y: TABLE_Y + 18, 'font-size': 12, class: 'mono', fill: MUTED }, 'timestamp');
+            text('map-row-p', { x: 12, y: TABLE_Y + ROW_H + 18, 'font-size': 12, class: 'mono', fill: MUTED }, 'price');
+            text('map-empty', { x: colX(0), y: TABLE_Y + ROW_H + 4, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: MUTED }, state.priceAt.length ? '' : '{}');
+            state.priceAt.forEach(([t, p], i) => {
+              const x = colX(i);
+              const changed = state.changed === t;
+              rect(`map-t-${t}`, { x: x - 28, y: TABLE_Y, width: 56, height: ROW_H, fill: PAPER, stroke: RULE, 'stroke-width': 1 });
+              rect(`map-p-${t}`, { x: x - 28, y: TABLE_Y + ROW_H, width: 56, height: ROW_H, fill: changed ? KEPT : PAPER, stroke: changed ? INK : RULE, 'stroke-width': changed ? 1.6 : 1 });
+              text(`map-tv-${t}`, { x, y: TABLE_Y + 19, 'text-anchor': 'middle', 'font-size': 14, fill: INK }, String(t));
+              text(`map-pv-${t}`, { x, y: TABLE_Y + ROW_H + 19, 'text-anchor': 'middle', 'font-size': 14, fill: INK }, String(p));
+              const look = state.look === t;
+              rect(`map-look-${t}`, { x: x - 32, y: TABLE_Y - 4, width: 64, height: ROW_H * 2 + 8, rx: 4, fill: 'none', stroke: look ? DASH : 'none', 'stroke-width': 1.4, 'stroke-dasharray': '5 3' });
+              text(`map-note-${t}`, { x, y: TABLE_Y + ROW_H * 2 + 20, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, changed && state.old !== null && state.old !== p ? `原为 ${state.old}` : look ? '查表' : '');
+            });
+
+            // current call (dashed box = the operation in progress)
+            rect('call-box', { x: 384, y: 40, width: 206, height: 66, rx: 4, fill: 'none', stroke: DASH, 'stroke-width': 1, 'stroke-dasharray': '5 4' });
+            text('call-title', { x: 396, y: 58, 'font-size': 11, fill: MUTED }, '当前调用');
+            text('call-text', { x: 396, y: 80, 'font-size': 14, class: 'mono', fill: INK }, state.call);
+            text('call-ret', { x: 396, y: 98, 'font-size': 13, class: 'mono', fill: INK }, state.ret !== null ? `返回 ${state.ret}` : state.call.startsWith('update') ? '返回 None' : '');
+
+            // heap skeletons
+            const TITLE = { min: ['min_heap：最低价在顶', '元素 (price, timestamp)'], max: ['max_heap：最高价在顶', '元素 (-price, timestamp)'] };
+            for (const kind of ['min', 'max']) {
+              const ox = OX[kind];
+              text(`title-${kind}`, { x: ox + 150, y: 148, 'text-anchor': 'middle', 'font-size': 13, fill: INK }, TITLE[kind][0]);
+              text(`sub-${kind}`, { x: ox + 150, y: 165, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: MUTED }, TITLE[kind][1]);
+              const heap = state[kind];
+              for (let i = 1; i < 7; i += 1) {
+                const a = treeXY(kind, (i - 1) >> 1), b = treeXY(kind, i);
+                const on = i < heap.length;
+                path(`edge-${kind}-${i}`, { d: `M${a.x} ${a.y + NODE_H / 2} L${b.x} ${b.y - NODE_H / 2}`, stroke: on ? '#333' : 'none', 'stroke-width': 1.2, fill: 'none' });
+              }
+              text(`empty-${kind}`, { x: ox + 150, y: LEVEL_Y[0] + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: MUTED }, heap.length ? '' : '[]');
+              text(`arr-title-${kind}`, { x: ox + 6, y: ARR_Y - 28, 'font-size': 11, fill: MUTED }, '同一个堆的数组形式');
+              for (let i = 0; i < 5; i += 1) {
+                const { x } = arrXY(kind, i);
+                text(`arr-idx-${kind}-${i}`, { x, y: ARR_Y + 32, 'text-anchor': 'middle', 'font-size': 10, class: 'mono', fill: MUTED }, i < heap.length ? `[${i}]` : '');
+              }
+              const f = state.focus && state.focus.kind === kind ? state.focus.idx : [];
+              for (let i = 0; i < 5; i += 1) {
+                const p = treeXY(kind, i);
+                const on = f.includes(i) && i < heap.length;
+                rect(`focus-${kind}-${i}`, { x: p.x - NODE_W / 2 - 5, y: p.y - NODE_H / 2 - 5, width: NODE_W + 10, height: NODE_H + 10, rx: 6, fill: 'none', stroke: on ? DASH : 'none', 'stroke-width': 1.4, 'stroke-dasharray': '5 3' });
+              }
+              const top = treeXY(kind, 0);
+              const verdict = state.verdict && state.focus && state.focus.kind === kind ? (state.verdict === 'stale' ? '过期 → 弹出' : '有效') : '';
+              text(`verdict-${kind}`, { x: top.x + NODE_W / 2 + 10, y: top.y + 5, 'font-size': 12, fill: INK }, verdict);
+            }
+
+            // tokens, interpolated by identity while animating
+            const to = tokensOf(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            const place = key => {
+              const target = to[key];
+              const start = anim ? (from[key] || (key.startsWith('label') ? target : spawnOf(state, key))) : target;
+              return { x: lerp(start.x, target.x, t), y: lerp(start.y, target.y, t) };
+            };
+            const retKey = state.ret !== null && state.focus ? `${state.focus.kind}:${state[state.focus.kind][0].id}` : null;
+            for (const key of Object.keys(to)) {
+              if (key.startsWith('label')) continue;
+              const { x, y } = place(key);
+              const strong = key === retKey || key === state.pushed || (retKey && key === retKey.replace(':', 'a:')) || (state.pushed && key === state.pushed.replace(':', 'a:'));
+              drawToken(el, key, x, y, { ...to[key], strong });
+            }
+            if (anim) {
+              for (const key of Object.keys(from)) {
+                if (to[key] || key.startsWith('label')) continue;
+                const f = from[key];
+                drawToken(el, key, f.x, f.y - 10 * t, { ...f, stale: true }, 1 - t);
+              }
+            }
+
+            // latest: variable label with a short reference down to its column
+            const lx = place('label:latest').x;
+            const name = `latest = ${state.latest}`;
+            const w = name.length * 7.4 + 16;
+            rect('latest-box', { x: lx - w / 2, y: 4, width: w, height: 19, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+            text('latest-text', { x: lx, y: 17.5, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, name);
+            path('latest-ref', { d: `M${lx} 23 L${lx} ${TABLE_Y - 3}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#stock-ref)', opacity: state.priceAt.length ? 1 : 0 });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-value="latest"]').textContent = String(state.latest);
+          $('[data-value="min"]').textContent = String(state.min.length);
+          $('[data-value="max"]').textContent = String(state.max.length);
+          const stale = ['min', 'max'].map(kind => state[kind].filter(e => isStale(state, e)).length);
+          $('[data-value="stale"]').textContent = `min ${stale[0]} · max ${stale[1]}`;
+          $('[data-side]').textContent = ['StockPrice()', ...state.calls].join('\n');
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = tokensOf(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 380, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...Object.entries(cases).map(([key, c]) => new Option(c.label, key)));
+        const wanted = new URLSearchParams(location.search).get('case');
+        if (wanted && wanted in cases) select.value = wanted;
+        const install = initial => {
+          motion.cancel();
+          const frames = buildFrames(cases[select.value]);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        install(true);
+        window.__stockCases = { cases, buildFrames };
+      })();
+    </script>
   </body>
 </html>
