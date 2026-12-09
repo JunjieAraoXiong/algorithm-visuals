@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Minimum Coin Combination 最少硬币组合：每种硬币无限多，求凑出 target 的最少枚数，凑不出返回 -1。自顶向下记忆化递归与自底向上 dp 数组，dp[t] = min(1 + dp[t - coin])，O(target · n) 时间、O(target) 空间；贪心先拿最大面值会出错。" />
+    <title>Minimum Coin Combination · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .cc-pop { animation: cc-pop .32s ease-out; }
+      @keyframes cc-pop { from { opacity: .1; } to { opacity: 1; } }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 10px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 3px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; white-space: pre-line; }
+      .calls p + p { margin-top: 3px; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+      .paper-table th, .paper-table td { padding: 6px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; vertical-align: top; }
+      .paper-table th { color: #555; font-weight: 400; }
+      [data-method-code][hidden] { display: none !important; }
+      @media (prefers-reduced-motion: reduce) { .stage .cc-pop { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="coin-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Minimum Coin Combination · 最少硬币组合</h1></div></header>
+      <p class="problem">You are given a list of coin values <code>coins</code>, with as many coins of each value as you need, and an amount <code>target</code>. Return the smallest number of coins whose values add up to exactly <code>target</code>, or <code>-1</code> if no combination of the coins reaches it.<span lang="zh-CN">示例 1：coins = [1, 2, 3], target = 5，返回 2（2 + 3）。示例 2：coins = [2, 4], target = 5，返回 -1（偶数面值凑不出奇数）。示例 3：coins = [1, 3, 4], target = 6，返回 2（3 + 3；先拿最大的 4 会得到 4 + 1 + 1，要 3 枚）。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最少硬币组合逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="memo" aria-label="自顶向下 Top-down" aria-pressed="true"><span>自顶向下 Top-down</span><small>记忆化递归 + memo</small></button>
+<button type="button" class="method-choice" data-method="table" aria-label="自底向上 Bottom-up" aria-pressed="false"><span>自底向上 Bottom-up</span><small>dp 数组从 0 填到 target</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="最少硬币组合示例"><option value="ex1">示例 1：coins = [1, 2, 3], target = 5（答案 2）</option><option value="ex2">示例 2：coins = [2, 4], target = 5（答案 -1）</option><option value="greedy">贪心会错：coins = [1, 3, 4], target = 6（答案 2）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最少硬币组合执行状态">
+            <svg data-scene viewBox="0 0 560 386" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt data-name="a"></dt><dd data-value="a"></dd></div>
+              <div><dt data-name="b"></dt><dd data-value="b"></dd></div>
+              <div><dt data-name="c"></dt><dd data-value="c"></dd></div>
+              <div><dt data-name="d"></dt><dd data-value="d"></dd></div>
+            </dl>
+            <div class="calls"><strong data-side-title></strong><p data-side="one"></p><p data-side="two"></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="coin-code-title">
+          <h2 id="coin-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="memo" tabindex="0" aria-label="自顶向下记忆化递归的完整 Python 实现"><code><span class="code-line">from typing import Dict, List</span><span class="code-line"> </span><span class="code-line">def min_coin_combination_top_down(coins: List[int], target: int) -&gt; int:</span><span class="code-line" data-source-key="wrap-call">    result = top_down_dfs(coins, target, {})</span><span class="code-line" data-source-key="wrap-return">    return -1 if result == float('inf') else result</span><span class="code-line"> </span><span class="code-line"># Fewest coins summing to target; float('inf') if none do.</span><span class="code-line">def top_down_dfs(coins: List[int], target: int, memo: Dict[int, float]) -&gt; float:</span><span class="code-line" data-source-key="base">    if target == 0:</span><span class="code-line" data-source-key="base-return">        return 0</span><span class="code-line">    # Each amount is expanded once; repeats read the stored answer.</span><span class="code-line" data-source-key="memo-check">    if target in memo:</span><span class="code-line" data-source-key="memo-return">        return memo[target]</span><span class="code-line" data-source-key="init-min">    min_coins = float('inf')</span><span class="code-line">    # Try every coin that fits as the next coin taken.</span><span class="code-line" data-source-key="loop">    for coin in coins:</span><span class="code-line" data-source-key="coin-check">        if coin &lt;= target:</span><span class="code-line" data-source-key="recurse">            min_coins = min(min_coins, 1 + top_down_dfs(coins, target - coin, memo))</span><span class="code-line" data-source-key="store">    memo[target] = min_coins</span><span class="code-line" data-source-key="return-memo">    return memo[target]</span></code></pre>
+          <pre data-code-scroll data-method-code="table" tabindex="0" aria-label="自底向上 dp 数组的完整 Python 实现" hidden><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">def min_coin_combination_bottom_up(coins: List[int], target: int) -&gt; int:</span><span class="code-line">    # dp[t]: fewest coins summing to t; inf while t is unreachable.</span><span class="code-line" data-source-key="alloc">    dp = [float('inf')] * (target + 1)</span><span class="code-line" data-source-key="base">    dp[0] = 0</span><span class="code-line" data-source-key="loop-t">    for t in range(1, target + 1):</span><span class="code-line">        # Each coin that fits may be the last coin of the best sum.</span><span class="code-line" data-source-key="loop-coin">        for coin in coins:</span><span class="code-line" data-source-key="coin-check">            if coin &lt;= t:</span><span class="code-line" data-source-key="update">                dp[t] = min(dp[t], 1 + dp[t - coin])</span><span class="code-line" data-source-key="return">    return dp[target] if dp[target] != float('inf') else -1</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="coin-derive"><h2 id="coin-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and pin down the edges", "say": "I have coin values in `coins`, each usable as often as I like, and an amount `target`. I return the fewest coins whose values add up to exactly `target`, or -1 when no mix of coins hits it.", "ask": {"q": "What should `target = 0` return?", "a": "0: taking no coins already sums to 0. That answer becomes my base case."}, "points": ["`coins = [1, 2, 3]`, `target = 5` gives 2 (2 + 3); `coins = [2, 4]`, `target = 5` gives -1, because any sum of even coins is even."]}, {"phase": "idea", "title": "First instinct: grab the largest coin that fits", "say": "Take the biggest coin not larger than what is left, and repeat. On `[1, 2, 3]` with 5 that picks 3 then 2, which is optimal.", "ask": {"q": "Does that always work?", "a": "No. With `coins = [1, 3, 4]` and `target = 6` it picks 4, 1, 1: three coins, while 3 + 3 needs two. With `[3, 5]` and `target = 9` it picks 5 and is stuck at 4, even though 3 + 3 + 3 works."}, "points": ["A greedy pick commits to a coin without asking how hard the leftover amount is. I have to compare every choice."]}, {"phase": "idea", "title": "Brute force: try every coin as the next one", "say": "If the next coin is `c`, what remains is the same problem for `target - c`. So the answer is 1 plus the best answer over all coins that fit, with 0 for an amount of 0 and infinity when no coin fits.", "code": "from typing import List\n\ndef min_coin_combination(coins: List[int], target: int) -> int:\n    def fewest(amount):\n        if amount == 0:\n            return 0\n        best = float('inf')\n        for coin in coins:\n            if coin <= amount:\n                best = min(best, 1 + fewest(amount - coin))\n        return best\n\n    result = fewest(target)\n    return -1 if result == float('inf') else result\n", "codeLabel": "Brute force", "notes": [{"match": "best = float('inf')", "note": "Infinity means no way found yet; it loses every `min` and 1 + inf stays inf."}], "points": ["Each call branches up to `n` ways and the chain can be `target` calls deep (all 1-coins), so the work grows like n^target."]}, {"phase": "idea", "title": "The bottleneck: the same amounts come back", "say": "`fewest(5)` reaches amount 3 by taking 1 then 1, and again by taking 2, and solves 3 from scratch both times. The best answer for an amount does not depend on how I arrived there, and there are only `target + 1` amounts.", "points": ["Solve each amount once and store it: `target + 1` subproblems, each looping over the `n` coins."]}, {"phase": "choose", "title": "How do I reuse the answers?", "say": "Three ways to avoid recomputing amounts, all O(target · n).", "choices": [{"option": "Add a `memo` dict to the recursion (top-down)", "verdict": "yes", "reason": "Keeps the recursion I already trust and only expands amounts that are actually reached. Its depth can reach `target`, so a huge target meets Python's recursion limit."}, {"option": "Fill a `dp` list from 0 up to `target` (bottom-up)", "verdict": "yes", "reason": "No recursion; increasing `t` guarantees `dp[t - coin]` is final before `dp[t]` reads it."}, {"option": "Breadth-first search over amounts", "verdict": "no", "reason": "Also correct, since each coin is one edge, but it needs a queue and a visited set; the DP is shorter to write and to dry run."}]}, {"phase": "code", "title": "Top-down: the recursion plus a memo", "say": "Same recursion as the brute force, written as a helper that receives `memo`. Before expanding an amount I check `memo`; after the loop I store the answer.", "code": "from typing import Dict, List\n\ndef min_coin_combination_top_down(coins: List[int], target: int) -> int:\n    result = top_down_dfs(coins, target, {})\n    return -1 if result == float('inf') else result\n\ndef top_down_dfs(coins: List[int], target: int, memo: Dict[int, float]) -> float:\n    if target == 0:\n        return 0\n    if target in memo:\n        return memo[target]\n    min_coins = float('inf')\n    for coin in coins:\n        if coin <= target:\n            min_coins = min(min_coins, 1 + top_down_dfs(coins, target - coin, memo))\n    memo[target] = min_coins\n    return memo[target]\n", "codeLabel": "Top-down", "fresh": true, "notes": [{"match": "if target in memo:", "note": "A stored infinity counts too, so a dead-end amount is never explored twice."}, {"match": "memo[target] = min_coins", "note": "Stored even when it is infinity."}]}, {"phase": "code", "title": "Bottom-up: the plan as comments", "say": "Now the same recurrence without recursion. I write the four steps first.", "code": "from typing import List\n\ndef min_coin_combination_bottom_up(coins: List[int], target: int) -> int:\n    # 1. dp[t] = fewest coins summing to t, inf until reachable\n    # 2. dp[0] = 0\n    # 3. For t = 1..target, try each coin that fits as the last coin\n    # 4. Return dp[target], or -1 if it is still inf\n", "codeLabel": "Bottom-up", "fresh": true}, {"phase": "code", "title": "Fill in the plan", "say": "Every cell starts at infinity except `dp[0]`. For each `t`, a coin that fits proposes `1 + dp[t - coin]`, and `dp[t]` keeps the smallest proposal.", "notes": [{"match": "dp[t] = min(", "note": "`t - coin < t`, so that cell was finished in an earlier round."}, {"match": "return dp[target]", "note": "Still infinity means no combination reaches `target`."}], "code": "from typing import List\n\ndef min_coin_combination_bottom_up(coins: List[int], target: int) -> int:\n    dp = [float('inf')] * (target + 1)\n    dp[0] = 0\n    for t in range(1, target + 1):\n        for coin in coins:\n            if coin <= t:\n                dp[t] = min(dp[t], 1 + dp[t - coin])\n    return dp[target] if dp[target] != float('inf') else -1\n"}, {"phase": "test", "title": "Dry run: coins = [1, 2, 3], target = 5", "say": "`dp` starts as `[0, inf, inf, inf, inf, inf]`. t = 1: only coin 1 fits, `dp[1] = 1`. t = 2 and t = 3: the coin equal to t reads `dp[0]`, so both become 1. t = 4: coin 1 gives 1 + dp[3] = 2. t = 5: coin 2 gives 1 + dp[3] = 2. Return 2, for example 2 + 3.", "focus": ["dp[t] = min(", "return dp[target]"]}, {"phase": "test", "title": "Unreachable amounts: coins = [2, 4], target = 5", "say": "`dp[1]` has no coin that fits and stays inf. `dp[3]` can only read `dp[1]`, and `dp[5]` reads `dp[3]` and `dp[1]`; 1 + inf is inf, so `dp[5]` stays inf and I return -1.", "ask": {"q": "Why not mark unreachable cells with -1 instead of inf?", "a": "`min` would then prefer -1 over every real count. Infinity is the neutral value for a minimum: it never wins, and adding 1 keeps it infinite."}, "focus": ["dp = [float('inf')]", "return dp[target]"]}, {"phase": "wrap", "title": "Complexity", "say": "Both versions solve each amount once and loop over the `n` coins there: O(target · n) time. Space is O(target) for `memo` or `dp`; the top-down version also holds up to `target` stack frames.", "ask": {"q": "How would you return the coins themselves?", "a": "Walk back from `target`: pick any coin with `dp[t - coin] == dp[t] - 1`, record it, subtract it, and repeat until t reaches 0."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="coin-state"><h2 id="coin-state">状态与递推</h2><p class="section-intro">换个角度看最优凑法：总有“最后拿的那一枚”硬币 <code>coin</code>。拿掉它，剩下的 <code>t − coin</code> 也必须是最少枚数，否则把这部分换成更少的凑法，整体就更少了。所以只要把每种能放下的硬币都当作最后一枚试一遍。</p><div class="card-grid"><article class="paper-card"><strong>dp[t] = min(1 + dp[t − coin])，对所有 coin ≤ t</strong><p><code>dp[t]</code> 是凑出金额 t 的最少枚数。自顶向下的 <code>top_down_dfs(target)</code> 与 <code>memo[target]</code> 是同一个量，只是把“最后一枚”换成“下一枚”，从 target 往下拆。</p></article><article class="paper-card"><strong>dp[0] = 0，其余先记 ∞</strong><p>凑出 0 不需要硬币。∞ 表示“目前凑不出”：它在 <code>min</code> 里永远不会胜出，<code>1 + ∞</code> 仍是 ∞，所以凑不出的金额不会混进答案。最后仍是 ∞，就返回 −1。</p></article></div></section>
+      <section class="section" aria-labelledby="coin-greedy"><h2 id="coin-greedy">为什么“先拿最大的”会错</h2><p class="section-intro">贪心每次拿放得下的最大面值，只看眼前这一枚，不检查剩下的金额好不好凑。下面三组面值里它要么多拿，要么直接卡住。</p><table class="paper-table"><thead><tr><th>coins, target</th><th>贪心（先拿最大的）</th><th>最少</th></tr></thead><tbody><tr><td><code>[1, 3, 4], 6</code></td><td>4 + 1 + 1，3 枚</td><td>3 + 3，2 枚</td></tr><tr><td><code>[1, 5, 6, 9], 11</code></td><td>9 + 1 + 1，3 枚</td><td>5 + 6，2 枚</td></tr><tr><td><code>[3, 5], 9</code></td><td>拿 5 后剩 4，凑不下去</td><td>3 + 3 + 3，3 枚</td></tr></tbody></table><div class="card-grid"><article class="paper-card"><strong>DP 不做承诺</strong><p>每个金额都把所有能放下的硬币试一遍，再取最少，所以“先拿 4”这条路虽然看着诱人，也只是候选之一：<code>dp[6]</code> 会同时比较 <code>1 + dp[5]</code>、<code>1 + dp[3]</code>、<code>1 + dp[2]</code>。</p></article><article class="paper-card"><strong>贪心偶尔是对的</strong><p>像 <code>[1, 2, 5, 10]</code> 这类面值，贪心恰好总能给出最少枚数，但那要单独证明，换一组面值就可能失效。题目给的是任意面值，只能用 DP。</p></article></div></section>
+      <section class="section" aria-labelledby="coin-two"><h2 id="coin-two">自顶向下与自底向上</h2><div class="card-grid"><article class="paper-card"><strong>自顶向下 · memo</strong><p>从 target 往下拆，只展开真正遇到的金额：示例 2 只算了 5、3、1，偶数 4、2 根本没碰到。代价是递归栈最多 target 层；Python 默认递归上限约 1000，target 很大时要改成循环。</p></article><article class="paper-card"><strong>自底向上 · dp 数组</strong><p>从 0 往上填，每个 t 都算一遍，哪怕最后用不到。没有递归；t 递增保证读到的 <code>dp[t − coin]</code> 已经是最终值。两种写法的答案和复杂度相同。</p></article></div></section>
+      <section class="section" aria-labelledby="coin-cost"><h2 id="coin-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>时间 · O(target · n)</strong><p>共 target 个金额，每个金额试 n 种硬币。记忆化保证每个金额只展开一次，命中 memo 的调用是 O(1)。</p></article><article class="paper-card"><strong>空间 · O(target)</strong><p><code>memo</code> 或 <code>dp</code> 最多 target + 1 项；自顶向下另有最多 target 层的递归栈。图里倒推出的组合是页面另算的，代码只返回枚数。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../climbing-stairs/">爬楼梯（一维 DP，按最后一步分类）</a><a href="../neighborhood-burglary/">邻里盗窃（一维 DP，拿或不拿）</a><a href="../knapsack/">0/1 背包（每件物品最多用一次）</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#coin-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('cc-ink', { fill: '#272727', markerWidth: 5, markerHeight: 5 });
+        scene.defineMarker('cc-faint', { fill: '#999', markerWidth: 5, markerHeight: 5 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const MARK = '#e9e5d9';
+
+        const cases = {
+          ex1: { coins: [1, 2, 3], target: 5 },
+          ex2: { coins: [2, 4], target: 5 },
+          greedy: { coins: [1, 3, 4], target: 6 }
+        };
+
+        // float('inf') does not survive the JSON state clone, so a large sentinel stands in for it.
+        const INF = 1e9;
+        const fmt = value => (value == null ? '' : value >= INF ? '∞' : String(value));
+        const plusOne = value => (value >= INF ? INF : value + 1);
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+
+        let coins;
+        let target;
+        let method = 'memo';
+        let nodes = [];
+        let leaves = 1;
+        let maxDepth = 0;
+        let level = 42;
+
+        // Shared geometry.
+        const COIN_Y = 24;
+        const COIN_X = 84;
+        const COIN_GAP = 40;
+        const COIN_R = 14;
+        const TREE_TOP = 76;
+        const NODE_R = 14;
+        const CELL_H = 30;
+        const ARRAY_X = 84;
+        const ARRAY_W = 452;
+        const DP_Y = 128;
+
+        // A combination with the fewest coins, read back from the solved amounts.
+        function comboFrom(best) {
+          if (best(target) >= INF) return null;
+          const picked = [];
+          let t = target;
+          while (t > 0) {
+            const coin = coins.find(c => c <= t && plusOne(best(t - c)) === best(t));
+            picked.push(coin);
+            t -= coin;
+          }
+          return picked;
+        }
+
+        function greedyPick() {
+          const picked = [];
+          let left = target;
+          for (const coin of [...coins].sort((a, b) => b - a)) {
+            while (coin <= left) { picked.push(coin); left -= coin; }
+          }
+          return { picked, left };
+        }
+
+        function finalText(result, combo, who) {
+          if (result === -1) {
+            const g = greedyPick();
+            return `${who} 仍是 ∞：没有任何组合能凑出 ${target}，返回 -1。${g.picked.length ? `（贪心先拿 ${g.picked.join(' + ')}，剩 ${g.left} 也凑不下去。）` : ''}`;
+          }
+          const g = greedyPick();
+          const greedyNote = g.left > 0
+            ? `贪心先拿最大的会拿 ${g.picked.join(' + ')}，剩 ${g.left} 凑不下去。`
+            : g.picked.length > result
+              ? `对照贪心（先拿最大的）：${g.picked.join(' + ')}，${g.picked.length} 枚，多了 ${g.picked.length - result} 枚。`
+              : `这组面值下贪心 ${g.picked.join(' + ')} 碰巧也是 ${g.picked.length} 枚。`;
+          return `最少 ${result} 枚。代码只返回枚数；按已算出的值倒推出一种组合：${combo.join(' + ')} = ${target}。${greedyNote}`;
+        }
+
+        // ---------- Top-down: recursion tree + memo ----------
+        function buildMemoFrames() {
+          const frames = [];
+          nodes = [];
+          const memo = Array(target + 1).fill(null);
+          const state = {
+            method: 'memo', seen: 0, stack: [], active: null, ret: {}, mins: {}, coin: null,
+            memo: memo.slice(), order: [], write: null, read: null, back: null, skip: null,
+            result: null, combo: null, best: [], calls: 0, expanded: 0
+          };
+          const add = (keys, label, line, text) => {
+            state.memo = memo.slice();
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+            state.write = null;
+            state.read = null;
+            state.back = null;
+            state.skip = null;
+          };
+
+          add(['wrap-call'], `调用 top_down_dfs(coins, ${target}, {})`, `result = top_down_dfs(coins, ${target}, {})`,
+            `从 target = ${target} 开始递归。memo 是空字典 {}：还没有任何金额算过。`);
+
+          function dfs(t, parent, coin) {
+            const id = nodes.length;
+            const depth = parent == null ? 0 : nodes[parent].depth + 1;
+            nodes.push({ id, t, parent, coin, depth, children: [], kind: null });
+            if (parent != null) nodes[parent].children.push(id);
+            state.seen = id + 1;
+            state.stack.push(id);
+            state.active = id;
+            state.coin = null;
+            state.calls += 1;
+            const from = parent == null ? `第一次调用，target = ${t}` : `target = ${nodes[parent].t} 拿一枚 ${coin}，调用 top_down_dfs(coins, ${t}, memo)`;
+
+            if (t === 0) {
+              nodes[id].kind = 'base';
+              state.ret[id] = 0;
+              add(['base', 'base-return'], 'target = 0 · 返回 0', 'if target == 0: return 0',
+                `${from}。target == 0：刚好凑齐，不用再拿硬币，返回 0。`);
+              state.stack.pop();
+              return 0;
+            }
+            if (memo[t] != null) {
+              nodes[id].kind = 'hit';
+              state.ret[id] = memo[t];
+              state.read = t;
+              add(['memo-check', 'memo-return'], `target = ${t} · memo 命中 ${fmt(memo[t])}`, `if target in memo: return memo[${t}]  # ${fmt(memo[t])}`,
+                `${from}。${t} 已经算过，memo[${t}] = ${fmt(memo[t])}${memo[t] >= INF ? '（凑不出）' : ''}，直接返回，不再往下展开。`);
+              state.stack.pop();
+              return memo[t];
+            }
+
+            nodes[id].kind = 'expand';
+            state.expanded += 1;
+            state.mins[id] = INF;
+            add(['base', 'memo-check', 'init-min'], `target = ${t} · 新金额`, `min_coins = float('inf')  # target = ${t}`,
+              `${from}。${t} 不是 0，也不在 memo 里，要真正展开：min_coins 先设为 ∞，表示还没找到凑法。`);
+
+            for (let i = 0; i < coins.length; i += 1) {
+              const c = coins[i];
+              state.active = id;
+              if (c > t) {
+                const skipped = [c];
+                while (i + 1 < coins.length && coins[i + 1] > t) { i += 1; skipped.push(coins[i]); }
+                state.coin = null;
+                state.skip = skipped;
+                add(['loop', 'coin-check'], `target = ${t} · 跳过 ${skipped.join(', ')}`,
+                  `if coin <= target:  # ${skipped.map(s => `${s} <= ${t}`).join(', ')} → False`,
+                  `coin = ${skipped.join('、')} 比 target = ${t} 大，拿了就超过 ${t}，跳过。`);
+                continue;
+              }
+              state.coin = c;
+              const r = dfs(t - c, id, c);
+              state.active = id;
+              state.coin = c;
+              const cand = plusOne(r);
+              const old = state.mins[id];
+              const now = Math.min(old, cand);
+              state.mins[id] = now;
+              state.back = nodes[id].children[nodes[id].children.length - 1];
+              add(['recurse'], `target = ${t} · coin ${c} → ${fmt(cand)}`,
+                `min_coins = min(${fmt(old)}, 1 + ${fmt(r)}) = ${fmt(now)}`,
+                r >= INF
+                  ? `top_down_dfs(coins, ${t - c}, memo) 返回 ∞：剩下的 ${t - c} 凑不出，先拿 ${c} 这条路作废，min_coins 仍是 ${fmt(now)}。`
+                  : cand < old
+                    ? `子调用返回 ${fmt(r)}：先拿 ${c}，再用 ${fmt(r)} 枚凑出 ${t - c}，共 1 + ${fmt(r)} = ${fmt(cand)} 枚，比 ${fmt(old)} 少，min_coins 改为 ${fmt(now)}。`
+                    : `子调用返回 ${fmt(r)}：先拿 ${c} 共要 ${fmt(cand)} 枚，不比当前的 ${fmt(old)} 少，min_coins 不变。`);
+            }
+
+            memo[t] = state.mins[id];
+            state.order.push(t);
+            state.ret[id] = memo[t];
+            state.write = t;
+            state.active = id;
+            state.coin = null;
+            add(['store', 'return-memo'], `memo[${t}] = ${fmt(memo[t])}`, `memo[${t}] = min_coins  # ${fmt(memo[t])}，返回`,
+              memo[t] >= INF
+                ? `能放下的硬币都试过了，没有一种能凑出 ${t}：把 ∞ 存进 memo[${t}]，以后再遇到 ${t} 直接返回 ∞。`
+                : `凑出 ${t} 最少要 ${fmt(memo[t])} 枚。存进 memo[${t}] 再返回；以后再遇到 ${t} 都直接查 memo。`);
+            state.stack.pop();
+            return memo[t];
+          }
+
+          const result = dfs(target, null, null);
+          state.active = null;
+          state.coin = null;
+          state.result = result >= INF ? -1 : result;
+          state.combo = comboFrom(t => (t === 0 ? 0 : memo[t] ?? INF));
+          // The chosen coins as a path from the root; it ends at the first memo hit or at 0.
+          state.best = [];
+          for (let id = 0, k = 0; state.combo && k < state.combo.length; k += 1) {
+            const child = nodes[id].children.find(ch => nodes[ch].coin === state.combo[k]);
+            state.best.push(child);
+            if (nodes[child].kind !== 'expand') break;
+            id = child;
+          }
+          add(['wrap-return'], `返回 ${state.result}`, `return -1 if result == float('inf') else result  # ${state.result}`,
+            `共 ${state.calls} 次调用，只有 ${state.expanded} 次真正展开，其余是 target == 0 或命中 memo。${finalText(state.result, state.combo, 'result')}`);
+
+          // Fixed layout: leaves get evenly spaced slots in call order; a parent sits over its children.
+          let slot = 0;
+          const place = id => {
+            const node = nodes[id];
+            if (!node.children.length) { node.slot = slot; slot += 1; return; }
+            node.children.forEach(place);
+            node.slot = (nodes[node.children[0]].slot + nodes[node.children[node.children.length - 1]].slot) / 2;
+          };
+          place(0);
+          leaves = slot;
+          maxDepth = Math.max(...nodes.map(n => n.depth));
+          // Shallow trees get taller levels so their edges and coin labels have room.
+          level = maxDepth <= 3 ? 58 : 42;
+          return frames;
+        }
+
+        // Leaves span x = 50..510, leaving room for the "=value" label right of the last leaf.
+        const treeX = node => {
+          const span = Math.min(96, 460 / Math.max(1, leaves - 1));
+          return 280 + (node.slot - (leaves - 1) / 2) * span;
+        };
+        const treeY = node => TREE_TOP + node.depth * level;
+        const memoY = () => TREE_TOP + maxDepth * level + 48;
+        const memoCell = () => Math.min(72, ARRAY_W / target);
+        const memoX = t => ARRAY_X + (t - 1) * memoCell();
+
+        function drawCoins(api, current, skipped) {
+          const { path, text, circle } = api;
+          text('coins-title', { x: COIN_X - 24, y: COIN_Y + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'coins');
+          coins.forEach((c, i) => {
+            const x = COIN_X + i * COIN_GAP;
+            const on = c === current;
+            const off = skipped && skipped.includes(c);
+            circle(`coin-${i}`, { cx: x, cy: COIN_Y, r: COIN_R, fill: on ? MARK : PAPER, stroke: on ? INK : off ? DASH : MUTED, 'stroke-width': on ? 2.4 : 1.2, 'stroke-dasharray': off ? '3 2' : 'none' });
+            text(`coin-v-${i}`, { x, y: COIN_Y + 5, 'text-anchor': 'middle', 'font-size': 14, fill: off ? FAINT : INK }, String(c));
+          });
+          path('coins-rule', { d: `M20 ${COIN_Y + 24} H540`, stroke: RULE, 'stroke-width': 0.6, 'stroke-dasharray': '2 4', fill: 'none' });
+        }
+
+        function drawMemo(state) {
+          scene.update(api => {
+            const { path, text, circle } = api;
+            drawCoins(api, state.coin, state.skip);
+            text('caption', { x: 540, y: COIN_Y + 4, 'text-anchor': 'end', 'font-size': 12, fill: MUTED }, '圆内 = 剩余 target，边上 −c = 拿一枚 c');
+
+            const onStack = new Set(state.stack);
+            const bestPath = new Set(state.best || []);
+            const label = (id, x, y, anchor, value, fill, size) => {
+              const w = value.length * size * 0.62 + 6;
+              const left = anchor === 'start' ? x - 3 : x - w / 2;
+              path(`${id}-bg`, { d: value ? box(left, y - size + 1, w, size + 3) : 'M0 0', fill: value ? PAPER : 'none', stroke: 'none' });
+              text(id, { x, y, 'text-anchor': anchor, 'font-size': size, class: 'mono', fill: value ? fill : 'none' }, value);
+            };
+
+            // Edges first so the circles sit on top.
+            nodes.forEach(node => {
+              if (node.parent == null) return;
+              const shown = node.id < state.seen;
+              const parent = nodes[node.parent];
+              const px = treeX(parent);
+              const py = treeY(parent);
+              const x = treeX(node);
+              const y = treeY(node);
+              const len = Math.hypot(x - px, y - py);
+              const ux = (x - px) / len;
+              const uy = (y - py) / len;
+              const live = onStack.has(node.id);
+              const back = state.back === node.id;
+              const best = bestPath.has(node.id);
+              path(`edge-${node.id}`, {
+                d: shown ? `M${px + ux * NODE_R} ${py + uy * NODE_R} L${x - ux * NODE_R} ${y - uy * NODE_R}` : 'M0 0',
+                stroke: shown ? (live || back || best ? INK : RULE) : 'none', 'stroke-width': best ? 2.6 : live || back ? 1.8 : 1, fill: 'none'
+              });
+            });
+            nodes.forEach(node => {
+              if (node.parent == null) return;
+              const shown = node.id < state.seen;
+              const parent = nodes[node.parent];
+              const mx = (treeX(parent) + treeX(node)) / 2;
+              const my = (treeY(parent) + treeY(node)) / 2 + 4;
+              const strong = onStack.has(node.id) || state.back === node.id || bestPath.has(node.id);
+              label(`edge-c-${node.id}`, mx, my, 'middle', shown ? `−${node.coin}` : '', strong ? INK : MUTED, 12);
+            });
+
+            nodes.forEach(node => {
+              const shown = node.id < state.seen;
+              const x = treeX(node);
+              const y = treeY(node);
+              const active = state.active === node.id;
+              const live = onStack.has(node.id);
+              const done = state.ret[node.id] != null && !live;
+              const hit = node.kind === 'hit';
+              circle(`node-${node.id}`, {
+                cx: x, cy: y, r: NODE_R,
+                fill: shown ? (active ? MARK : PAPER) : 'none',
+                stroke: shown ? (active || live || bestPath.has(node.id) || (node.id === 0 && bestPath.size) ? INK : MUTED) : 'none',
+                'stroke-width': active ? 2.4 : live || bestPath.has(node.id) || (node.id === 0 && bestPath.size) ? 1.8 : 1,
+                'stroke-dasharray': hit ? '3 2' : 'none',
+                class: active && node.id === state.seen - 1 ? 'cc-pop' : ''
+              });
+              text(`node-v-${node.id}`, { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, fill: shown ? (done && !active ? MUTED : INK) : 'none' }, shown ? String(node.t) : '');
+              // Right of the node: running min_coins while the call is open, its return value afterwards.
+              let side = '';
+              let sideFill = MUTED;
+              if (shown && active && state.mins[node.id] != null && state.ret[node.id] == null) {
+                side = `min ${fmt(state.mins[node.id])}`;
+                sideFill = INK;
+              } else if (shown && state.ret[node.id] != null) {
+                side = `=${fmt(state.ret[node.id])}`;
+                sideFill = state.back === node.id || active ? INK : MUTED;
+              }
+              label(`node-r-${node.id}`, x + NODE_R + 4, y + 4, 'start', side, sideFill, 12);
+              text(`node-tag-${node.id}`, { x, y: y + NODE_R + 11, 'text-anchor': 'middle', 'font-size': 11, fill: shown && hit ? MUTED : 'none' }, shown && hit ? 'memo' : '');
+            });
+
+            // The memo dict, one cell per amount 1..target.
+            const my = memoY();
+            const cw = memoCell();
+            text('memo-title', { x: ARRAY_X - 10, y: my + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'memo');
+            for (let t = 1; t <= target; t += 1) {
+              const x = memoX(t);
+              const value = state.memo[t];
+              const write = state.write === t;
+              const read = state.read === t;
+              path(`memo-${t}`, {
+                d: box(x + 2, my, cw - 4, CELL_H), fill: write ? MARK : PAPER,
+                stroke: write || read ? INK : value != null ? MUTED : RULE,
+                'stroke-width': write ? 2.4 : read ? 1.6 : 1, 'stroke-dasharray': read ? '4 2' : 'none'
+              });
+              text(`memo-v-${t}`, { x: x + cw / 2, y: my + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: write ? 'mono cc-pop' : 'mono', fill: value != null ? INK : 'none' }, fmt(value));
+              text(`memo-k-${t}`, { x: x + cw / 2, y: my + CELL_H + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, String(t));
+            }
+            const note = state.result != null
+              ? (state.combo ? `答案 ${state.result}：${state.combo.join(' + ')} = ${target}（粗线是选中的硬币）` : `答案 -1：凑不出 ${target}`)
+              : '空格 = 这个金额还不在 memo 里';
+            text('memo-note', { x: ARRAY_X + 2, y: my - 8, 'text-anchor': 'start', 'font-size': 12, fill: MUTED }, note);
+          });
+        }
+
+        // ---------- Bottom-up: dp array ----------
+        function buildTableFrames() {
+          const frames = [];
+          const dp = Array(target + 1).fill(INF);
+          const state = { method: 'table', dp: [], t: null, coin: null, cands: [], write: null, read: null, skip: null, result: null, combo: null, path: [] };
+          const add = (keys, label, line, text) => {
+            frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+            state.write = null;
+            state.read = null;
+            state.skip = null;
+          };
+
+          state.dp = dp.slice();
+          add(['alloc'], `dp 长 ${target + 1}，全是 ∞`, `dp = [float('inf')] * ${target + 1}`,
+            `为金额 0..${target} 各开一格。∞ 表示“目前凑不出”；之后每格只会被更小的值改写。`);
+          dp[0] = 0;
+          state.dp = dp.slice();
+          state.write = 0;
+          add(['base'], 'dp[0] = 0', 'dp[0] = 0', '凑出 0 不需要硬币：dp[0] = 0。所有凑法最后都会落到这一格。');
+
+          for (let t = 1; t <= target; t += 1) {
+            state.t = t;
+            state.coin = null;
+            state.cands = coins.map(c => ({ coin: c, status: 'wait', from: null, value: null }));
+            add(['loop-t'], `t = ${t}`, `for t in range(1, ${target + 1}):  # t = ${t}`,
+              `开始算 dp[${t}]（凑出 ${t} 的最少枚数），目前是 ∞。把每种硬币都当作“最后拿的那一枚”试一遍。`);
+            for (let i = 0; i < coins.length; i += 1) {
+              const c = coins[i];
+              if (c > t) {
+                const skipped = [c];
+                state.cands[i].status = 'skip';
+                while (i + 1 < coins.length && coins[i + 1] > t) { i += 1; skipped.push(coins[i]); state.cands[i].status = 'skip'; }
+                state.coin = null;
+                state.skip = skipped;
+                add(['loop-coin', 'coin-check'], `dp[${t}] · 跳过 ${skipped.join(', ')}`,
+                  `if coin <= t:  # ${skipped.map(s => `${s} <= ${t}`).join(', ')} → False`,
+                  `coin = ${skipped.join('、')} 比 t = ${t} 大，放不进去，跳过。`);
+                continue;
+              }
+              const from = dp[t - c];
+              const cand = plusOne(from);
+              const old = dp[t];
+              dp[t] = Math.min(old, cand);
+              state.dp = dp.slice();
+              state.coin = c;
+              state.cands[i] = { coin: c, status: 'used', from, value: cand };
+              state.write = t;
+              state.read = t - c;
+              add(['loop-coin', 'coin-check', 'update'], `dp[${t}] · coin ${c} → ${fmt(cand)}`,
+                `dp[${t}] = min(${fmt(old)}, 1 + dp[${t - c}]) = min(${fmt(old)}, ${fmt(cand)}) = ${fmt(dp[t])}`,
+                from >= INF
+                  ? `dp[${t - c}] = ∞：${t - c} 凑不出，最后拿 ${c} 也走不通，dp[${t}] 保持 ${fmt(dp[t])}。`
+                  : cand < old
+                    ? `最后一枚拿 ${c}：先用 dp[${t - c}] = ${from} 枚凑出 ${t - c}，再加这一枚，共 ${cand} 枚，比 ${fmt(old)} 少，改写 dp[${t}] = ${cand}。`
+                    : `最后一枚拿 ${c} 要 ${cand} 枚，不比当前 dp[${t}] = ${fmt(old)} 少，dp[${t}] 不变。`);
+            }
+          }
+
+          state.t = null;
+          state.coin = null;
+          state.cands = [];
+          state.result = dp[target] >= INF ? -1 : dp[target];
+          state.combo = comboFrom(t => dp[t]);
+          if (state.combo) {
+            let t = target;
+            state.path = state.combo.map(c => { const step = { from: t - c, to: t, coin: c }; t -= c; return step; });
+          }
+          state.read = state.result === -1 ? target : null;
+          add(['return'], `返回 ${state.result}`, `return dp[${target}] if dp[${target}] != float('inf') else -1  # ${state.result}`,
+            finalText(state.result, state.combo, `dp[${target}]`));
+          return frames;
+        }
+
+        const dpCell = () => Math.min(72, ARRAY_W / (target + 1));
+        const dpX = t => ARRAY_X + t * dpCell();
+        const dpMid = t => dpX(t) + dpCell() / 2;
+
+        function drawTable(state) {
+          scene.update(api => {
+            const { path, text } = api;
+            drawCoins(api, state.coin, state.skip);
+            const cw = dpCell();
+            const done = state.result != null;
+            const onPath = new Set(state.path.flatMap(p => [p.from, p.to]));
+
+            // Candidate arcs for dp[t]: from dp[t - coin] up and over into dp[t].
+            const arcs = done
+              ? state.path.map(p => ({ ...p, current: true }))
+              : state.cands.filter(c => c.status === 'used').map(c => ({ from: state.t - c.coin, to: state.t, coin: c.coin, current: c.coin === state.coin }));
+            for (let k = 0; k < Math.max(4, arcs.length); k += 1) {
+              const arc = arcs[k];
+              const id = `arc-${k}`;
+              if (!arc) {
+                path(id, { d: 'M0 0', stroke: 'none', fill: 'none', 'marker-end': 'none', class: '' });
+                path(`${id}-bg`, { d: 'M0 0', fill: 'none', stroke: 'none' });
+                text(`${id}-t`, { x: 0, y: 0, fill: 'none' }, '');
+                continue;
+              }
+              const x1 = dpMid(arc.from) + 4;
+              const x2 = dpMid(arc.to) - 4;
+              const lift = Math.min(74, 14 + (arc.to - arc.from) * 15);
+              const top = DP_Y - 2 - lift;
+              const xm = (x1 + x2) / 2;
+              path(id, {
+                d: `M${x1} ${DP_Y - 2} C${x1} ${top} ${x2} ${top} ${x2} ${DP_Y - 3}`,
+                stroke: arc.current ? INK : FAINT, 'stroke-width': arc.current ? 1.6 : 1.1,
+                'stroke-dasharray': arc.current ? 'none' : '3 3', fill: 'none',
+                'marker-end': arc.current ? 'url(#cc-ink)' : 'url(#cc-faint)', class: arc.current && !done ? 'cc-pop' : ''
+              });
+              const tag = arc.current ? `+${arc.coin}` : '';
+              const ty = top + lift * 0.25 + 4;
+              path(`${id}-bg`, { d: tag ? box(xm - tag.length * 3.9 - 3, ty - 12, tag.length * 7.8 + 6, 15) : 'M0 0', fill: tag ? PAPER : 'none', stroke: 'none' });
+              text(`${id}-t`, { x: xm, y: ty, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: tag ? INK : 'none' }, tag);
+            }
+
+            text('dp-title', { x: ARRAY_X - 10, y: DP_Y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'dp');
+            text('t-title', { x: ARRAY_X - 10, y: DP_Y + CELL_H + 15, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: FAINT }, 't');
+            for (let t = 0; t <= target; t += 1) {
+              const x = dpX(t);
+              const value = state.dp[t];
+              const current = state.t === t;
+              const write = state.write === t;
+              const read = state.read === t;
+              const ahead = state.t != null && t > state.t;
+              const marked = done && onPath.has(t);
+              const answer = done && t === target;
+              path(`dp-${t}`, {
+                d: box(x + 2, DP_Y, cw - 4, CELL_H), fill: write || current || marked ? MARK : PAPER,
+                stroke: current || write || answer ? INK : read ? INK : marked ? MUTED : RULE,
+                'stroke-width': current || write || answer ? 2.4 : read ? 1.6 : 1, 'stroke-dasharray': read && !answer ? '4 2' : 'none'
+              });
+              text(`dp-v-${t}`, {
+                x: x + cw / 2, y: DP_Y + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14,
+                class: write ? 'mono cc-pop' : 'mono', fill: value === undefined ? 'none' : ahead || (value >= INF && !current && !answer) ? FAINT : INK
+              }, value === undefined ? '' : fmt(value));
+              text(`dp-k-${t}`, { x: x + cw / 2, y: DP_Y + CELL_H + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current ? INK : FAINT }, String(t));
+            }
+
+            // Candidate list for the cell being filled.
+            const listY = DP_Y + CELL_H + 46;
+            let heading = '';
+            if (done) heading = state.combo ? `dp[${target}] = ${state.result}，倒推：${state.path.map(p => `${p.to} → ${p.from}`).join('，')}` : `dp[${target}] = ∞，返回 -1`;
+            else if (state.t != null) heading = `dp[${state.t}] 的候选：最后一枚拿 coin，1 + dp[${state.t} − coin]`;
+            else heading = state.dp.length && state.dp[0] === 0 ? 'dp[0] = 0 是起点，其余格子等 t 从 1 开始逐个填' : '每格先记 ∞';
+            text('list-title', { x: ARRAY_X - 30, y: listY, 'text-anchor': 'start', 'font-size': 13, fill: MUTED }, heading);
+            const usedValues = state.cands.filter(c => c.status === 'used' && c.value < INF).map(c => c.value);
+            const bestValue = usedValues.length ? Math.min(...usedValues) : null;
+            let bestShown = false;
+            coins.forEach((c, i) => {
+              const cand = state.cands[i];
+              const y = listY + 25 + i * 23;
+              let line = '';
+              let fill = FAINT;
+              if (cand) {
+                if (cand.status === 'used') {
+                  const isBest = !bestShown && cand.value === bestValue;
+                  if (isBest) bestShown = true;
+                  line = `coin ${c}: 1 + dp[${state.t - c}] = 1 + ${fmt(cand.from)} = ${fmt(cand.value)}${isBest ? '   ← 目前最少' : ''}`;
+                  fill = c === state.coin ? INK : MUTED;
+                } else if (cand.status === 'skip') {
+                  line = `coin ${c}: ${c} > ${state.t}，放不进去`;
+                  fill = state.skip && state.skip.includes(c) ? INK : FAINT;
+                } else {
+                  line = `coin ${c}: 还没试`;
+                }
+              } else if (done) {
+                const g = greedyPick();
+                if (i === 0) {
+                  line = g.left > 0 ? `贪心先拿最大：${g.picked.join(' + ') || '—'}，剩 ${g.left} 凑不下去` : `贪心先拿最大：${g.picked.join(' + ')}，${g.picked.length} 枚`;
+                  fill = MUTED;
+                }
+                if (i === 1 && state.combo) { line = `DP 最少：${state.combo.join(' + ')}，${state.result} 枚`; fill = INK; }
+              }
+              text(`list-${i}`, { x: ARRAY_X - 30, y, 'text-anchor': 'start', 'font-size': 13, class: 'mono', fill }, line);
+            });
+          });
+        }
+
+        const names = {
+          memo: ['target', 'coin', 'min_coins', '返回值'],
+          table: ['t', 'coin', 'dp[t]', '返回值']
+        };
+
+        function render({ frame, state, step, frames }) {
+          let values;
+          if (state.method === 'memo') {
+            drawMemo(state);
+            const node = state.active != null ? nodes[state.active] : null;
+            const lastRet = state.back != null ? state.ret[state.back] : node && state.ret[node.id] != null ? state.ret[node.id] : null;
+            values = [
+              node ? node.t : null,
+              state.coin,
+              node && state.mins[node.id] != null ? fmt(state.mins[node.id]) : null,
+              state.result != null ? state.result : lastRet != null ? fmt(lastRet) : null
+            ];
+            $('[data-side-title]').textContent = '调用栈（每层的 target）';
+            $('[data-side="one"]').textContent = state.stack.length ? state.stack.map(id => nodes[id].t).join(' → ') : state.result != null ? '已全部返回' : '空';
+            const entries = state.order.map(t => `${t}: ${state.memo[t] >= INF ? 'inf' : state.memo[t]}`);
+            $('[data-side="two"]').textContent = `memo = {${entries.join(', ')}}`;
+          } else {
+            drawTable(state);
+            values = [
+              state.t,
+              state.coin,
+              state.t != null ? fmt(state.dp[state.t]) : null,
+              state.result
+            ];
+            $('[data-side-title]').textContent = 'dp 数组';
+            $('[data-side="one"]').textContent = state.dp.length ? `dp = [${state.dp.map(v => (v >= INF ? 'inf' : v)).join(', ')}]` : '';
+            $('[data-side="two"]').textContent = state.combo ? `组合：${state.combo.join(' + ')}` : '';
+          }
+          ['a', 'b', 'c', 'd'].forEach((key, k) => {
+            $(`[data-name="${key}"]`).textContent = names[state.method][k];
+            $(`[data-value="${key}"]`).textContent = values[k] == null ? '—' : String(values[k]);
+          });
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          // Replay the short fade on the newly written value, node, or candidate arc.
+          onTransition: () => {
+            if (motion.reduced) return;
+            svg.querySelectorAll('.cc-pop').forEach(node => {
+              node.classList.remove('cc-pop');
+              void node.getBoundingClientRect();
+              node.classList.add('cc-pop');
+            });
+          },
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const install = initial => {
+          motion.cancel();
+          ({ coins, target } = cases[select.value]);
+          scene.clear();
+          const frames = method === 'memo' ? buildMemoFrames() : buildTableFrames();
+          const height = method === 'memo'
+            ? memoY() + CELL_H + 26
+            : DP_Y + CELL_H + 46 + 25 + coins.length * 23;
+          svg.setAttribute('viewBox', `0 0 560 ${height}`);
+          svg.setAttribute('aria-label', method === 'memo'
+            ? '上方是硬币面值；中间是递归树，每个圆是一次 top_down_dfs 调用，圆内是剩余的 target，边上 −c 表示拿了一枚面值 c 的硬币，粗线是当前调用栈，虚线圆是命中 memo 的调用，圆右边是 min_coins 或返回值；下方是 memo 字典，每格一个金额'
+            : '上方是硬币面值；中间是 dp 数组，格子下方是金额 t，粗框是正在填的 dp[t]，虚线框是它读取的 dp[t - coin]，弧线 +c 表示最后拿一枚 c；下方列出 dp[t] 的每个候选');
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const useMethod = value => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+        };
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'memo', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+      })();
+    </script>
+  </body>
+</html>

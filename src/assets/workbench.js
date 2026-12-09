@@ -177,7 +177,8 @@
   function fitCode(layout) {
     const scroller = layout.querySelector(':scope > :is(.av-code, [data-code-panel]) [data-code-scroll]');
     if (!scroller) return;
-    hangLines(scroller);
+    // Method tabs keep one scroller per method; every one needs hanging indents.
+    layout.querySelectorAll(':scope > :is(.av-code, [data-code-panel]) [data-code-scroll]').forEach(hangLines);
     paintZoom(layout);
     if (codeZoom !== null) {
       layout.style.setProperty('--av-code-size', `${codeZoom}px`);
