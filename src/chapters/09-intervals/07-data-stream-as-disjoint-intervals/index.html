@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Data Stream as Disjoint Intervals 将数据流变为多个不相交区间：seen 集合去重，starts[start] = end 与 ends[end] = start 两张哈希表让 addNum 只查 value - 1 和 value + 1，O(1) 合并；getIntervals 再按 start 排序。" />
+    <title>Data Stream as Disjoint Intervals · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 22px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 540px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .calls { min-width: 0; margin: 10px 3px; padding: 8px 10px; border: 1px solid #b7b7b1; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls ol { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font: 12px/1.6 monospace; }
+      .calls li { color: #555; }
+      .calls li.is-current { color: #272727; text-decoration: underline; text-underline-offset: 3px; }
+      .calls li.is-pending { color: #999; }
+      .code-line.code-comment { color: #777; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+      .paper-table th, .paper-table td { padding: 6px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; vertical-align: top; }
+      .paper-table th { color: #555; font-weight: 400; }
+      .paper-table td:first-child { white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <main id="stream-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Data Stream as Disjoint Intervals · 将数据流变为多个不相交区间</h1></div></header>
+      <p class="problem"><code>addNum(value)</code> adds a nonnegative integer (a duplicate changes nothing); <code>getIntervals()</code> returns all numbers seen so far as maximal inclusive intervals, sorted by start.<span lang="zh-CN">例：加入 2、4 后返回 [[2, 2], [4, 4]]；再加入 3，返回 [[2, 4]]。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="SummaryRanges 逐步执行">
+          <label class="settings">示例 <select data-case aria-label="数据流示例"><option value="stream">学习笔记：2, 4, 3, 8, 7, 6, 5</option><option value="lc1">示例 1：2, 4，再加 3</option><option value="lc2">示例 2：空结果与重复的 0</option><option value="lc3">示例 3：8, 6, 7（插入顺序 ≠ 排序）</option><option value="inside">区间内部的重复值：2, 3, 4, 再加 3</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="SummaryRanges 执行状态">
+            <svg data-scene viewBox="0 0 520 338" role="img" aria-label="上方是数轴：已出现的数画成实心点，starts 中登记的区间画成带方括号的横条，本次 value 与 value - 1、value + 1 用虚线圈标出；下面一行是正在合并的 [start, end]；底部是 seen 集合与 starts、ends 两张表，本步读、删或写的那一项被加粗标出"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="calls"><strong>调用与返回值</strong><ol data-calls></ol></div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="stream-code-title">
+          <h2 id="stream-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class SummaryRanges:</span><span class="code-line code-comment">    # PART 1: INITIALIZE SHARED STATE</span><span class="code-line">    def __init__(self):</span><span class="code-line" data-source-key="init-seen">        self.seen = set()</span><span class="code-line" data-source-key="init-starts">        self.starts = {}</span><span class="code-line" data-source-key="init-ends">        self.ends = {}</span><span class="code-line"> </span><span class="code-line">    def addNum(self, value: int) -&gt; None:</span><span class="code-line code-comment">        # PART 2: HANDLE DUPLICATES AND INITIALIZE INTERVAL</span><span class="code-line" data-source-key="dup-check">        if value in self.seen:</span><span class="code-line" data-source-key="dup-return">            return</span><span class="code-line" data-source-key="seen-add">        self.seen.add(value)</span><span class="code-line" data-source-key="init-range">        start = end = value</span><span class="code-line"> </span><span class="code-line code-comment">        # PART 3: MERGE WITH LEFT INTERVAL</span><span class="code-line" data-source-key="left-check">        if value - 1 in self.ends:</span><span class="code-line" data-source-key="left-pop">            start = self.ends.pop(value - 1)</span><span class="code-line" data-source-key="left-del">            del self.starts[start]</span><span class="code-line"> </span><span class="code-line code-comment">        # PART 4: MERGE WITH RIGHT INTERVAL</span><span class="code-line" data-source-key="right-check">        if value + 1 in self.starts:</span><span class="code-line" data-source-key="right-pop">            end = self.starts.pop(value + 1)</span><span class="code-line" data-source-key="right-del">            del self.ends[end]</span><span class="code-line"> </span><span class="code-line code-comment">        # PART 5: REGISTER UPDATED INTERVAL</span><span class="code-line" data-source-key="reg-start">        self.starts[start] = end</span><span class="code-line" data-source-key="reg-end">        self.ends[end] = start</span><span class="code-line"> </span><span class="code-line">    def getIntervals(self) -&gt; List[List[int]]:</span><span class="code-line code-comment">        # PART 6: RETURN SORTED INTERVALS</span><span class="code-line" data-source-key="get-return">        return [</span><span class="code-line" data-source-key="get-item">            [start, end]</span><span class="code-line" data-source-key="get-sorted">            for start, end in sorted(self.starts.items())</span><span class="code-line" data-source-key="get-close">        ]</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="ds-derive"><h2 id="ds-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and the limits", "say": "`addNum(value)` records one nonnegative integer, and `getIntervals()` returns every number seen so far grouped into maximal runs of consecutive integers, as inclusive `[start, end]` pairs sorted by start. Adding a number twice changes nothing.", "ask": {"q": "How many calls of each kind?", "a": "Up to 30,000 calls in total, but at most 100 of them are `getIntervals`, and values stay in `0..10^4`. So `addNum` is the hot path and should be O(1); `getIntervals` can afford a sort."}, "points": ["\"Disjoint\" here is stricter than in Merge Intervals: `[2, 3]` and `[4, 5]` share no number, but they must still be reported as `[2, 5]` because 3 and 4 are consecutive."]}, {"phase": "idea", "title": "Brute force: rebuild the runs on every query", "say": "Keep only a set of the numbers. Each `getIntervals` sorts the set and sweeps it once, extending the last run while the next number is exactly one larger.", "code": "from typing import List\n\n\nclass SummaryRanges:\n    def __init__(self):\n        self.seen = set()\n\n    def addNum(self, value: int) -> None:\n        self.seen.add(value)\n\n    def getIntervals(self) -> List[List[int]]:\n        intervals = []\n        for value in sorted(self.seen):\n            if intervals and value == intervals[-1][1] + 1:\n                intervals[-1][1] = value\n            else:\n                intervals.append([value, value])\n        return intervals\n", "codeLabel": "Brute force", "notes": [{"match": "value == intervals[-1][1] + 1", "note": "Merge Intervals tests `next_start <= current_end`; consecutive integers need `next_start <= current_end + 1`."}], "ask": {"q": "What does this cost, and what is wasted?", "a": "`addNum` is O(1), but every `getIntervals` is O(N log N) over all N distinct values, and it rebuilds runs that did not change since the last call. One new number can only touch the runs right next to it."}}, {"phase": "idea", "title": "What can one new number change?", "say": "When `value` arrives, only two numbers matter: `value - 1` and `value + 1`. Every other run is at least one gap away and stays as it is.", "points": ["Neither neighbour present: a new run `[value, value]`.", "Only `value - 1` present: the run ending at `value - 1` grows right.", "Only `value + 1` present: the run starting at `value + 1` grows left.", "Both present: `value` fills the gap and bridges two runs into one."]}, {"phase": "choose", "title": "How do I find the neighbouring runs in O(1)?", "say": "I need \"the run that ends at `value - 1`\" and \"the run that starts at `value + 1`\". Those are lookups by an endpoint.", "choices": [{"option": "Two dicts: `starts[start] = end` and `ends[end] = start`", "verdict": "yes", "reason": "Each lookup is a hash probe, O(1) expected. From either endpoint I immediately get the other one, which is all a merge needs."}, {"option": "A list of runs, scanned on each add", "verdict": "no", "reason": "O(M) per `addNum` for M runs, which is exactly the cost I want to avoid on the hot path."}, {"option": "A sorted list of runs + `bisect`", "verdict": "no", "reason": "O(log M) to find the neighbours but O(M) to insert or delete. It wins only when memory must stay O(M); that is the follow-up."}]}, {"phase": "choose", "title": "Do I still need the set?", "say": "The two dicts store only endpoints. A duplicate that equals an endpoint would be caught, but a number strictly inside a run would not.", "choices": [{"option": "Keep `seen = set()` for duplicates", "verdict": "yes", "reason": "With `[2, 8]` stored, a second `5` is in neither dict. Without `seen`, it would look new, create `[5, 5]`, and the dicts would describe overlapping runs."}, {"option": "Check only `starts` and `ends`", "verdict": "no", "reason": "Misses interior duplicates, as above."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "Six parts, matching how I will explain the code: state, duplicates, merge left, merge right, register, and the sorted report.", "code": "from typing import List\n\n\nclass SummaryRanges:\n    def __init__(self):\n        # PART 1: seen set, starts map, ends map\n\n    def addNum(self, value: int) -> None:\n        # PART 2: skip duplicates; start = end = value\n        # PART 3: merge with the run ending at value - 1\n        # PART 4: merge with the run starting at value + 1\n        # PART 5: register [start, end] in both maps\n\n    def getIntervals(self) -> List[List[int]]:\n        # PART 6: return runs sorted by start\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Parts 1 and 2: state and duplicates", "say": "A duplicate returns before touching anything. A new value starts as its own run `[value, value]`; the next two parts may only widen it.", "code": "from typing import List\n\n\nclass SummaryRanges:\n    def __init__(self):\n        self.seen = set()\n        self.starts = {}\n        self.ends = {}\n\n    def addNum(self, value: int) -> None:\n        if value in self.seen:\n            return\n        self.seen.add(value)\n        start = end = value\n        # PART 3: merge with the run ending at value - 1\n        # PART 4: merge with the run starting at value + 1\n        # PART 5: register [start, end] in both maps\n\n    def getIntervals(self) -> List[List[int]]:\n        # PART 6: return runs sorted by start\n", "notes": [{"match": "start = end = value", "note": "`start` and `end` are locals for the run being built; nothing is stored yet."}]}, {"phase": "code", "title": "Parts 3 and 4: absorb each neighbour", "say": "`dict.pop(key)` returns the value and removes the key in one step, so it hands me the far endpoint and clears the stale entry on that side. `del` then removes the same run's twin entry in the other dict.", "code": "from typing import List\n\n\nclass SummaryRanges:\n    def __init__(self):\n        self.seen = set()\n        self.starts = {}\n        self.ends = {}\n\n    def addNum(self, value: int) -> None:\n        if value in self.seen:\n            return\n        self.seen.add(value)\n        start = end = value\n\n        if value - 1 in self.ends:\n            start = self.ends.pop(value - 1)\n            del self.starts[start]\n\n        if value + 1 in self.starts:\n            end = self.starts.pop(value + 1)\n            del self.ends[end]\n        # PART 5: register [start, end] in both maps\n\n    def getIntervals(self) -> List[List[int]]:\n        # PART 6: return runs sorted by start\n", "notes": [{"match": "if value + 1 in self.starts:", "note": "A second `if`, not `elif`: when both neighbours exist, both merges must run."}]}, {"phase": "code", "title": "Parts 5 and 6: register, then report", "say": "The merged run goes into both dicts. `getIntervals` sorts the `(start, end)` items of `starts`; tuples sort by their first element, so the runs come out by start.", "code": "from typing import List\n\n\nclass SummaryRanges:\n    def __init__(self):\n        self.seen = set()\n        self.starts = {}\n        self.ends = {}\n\n    def addNum(self, value: int) -> None:\n        if value in self.seen:\n            return\n        self.seen.add(value)\n        start = end = value\n\n        if value - 1 in self.ends:\n            start = self.ends.pop(value - 1)\n            del self.starts[start]\n\n        if value + 1 in self.starts:\n            end = self.starts.pop(value + 1)\n            del self.ends[end]\n\n        self.starts[start] = end\n        self.ends[end] = start\n\n    def getIntervals(self) -> List[List[int]]:\n        return [\n            [start, end]\n            for start, end in sorted(self.starts.items())\n        ]\n", "notes": [{"match": "self.ends[end] = start", "note": "Invariant after every call: for each run `[s, e]`, `starts[s] == e` and `ends[e] == s`."}, {"match": "sorted(self.starts.items())", "note": "Dicts keep insertion order, not key order, so the sort is required."}]}, {"phase": "test", "title": "Dry run: 2, 4, then 3", "say": "After 2 and 4: `starts = {2: 2, 4: 4}`, `ends = {2: 2, 4: 4}`. Adding 3: `2 in ends`, so `start = ends.pop(2) = 2` and `del starts[2]`. Then `4 in starts`, so `end = starts.pop(4) = 4` and `del ends[4]`. Register `starts[2] = 4`, `ends[4] = 2`.", "focus": ["if value - 1 in self.ends:", "if value + 1 in self.starts:"], "ask": {"q": "What would `getIntervals()` return if the second check were `elif`?", "a": "`[[2, 3], [4, 4]]`: the left merge runs, the right one is skipped, and two adjacent runs are left unmerged. With two independent `if`s it returns `[[2, 4]]`."}}, {"phase": "test", "title": "Edge cases: 0 and an interior duplicate", "say": "For `value = 0`, `value - 1` is `-1`, which can never be a key because every value is nonnegative, so no special case is needed. With `[2, 4]` stored, adding 3 again is stopped by `seen` on the first line.", "focus": ["if value in self.seen:", {"match": "return", "nth": 1}], "ask": {"q": "Why must `value - 1` be a run's end whenever it was seen before and `value` was not?", "a": "`value - 1` lies in some run `[s, e]`. If `e > value - 1`, that run would contain `value`, which was never seen. So `e == value - 1`, and `ends` has the key. The same argument makes `value + 1` a run's start."}}, {"phase": "wrap", "title": "Complexity and the follow-up", "say": "`addNum` does a constant number of set and dict operations: O(1) expected. `getIntervals` is O(M log M) for M runs. Space is O(N) for N distinct values, dominated by `seen`.", "ask": {"q": "Follow-up: lots of merges and few disjoint runs compared with the stream size. What changes?", "a": "Store only the runs, in a sorted list or a balanced BST keyed by start. Finding the predecessor and successor is O(log M); a sorted Python list then pays O(M) to shift on insert or delete, a balanced BST O(log M). Duplicates are detected by checking whether the predecessor run already covers `value`, so the O(N) `seen` set disappears and space is O(M)."}}]</script>
+      </section>
+
+      <section class="section" aria-labelledby="ds-cases"><h2 id="ds-cases">只看两个邻居：两个独立的 if</h2><p class="section-intro">新来的 <code>value</code> 只可能和 <code>value - 1</code>、<code>value + 1</code> 所在的区间相连，更远的区间之间至少隔着一个没出现的数。左右两次检查互不依赖，所以写成两个 <code>if</code>：四种情况自然落在两个布尔值的组合上。若写成 <code>elif</code>，“桥接”时只会合并一边，留下 <code>[2, 3]</code> 和 <code>[4, 4]</code> 这样相邻却没合并的两段。</p><table class="paper-table"><thead><tr><th>value - 1 in ends</th><th>value + 1 in starts</th><th>结果</th><th>例子</th></tr></thead><tbody><tr><td>否</td><td>否</td><td>新区间 <code>[value, value]</code></td><td>已有 [2, 2]，加 4 → [4, 4]</td></tr><tr><td>是</td><td>否</td><td>左区间向右延长一格</td><td>已有 [2, 4]，加 5 → [2, 5]</td></tr><tr><td>否</td><td>是</td><td>右区间向左延长一格</td><td>已有 [7, 8]，加 6 → [6, 8]</td></tr><tr><td>是</td><td>是</td><td>桥接：两段连成一段</td><td>已有 [2, 2] 和 [4, 4]，加 3 → [2, 4]</td></tr></tbody></table></section>
+
+      <section class="section" aria-labelledby="ds-why"><h2 id="ds-why">为什么这样存，为什么是对的</h2><p class="section-intro">数据结构跟着操作走：<code>addNum</code> 要回答“value 出现过吗”“谁以 value - 1 结尾”“谁从 value + 1 开始”，于是各配一个 O(1) 的哈希结构。</p><div class="card-grid"><article class="paper-card"><strong>seen：拦住区间内部的重复值</strong><p><code>starts</code>、<code>ends</code> 只存端点。区间 [2, 8] 已存在时再来 5，它不是任何键；没有 <code>seen</code> 就会被当成新数，生成 [5, 5]，与 [2, 8] 重叠。</p></article><article class="paper-card"><strong>starts / ends：从任一端找到整个区间</strong><p><code>starts[s] = e</code> 从左端点查右端点，<code>ends[e] = s</code> 反过来。<code>dict.pop(key)</code> 一步“取出并删除”，拿到另一端点；<code>del</code> 删掉这个旧区间在另一张表里的记录。</p></article><article class="paper-card"><strong>不变量</strong><p>每次调用结束后，对每个区间 [s, e] 都有 <code>starts[s] == e</code> 且 <code>ends[e] == s</code>；区间两两不相交，而且互不相邻（中间至少隔一个没出现的数）。</p></article><article class="paper-card"><strong>value - 1 若出现过，一定是某个区间的右端点</strong><p>设 value - 1 在区间 [s, e] 里。若 e &gt; value - 1，这个区间就包含 value，可 value 没出现过，矛盾。所以 e == value - 1，<code>ends</code> 里一定有这个键。同理 value + 1 一定是某个区间的左端点。</p></article></div></section>
+
+      <section class="section" aria-labelledby="ds-edges"><h2 id="ds-edges">边界情况</h2><table class="paper-table"><thead><tr><th>情况</th><th>代码怎么处理</th></tr></thead><tbody><tr><td>没加过任何数</td><td><code>starts</code> 为空，<code>sorted</code> 得到空列表，返回 <code>[]</code>。</td></tr><tr><td>重复的端点（再加 0）</td><td><code>if value in self.seen</code> 为真，直接 <code>return</code>，三个结构都不变。</td></tr><tr><td>重复的内部点（[2, 4] 中再加 3）</td><td>同样被 <code>seen</code> 拦住；只查两张端点表会漏掉它。</td></tr><tr><td>孤立的新数</td><td>两个 <code>if</code> 都为假，登记 <code>starts[v] = v</code>、<code>ends[v] = v</code>。</td></tr><tr><td>向右延长（左边有区间）</td><td>只有第一个 <code>if</code> 成立：<code>start</code> 取左区间起点，<code>end</code> 仍是 value。</td></tr><tr><td>向左延长（右边有区间）</td><td>只有第二个 <code>if</code> 成立：<code>end</code> 取右区间终点，<code>start</code> 仍是 value。</td></tr><tr><td>桥接两段</td><td>两个 <code>if</code> 都成立，四条旧记录全部删除，只登记一条新区间。</td></tr><tr><td>value = 0</td><td><code>value - 1 = -1</code> 永远不会是键（值都 ≥ 0），不需要特判。</td></tr></tbody></table></section>
+
+      <section class="section" aria-labelledby="ds-cost"><h2 id="ds-cost">复杂度，以及和 Merge Intervals 的区别</h2><p class="section-intro">N 是不同数的个数，M 是当前区间数。</p><div class="card-grid"><article class="paper-card"><strong>addNum：O(1) 期望</strong><p>常数次集合与字典的查找、<code>pop</code>、<code>del</code>、写入。调用多达 30000 次，所以把功夫花在这里。</p></article><article class="paper-card"><strong>getIntervals：O(M log M)</strong><p>字典按插入顺序而不是键的顺序保存，所以要 <code>sorted</code>：元组先比第一个元素，正好按 start 排序。最多 100 次调用，懒排序足够。空间 O(N)，主要是 <code>seen</code>。</p></article><article class="paper-card"><strong>Merge Intervals（LC 56）：重叠才合并</strong><p>按 start 排序后，<code>next_start &lt;= current_end</code> 才合并；[1, 2] 和 [3, 4] 保持两段。</p></article><article class="paper-card"><strong>本题：相邻整数也要合并</strong><p>条件放宽为 <code>next_start &lt;= current_end + 1</code>：[1, 2] 和 [3, 4] 必须报告成 [1, 4]。所以查的是 value ± 1，而不是 value 本身。</p></article></div></section>
+
+      <section class="section" aria-labelledby="ds-follow"><h2 id="ds-follow">Follow-up：合并很多、区间很少</h2><p class="section-intro">如果数据流很长但最终只剩少数几段，O(N) 的 <code>seen</code> 就是浪费。只存区间本身、按 start 有序，用二分找前驱和后继：前驱已覆盖 value 就是重复，否则按同样的四种情况合并。</p><table class="paper-table"><thead><tr><th>做法</th><th>addNum</th><th>getIntervals</th><th>空间</th></tr></thead><tbody><tr><td>seen + starts / ends（本页）</td><td>O(1) 期望</td><td>O(M log M)</td><td>O(N)</td></tr><tr><td>有序列表 + bisect 找前驱 / 后继</td><td>查找 O(log M)，插入或删除移位 O(M)</td><td>O(M)，已经有序</td><td>O(M)</td></tr><tr><td>平衡二叉搜索树（如 Java TreeMap）</td><td>O(log M)</td><td>O(M)，中序遍历</td><td>O(M)</td></tr></tbody></table></section>
+
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../merge-overlapping-intervals/">合并重叠区间</a><a href="../my-calendar-i/">我的日程安排表 I</a><a href="../longest-chain-of-consecutive-numbers/">最长连续序列</a><a href="../?chapter=intervals">Intervals 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#stream-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        const INK = '#272727';
+        const LINK = '#333';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const PAPER = '#fffdf8';
+        const MARK = '#e9e5d9';
+
+        const add = value => ({ op: 'add', value });
+        const get = () => ({ op: 'get' });
+        const cases = {
+          stream: [add(2), add(4), get(), add(3), get(), add(8), add(7), get(), add(6), add(5), get()],
+          lc1: [add(2), add(4), get(), add(3), get()],
+          lc2: [get(), add(0), add(0), get()],
+          lc3: [add(8), add(6), get(), add(7), get()],
+          inside: [add(2), add(3), add(4), get(), add(3), get()]
+        };
+        let calls;
+
+        // Geometry. The number line runs from -1 to 10 so value - 1 is still
+        // drawable when value is 0; positions never change while stepping.
+        const AXIS_MIN = -1;
+        const AXIS_MAX = 10;
+        const nx = value => 56 + value * 40;
+        const BAR_Y = 54;
+        const AXIS_Y = 98;
+        const RANGE_Y = 158;
+        const SEEN_TOP = 196;
+        const TABLE_HEAD = 248;
+        const ROW_TOP = 258;
+        const ROW_H = 24;
+        const ROW_GAP = 4;
+        const TABLE_X = { starts: 12, ends: 268 };
+        const box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+        // A bracketed bar: [ ===== ] from s to e, centred on y.
+        const bracket = (s, e, y) => {
+          const a = nx(s) - 10;
+          const b = nx(e) + 10;
+          return `M${a + 5} ${y - 8}H${a}V${y + 8}H${a + 5}M${a} ${y}H${b}M${b - 5} ${y - 8}H${b}V${y + 8}H${b - 5}`;
+        };
+
+        const pairList = pairs => `[${pairs.map(([s, e]) => `[${s}, ${e}]`).join(', ')}]`;
+        const tupleList = pairs => `[${pairs.map(([s, e]) => `(${s}, ${e})`).join(', ')}]`;
+        const dictText = pairs => `{${pairs.map(([k, v]) => `${k}: ${v}`).join(', ')}}`;
+        const callText = call => call.op === 'add' ? `addNum(${call.value})` : 'getIntervals()';
+
+        // Run a JS port of SummaryRanges and record one frame per executed line.
+        function buildFrames() {
+          const frames = [];
+          const seen = new Set();
+          const starts = new Map();
+          const ends = new Map();
+          let local = { callIndex: -1, value: null, start: null, end: null, focus: null, probe: null, get: null };
+          const results = [];
+          const snapshot = () => ({
+            seen: [...seen].sort((a, b) => a - b),
+            starts: [...starts],
+            ends: [...ends],
+            results: results.slice(),
+            ...clone(local)
+          });
+          const record = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: snapshot() });
+
+          record(['init-seen', 'init-starts', 'init-ends'], 'SummaryRanges()', 'self.seen = set(); self.starts = {}; self.ends = {}',
+            '三个结构都是空的。seen 记出现过的数；starts 用左端点找区间（start → end）；ends 用右端点找区间（end → start）。');
+
+          calls.forEach((call, callIndex) => {
+            const name = callText(call);
+            if (call.op === 'get') {
+              const items = [...starts];
+              const sorted = items.slice().sort((a, b) => a[0] - b[0]);
+              const reordered = items.some((pair, i) => pair[0] !== sorted[i][0]);
+              local = { callIndex, value: null, start: null, end: null, focus: { table: 'starts', kind: 'scan' }, probe: null, get: { items, sorted, output: null } };
+              record(['get-sorted'], `${name} · 排序`, `sorted(self.starts.items())  # ${tupleList(sorted)}`,
+                !items.length
+                  ? 'starts 是空的：还没有任何区间，sorted 得到空列表。'
+                  : reordered
+                    ? `starts 的键就是所有区间的左端点。字典按插入顺序保存：${tupleList(items)}；按 start 排序后是 ${tupleList(sorted)}。`
+                    : `starts 的键就是所有区间的左端点。元组先比较第一个元素，sorted 按 start 排序：${tupleList(sorted)}。`);
+              results.push(sorted.map(pair => pair.slice()));
+              local.get.output = sorted;
+              local.focus = null;
+              record(['get-return', 'get-item', 'get-sorted', 'get-close'], `${name} 返回`, `return ${pairList(sorted)}`,
+                !items.length ? '返回空列表 []。' : `把每个元组 (start, end) 写成列表 [start, end] 返回。只排序 ${items.length} 个区间，不碰 seen 里的每个数。`);
+              return;
+            }
+
+            const value = call.value;
+            results.push('pending');
+            local = { callIndex, value, start: null, end: null, focus: null, probe: null, get: null };
+
+            // PART 2
+            if (seen.has(value)) {
+              const isStart = starts.has(value);
+              const isEnd = ends.has(value);
+              local.focus = { table: 'seen', key: value, kind: 'read' };
+              record(['dup-check'], `${name} · 重复`, `if value in self.seen:  # ${value} in seen → True`,
+                isStart || isEnd
+                  ? `${value} 已经出现过，所在区间不会因为它再变化。`
+                  : `${value} 已经出现过。它在某个区间内部，不是任何端点：starts、ends 里都查不到它，只有 seen 能认出这是重复。`);
+              local.focus = null;
+              results[callIndex] = null;
+              record(['dup-return'], `${name} 返回`, 'return',
+                '重复值不改变结果，直接返回，三个结构都不变。');
+              return;
+            }
+            local.focus = { table: 'seen', key: value, kind: 'miss' };
+            record(['dup-check'], `${name} · 查重`, `if value in self.seen:  # ${value} in seen → False`,
+              `${value} 第一次出现，继续往下。`);
+            seen.add(value);
+            local.focus = { table: 'seen', key: value, kind: 'write' };
+            record(['seen-add'], `${name} · 记入 seen`, `self.seen.add(${value})`,
+              `把 ${value} 记入 seen。以后再来 ${value}，第一行就能认出重复。`);
+            local.start = value;
+            local.end = value;
+            local.focus = null;
+            record(['init-range'], `${name} · [${value}, ${value}]`, `start = end = value  # ${value}`,
+              `先假设 ${value} 自成一段 [${value}, ${value}]。下面两个 if 只会把 start 往左、end 往右扩展。`);
+
+            // PART 3
+            const left = value - 1;
+            const hasLeft = ends.has(left);
+            local.probe = { at: left, side: 'left' };
+            local.focus = hasLeft ? { table: 'ends', key: left, kind: 'read' } : { table: 'ends', key: left, kind: 'miss' };
+            record(['left-check'], `${name} · 查 ends[${left}]`, `if value - 1 in self.ends:  # ${left} in ends → ${hasLeft ? 'True' : 'False'}`,
+              hasLeft
+                ? `ends 里有键 ${left}：有一段恰好在 ${left} 结束，${value} 可以接在它右边。`
+                : left < 0
+                  ? 'value - 1 = -1。值都不小于 0，-1 永远不会是键，不需要特判。'
+                  : `ends 里没有键 ${left}：${left} 还没出现过（若出现过，它一定是某段的右端点）。左边不合并。`);
+            if (hasLeft) {
+              const popped = ends.get(left);
+              local.start = popped;
+              local.focus = { table: 'ends', key: left, kind: 'pop' };
+              record(['left-pop'], `${name} · start = ${popped}`, `start = self.ends.pop(value - 1)  # ends.pop(${left}) → ${popped}`,
+                `pop 一步完成两件事：返回左段的起点 ${popped}，并删除 ends[${left}]。新区间从 ${popped} 开始：start = ${popped}。`);
+              ends.delete(left);
+              local.focus = { table: 'starts', key: popped, kind: 'del' };
+              record(['left-del'], `${name} · del starts[${popped}]`, `del self.starts[start]  # del starts[${popped}]`,
+                `左段 [${popped}, ${left}] 被并进来了，删掉它在 starts 里的旧记录，两张表才一致。`);
+              starts.delete(popped);
+            }
+
+            // PART 4
+            const right = value + 1;
+            const hasRight = starts.has(right);
+            local.probe = { at: right, side: 'right' };
+            local.focus = hasRight ? { table: 'starts', key: right, kind: 'read' } : { table: 'starts', key: right, kind: 'miss' };
+            record(['right-check'], `${name} · 查 starts[${right}]`, `if value + 1 in self.starts:  # ${right} in starts → ${hasRight ? 'True' : 'False'}`,
+              hasRight
+                ? `starts 里有键 ${right}：有一段恰好从 ${right} 开始，可以接在 ${value} 右边。${hasLeft ? '这是第二个独立的 if，不是 elif：左边刚合并过，右边照样要检查，两段才能被“桥接”。' : ''}`
+                : `starts 里没有键 ${right}：右边没有紧挨着的区间。`);
+            if (hasRight) {
+              const popped = starts.get(right);
+              local.end = popped;
+              local.focus = { table: 'starts', key: right, kind: 'pop' };
+              record(['right-pop'], `${name} · end = ${popped}`, `end = self.starts.pop(value + 1)  # starts.pop(${right}) → ${popped}`,
+                `pop 返回右段的终点 ${popped}，并删除 starts[${right}]：end = ${popped}。`);
+              starts.delete(right);
+              local.focus = { table: 'ends', key: popped, kind: 'del' };
+              record(['right-del'], `${name} · del ends[${popped}]`, `del self.ends[end]  # del ends[${popped}]`,
+                `右段 [${right}, ${popped}] 也并进来了，删掉它在 ends 里的旧记录。`);
+              ends.delete(popped);
+            }
+            // PART 5
+            local.probe = null;
+            starts.set(local.start, local.end);
+            local.focus = { table: 'starts', key: local.start, kind: 'write' };
+            record(['reg-start'], `${name} · starts[${local.start}] = ${local.end}`, `self.starts[start] = end  # starts[${local.start}] = ${local.end}`,
+              `登记区间 [${local.start}, ${local.end}]：从左端点 ${local.start} 能查到右端点 ${local.end}。`);
+            ends.set(local.end, local.start);
+            results[callIndex] = null;
+            local.focus = { table: 'ends', key: local.end, kind: 'write' };
+            record(['reg-end'], `${name} · ends[${local.end}] = ${local.start}`, `self.ends[end] = start  # ends[${local.end}] = ${local.start}`,
+              `再从右端点登记。现在每段 [s, e] 都满足 starts[s] == e 且 ends[e] == s；addNum 结束，返回 None。`);
+          });
+          return frames;
+        }
+
+        function draw(state, range = state.start == null ? null : { start: state.start, end: state.end }) {
+          scene.update(({ text, path, circle }) => {
+            const focus = state.focus || {};
+
+            // Registered intervals: one bracketed bar per starts entry.
+            text('bar-title', { x: 12, y: 18, 'font-size': 13, fill: MUTED }, '区间（来自 self.starts）');
+            state.starts.forEach(([s, e]) => {
+              const leaving = (focus.table === 'starts' && focus.key === s && (focus.kind === 'del' || focus.kind === 'pop'));
+              const fresh = focus.table === 'starts' && focus.key === s && focus.kind === 'write';
+              path(`bar-${s}`, { d: bracket(s, e, BAR_Y), fill: 'none', stroke: leaving ? FAINT : INK, 'stroke-width': fresh ? 3 : 2, 'stroke-dasharray': leaving ? '4 3' : 'none' });
+              text(`bar-text-${s}`, { x: (nx(s) + nx(e)) / 2, y: BAR_Y - 14, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: leaving ? FAINT : INK }, `[${s},${e}]`);
+            });
+
+            // Number line with seen values as filled dots.
+            path('axis-neg', { d: `M${nx(AXIS_MIN)} ${AXIS_Y}H${nx(0)}`, stroke: FAINT, 'stroke-width': 1, 'stroke-dasharray': '3 3', fill: 'none' });
+            path('axis', { d: `M${nx(0)} ${AXIS_Y}H${nx(AXIS_MAX) + 12}`, stroke: LINK, 'stroke-width': 1.2, fill: 'none' });
+            for (let v = AXIS_MIN; v <= AXIS_MAX; v += 1) {
+              path(`tick-${v}`, { d: `M${nx(v)} ${AXIS_Y - 4}V${AXIS_Y + 4}`, stroke: v < 0 ? FAINT : LINK, 'stroke-width': 1, fill: 'none' });
+              text(`tick-label-${v}`, { x: nx(v), y: AXIS_Y + 22, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: v < 0 ? FAINT : MUTED }, String(v));
+            }
+            state.seen.forEach(v => {
+              circle(`dot-${v}`, { cx: nx(v), cy: AXIS_Y, r: 6, fill: INK, stroke: INK, 'stroke-width': 1 });
+            });
+
+            // The incoming value and the neighbour being probed.
+            if (state.value != null) {
+              circle('value-ring', { cx: nx(state.value), cy: AXIS_Y, r: 11, fill: 'none', stroke: INK, 'stroke-width': 1.4, 'stroke-dasharray': '3 2' });
+              text('value-label', { x: nx(state.value), y: AXIS_Y - 18, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, 'value');
+            }
+            if (state.probe) {
+              const { at, side } = state.probe;
+              circle('probe-ring', { cx: nx(at), cy: AXIS_Y, r: 10, fill: 'none', stroke: DASH, 'stroke-width': 1.2, 'stroke-dasharray': '2 2' });
+              text('probe-label', { x: nx(at), y: AXIS_Y + 40, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, side === 'left' ? 'value - 1' : 'value + 1');
+            }
+
+            // The run being built (locals start/end) or the getIntervals pipeline.
+            if (range) {
+              text('range-title', { x: 508, y: RANGE_Y + 5, 'text-anchor': 'end', 'font-size': 13, fill: MUTED }, '本次合并的区间');
+              path('range-bar', { d: bracket(range.start, range.end, RANGE_Y), fill: 'none', stroke: INK, 'stroke-width': 1.6, 'stroke-dasharray': '5 3' });
+              // One label under the bar, kept inside the drawing near 0 and 10.
+              const mid = Math.min(Math.max((nx(range.start) + nx(range.end)) / 2, 80), 420);
+              const label = state.start === state.end ? `start = end = ${state.start}` : `start = ${state.start}, end = ${state.end}`;
+              text('range-label', { x: mid, y: RANGE_Y + 24, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: INK }, label);
+            } else if (state.get) {
+              const { items, sorted, output } = state.get;
+              const rowsGet = [['items', 'self.starts.items()', `→ ${tupleList(items)}`], ['sorted', 'sorted(...)', `→ ${tupleList(sorted)}`]];
+              if (output) rowsGet.push(['output', 'return', `→ ${pairList(output)}`]);
+              rowsGet.forEach(([id, name, rhs], i) => {
+                const y = RANGE_Y - 14 + i * 18;
+                const fill = output && id !== 'output' ? MUTED : INK;
+                text(`get-${id}`, { x: 12, y, 'font-size': 14, class: 'mono', fill }, name);
+                text(`get-${id}-value`, { x: 186, y, 'font-size': 14, class: 'mono', fill }, rhs);
+              });
+            }
+
+            // seen as a row of cells.
+            text('seen-title', { x: 12, y: SEEN_TOP + 17, 'font-size': 14, class: 'mono', fill: MUTED }, 'self.seen');
+            if (!state.seen.length) text('seen-empty', { x: 96, y: SEEN_TOP + 17, 'font-size': 14, class: 'mono', fill: FAINT }, 'set()');
+            state.seen.forEach((v, i) => {
+              const x = 96 + i * 36;
+              const on = focus.table === 'seen' && focus.key === v;
+              path(`seen-cell-${v}`, { d: box(x, SEEN_TOP, 30, 24), fill: on ? MARK : PAPER, stroke: INK, 'stroke-width': on ? 2.2 : 1 });
+              text(`seen-text-${v}`, { x: x + 15, y: SEEN_TOP + 17, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, String(v));
+            });
+            const seenNote = focus.table === 'seen'
+              ? focus.kind === 'miss' ? `${focus.key} 不在 seen 中` : focus.kind === 'read' ? `${focus.key} 已在 seen 中` : focus.kind === 'write' ? `加入 ${focus.key}` : ''
+              : '';
+            text('seen-note', { x: 508, y: SEEN_TOP + 17, 'text-anchor': 'end', 'font-size': 13, fill: seenNote ? INK : 'none' }, seenNote);
+
+            // starts and ends as two small key → value tables.
+            ['starts', 'ends'].forEach(table => {
+              const x0 = TABLE_X[table];
+              text(`${table}-title`, { x: x0, y: TABLE_HEAD, 'font-size': 14, class: 'mono', fill: MUTED }, `self.${table}`);
+              text(`${table}-cols`, { x: x0 + 104, y: TABLE_HEAD, 'font-size': 12, class: 'mono', fill: MUTED }, table === 'starts' ? 'start → end' : 'end → start');
+              const rows = state[table];
+              if (!rows.length) text(`${table}-empty`, { x: x0 + 8, y: ROW_TOP + 17, 'font-size': 14, class: 'mono', fill: FAINT }, '{}');
+              rows.forEach(([k, v], i) => {
+                const y = ROW_TOP + i * (ROW_H + ROW_GAP);
+                const on = focus.table === table && focus.key === k && focus.kind !== 'miss';
+                const leaving = on && (focus.kind === 'pop' || focus.kind === 'del');
+                const scanning = focus.table === table && focus.kind === 'scan';
+                path(`${table}-row-${k}`, { d: box(x0, y, 150, ROW_H), fill: on ? MARK : PAPER, stroke: leaving ? DASH : INK, 'stroke-width': on ? 2.2 : scanning ? 1.6 : 1, 'stroke-dasharray': leaving ? '4 3' : 'none' });
+                text(`${table}-text-${k}`, { x: x0 + 75, y: y + 17, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: leaving ? MUTED : INK }, `${k} → ${v}`);
+                if (leaving) path(`${table}-strike-${k}`, { d: `M${x0 + 30} ${y + ROW_H / 2}H${x0 + 120}`, stroke: INK, 'stroke-width': 1.2, fill: 'none' });
+                const tag = on ? { read: '读取', pop: 'pop', del: 'del', write: '写入' }[focus.kind] : '';
+                if (tag) text(`${table}-tag-${k}`, { x: x0 + 158, y: y + 17, 'font-size': 13, class: 'mono', fill: INK }, tag);
+              });
+              const miss = focus.table === table && focus.kind === 'miss';
+              const missY = ROW_TOP + rows.length * (ROW_H + ROW_GAP) + 17;
+              if (miss) text(`${table}-miss`, { x: x0 + 8, y: missY, 'font-size': 13, fill: INK }, `没有键 ${focus.key}`);
+            });
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const list = [null, ...calls];
+          $('[data-calls]').replaceChildren(...list.map((call, index) => {
+            const item = document.createElement('li');
+            const label = index === 0 ? 'SummaryRanges()' : callText(call);
+            const current = index === state.callIndex + 1;
+            const result = index === 0 ? null : state.results[index - 1];
+            const done = index === 0 || (result !== undefined && result !== 'pending');
+            const mark = done ? '✓ ' : current ? '▸ ' : '  ';
+            item.textContent = `${mark}${label}${Array.isArray(result) ? ` → ${pairList(result)}` : ''}`;
+            item.className = current ? 'is-current' : done ? '' : 'is-pending';
+            if (current) item.setAttribute('aria-current', 'true');
+            return item;
+          }));
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ state, beforeState }) => {
+            // Slide the dashed [start, end] bar when a merge moves one end.
+            if (motion.reduced || beforeState.callIndex !== state.callIndex) return;
+            if (beforeState.start == null || state.start == null) return;
+            if (beforeState.start === state.start && beforeState.end === state.end) return;
+            const from = { start: beforeState.start, end: beforeState.end };
+            const to = { start: state.start, end: state.end };
+            draw(state, from);
+            motion.tween({
+              duration: 280,
+              update: t => draw(state, { start: from.start + (to.start - from.start) * t, end: from.end + (to.end - from.end) * t }),
+              complete: () => draw(state)
+            });
+          },
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+
+        const select = $('[data-case]');
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        calls = cases[select.value];
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          calls = cases[select.value];
+          motion.cancel();
+          trace.setFrames(buildFrames(), { initialStep: 0 });
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+        trace.setFrames(buildFrames());
+      })();
+    </script>
+  </body>
+</html>
