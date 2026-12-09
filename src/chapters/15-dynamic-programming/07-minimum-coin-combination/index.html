@@ -13,7 +13,7 @@
       .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
       .step-picker { margin-left: auto; }
       .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
-      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; }
       .stage text { font-family: Arial, Helvetica, sans-serif; }
       .stage .mono { font-family: monospace; }
       .stage .cc-pop { animation: cc-pop .32s ease-out; }
@@ -62,7 +62,7 @@
           </div>
           <div class="step-meta"><span data-phase></span></div>
           <div class="stage" data-stage tabindex="0" aria-label="最少硬币组合执行状态">
-            <svg data-scene viewBox="0 0 560 386" role="img" aria-label=""></svg>
+            <svg data-scene viewBox="0 0 440 386" role="img" aria-label=""></svg>
           </div>
           <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
           <div class="state-grid">
@@ -108,6 +108,7 @@
         const clone = value => JSON.parse(JSON.stringify(value));
         scene.defineMarker('cc-ink', { fill: '#272727', markerWidth: 5, markerHeight: 5 });
         scene.defineMarker('cc-faint', { fill: '#999', markerWidth: 5, markerHeight: 5 });
+        scene.defineMarker('cc-read', { fill: '#555', markerWidth: 5, markerHeight: 5 });
 
         const INK = '#272727';
         const MUTED = '#555';
@@ -133,21 +134,24 @@
         let target;
         let method = 'memo';
         let nodes = [];
-        let leaves = 1;
         let maxDepth = 0;
-        let level = 42;
+        let level = 44;
+        let treeShift = 0;
+        let jumpRoutes = {};
 
-        // Shared geometry.
+        // Shared geometry. The narrow viewBox keeps every label at 11px or more in a 760px embed.
+        const VIEW_W = 440;
+        const SMALL = 14;
         const COIN_Y = 24;
-        const COIN_X = 84;
+        const COIN_X = 76;
         const COIN_GAP = 40;
-        const COIN_R = 14;
-        const TREE_TOP = 76;
-        const NODE_R = 14;
-        const CELL_H = 30;
-        const ARRAY_X = 84;
-        const ARRAY_W = 452;
-        const DP_Y = 128;
+        const COIN_R = 15;
+        const TREE_TOP = 74;
+        const NODE_R = 15;
+        const CELL_H = 32;
+        const ARRAY_X = 54;
+        const ARRAY_W = 374;
+        const DP_Y = 112;
 
         // A combination with the fewest coins, read back from the solved amounts.
         function comboFrom(best) {
@@ -193,7 +197,7 @@
           const state = {
             method: 'memo', seen: 0, stack: [], active: null, ret: {}, mins: {}, coin: null,
             memo: memo.slice(), order: [], write: null, read: null, back: null, skip: null,
-            result: null, combo: null, best: [], calls: 0, expanded: 0
+            result: null, combo: null, best: [], jumps: [], calls: 0, expanded: 0
           };
           const add = (keys, label, line, text) => {
             state.memo = memo.slice();
@@ -205,7 +209,7 @@
           };
 
           add(['wrap-call'], `调用 top_down_dfs(coins, ${target}, {})`, `result = top_down_dfs(coins, ${target}, {})`,
-            `从 target = ${target} 开始递归。memo 是空字典 {}：还没有任何金额算过。`);
+            `从 target = ${target} 开始递归。memo 是空字典 {}：还没有任何金额算过。图里每个圆是一次 top_down_dfs 调用，圆内是剩余的 target；边上的 −c 表示拿了一枚面值 c 的硬币。`);
 
           function dfs(t, parent, coin) {
             const id = nodes.length;
@@ -293,68 +297,188 @@
           state.coin = null;
           state.result = result >= INF ? -1 : result;
           state.combo = comboFrom(t => (t === 0 ? 0 : memo[t] ?? INF));
-          // The chosen coins as a path from the root; it ends at the first memo hit or at 0.
+          // The chosen coins as a path from the root down to 0. A memo hit has no children of its
+          // own, so the path jumps to the call that first expanded that amount and continues there.
           state.best = [];
+          state.jumps = [];
           for (let id = 0, k = 0; state.combo && k < state.combo.length; k += 1) {
             const child = nodes[id].children.find(ch => nodes[ch].coin === state.combo[k]);
             state.best.push(child);
-            if (nodes[child].kind !== 'expand') break;
-            id = child;
+            if (nodes[child].kind === 'hit') {
+              const source = nodes.find(n => n.kind === 'expand' && n.t === nodes[child].t).id;
+              state.jumps.push([child, source]);
+              id = source;
+            } else {
+              id = child;
+            }
           }
+          const jumpText = state.jumps.length
+            ? `粗线从根一直走到 0：${state.jumps.map(([hit]) => `target = ${nodes[hit].t} 是命中 memo 的调用，虚线箭头指回当初展开 ${nodes[hit].t} 的那次调用，路径从那里接着往下`).join('；')}。`
+            : '';
           add(['wrap-return'], `返回 ${state.result}`, `return -1 if result == float('inf') else result  # ${state.result}`,
-            `共 ${state.calls} 次调用，只有 ${state.expanded} 次真正展开，其余是 target == 0 或命中 memo。${finalText(state.result, state.combo, 'result')}`);
+            `共 ${state.calls} 次调用，只有 ${state.expanded} 次真正展开，其余是 target == 0 或命中 memo。${finalText(state.result, state.combo, 'result')}${jumpText}`);
 
-          // Fixed layout: leaves get evenly spaced slots in call order; a parent sits over its children.
-          let slot = 0;
-          const place = id => {
-            const node = nodes[id];
-            if (!node.children.length) { node.slot = slot; slot += 1; return; }
-            node.children.forEach(place);
-            node.slot = (nodes[node.children[0]].slot + nodes[node.children[node.children.length - 1]].slot) / 2;
-          };
-          place(0);
-          leaves = slot;
-          maxDepth = Math.max(...nodes.map(n => n.depth));
-          // Shallow trees get taller levels so their edges and coin labels have room.
-          level = maxDepth <= 3 ? 58 : 42;
+          layoutTree();
+          jumpRoutes = {};
+          state.jumps.forEach(([hit, source]) => { jumpRoutes[hit] = routeJump(nodes[hit], nodes[source]); });
           return frames;
         }
 
-        // Leaves span x = 50..510, leaving room for the "=value" label right of the last leaf.
-        const treeX = node => {
-          const span = Math.min(96, 460 / Math.max(1, leaves - 1));
-          return 280 + (node.slot - (leaves - 1) / 2) * span;
-        };
+        // Compact tidy layout: siblings pack as close as their subtrees allow at every depth,
+        // and each parent sits centred over its first and last child. Each node reserves room
+        // for its "=value" label on the right.
+        function layoutTree() {
+          const LEFT_EXTENT = NODE_R + 2;
+          const RIGHT_EXTENT = NODE_R + 4 + 22;
+          const GAP = 8;
+          const MIN_SIBLING = 62;
+          const place = id => {
+            const node = nodes[id];
+            const own = [-LEFT_EXTENT, RIGHT_EXTENT];
+            if (!node.children.length) { node.offsets = []; return [own]; }
+            const contours = node.children.map(place);
+            const offsets = [0];
+            const merged = contours[0].map(([l, r]) => [l, r]);
+            for (let k = 1; k < contours.length; k += 1) {
+              const next = contours[k];
+              let offset = offsets[k - 1] + MIN_SIBLING;
+              for (let d = 0; d < Math.min(merged.length, next.length); d += 1) {
+                offset = Math.max(offset, merged[d][1] + GAP - next[d][0]);
+              }
+              offsets.push(offset);
+              next.forEach(([l, r], d) => {
+                if (d < merged.length) merged[d] = [Math.min(merged[d][0], l + offset), Math.max(merged[d][1], r + offset)];
+                else merged.push([l + offset, r + offset]);
+              });
+            }
+            const centre = (offsets[0] + offsets[offsets.length - 1]) / 2;
+            node.offsets = offsets.map(o => o - centre);
+            return [own, ...merged.map(([l, r]) => [l - centre, r - centre])];
+          };
+          const contour = place(0);
+          const setX = (id, x) => {
+            nodes[id].x = x;
+            nodes[id].children.forEach((child, k) => setX(child, x + nodes[id].offsets[k]));
+          };
+          setX(0, 0);
+          const left = Math.min(...contour.map(([l]) => l));
+          const right = Math.max(...contour.map(([, r]) => r));
+          treeShift = (VIEW_W - (right - left)) / 2 - left;
+          maxDepth = Math.max(...nodes.map(n => n.depth));
+          // Shallow trees get taller levels so their edges and coin labels have room.
+          level = maxDepth <= 3 ? 56 : 46;
+        }
+
+        const treeX = node => node.x + treeShift;
         const treeY = node => TREE_TOP + node.depth * level;
-        const memoY = () => TREE_TOP + maxDepth * level + 48;
-        const memoCell = () => Math.min(72, ARRAY_W / target);
+        const memoY = () => TREE_TOP + maxDepth * level + 56;
+        const memoCell = () => Math.min(64, ARRAY_W / target);
         const memoX = t => ARRAY_X + (t - 1) * memoCell();
+        // Where an edge's "−c" label sits: beside the middle of the edge, on its outer side
+        // (left of an edge going left, right of an edge going right or straight down).
+        const edgeLabelAt = node => {
+          const parent = nodes[node.parent];
+          const px = treeX(parent);
+          const py = treeY(parent);
+          const dx = treeX(node) - px;
+          const dy = treeY(node) - py;
+          const len = Math.hypot(dx, dy);
+          const side = dx < -2 ? -1 : 1;
+          // Unit normal pointing up and outward.
+          let nx = dy / len;
+          let ny = -Math.abs(dx) / len;
+          nx *= side;
+          const off = 13;
+          return [px + dx / 2 + nx * off, py + dy / 2 + ny * off + 5];
+        };
+
+        // Route the dashed memo-read arrow through empty space: try control points on a grid and
+        // keep the curve that passes farthest from other nodes and labels, preferring short ones.
+        function routeJump(hit, source) {
+          const from = [treeX(hit), treeY(hit)];
+          const goal = [treeX(source), treeY(source)];
+          const obstacles = [];
+          nodes.forEach(node => {
+            const own = node === hit || node === source;
+            // The two ends' circles are left out; their "=value" and "memo" labels still count.
+            obstacles.push(own
+              ? { x1: treeX(node) + NODE_R + 2, x2: treeX(node) + NODE_R + 30, y1: treeY(node) - 10, y2: treeY(node) + 6 }
+              : { x1: treeX(node) - NODE_R - 4, x2: treeX(node) + NODE_R + 30, y1: treeY(node) - NODE_R - 4, y2: treeY(node) + NODE_R + 4 });
+            if (node.kind === 'hit') obstacles.push({ x1: treeX(node) - 20, x2: treeX(node) + 20, y1: treeY(node) + NODE_R + 2, y2: treeY(node) + NODE_R + 20 });
+            if (node.parent != null) {
+              const [lx, ly] = edgeLabelAt(node);
+              obstacles.push({ x1: lx - 12, x2: lx + 12, y1: ly - 14, y2: ly + 4 });
+            }
+          });
+          // Tree edges: crossing one is allowed but costs more than a detour.
+          const edges = nodes.filter(node => node.parent != null).map(node => [treeX(nodes[node.parent]), treeY(nodes[node.parent]), treeX(node), treeY(node)]);
+          const crosses = (ax, ay, bx, by, [cx1, cy1, cx2, cy2]) => {
+            const side = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+            return side(ax, ay, bx, by, cx1, cy1) !== side(ax, ay, bx, by, cx2, cy2)
+              && side(cx1, cy1, cx2, cy2, ax, ay) !== side(cx1, cy1, cx2, cy2, bx, by);
+          };
+          let best = null;
+          const bottom = TREE_TOP + maxDepth * level + NODE_R + 20;
+          for (let cx = 10; cx <= VIEW_W - 10; cx += 10) {
+            for (let cy = TREE_TOP - 20; cy <= bottom; cy += 8) {
+              const start = toward(from[0], from[1], cx, cy, NODE_R + 3);
+              const end = toward(goal[0], goal[1], cx, cy, NODE_R + 5);
+              let blocked = 0;
+              let crossed = 0;
+              let length = 0;
+              let last = start;
+              for (let k = 1; k <= 30; k += 1) {
+                const t = k / 30;
+                const x = (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * cx + t * t * end[0];
+                const y = (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * cy + t * t * end[1];
+                length += Math.hypot(x - last[0], y - last[1]);
+                for (const edge of edges) if (crosses(last[0], last[1], x, y, edge)) crossed += 1;
+                last = [x, y];
+                if (x < 4 || x > VIEW_W - 4 || y < COIN_Y + 30) blocked += 1;
+                for (const o of obstacles) if (x > o.x1 && x < o.x2 && y > o.y1 && y < o.y2) { blocked += 1; break; }
+              }
+              const score = blocked * 1000 + crossed * 300 + length;
+              if (!best || score < best.score) best = { score, d: `M${start[0]} ${start[1]} Q${cx} ${cy} ${end[0]} ${end[1]}` };
+            }
+          }
+          return best.d;
+        }
 
         function drawCoins(api, current, skipped) {
           const { path, text, circle } = api;
-          text('coins-title', { x: COIN_X - 24, y: COIN_Y + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'coins');
+          text('coins-title', { x: COIN_X - 24, y: COIN_Y + 5, 'text-anchor': 'end', 'font-size': SMALL, class: 'mono', fill: MUTED }, 'coins');
           coins.forEach((c, i) => {
             const x = COIN_X + i * COIN_GAP;
             const on = c === current;
             const off = skipped && skipped.includes(c);
             circle(`coin-${i}`, { cx: x, cy: COIN_Y, r: COIN_R, fill: on ? MARK : PAPER, stroke: on ? INK : off ? DASH : MUTED, 'stroke-width': on ? 2.4 : 1.2, 'stroke-dasharray': off ? '3 2' : 'none' });
-            text(`coin-v-${i}`, { x, y: COIN_Y + 5, 'text-anchor': 'middle', 'font-size': 14, fill: off ? FAINT : INK }, String(c));
+            text(`coin-v-${i}`, { x, y: COIN_Y + 6, 'text-anchor': 'middle', 'font-size': 16, fill: off ? FAINT : INK }, String(c));
           });
-          path('coins-rule', { d: `M20 ${COIN_Y + 24} H540`, stroke: RULE, 'stroke-width': 0.6, 'stroke-dasharray': '2 4', fill: 'none' });
+          path('coins-rule', { d: `M12 ${COIN_Y + 26} H${VIEW_W - 12}`, stroke: RULE, 'stroke-width': 0.6, 'stroke-dasharray': '2 4', fill: 'none' });
         }
+
+        // Point where a straight line from (x, y) toward (tx, ty) leaves a circle of radius r.
+        const toward = (x, y, tx, ty, r) => {
+          const l = Math.hypot(tx - x, ty - y) || 1;
+          return [x + (tx - x) / l * r, y + (ty - y) / l * r];
+        };
 
         function drawMemo(state) {
           scene.update(api => {
             const { path, text, circle } = api;
             drawCoins(api, state.coin, state.skip);
-            text('caption', { x: 540, y: COIN_Y + 4, 'text-anchor': 'end', 'font-size': 12, fill: MUTED }, '圆内 = 剩余 target，边上 −c = 拿一枚 c');
+            text('caption', { x: VIEW_W - 12, y: COIN_Y + 5, 'text-anchor': 'end', 'font-size': SMALL, fill: MUTED }, '圆内 = 剩余 target');
 
             const onStack = new Set(state.stack);
             const bestPath = new Set(state.best || []);
+            const jumps = state.jumps || [];
+            // Calls drawn with a bold outline on the final answer path.
+            const pathNodes = new Set([...bestPath, ...jumps.map(([, source]) => source)]);
+            if (bestPath.size) pathNodes.add(0);
             const label = (id, x, y, anchor, value, fill, size) => {
               const w = value.length * size * 0.62 + 6;
               const left = anchor === 'start' ? x - 3 : x - w / 2;
-              path(`${id}-bg`, { d: value ? box(left, y - size + 1, w, size + 3) : 'M0 0', fill: value ? PAPER : 'none', stroke: 'none' });
+              path(`${id}-bg`, { d: value ? box(left, y - size + 2, w, size + 2) : 'M0 0', fill: value ? PAPER : 'none', stroke: 'none' });
               text(id, { x, y, 'text-anchor': anchor, 'font-size': size, class: 'mono', fill: value ? fill : 'none' }, value);
             };
 
@@ -367,25 +491,36 @@
               const py = treeY(parent);
               const x = treeX(node);
               const y = treeY(node);
-              const len = Math.hypot(x - px, y - py);
-              const ux = (x - px) / len;
-              const uy = (y - py) / len;
+              const [x1, y1] = toward(px, py, x, y, NODE_R);
+              const [x2, y2] = toward(x, y, px, py, NODE_R);
               const live = onStack.has(node.id);
               const back = state.back === node.id;
               const best = bestPath.has(node.id);
               path(`edge-${node.id}`, {
-                d: shown ? `M${px + ux * NODE_R} ${py + uy * NODE_R} L${x - ux * NODE_R} ${y - uy * NODE_R}` : 'M0 0',
-                stroke: shown ? (live || back || best ? INK : RULE) : 'none', 'stroke-width': best ? 2.6 : live || back ? 1.8 : 1, fill: 'none'
+                d: shown ? `M${x1} ${y1} L${x2} ${y2}` : 'M0 0',
+                stroke: shown ? (live || back || best ? INK : RULE) : 'none', 'stroke-width': best ? 2.8 : live || back ? 1.8 : 1, fill: 'none'
               });
             });
+            // Final step: a memo hit has no subtree of its own. A dashed arrow points back to the
+            // call that first expanded the same amount, where the bold path continues down to 0.
+            for (let k = 0; k < 3; k += 1) {
+              const jump = jumps[k];
+              if (!jump) {
+                path(`jump-${k}`, { d: 'M0 0', stroke: 'none', fill: 'none', 'marker-end': 'none' });
+                continue;
+              }
+              path(`jump-${k}`, {
+                d: jumpRoutes[jump[0]],
+                stroke: MUTED, 'stroke-width': 1.3, 'stroke-dasharray': '5 3', fill: 'none', 'marker-end': 'url(#cc-read)'
+              });
+            }
+
             nodes.forEach(node => {
               if (node.parent == null) return;
               const shown = node.id < state.seen;
-              const parent = nodes[node.parent];
-              const mx = (treeX(parent) + treeX(node)) / 2;
-              const my = (treeY(parent) + treeY(node)) / 2 + 4;
+              const [mx, my] = edgeLabelAt(node);
               const strong = onStack.has(node.id) || state.back === node.id || bestPath.has(node.id);
-              label(`edge-c-${node.id}`, mx, my, 'middle', shown ? `−${node.coin}` : '', strong ? INK : MUTED, 12);
+              label(`edge-c-${node.id}`, mx, my, 'middle', shown ? `−${node.coin}` : '', strong ? INK : MUTED, SMALL);
             });
 
             nodes.forEach(node => {
@@ -396,15 +531,16 @@
               const live = onStack.has(node.id);
               const done = state.ret[node.id] != null && !live;
               const hit = node.kind === 'hit';
+              const onPath = pathNodes.has(node.id);
               circle(`node-${node.id}`, {
                 cx: x, cy: y, r: NODE_R,
                 fill: shown ? (active ? MARK : PAPER) : 'none',
-                stroke: shown ? (active || live || bestPath.has(node.id) || (node.id === 0 && bestPath.size) ? INK : MUTED) : 'none',
-                'stroke-width': active ? 2.4 : live || bestPath.has(node.id) || (node.id === 0 && bestPath.size) ? 1.8 : 1,
+                stroke: shown ? (active || live || onPath ? INK : MUTED) : 'none',
+                'stroke-width': active || onPath ? 2.4 : live ? 1.8 : 1,
                 'stroke-dasharray': hit ? '3 2' : 'none',
                 class: active && node.id === state.seen - 1 ? 'cc-pop' : ''
               });
-              text(`node-v-${node.id}`, { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 14, fill: shown ? (done && !active ? MUTED : INK) : 'none' }, shown ? String(node.t) : '');
+              text(`node-v-${node.id}`, { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 17, fill: shown ? (done && !active && !onPath ? MUTED : INK) : 'none' }, shown ? String(node.t) : '');
               // Right of the node: running min_coins while the call is open, its return value afterwards.
               let side = '';
               let sideFill = MUTED;
@@ -413,16 +549,16 @@
                 sideFill = INK;
               } else if (shown && state.ret[node.id] != null) {
                 side = `=${fmt(state.ret[node.id])}`;
-                sideFill = state.back === node.id || active ? INK : MUTED;
+                sideFill = state.back === node.id || active || onPath ? INK : MUTED;
               }
-              label(`node-r-${node.id}`, x + NODE_R + 4, y + 4, 'start', side, sideFill, 12);
-              text(`node-tag-${node.id}`, { x, y: y + NODE_R + 11, 'text-anchor': 'middle', 'font-size': 11, fill: shown && hit ? MUTED : 'none' }, shown && hit ? 'memo' : '');
+              label(`node-r-${node.id}`, x + NODE_R + 4, y + 5, 'start', side, sideFill, SMALL);
+              text(`node-tag-${node.id}`, { x, y: y + NODE_R + 15, 'text-anchor': 'middle', 'font-size': SMALL, fill: shown && hit ? MUTED : 'none' }, shown && hit ? 'memo' : '');
             });
 
             // The memo dict, one cell per amount 1..target.
             const my = memoY();
             const cw = memoCell();
-            text('memo-title', { x: ARRAY_X - 10, y: my + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'memo');
+            text('memo-title', { x: ARRAY_X - 8, y: my + CELL_H / 2 + 5, 'text-anchor': 'end', 'font-size': SMALL, class: 'mono', fill: MUTED }, 'memo');
             for (let t = 1; t <= target; t += 1) {
               const x = memoX(t);
               const value = state.memo[t];
@@ -433,13 +569,13 @@
                 stroke: write || read ? INK : value != null ? MUTED : RULE,
                 'stroke-width': write ? 2.4 : read ? 1.6 : 1, 'stroke-dasharray': read ? '4 2' : 'none'
               });
-              text(`memo-v-${t}`, { x: x + cw / 2, y: my + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: write ? 'mono cc-pop' : 'mono', fill: value != null ? INK : 'none' }, fmt(value));
-              text(`memo-k-${t}`, { x: x + cw / 2, y: my + CELL_H + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: FAINT }, String(t));
+              text(`memo-v-${t}`, { x: x + cw / 2, y: my + CELL_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17, class: write ? 'mono cc-pop' : 'mono', fill: value != null ? INK : 'none' }, fmt(value));
+              text(`memo-k-${t}`, { x: x + cw / 2, y: my + CELL_H + 17, 'text-anchor': 'middle', 'font-size': SMALL, class: 'mono', fill: FAINT }, String(t));
             }
             const note = state.result != null
-              ? (state.combo ? `答案 ${state.result}：${state.combo.join(' + ')} = ${target}（粗线是选中的硬币）` : `答案 -1：凑不出 ${target}`)
+              ? (state.combo ? `答案 ${state.result}：${state.combo.join(' + ')} = ${target}（粗线）` : `答案 -1：凑不出 ${target}`)
               : '空格 = 这个金额还不在 memo 里';
-            text('memo-note', { x: ARRAY_X + 2, y: my - 8, 'text-anchor': 'start', 'font-size': 12, fill: MUTED }, note);
+            text('memo-note', { x: ARRAY_X + 2, y: my - 9, 'text-anchor': 'start', 'font-size': SMALL, fill: MUTED }, note);
           });
         }
 
@@ -516,7 +652,8 @@
           return frames;
         }
 
-        const dpCell = () => Math.min(72, ARRAY_W / (target + 1));
+        const LIST_X = 14;
+        const dpCell = () => Math.min(64, ARRAY_W / (target + 1));
         const dpX = t => ARRAY_X + t * dpCell();
         const dpMid = t => dpX(t) + dpCell() / 2;
 
@@ -543,7 +680,7 @@
               }
               const x1 = dpMid(arc.from) + 4;
               const x2 = dpMid(arc.to) - 4;
-              const lift = Math.min(74, 14 + (arc.to - arc.from) * 15);
+              const lift = Math.min(58, 14 + (arc.to - arc.from) * 12);
               const top = DP_Y - 2 - lift;
               const xm = (x1 + x2) / 2;
               path(id, {
@@ -554,12 +691,12 @@
               });
               const tag = arc.current ? `+${arc.coin}` : '';
               const ty = top + lift * 0.25 + 4;
-              path(`${id}-bg`, { d: tag ? box(xm - tag.length * 3.9 - 3, ty - 12, tag.length * 7.8 + 6, 15) : 'M0 0', fill: tag ? PAPER : 'none', stroke: 'none' });
-              text(`${id}-t`, { x: xm, y: ty, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: tag ? INK : 'none' }, tag);
+              path(`${id}-bg`, { d: tag ? box(xm - tag.length * 4.4 - 3, ty - 13, tag.length * 8.8 + 6, 17) : 'M0 0', fill: tag ? PAPER : 'none', stroke: 'none' });
+              text(`${id}-t`, { x: xm, y: ty, 'text-anchor': 'middle', 'font-size': SMALL, class: 'mono', fill: tag ? INK : 'none' }, tag);
             }
 
-            text('dp-title', { x: ARRAY_X - 10, y: DP_Y + CELL_H / 2 + 4, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: MUTED }, 'dp');
-            text('t-title', { x: ARRAY_X - 10, y: DP_Y + CELL_H + 15, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: FAINT }, 't');
+            text('dp-title', { x: ARRAY_X - 8, y: DP_Y + CELL_H / 2 + 5, 'text-anchor': 'end', 'font-size': SMALL, class: 'mono', fill: MUTED }, 'dp');
+            text('t-title', { x: ARRAY_X - 8, y: DP_Y + CELL_H + 17, 'text-anchor': 'end', 'font-size': SMALL, class: 'mono', fill: FAINT }, 't');
             for (let t = 0; t <= target; t += 1) {
               const x = dpX(t);
               const value = state.dp[t];
@@ -575,25 +712,25 @@
                 'stroke-width': current || write || answer ? 2.4 : read ? 1.6 : 1, 'stroke-dasharray': read && !answer ? '4 2' : 'none'
               });
               text(`dp-v-${t}`, {
-                x: x + cw / 2, y: DP_Y + CELL_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14,
+                x: x + cw / 2, y: DP_Y + CELL_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 17,
                 class: write ? 'mono cc-pop' : 'mono', fill: value === undefined ? 'none' : ahead || (value >= INF && !current && !answer) ? FAINT : INK
               }, value === undefined ? '' : fmt(value));
-              text(`dp-k-${t}`, { x: x + cw / 2, y: DP_Y + CELL_H + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: current ? INK : FAINT }, String(t));
+              text(`dp-k-${t}`, { x: x + cw / 2, y: DP_Y + CELL_H + 17, 'text-anchor': 'middle', 'font-size': SMALL, class: 'mono', fill: current ? INK : FAINT }, String(t));
             }
 
             // Candidate list for the cell being filled.
-            const listY = DP_Y + CELL_H + 46;
+            const listY = DP_Y + CELL_H + 50;
             let heading = '';
             if (done) heading = state.combo ? `dp[${target}] = ${state.result}，倒推：${state.path.map(p => `${p.to} → ${p.from}`).join('，')}` : `dp[${target}] = ∞，返回 -1`;
             else if (state.t != null) heading = `dp[${state.t}] 的候选：最后一枚拿 coin，1 + dp[${state.t} − coin]`;
             else heading = state.dp.length && state.dp[0] === 0 ? 'dp[0] = 0 是起点，其余格子等 t 从 1 开始逐个填' : '每格先记 ∞';
-            text('list-title', { x: ARRAY_X - 30, y: listY, 'text-anchor': 'start', 'font-size': 13, fill: MUTED }, heading);
+            text('list-title', { x: LIST_X, y: listY, 'text-anchor': 'start', 'font-size': SMALL, fill: MUTED }, heading);
             const usedValues = state.cands.filter(c => c.status === 'used' && c.value < INF).map(c => c.value);
             const bestValue = usedValues.length ? Math.min(...usedValues) : null;
             let bestShown = false;
             coins.forEach((c, i) => {
               const cand = state.cands[i];
-              const y = listY + 25 + i * 23;
+              const y = listY + 26 + i * 24;
               let line = '';
               let fill = FAINT;
               if (cand) {
@@ -616,7 +753,7 @@
                 }
                 if (i === 1 && state.combo) { line = `DP 最少：${state.combo.join(' + ')}，${state.result} 枚`; fill = INK; }
               }
-              text(`list-${i}`, { x: ARRAY_X - 30, y, 'text-anchor': 'start', 'font-size': 13, class: 'mono', fill }, line);
+              text(`list-${i}`, { x: LIST_X, y, 'text-anchor': 'start', 'font-size': SMALL, class: 'mono', fill }, line);
             });
           });
         }
@@ -695,10 +832,10 @@
           const frames = method === 'memo' ? buildMemoFrames() : buildTableFrames();
           const height = method === 'memo'
             ? memoY() + CELL_H + 26
-            : DP_Y + CELL_H + 46 + 25 + coins.length * 23;
-          svg.setAttribute('viewBox', `0 0 560 ${height}`);
+            : DP_Y + CELL_H + 50 + 26 + coins.length * 24 - 10;
+          svg.setAttribute('viewBox', `0 0 ${VIEW_W} ${height}`);
           svg.setAttribute('aria-label', method === 'memo'
-            ? '上方是硬币面值；中间是递归树，每个圆是一次 top_down_dfs 调用，圆内是剩余的 target，边上 −c 表示拿了一枚面值 c 的硬币，粗线是当前调用栈，虚线圆是命中 memo 的调用，圆右边是 min_coins 或返回值；下方是 memo 字典，每格一个金额'
+            ? '上方是硬币面值；中间是递归树，每个圆是一次 top_down_dfs 调用，圆内是剩余的 target，边上 −c 表示拿了一枚面值 c 的硬币，粗线是当前调用栈，虚线圆是命中 memo 的调用，圆右边是 min_coins 或返回值；下方是 memo 字典，每格一个金额；最后一步粗线是选中的硬币，命中 memo 的调用用虚线箭头指回当初展开同一金额的调用'
             : '上方是硬币面值；中间是 dp 数组，格子下方是金额 t，粗框是正在填的 dp[t]，虚线框是它读取的 dp[t - coin]，弧线 +c 表示最后拿一枚 c；下方列出 dp[t] 的每个候选');
           if (initial) trace.setFrames(frames);
           else trace.setFrames(frames, { initialStep: 0 });
