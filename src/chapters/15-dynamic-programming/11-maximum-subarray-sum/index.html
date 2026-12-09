@@ -1,2 +1,539 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>11-maximum-subarray-sum</title></head><body><a href="../">返回目录</a></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Maximum Subarray Sum 最大子数组和：每个元素只做一个选择，接在前一个子数组后面，还是从自己重新开始。dp[i] 是以 i 结尾的最大和；Kadane 算法把 dp 数组压缩成一个 curr_sum，O(n) 时间、O(1) 空间。" />
+    <title>Maximum Subarray Sum · Algorithm Visuals</title>
+    <link rel="stylesheet" href="../assets/guide.css" />
+    <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 24px; margin: 6px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 4px 0 6px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .stage .msa-pop { animation: msa-pop .32s ease-out; }
+      @keyframes msa-pop { from { opacity: .1; } to { opacity: 1; } }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 10px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 3px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 4px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; white-space: pre-line; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+      .paper-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+      .paper-table th, .paper-table td { padding: 6px 10px; border-bottom: 1px solid #b7b7b1; text-align: left; vertical-align: top; }
+      .paper-table th { color: #555; font-weight: 400; }
+      [data-method-code][hidden] { display: none !important; }
+      @media (prefers-reduced-motion: reduce) { .stage .msa-pop { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="max-subarray-lab">
+      <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+      <header class="heading"><div><h1>Maximum Subarray Sum · 最大子数组和</h1></div></header>
+      <p class="problem">Given a non-empty integer array <code>nums</code>, return the largest sum of any non-empty contiguous subarray.<span lang="zh-CN">示例 1：nums = [3, 1, -6, 2, -1, 4, -9]，子数组 [2, -1, 4] 的和最大，返回 5。示例 2：nums = [-3, -1, -2]，全是负数，只取 [-1] 最好，返回 -1。示例 3：nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]，[4, -1, 2, 1] 的和最大，返回 6。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="最大子数组和逐步执行">
+          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
+<button type="button" class="method-choice" data-method="kadane" aria-label="Kadane 算法" aria-pressed="true"><span>Kadane 算法</span><small>一个 curr_sum · O(1) 空间</small></button>
+<button type="button" class="method-choice" data-method="dp" aria-label="DP 数组" aria-pressed="false"><span>DP 数组</span><small>dp[i] 以 i 结尾 · O(n) 空间</small></button>
+</div></div>
+          <label class="settings">示例 <select data-case aria-label="最大子数组和示例"><option value="one">示例 1：[3, 1, -6, 2, -1, 4, -9]（答案 5）</option><option value="neg">示例 2：全是负数 [-3, -1, -2]（答案 -1）</option><option value="nine">示例 3：[-2, 1, -3, 4, -1, 2, 1, -5, 4]（答案 6）</option></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="最大子数组和执行状态">
+            <svg data-scene viewBox="0 0 560 300" role="img" aria-label=""></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt data-name="a"></dt><dd data-value="a"></dd></div>
+              <div><dt data-name="b"></dt><dd data-value="b"></dd></div>
+              <div><dt>max_sum</dt><dd data-value="max"></dd></div>
+              <div><dt>最佳子数组</dt><dd data-value="best"></dd></div>
+            </dl>
+            <div class="calls"><strong data-state-title></strong><p data-state></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="msa-code-title">
+          <h2 id="msa-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll data-method-code="kadane" tabindex="0" aria-label="Kadane 算法的完整 Python 实现"><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">def max_subarray_sum(nums: List[int]) -&gt; int:</span><span class="code-line">    # curr_sum: best sum of a subarray that ends at num</span><span class="code-line" data-source-key="k-init">    max_sum = curr_sum = float('-inf')</span><span class="code-line" data-source-key="k-loop">    for num in nums:</span><span class="code-line">        # Extend the running subarray, or start fresh at num</span><span class="code-line" data-source-key="k-curr">        curr_sum = max(curr_sum + num, num)</span><span class="code-line" data-source-key="k-max">        max_sum = max(max_sum, curr_sum)</span><span class="code-line" data-source-key="k-return">    return max_sum</span></code></pre>
+          <pre data-code-scroll data-method-code="dp" tabindex="0" aria-label="DP 数组解法的完整 Python 实现" hidden><code><span class="code-line">from typing import List</span><span class="code-line"> </span><span class="code-line">def max_subarray_sum(nums: List[int]) -&gt; int:</span><span class="code-line" data-source-key="d-n">    n = len(nums)</span><span class="code-line">    # dp[i]: best sum of a subarray that ends exactly at i</span><span class="code-line" data-source-key="d-alloc">    dp = [0] * n</span><span class="code-line" data-source-key="d-base">    dp[0] = nums[0]</span><span class="code-line" data-source-key="d-maxinit">    max_sum = dp[0]</span><span class="code-line" data-source-key="d-loop">    for i in range(1, n):</span><span class="code-line" data-source-key="d-curr">        dp[i] = max(dp[i - 1] + nums[i], nums[i])</span><span class="code-line" data-source-key="d-max">        max_sum = max(max_sum, dp[i])</span><span class="code-line" data-source-key="d-return">    return max_sum</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="msa-derive"><h2 id="msa-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[{"phase": "idea", "title": "Restate the problem and check the rules", "say": "I get a non-empty list of integers `nums` and return the largest sum of a contiguous, non-empty slice. On `[3, 1, -6, 2, -1, 4, -9]` the best slice is `[2, -1, 4]`, so the answer is 5.", "ask": {"q": "If every number is negative, may I return 0 for an empty slice?", "a": "No. The slice must contain at least one element, so `[-3, -1, -2]` returns -1, the single largest element."}}, {"phase": "idea", "title": "Brute force: try every slice", "say": "Fix a start `i`, then grow the end `j` and keep a running total, so each slice costs O(1) on top of the previous one.", "code": "from typing import List\n\ndef max_subarray_sum(nums: List[int]) -> int:\n    best = nums[0]\n    for i in range(len(nums)):\n        total = 0\n        for j in range(i, len(nums)):\n            total += nums[j]\n            best = max(best, total)\n    return best\n", "codeLabel": "Brute force", "notes": [{"match": "best = nums[0]", "note": "Seeded with a real slice, so an all-negative list cannot return 0."}], "points": ["There are about n²/2 slices, so this is O(n²): too slow for 10^5 numbers."]}, {"phase": "idea", "title": "A smaller question per index", "say": "Every slice ends somewhere. So I ask, for each index `i`: what is the best sum of a slice that ends exactly at `i`? Call it `dp[i]`. The answer is the largest `dp[i]`.", "points": ["A slice ending at `i` is either `nums[i]` alone, or a slice ending at `i - 1` with `nums[i]` added.", "In the second case the part before `i` should be the best one ending at `i - 1`, which is `dp[i - 1]`; any other choice is no larger."]}, {"phase": "choose", "title": "What do I decide at each element?", "say": "With `dp[i - 1]` known, there are two candidates for `dp[i]`.", "choices": [{"option": "Always extend: `dp[i] = dp[i - 1] + nums[i]`", "verdict": "no", "reason": "That is just the prefix sum. After `[3, 1, -6]` the running total is -2, and dragging it along makes every later slice 2 smaller."}, {"option": "Restart whenever `nums[i]` is negative", "verdict": "no", "reason": "Wrong signal: in `[2, -1, 4]` the -1 is worth crossing to reach the 4. What matters is whether the sum carried in is negative."}, {"option": "`dp[i] = max(dp[i - 1] + nums[i], nums[i])`", "verdict": "yes", "reason": "Extend only when the carried sum helps, which is exactly when `dp[i - 1] >= 0`; otherwise start fresh at `nums[i]`."}]}, {"phase": "code", "title": "Write the plan as comments first", "say": "Four steps: the table, its first entry, the loop, the answer.", "code": "from typing import List\n\ndef max_subarray_sum(nums: List[int]) -> int:\n    # 1. dp[i]: best sum of a subarray that ends exactly at i\n    # 2. Base case: the only slice ending at 0 is [nums[0]]\n    # 3. For i = 1..n-1: extend dp[i - 1] or start fresh; track the max\n    # 4. Return the largest dp value\n", "codeLabel": "Python", "fresh": true}, {"phase": "code", "title": "Fill in the table", "say": "`dp[0] = nums[0]` needs no sentinel, and `max_sum` starts from a real slice. Each later entry reads only its left neighbour.", "notes": [{"match": "dp[0] = nums[0]", "note": "Safe because `nums` is non-empty."}, {"match": "max_sum = max(max_sum, dp[i])", "note": "The best slice may end anywhere, so I check every `dp[i]`, not just the last one."}], "code": "from typing import List\n\ndef max_subarray_sum(nums: List[int]) -> int:\n    n = len(nums)\n    # dp[i]: best sum of a subarray that ends exactly at i\n    dp = [0] * n\n    dp[0] = nums[0]\n    max_sum = dp[0]\n    for i in range(1, n):\n        dp[i] = max(dp[i - 1] + nums[i], nums[i])\n        max_sum = max(max_sum, dp[i])\n    return max_sum\n"}, {"phase": "test", "title": "Dry run on [3, 1, -6, 2, -1, 4, -9]", "say": "`dp` fills as 3, 4, -2, then 2 (the carried -2 would hurt, so restart at 2), 1, 5, -4. The largest entry is `dp[5] = 5`, the slice from index 3 to 5: `[2, -1, 4]`.", "focus": ["dp[i] = max(dp[i - 1] + nums[i], nums[i])", "max_sum = max(max_sum, dp[i])"]}, {"phase": "code", "title": "Compress the table to one variable", "say": "`dp[i]` reads only `dp[i - 1]`, and nothing reads an entry twice. So one variable `curr_sum` can play the role of the current `dp` entry. Starting both values at minus infinity lets the loop handle the first element too.", "notes": [{"match": "max_sum = curr_sum = float('-inf')", "note": "On the first number, `curr_sum + num` is still minus infinity, so the max picks `num`: the same as `dp[0] = nums[0]`."}, {"match": "curr_sum = max(curr_sum + num, num)", "note": "Before this line `curr_sum` is `dp[i - 1]`; after it, `dp[i]`."}], "code": "from typing import List\n\ndef max_subarray_sum(nums: List[int]) -> int:\n    max_sum = curr_sum = float('-inf')\n    for num in nums:\n        curr_sum = max(curr_sum + num, num)\n        max_sum = max(max_sum, curr_sum)\n    return max_sum\n", "codeLabel": "Kadane", "fresh": true}, {"phase": "test", "title": "What if I start max_sum at 0?", "say": "On `[-3, -1, -2]`, `curr_sum` goes -3, -1, -2, but `max(0, curr_sum)` never leaves 0.", "ask": {"q": "So `max_sum = 0` returns 0. Is that acceptable?", "a": "No: 0 is the sum of the empty slice, which is not allowed. Minus infinity is below every real sum, so the first element always replaces it and the answer is -1."}, "focus": ["max_sum = curr_sum = float('-inf')"]}, {"phase": "wrap", "title": "Complexity and a follow-up", "say": "Both versions make one pass: O(n) time. The table costs O(n) space; Kadane keeps two numbers, O(1).", "ask": {"q": "Can you also return where the best slice starts and ends?", "a": "Keep `start`, reset to the current index whenever starting fresh wins, and copy `start` and the current index into `best_l, best_r` whenever `max_sum` improves. Still one pass and O(1) space."}}]</script>
+      </section>
+      <section class="section" aria-labelledby="msa-choice"><h2 id="msa-choice">每个元素只问一件事：接上，还是重新开始</h2><p class="section-intro"><code>dp[i]</code>（Kadane 里就是 <code>curr_sum</code>）是“恰好以 i 结尾”的子数组的最大和。以 i 结尾的子数组只有两种：只有 <code>nums[i]</code> 自己，或者是以 i − 1 结尾的某个子数组再接上 <code>nums[i]</code>；后一种里，前半段当然选和最大的那个，也就是 <code>dp[i − 1]</code>。答案可能在任何位置结尾，所以取所有 <code>dp[i]</code> 的最大值。</p><div class="card-grid"><article class="paper-card"><strong>前面的和 ≥ 0：延续</strong><p>带过来的和不会拖后腿，<code>dp[i − 1] + nums[i] ≥ nums[i]</code>，接上去。即使 <code>nums[i]</code> 是负数也可能值得接，比如 [2, −1, 4] 里跨过 −1 才能拿到 4。和正好是 0 时两个候选相等，<code>max</code> 返回第一个参数，算作延续，结果一样。</p></article><article class="paper-card"><strong>前面的和 &lt; 0：重新开始</strong><p>带过来的是负数，接上只会让和变小，不如从 <code>nums[i]</code> 自己开始。判断看的是“带过来的和”的正负，不是 <code>nums[i]</code> 的正负。</p></article></div></section>
+      <section class="section" aria-labelledby="msa-inf"><h2 id="msa-inf">为什么初始化为 −∞，而不是 0</h2><p class="section-intro">子数组必须非空。全是负数时，最好的子数组是最大的那一个元素，答案是负数。</p><div class="card-grid"><article class="paper-card"><strong>max_sum = 0 会出错</strong><p>在 [−3, −1, −2] 上，<code>curr_sum</code> 依次是 −3、−1、−2，但 <code>max(0, curr_sum)</code> 一直是 0，最后返回 0。0 是空子数组的和，不是合法答案。−∞ 比任何真实的和都小，第一个元素一定会把它换掉，最后返回 −1。</p></article><article class="paper-card"><strong>curr_sum = −∞ 让第一步只能重新开始</strong><p>第一个元素前面没有子数组可接：<code>curr_sum + num</code> 仍是 −∞，<code>max</code> 选 <code>num</code>，正好等于 DP 写法的 <code>dp[0] = nums[0]</code>。DP 写法直接用 <code>nums[0]</code> 和 <code>dp[0]</code> 起步，所以不需要 −∞。</p></article></div></section>
+      <section class="section" aria-labelledby="msa-compress"><h2 id="msa-compress">Kadane 就是压缩后的 dp 数组</h2><p class="section-intro">算 <code>dp[i]</code> 只读 <code>dp[i − 1]</code>，更早的格子以后再也不会读到。所以只留一个变量就够了：两个标签页的格子数值完全相同，Kadane 那一行浅色的旧值只是画出来的历史，代码不保存。</p><table class="paper-table"><thead><tr><th>DP 数组</th><th>Kadane</th><th>说明</th></tr></thead><tbody><tr><td><code>dp[i - 1]</code></td><td>更新前的 <code>curr_sum</code></td><td>以上一个元素结尾的最大和</td></tr><tr><td><code>nums[i]</code></td><td><code>num</code></td><td>当前元素</td></tr><tr><td><code>dp[i]</code></td><td>更新后的 <code>curr_sum</code></td><td>以当前元素结尾的最大和，写回同一个变量</td></tr><tr><td><code>dp[0] = nums[0]</code></td><td><code>curr_sum = −∞</code> 后的第一轮</td><td><code>max(−∞ + num, num) = num</code></td></tr><tr><td><code>max_sum = max(max_sum, dp[i])</code></td><td><code>max_sum = max(max_sum, curr_sum)</code></td><td>到目前为止所有 <code>dp</code> 值里的最大者</td></tr></tbody></table></section>
+      <section class="section" aria-labelledby="msa-cost"><h2 id="msa-cost">复杂度</h2><div class="card-grid"><article class="paper-card"><strong>时间 · O(n)</strong><p>两种写法都只扫一遍，每个元素做两次 <code>max</code>。暴力枚举所有子数组需要 O(n²)。</p></article><article class="paper-card"><strong>空间 · O(n) → O(1)</strong><p>DP 写法保存整个 <code>dp</code> 数组，O(n)；Kadane 只有 <code>curr_sum</code> 和 <code>max_sum</code> 两个数，O(1)。图上的子数组方框是页面额外记录的，代码只返回和。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../neighborhood-burglary/">邻里盗窃（选或不选的一维 DP）</a><a href="../best-time-to-buy-and-sell-stock/">买卖股票的最佳时机（同样的“延续或重来”）</a><a href="../best-time-to-buy-and-sell-stock-ii/">买卖股票的最佳时机 II</a><a href="../climbing-stairs/">爬楼梯（一维 DP）</a><a href="../?chapter=dynamic-programming">Dynamic Programming 章节</a><a href="../">返回目录</a></nav>
+    </main>
+
+    <script src="../assets/core.js"></script>
+    <script src="../assets/method-switch.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#max-subarray-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('msa-win', { fill: '#272727', markerWidth: 6, markerHeight: 6 });
+        scene.defineMarker('msa-lose', { fill: '#999', markerWidth: 6, markerHeight: 6 });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const DASH = '#777';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const BAND = '#f2f0e7';
+        const MARK = '#e9e5d9';
+
+        const cases = {
+          one: [3, 1, -6, 2, -1, 4, -9],
+          neg: [-3, -1, -2],
+          nine: [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+        };
+
+        // Geometry. Column 0 is reserved for the initial curr_sum (Kadane);
+        // element i sits in column i + 1 in both methods so the tabs line up.
+        const WIDTH = 560;
+        const LEFT = 84;
+        const RIGHT = 548;
+        const WIN_LABEL_Y = 19;
+        const WIN_Y = 28;
+        const NUMS_Y = 40;
+        const NUMS_H = 36;
+        const ROW_Y = 110;
+        const ROW_H = 32;
+        const IDX_Y = 158;
+        const BEST_Y = 174;
+        const BEST_LABEL_Y = 191;
+        const FOOT_Y = 213;
+        const CAND_Y = 226;
+        const CAND_H = 28;
+        const CAND_GAP = 6;
+        const HEIGHT = CAND_Y + 2 * CAND_H + CAND_GAP + 12;
+
+        let nums;
+        let n;
+        let method = 'kadane';
+        let colW;
+        let cellW;
+
+        const fmt = value => value == null ? '' : value === -Infinity || value === '-inf' ? '−∞' : value < 0 ? `−${-value}` : String(value);
+        const paren = value => (value < 0 ? `(${fmt(value)})` : fmt(value));
+        const box = (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const cx = col => LEFT + (col + 0.5) * colW;
+        const xOf = i => cx(i + 1);
+        const span = (l, r) => (l === r ? `nums[${l}]` : `nums[${l}..${r}]`);
+        const listText = (l, r) => `[${nums.slice(l, r + 1).map(fmt).join(', ')}]`;
+
+        // One shared simulation; each method only labels the same numbers differently.
+        function simulate() {
+          const ends = [];
+          let curr = -Infinity;
+          let start = 0;
+          nums.forEach((num, i) => {
+            const extend = curr + num;
+            const fresh = extend < num;
+            if (fresh) start = i;
+            const prev = curr;
+            curr = fresh ? num : extend;
+            ends.push({ prev, extend, fresh, value: curr, start });
+          });
+          return ends;
+        }
+
+        function buildFrames() {
+          const kadane = method === 'kadane';
+          const steps = simulate();
+          const frames = [];
+          const state = {
+            method, phase: 'start', i: null, hist: [], start: null, curr: null,
+            max: null, best: null, focus: null, result: null
+          };
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+
+          if (kadane) {
+            state.phase = 'init';
+            state.curr = '-inf';
+            state.max = '-inf';
+            add(['k-init'], 'max_sum = curr_sum = −∞', "max_sum = curr_sum = float('-inf')",
+              '两个变量都从 −∞ 开始：还没看任何元素，任何真实的子数组和都比它大。这里不能写 0：全是负数时 max_sum 会停在 0，而 0 只是空子数组的和。');
+          } else {
+            state.phase = 'alloc';
+            state.hist = Array(n).fill(0);
+            add(['d-n', 'd-alloc'], `n = ${n}, dp = [0] * ${n}`, `n = len(nums)  # ${n};  dp = [0] * ${n}`,
+              `dp[i] 的含义：恰好以 i 结尾的子数组的最大和。先开 ${n} 个格子，里面的 0 只是占位，马上会被覆盖。`);
+            state.phase = 'base';
+            state.i = 0;
+            state.hist[0] = nums[0];
+            state.start = 0;
+            state.curr = nums[0];
+            state.focus = { kind: 'base' };
+            add(['d-base'], `dp[0] = ${fmt(nums[0])}`, `dp[0] = nums[0]  # ${fmt(nums[0])}`,
+              `以 0 结尾的子数组只有 [${fmt(nums[0])}] 一个，没有前面的可接，所以 dp[0] = nums[0] = ${fmt(nums[0])}。`);
+            state.phase = 'max';
+            state.max = nums[0];
+            state.best = [0, 0];
+            state.focus = { kind: 'maxinit' };
+            add(['d-maxinit'], `max_sum = ${fmt(nums[0])}`, `max_sum = dp[0]  # ${fmt(nums[0])}`,
+              `max_sum 从一个真实的子数组 [${fmt(nums[0])}] 起步，所以全是负数时也不会错返回 0。`);
+          }
+
+          steps.forEach((s, i) => {
+            if (!kadane && i === 0) return;
+            const num = nums[i];
+            state.i = i;
+            state.phase = 'curr';
+            state.hist[i] = s.value;
+            state.start = s.start;
+            state.curr = s.value;
+            const tie = s.extend === num;
+            const inf = v => (v === -Infinity ? '-inf' : v);
+            state.focus = { kind: 'curr', prev: inf(s.prev), extend: inf(s.extend), fresh: s.fresh, tie, num };
+            const prevName = kadane ? 'curr_sum' : `dp[${i - 1}]`;
+            const target = kadane ? 'curr_sum' : `dp[${i}]`;
+            const extendExpr = kadane ? 'curr_sum + num' : `dp[${i - 1}] + nums[${i}]`;
+            const numExpr = kadane ? 'num' : `nums[${i}]`;
+            const line = kadane
+              ? `curr_sum = max(curr_sum + num, num) = max(${fmt(s.prev)} + ${paren(num)}, ${fmt(num)}) = ${fmt(s.value)}`
+              : `dp[${i}] = max(dp[${i - 1}] + nums[${i}], nums[${i}]) = max(${fmt(s.prev)} + ${paren(num)}, ${fmt(num)}) = ${fmt(s.value)}`;
+            let text;
+            if (s.prev === -Infinity) {
+              text = `第一个元素 num = ${fmt(num)}：前面没有子数组，${extendExpr} 还是 −∞，只能从 ${fmt(num)} 重新开始。当前子数组是 [${fmt(num)}]，${target} = ${fmt(s.value)}。`;
+            } else if (s.fresh) {
+              text = `带过来的 ${prevName} = ${fmt(s.prev)} < 0，接上只会拖低：${fmt(s.prev)} + ${paren(num)} = ${fmt(s.extend)} < ${fmt(num)}。从 ${numExpr} 重新开始，子数组变成 ${span(i, i)}，${target} = ${fmt(s.value)}。`;
+            } else if (tie) {
+              text = `带过来的 ${prevName} = 0，两个候选都是 ${fmt(num)}；max 返回第一个参数，算作延续，子数组 ${span(s.start, i)}，${target} = ${fmt(s.value)}。`;
+            } else {
+              text = `带过来的 ${prevName} = ${fmt(s.prev)} ≥ 0，不会拖后腿：${fmt(s.prev)} + ${paren(num)} = ${fmt(s.extend)} ≥ ${fmt(num)}，延续，子数组变成 ${span(s.start, i)}，${target} = ${fmt(s.value)}。${num < 0 ? `虽然 ${fmt(num)} 是负数，接上它仍比单独从它开始好。` : ''}`;
+            }
+            add(kadane ? ['k-loop', 'k-curr'] : ['d-loop', 'd-curr'],
+              `i = ${i} · ${s.fresh ? '重新开始' : '延续'} · ${kadane ? 'curr_sum' : `dp[${i}]`} = ${fmt(s.value)}`, line, text);
+
+            state.phase = 'max';
+            const oldMax = state.max === '-inf' || state.max == null ? -Infinity : state.max;
+            const better = s.value > oldMax;
+            if (better) {
+              state.max = s.value;
+              state.best = [s.start, i];
+            }
+            state.focus = { kind: 'max', old: oldMax === -Infinity ? '-inf' : oldMax, better };
+            const valueName = kadane ? 'curr_sum' : `dp[${i}]`;
+            const maxLine = `max_sum = max(max_sum, ${valueName}) = max(${fmt(oldMax)}, ${fmt(s.value)}) = ${fmt(state.max)}`;
+            let maxText;
+            if (oldMax === -Infinity) {
+              maxText = `max_sum 还是 −∞，${valueName} = ${fmt(s.value)} 一定更大：max_sum = ${fmt(s.value)}，最佳子数组先记为 ${span(s.start, i)}。`;
+            } else if (better) {
+              maxText = `${valueName} = ${fmt(s.value)} > max_sum = ${fmt(oldMax)}：刷新 max_sum = ${fmt(s.value)}，最佳子数组换成 ${span(s.start, i)} = ${listText(s.start, i)}。`;
+            } else {
+              maxText = `${valueName} = ${fmt(s.value)} 不超过 max_sum = ${fmt(oldMax)}，max_sum 不变，最佳子数组仍是 ${span(state.best[0], state.best[1])}。`;
+            }
+            add([kadane ? 'k-max' : 'd-max'], `i = ${i} · max_sum = ${fmt(state.max)}${better ? ' · 刷新' : ''}`, maxLine, maxText);
+          });
+
+          state.phase = 'done';
+          state.i = null;
+          state.focus = null;
+          state.result = state.max;
+          const [l, r] = state.best;
+          add([kadane ? 'k-return' : 'd-return'], `返回 ${fmt(state.max)}`, `return max_sum  # ${fmt(state.max)}`,
+            `最大子数组和是 ${fmt(state.max)}，对应 ${span(l, r)} = ${listText(l, r)}。代码只返回这个和；方框标出的位置是页面另外记下的。${kadane ? '' : ' 答案是所有 dp[i] 中最大的那个，不一定是最后一格。'}`);
+          return frames;
+        }
+
+        function draw(state) {
+          const kadane = state.method === 'kadane';
+          const focus = state.focus;
+          const active = state.i;
+
+          scene.update(({ path, text }) => {
+            const label = (id, x, y, anchor, value, fill, size = 12) => {
+              const show = value !== '';
+              const w = value.length * size * 0.62 + 10;
+              let left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w + 5 : x - 5;
+              left = Math.max(4, Math.min(WIDTH - 4 - w, left));
+              const tx = anchor === 'middle' ? left + w / 2 : anchor === 'end' ? left + w - 5 : left + 5;
+              path(`${id}-bg`, { d: show ? box(left, y - size, w, size + 5) : 'M0 0', fill: show ? PAPER : 'none', stroke: 'none' });
+              text(id, { x: tx, y, 'text-anchor': anchor, 'font-size': size, class: 'mono', fill: show ? fill : 'none' }, value);
+            };
+
+            // Band behind the element being decided.
+            path('band', {
+              d: active != null ? box(xOf(active) - colW / 2 + 2, NUMS_Y - 4, colW - 4, ROW_Y + ROW_H - NUMS_Y + 8) : 'M0 0',
+              fill: active != null ? BAND : 'none', stroke: 'none'
+            });
+
+            // Row titles.
+            text('title-nums', { x: LEFT - 10, y: NUMS_Y + NUMS_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, 'nums');
+            text('title-row', { x: LEFT - 10, y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, class: 'mono', fill: MUTED }, kadane ? 'curr_sum' : 'dp');
+            text('title-idx', { x: LEFT - 10, y: IDX_Y, 'text-anchor': 'end', 'font-size': 11, class: 'mono', fill: FAINT }, 'i');
+
+            const best = state.best;
+            const inBest = i => best && i >= best[0] && i <= best[1];
+            const showBest = best && (state.phase === 'max' || state.phase === 'done' || state.phase === 'curr');
+            const currWindow = state.start != null && active != null && state.phase !== 'done' ? [state.start, active] : null;
+
+            nums.forEach((num, i) => {
+              const x = xOf(i) - cellW / 2;
+              const current = i === active;
+              const freshSource = focus && focus.kind === 'curr' && current;
+              const baseSource = focus && focus.kind === 'base' && i === 0;
+              let stroke = current ? INK : MUTED;
+              let width = current ? 1.8 : 1;
+              let dash = 'none';
+              if (freshSource) {
+                const winner = focus.fresh;
+                stroke = winner ? INK : DASH;
+                width = winner ? 2 : 1.3;
+                dash = winner ? 'none' : '4 3';
+              }
+              if (baseSource) { stroke = INK; width = 2; }
+              const shade = showBest && inBest(i);
+              path(`num-${i}`, { d: box(x, NUMS_Y, cellW, NUMS_H), fill: shade ? MARK : PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+              text(`num-v-${i}`, { x: xOf(i), y: NUMS_Y + NUMS_H / 2 + 6, 'text-anchor': 'middle', 'font-size': 16, fill: INK }, fmt(num));
+              text(`idx-${i}`, { x: xOf(i), y: IDX_Y, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: current ? INK : FAINT }, String(i));
+            });
+
+            // The dp / curr_sum row. Kadane keeps one number, so older cells are drawn as faint history.
+            if (kadane) {
+              const initFocus = state.phase === 'init';
+              const initSource = focus && focus.kind === 'curr' && active === 0;
+              const x0 = cx(0) - cellW / 2;
+              let stroke = initFocus ? INK : RULE;
+              let width = initFocus ? 2.2 : 1;
+              let dash = 'none';
+              if (initSource) { stroke = DASH; width = 1.3; dash = '4 3'; }
+              path('init-cell', { d: box(x0, ROW_Y, cellW, ROW_H), fill: PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+              const initShown = state.phase !== 'start';
+              text('init-v', { x: cx(0), y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: initFocus ? 'mono msa-pop' : 'mono', fill: initShown ? (initFocus ? INK : FAINT) : 'none' }, '−∞');
+              text('init-label', { x: cx(0), y: IDX_Y, 'text-anchor': 'middle', 'font-size': 11, fill: FAINT }, '初始');
+            }
+
+            nums.forEach((_, i) => {
+              const x = xOf(i) - cellW / 2;
+              const value = state.hist[i];
+              const filled = value != null;
+              const current = i === active;
+              const isTarget = focus && (focus.kind === 'curr' || focus.kind === 'base') && current;
+              const extendSource = focus && focus.kind === 'curr' && i === active - 1;
+              const maxSource = focus && focus.kind === 'max' && current;
+              const answer = state.phase === 'done' && best && i === best[1];
+              let stroke = filled ? MUTED : RULE;
+              let width = 1;
+              let dash = 'none';
+              if (extendSource) {
+                const winner = !focus.fresh;
+                stroke = winner ? INK : DASH;
+                width = winner ? 2 : 1.3;
+                dash = winner ? 'none' : '4 3';
+              }
+              if (maxSource) { stroke = INK; width = 1.6; dash = '4 3'; }
+              if (isTarget || answer) { stroke = INK; width = 2.4; dash = 'none'; }
+              const placeholder = !kadane && filled && (state.phase === 'alloc' || (active != null && i > active));
+              let color = INK;
+              if (kadane) color = current && state.phase !== 'done' ? INK : answer ? INK : FAINT;
+              else if (placeholder) color = FAINT;
+              else color = current || answer ? INK : MUTED;
+              path(`row-${i}`, { d: box(x, ROW_Y, cellW, ROW_H), fill: answer ? MARK : PAPER, stroke, 'stroke-width': width, 'stroke-dasharray': dash });
+              text(`row-v-${i}`, { x: xOf(i), y: ROW_Y + ROW_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: isTarget ? 'mono msa-pop' : 'mono', fill: filled ? color : 'none' }, filled ? fmt(value) : '');
+            });
+
+            // Candidate arrows into the cell being written.
+            const arrow = (id, d, winner) => path(id, {
+              d, fill: 'none', stroke: d === 'M0 0' ? 'none' : winner ? INK : FAINT, 'stroke-width': winner ? 1.6 : 1.2,
+              'stroke-dasharray': winner ? 'none' : '4 3', 'marker-end': d === 'M0 0' ? 'none' : winner ? 'url(#msa-win)' : 'url(#msa-lose)',
+              class: d === 'M0 0' ? '' : 'msa-pop'
+            });
+            if (focus && (focus.kind === 'curr' || focus.kind === 'base')) {
+              const x = xOf(active);
+              const ty = ROW_Y + ROW_H / 2;
+              arrow('arrow-fresh', `M${x} ${NUMS_Y + NUMS_H + 2} L${x} ${ROW_Y - 3}`, focus.kind === 'base' || focus.fresh);
+              if (focus.kind === 'curr') {
+                const from = x - colW + cellW / 2 + 1;
+                arrow('arrow-extend', `M${from} ${ty} L${x - cellW / 2 - 2} ${ty}`, !focus.fresh);
+              } else arrow('arrow-extend', 'M0 0', false);
+            } else {
+              arrow('arrow-fresh', 'M0 0', false);
+              arrow('arrow-extend', 'M0 0', false);
+            }
+
+            // Current subarray (top bracket) and best subarray (bottom bracket).
+            const bracket = (id, range, y, up, labelY, value, strong) => {
+              if (!range) {
+                path(id, { d: 'M0 0', stroke: 'none', fill: 'none' });
+                label(`${id}-label`, 0, 0, 'middle', '', INK);
+                return;
+              }
+              const x1 = xOf(range[0]) - cellW / 2;
+              const x2 = xOf(range[1]) + cellW / 2;
+              const tick = up ? -6 : 6;
+              path(id, { d: `M${x1} ${y + tick} V${y} H${x2} V${y + tick}`, fill: 'none', stroke: strong ? INK : MUTED, 'stroke-width': strong ? 1.6 : 1.2 });
+              label(`${id}-label`, (x1 + x2) / 2, labelY, 'middle', value, strong ? INK : MUTED, 13);
+            };
+            const currName = kadane ? 'curr_sum' : `dp[${active}]`;
+            bracket('win', currWindow, WIN_Y, false, WIN_LABEL_Y,
+              currWindow ? `${currName} = ${fmt(state.curr)}` : '', focus && focus.kind === 'curr');
+            const bestRange = showBest ? best : null;
+            bracket('best', bestRange, BEST_Y, true, BEST_LABEL_Y,
+              bestRange ? `max_sum = ${fmt(state.max)}` : '', state.phase === 'done' || (focus && focus.kind === 'max' && focus.better) || (focus && focus.kind === 'maxinit'));
+
+            const note = kadane
+              ? (state.phase === 'done' ? '底色 = 最佳子数组；curr_sum 那一行的旧值只是历史，代码不保存' : '代码只保留一个 curr_sum（当前格）；浅色旧值是画出来的历史')
+              : (state.phase === 'done' ? '底色 = 最佳子数组；答案是 dp 里最大的那一格' : 'dp[i]：恰好以 i 结尾的子数组的最大和，整行都存在数组里');
+            text('footer', { x: 20, y: FOOT_Y, 'text-anchor': 'start', 'font-size': 13, fill: state.phase === 'start' ? 'none' : MUTED }, note);
+
+            // The two candidates of the current max(...) line.
+            const rows = [];
+            if (focus && focus.kind === 'curr') {
+              const i = active;
+              const extendExpr = kadane ? 'curr_sum + num' : `dp[${i - 1}] + nums[${i}]`;
+              const numExpr = kadane ? 'num' : `nums[${i}]`;
+              rows.push({ tag: '→ 延续', body: `${extendExpr} = ${fmt(focus.prev)} + ${paren(focus.num)} = ${fmt(focus.extend)}`, win: !focus.fresh });
+              rows.push({ tag: '↓ 重新开始', body: `${numExpr} = ${fmt(focus.num)}`, win: focus.fresh });
+            } else if (focus && focus.kind === 'max') {
+              const valueName = kadane ? 'curr_sum' : `dp[${active}]`;
+              rows.push({ tag: '保持', body: `max_sum = ${fmt(focus.old)}`, win: !focus.better });
+              rows.push({ tag: '刷新', body: `${valueName} = ${fmt(state.curr)}`, win: focus.better });
+            }
+            for (let r = 0; r < 2; r += 1) {
+              const row = rows[r];
+              const y = CAND_Y + r * (CAND_H + CAND_GAP);
+              path(`cand-${r}`, {
+                d: row ? box(20, y, WIDTH - 40, CAND_H) : 'M0 0', fill: row && row.win ? MARK : 'none',
+                stroke: row ? (row.win ? INK : DASH) : 'none', 'stroke-width': row && row.win ? 1.6 : 1, 'stroke-dasharray': row && !row.win ? '4 3' : 'none'
+              });
+              text(`cand-tag-${r}`, { x: 30, y: y + CAND_H / 2 + 5, 'text-anchor': 'start', 'font-size': 13, fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.tag : '');
+              text(`cand-body-${r}`, { x: 122, y: y + CAND_H / 2 + 5, 'text-anchor': 'start', 'font-size': 14, class: 'mono', fill: row ? (row.win ? INK : MUTED) : 'none' }, row ? row.body : '');
+              text(`cand-win-${r}`, { x: WIDTH - 30, y: y + CAND_H / 2 + 5, 'text-anchor': 'end', 'font-size': 13, fill: row && row.win ? INK : 'none' }, row && row.win ? '✓ max 取它' : '');
+            }
+            if (state.phase === 'done' || state.phase === 'init' || state.phase === 'alloc' || (focus && (focus.kind === 'base' || focus.kind === 'maxinit'))) {
+              const summary = state.phase === 'done'
+                ? `return max_sum = ${fmt(state.max)}`
+                : state.phase === 'init' ? 'max_sum = −∞，curr_sum = −∞'
+                  : state.phase === 'alloc' ? `dp = [0] * ${n}`
+                    : focus.kind === 'base' ? `dp[0] = nums[0] = ${fmt(nums[0])}` : `max_sum = dp[0] = ${fmt(nums[0])}`;
+              text('cand-summary', { x: WIDTH / 2, y: CAND_Y + CAND_H / 2 + 5, 'text-anchor': 'middle', 'font-size': 14, class: 'mono', fill: INK }, summary);
+            } else {
+              text('cand-summary', { x: 0, y: 0, fill: 'none' }, '');
+            }
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          const kadane = state.method === 'kadane';
+          const i = state.i;
+          $('[data-name="a"]').textContent = kadane ? 'i / num' : 'i / nums[i]';
+          $('[data-name="b"]').textContent = kadane ? 'curr_sum' : 'dp[i]';
+          $('[data-value="a"]').textContent = i == null ? '—' : `${i} / ${fmt(nums[i])}`;
+          const curr = state.curr == null || state.phase === 'done' ? '—' : fmt(state.curr);
+          $('[data-value="b"]').textContent = state.phase === 'alloc' ? '—' : curr;
+          $('[data-value="max"]').textContent = state.max == null ? '—' : fmt(state.max);
+          $('[data-value="best"]').textContent = state.best ? `${span(state.best[0], state.best[1])} = ${listText(state.best[0], state.best[1])}` : '—';
+          const title = $('[data-state-title]');
+          const body = $('[data-state]');
+          if (state.phase === 'done') {
+            title.textContent = `max_subarray_sum(nums) → ${fmt(state.result)}`;
+            body.textContent = `最佳子数组：${span(state.best[0], state.best[1])} = ${listText(state.best[0], state.best[1])}`;
+          } else if (kadane) {
+            title.textContent = '代码里的全部状态（O(1)）';
+            body.textContent = `curr_sum = ${fmt(state.curr) || '—'}\nmax_sum  = ${fmt(state.max) || '—'}`;
+          } else {
+            title.textContent = '代码里的全部状态（O(n)）';
+            body.textContent = `dp = [${state.hist.map(fmt).join(', ')}]\nmax_sum = ${state.max == null ? '—' : fmt(state.max)}`;
+          }
+          $('[data-phase]').textContent = frame.stepLabel;
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlocks = [...root.querySelectorAll('[data-method-code]')];
+        const activeCode = () => codeBlocks.find(block => !block.hidden) || codeBlocks[0];
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          // Replay the short fade on the rewritten value and its candidate arrows.
+          onTransition: () => {
+            if (motion.reduced) return;
+            svg.querySelectorAll('.msa-pop').forEach(node => {
+              node.classList.remove('msa-pop');
+              void node.getBoundingClientRect();
+              node.classList.add('msa-pop');
+            });
+          },
+          getCodeLines: () => [...activeCode().querySelectorAll('[data-source-key]')],
+          getCodeScroll: activeCode,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        const install = initial => {
+          motion.cancel();
+          nums = cases[select.value];
+          n = nums.length;
+          colW = (RIGHT - LEFT) / (n + 1);
+          cellW = Math.min(colW - 14, 50);
+          svg.setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
+          svg.setAttribute('aria-label', method === 'kadane'
+            ? '上方是 nums 数组，顶部括号是当前子数组和它的 curr_sum；下一行是每一步之后的 curr_sum（浅色旧值只是历史，最左格是初始的 −∞）；底部括号和底色是目前最佳子数组与 max_sum。横向箭头表示接上前面的和，竖向箭头表示从 num 重新开始，实线是 max 选中的候选'
+            : '上方是 nums 数组，下一行是 dp 数组，dp[i] 是恰好以 i 结尾的子数组的最大和；顶部括号是 dp[i] 对应的子数组，底部括号和底色是目前最佳子数组与 max_sum。横向箭头来自 dp[i - 1]，竖向箭头来自 nums[i]，实线是 max 选中的候选');
+          scene.clear();
+          const frames = buildFrames();
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        const saved = new URLSearchParams(location.search).get('case');
+        if (saved && saved in cases) select.value = saved;
+        select.addEventListener('change', () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+          install(false);
+        });
+        const useMethod = value => {
+          method = value;
+          for (const block of codeBlocks) block.hidden = block.dataset.methodCode !== method;
+        };
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'kadane', onChange: value => { useMethod(value); install(false); } });
+        useMethod(methods.value);
+        install(true);
+      })();
+    </script>
+  </body>
+</html>
