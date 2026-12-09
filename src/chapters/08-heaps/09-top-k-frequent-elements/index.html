@@ -165,7 +165,7 @@
               const up = i > 0 && less(entry, heap[p]);
               state.focus = i > 0 ? [i, p] : [i];
               add(['heap-size', 'heap-push'], `heappush ${tuple(entry)}`, `len(heap) = ${i} < k = ${k}  →  heappush(heap, ${tuple(entry)})`,
-                `堆里只有 ${i} 个，还没满 ${k} 个，直接进堆：先放到末尾 heap[${i}]${i === 0 ? '，它就是堆顶。' : up ? `，比父节点 ${tuple(heap[p])} 小（次数更少），要上浮。` : `，父节点 ${tuple(heap[p])} 不比它大，不用动。`}`);
+                `${i === 0 ? '堆是空的' : `堆里只有 ${i} 个`}，还没满 ${k} 个，直接进堆：先放到末尾 heap[${i}]${i === 0 ? '，它就是堆顶。' : up ? `，比父节点 ${tuple(heap[p])} 小（次数更少），要上浮。` : `，父节点 ${tuple(heap[p])} 不比它大，不用动。`}`);
               while (i > 0) {
                 const parent = (i - 1) >> 1;
                 if (!less(heap[i], heap[parent])) break;
@@ -219,7 +219,7 @@
           const l = 2 * i + 1;
           const r = l + 1;
           if (l >= heap.length) return null;
-          return r < heap.length && less(heap[r], heap[l]) ? r : l;
+          return r < heap.length && !less(heap[l], heap[r]) ? r : l;  // heapq picks the right child on a tie
         }
 
         function buildBucketFrames(config) {
@@ -373,9 +373,10 @@
                 rect(`slot-${i}`, { x: x - 33, y: y - 18, width: 66, height: 36, rx: 4, fill: 'none', stroke: i < state.heap.length ? 'none' : RULE, 'stroke-dasharray': '3 4' });
                 const focus = state.focus.includes(i) && i < state.heap.length;
                 rect(`focus-${i}`, { x: x - 39, y: y - 24, width: 78, height: 48, rx: 6, fill: 'none', stroke: focus ? DASH : 'none', 'stroke-dasharray': '4 3' });
-                text(`slot-idx-${i}`, { x: x + 36, y: y - 20, 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
+                text(`slot-idx-${i}`, { x: x + 42, y: y - 20, 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
               }
-              text('root-note', { x: 452 - 44, y: 182, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length ? 'heap[0]：次数最少' : '');
+              const settled = state.heap.every((e, i) => i === 0 || !less(e, state.heap[(i - 1) >> 1]));
+              text('root-note', { x: 452 - 44, y: 182, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length && settled ? 'heap[0]：次数最少' : '');
 
               // ranked by frequency: every value compared so far
               const compared = state.count.slice(0, state.compared).map(([num, freq], order) => ({ num, freq, order })).sort((a, b) => b.freq - a.freq || a.order - b.order);

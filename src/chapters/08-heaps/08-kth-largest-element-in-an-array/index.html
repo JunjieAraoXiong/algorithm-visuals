@@ -150,7 +150,7 @@
               const needUp = i > 0 && x < heap[p].v;
               state.focus = i > 0 ? [i, p] : [i];
               add(['h-size', 'h-push'], `heappush ${x}`, `len(heap) = ${i} < k = ${k}  →  heappush(heap, ${x})`,
-                `堆里只有 ${i} 个数，还没凑满 ${k} 个，${x} 一定先收下。heappush 先把它放到末尾 heap[${i}]${i === 0 ? '，它也是唯一的数，就是堆顶。' : needUp ? `，再和父节点 heap[${p}] = ${heap[p].v} 比：${x} 更小，要上浮。` : `，父节点 heap[${p}] = ${heap[p].v} ≤ ${x}，不用动。`}`);
+                `${i === 0 ? '堆是空的' : `堆里只有 ${i} 个数`}，还没凑满 ${k} 个，${x} 一定先收下。heappush 先把它放到末尾 heap[${i}]${i === 0 ? '，它也是唯一的数，就是堆顶。' : needUp ? `，再和父节点 heap[${p}] = ${heap[p].v} 比：${x} 更小，要上浮。` : `，父节点 heap[${p}] = ${heap[p].v} ≤ ${x}，不用动。`}`);
               while (i > 0) {
                 const parent = (i - 1) >> 1;
                 if (!(heap[i].v < heap[parent].v)) break;
@@ -208,7 +208,7 @@
           const l = 2 * i + 1;
           const r = l + 1;
           if (l >= heap.length) return null;
-          return r < heap.length && heap[r].v < heap[l].v ? r : l;
+          return r < heap.length && heap[r].v <= heap[l].v ? r : l;  // heapq picks the right child on a tie
         }
         const sortedDesc = values => [...values].sort((a, b) => b - a);
 
@@ -242,11 +242,11 @@
             const [b, e, s] = [g.bigger.length, g.equal.length, g.smaller.length];
             add(['q-pivot'], `pivot = ${pivot}`, `pivot = random.choice(nums)  # ${pivot}`, `随机挑一个数当 pivot。这个示例里选到了 ${pivot}（真实运行每次可能不同，结果一样）。下面按它把数分成三组。`);
             state.filled = ['bigger'];
-            add(['q-bigger'], `bigger：${b} 个`, `bigger = ${list(g.bigger.map(x => x.v))}`, b ? `比 ${pivot} 大的数有 ${b} 个。它们比其余所有数都大，所以正好占名次第 1 到第 ${b} 大（组内顺序不重要）。` : `没有比 ${pivot} 大的数，bigger 是空的：${pivot} 就是这些数里最大的。`);
+            add(['q-bigger'], `bigger：${b} 个`, `bigger = ${list(g.bigger.map(x => x.v))}`, b ? `比 ${pivot} 大的数有 ${b} 个。${b > 1 ? '它们' : '它'}比其余所有数都大，所以正好占${span(1, b)}${b > 1 ? '（组内顺序不重要）' : ''}。` : `没有比 ${pivot} 大的数，bigger 是空的：${pivot} 就是这些数里最大的。`);
             state.filled = ['bigger', 'equal'];
-            add(['q-equal'], `equal：${e} 个`, `equal = ${list(g.equal.map(x => x.v))}`, `等于 ${pivot} 的数有 ${e} 个，占名次第 ${b + 1}${e > 1 ? ` 到第 ${b + e}` : ''} 大。${e > 1 ? `重复的 ${pivot} 各占一个名次。` : ''}`);
+            add(['q-equal'], `equal：${e} 个`, `equal = ${list(g.equal.map(x => x.v))}`, `等于 ${pivot} 的数有 ${e} 个，占${span(b + 1, b + e)}。${e > 1 ? `重复的 ${pivot} 各占一个名次。` : ''}`);
             state.filled = ['bigger', 'equal', 'smaller'];
-            add(['q-smaller'], `smaller：${s} 个`, `smaller = ${list(g.smaller.map(x => x.v))}`, s ? `比 ${pivot} 小的数有 ${s} 个，占最后的名次第 ${b + e + 1} 到第 ${b + e + s} 大。` : `没有比 ${pivot} 小的数，smaller 是空的。`);
+            add(['q-smaller'], `smaller：${s} 个`, `smaller = ${list(g.smaller.map(x => x.v))}`, s ? `比 ${pivot} 小的数有 ${s} 个，占最后的${span(b + e + 1, b + e + s)}。` : `没有比 ${pivot} 小的数，smaller 是空的。`);
             state.showK = true;
             const kept = name => state.row.filter(x => !g[name].some(y => y.id === x.id)).map(x => x.v);
             if (state.k <= b) {
@@ -261,7 +261,7 @@
             }
             if (state.k <= b + e) {
               state.pick = 'equal';
-              add(['q-if', 'q-elif'], `k = ${state.k} 在 equal 里`, `k = ${state.k} > ${b}；k <= ${b} + ${e} = ${b + e}  →  True`, `bigger 只占到名次 ${b}，equal 占${span(b + 1, b + e)}，第 ${state.k} 名在其中。equal 里每个数都等于 ${pivot}，所以答案就是 ${pivot}。`);
+              add(['q-if', 'q-elif'], `k = ${state.k} 在 equal 里`, `k = ${state.k} > ${b}；k <= ${b} + ${e} = ${b + e}  →  True`, `${b ? `bigger 只占到名次 ${b}` : 'bigger 是空的'}，equal 占${span(b + 1, b + e)}，第 ${state.k} 名在其中。equal 里每个数都等于 ${pivot}，所以答案就是 ${pivot}。`);
               state.result = pivot;
               add(['q-return'], `返回 ${pivot}`, `return pivot  # ${pivot}`, `第 ${config.k} 大是 ${pivot}。总共只做了 ${round + 1} 轮分组，从来没有把数组排好序。`);
               return frames;
@@ -349,7 +349,8 @@
               const leftKid = i % 2 === 1;
               text(`slot-idx-${i}`, { x: leftKid ? x - 24 : x + 24, y: y - 18, 'text-anchor': leftKid ? 'end' : 'start', 'font-size': 10, class: 'mono', fill: MUTED }, `[${i}]`);
             }
-            text('root-note', { x: 175 - 30, y: 196, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length ? (state.heap.length === state.k ? `heap[0] = 第 ${state.k} 大` : 'heap[0] = 最小') : '');
+            const settled = state.heap.every((e, i) => i === 0 || state.heap[(i - 1) >> 1].v <= e.v);
+            text('root-note', { x: 175 - 30, y: 196, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, state.heap.length && settled ? (state.heap.length === state.k ? `目前第 ${state.k} 大` : 'heap[0] = 最小') : '');
 
             // heap array view
             text('arr-title', { x: 384 - 22, y: 150, 'font-size': 13, fill: MUTED }, '同一个堆的数组形式');
@@ -456,12 +457,9 @@
             const i = state.row.findIndex(e => e.id === state.pivotId);
             out['label:pivot'] = { x: rowX(n, i), y: 0 };
           }
-          if (state.showK && layout) {
-            const b = state.groups.bigger.length, e = state.groups.equal.length;
-            const k = state.k;
-            const name = k <= b ? 'bigger' : k <= b + e ? 'equal' : 'smaller';
-            const j = name === 'bigger' ? k - 1 : name === 'equal' ? k - b - 1 : k - b - e - 1;
-            out['label:k'] = { x: layout[name].slot(j), y: 0 };
+          if (state.showK && layout && state.pick) {
+            const name = state.pick;
+            out['label:k'] = { x: layout[name].left + layout[name].width / 2, y: 0 };
           }
           return out;
         }
