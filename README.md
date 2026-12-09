@@ -163,6 +163,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Find All Words on a Board / 在网格中找出所有单词](https://junjiearaoxiong.github.io/algorithm-visuals/find-all-words-on-a-board/)
 - [Map Sum Pairs / 键值映射前缀和](https://junjiearaoxiong.github.io/algorithm-visuals/map-sum-pairs/)
 - [Search Suggestions System / 搜索推荐系统](https://junjiearaoxiong.github.io/algorithm-visuals/search-suggestions-system/)
+- [Design File System / 设计文件系统](https://junjiearaoxiong.github.io/algorithm-visuals/design-file-system/)
 
 ### 13 · Graphs / 图
 
