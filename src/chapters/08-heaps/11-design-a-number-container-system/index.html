@@ -3,16 +3,462 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Design a Number Container System 设计数字容器系统：index_number 记下每个下标现在存的数，number_indices 为每个数保留一个下标最小堆；change 只推入新条目，旧条目留在堆里过期（延迟删除），find 弹掉过期的堆顶后读 heap[0]。逐帧演示 LeetCode 示例 1、重复条目和清空到 -1。" />
     <title>Design a Number Container System · Algorithm Visuals</title>
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
+    <style>
+      .problem { max-width: 900px; margin: 0 3px 12px; color: #41413e; }
+      .problem span { display: block; margin-top: 3px; color: #555; }
+      .step-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; min-height: 26px; margin: 8px 3px 0; color: #555; font: 12px/1.5 monospace; }
+      .step-picker { margin-left: auto; }
+      .stage { overflow: hidden; padding: 6px 0 8px; border-bottom: 1px solid #b7b7b1; touch-action: pan-y; }
+      .stage svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+      .stage text { font-family: Arial, Helvetica, sans-serif; }
+      .stage .mono { font-family: monospace; }
+      .state-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 3px; }
+      .metrics, .calls { min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid #b7b7b1; }
+      .metrics { display: grid; gap: 5px; align-content: start; font: 12px/1.5 monospace; }
+      .metrics div { display: flex; justify-content: space-between; gap: 10px; }
+      .metrics dt { color: #555; white-space: nowrap; }
+      .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
+      .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
+      .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid #b7b7b1; }
+      .section h2 { margin: 0 0 8px; font-size: 20px; }
+      .section-intro { max-width: 900px; color: #555; }
+      .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+      .paper-card { min-width: 0; padding: 12px; border: 1px solid #b7b7b1; }
+      .paper-card strong { font: 13px/1.4 monospace; }
+      .paper-card p { margin: 8px 0 0; }
+    </style>
   </head>
   <body>
-    <main>
+    <main id="nc-lab">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
       <header class="heading"><div><h1>Design a Number Container System · 设计数字容器系统</h1></div></header>
-      <p>Placeholder: this visual is being built.</p>
+      <p class="problem">Design a system with <code>NumberContainers()</code>, <code>change(index, number)</code>, which fills the container at <code>index</code> with <code>number</code> (replacing whatever was there), and <code>find(number)</code>, which returns the smallest index currently filled with <code>number</code>, or <code>-1</code> if none is.<span lang="zh-CN">LeetCode 2349。示例 1：find(10) → -1；change(2, 10)、change(1, 10)、change(3, 10)、change(5, 10) 后 find(10) → 1；change(1, 20) 后 find(10) → 2。1 ≤ index, number ≤ 10^9，change 和 find 合计最多调用 10^5 次。</span></p>
+
+      <div class="learning-layout" data-learning-layout>
+        <section class="animation-panel" data-animation-panel aria-label="数字容器系统逐步执行">
+          <label class="settings">示例 <select data-case aria-label="示例"></select></label>
+          <div class="controls">
+            <button type="button" data-action="previous">← 上一步</button>
+            <output data-count></output>
+            <button type="button" data-action="next">下一步 →</button>
+            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+          </div>
+          <div class="step-meta"><span data-phase></span></div>
+          <div class="stage" data-stage tabindex="0" aria-label="数字容器系统执行状态">
+            <svg data-scene viewBox="0 0 522 420" role="img" aria-label="左边是调用顺序，虚线框是当前调用；右上是 index_number 表，每个下标现在存的数；中间是 number_indices，每个数对应一个下标最小堆，虚线灰色的条目已过期；右下是当前这个数的堆的树形，堆顶是最小下标"></svg>
+          </div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="state-grid">
+            <dl class="metrics">
+              <div><dt>len(index_number)</dt><dd data-value="a"></dd></div>
+              <div><dt>堆里的条目总数</dt><dd data-value="b"></dd></div>
+              <div><dt>其中过期的</dt><dd data-value="c"></dd></div>
+            </dl>
+            <div class="calls"><strong>过期条目（还在堆里，没弹出）</strong><p data-side></p></div>
+          </div>
+        </section>
+
+        <aside class="code-panel" data-code-panel aria-labelledby="nc-code-title">
+          <h2 id="nc-code-title">完整 Python 代码</h2>
+          <p class="code-status" data-code-status></p>
+          <pre data-code-scroll tabindex="0" aria-label="NumberContainers 的完整 Python 实现"><code><span class="code-line">import heapq</span><span class="code-line">from collections import defaultdict</span><span class="code-line"> </span><span class="code-line"> </span><span class="code-line">class NumberContainers:</span><span class="code-line" data-source-key="init-sig">    def __init__(self):</span><span class="code-line">        # Part 1. State that survives between calls</span><span class="code-line" data-source-key="init-map">        self.index_number = {}  # index -&gt; number stored there now</span><span class="code-line" data-source-key="init-heaps">        self.number_indices = defaultdict(list)  # number -&gt; min heap of indices</span><span class="code-line"> </span><span class="code-line" data-source-key="ch-sig">    def change(self, index: int, number: int) -&gt; None:</span><span class="code-line">        # Part 2. Overwrite the index, push it into the new number's heap</span><span class="code-line" data-source-key="ch-set">        self.index_number[index] = number</span><span class="code-line" data-source-key="ch-push">        heapq.heappush(self.number_indices[number], index)</span><span class="code-line">        # The old number's heap keeps index as a stale entry</span><span class="code-line"> </span><span class="code-line" data-source-key="f-sig">    def find(self, number: int) -&gt; int:</span><span class="code-line">        # Part 3. Pop stale tops until heap[0] still holds number</span><span class="code-line" data-source-key="f-heap">        heap = self.number_indices[number]</span><span class="code-line" data-source-key="f-while">        while heap and self.index_number[heap[0]] != number:</span><span class="code-line" data-source-key="f-pop">            heapq.heappop(heap)</span><span class="code-line">        # Part 4. heap[0] is now the smallest valid index</span><span class="code-line" data-source-key="f-return">        return heap[0] if heap else -1</span></code></pre>
+        </aside>
+      </div>
+
+      <section class="section derivation" data-derivation aria-labelledby="nc-derive"><h2 id="nc-derive">From idea to code · 从思路到代码</h2>
+        <script type="application/json" data-derivation-steps>[
+{"phase": "idea", "title": "Restate: two calls, two lookup directions", "say": "`change(index, number)` writes or overwrites one container. `find(number)` asks for the smallest index that holds `number` right now. So I need index → number to know the truth about a container, and number → its indices, ordered, to answer `find`.", "ask": {"q": "Can an index be changed back to a number it held before?", "a": "Yes, any `change` is allowed at any time, and indices and numbers go up to 10^9, so I store them in dicts, not arrays."}, "points": ["Up to 10^5 calls in total, so each call has to be about O(log n); scanning all indices per `find` would be 10^10 in the worst case."]},
+{"phase": "idea", "title": "Brute force", "say": "Keep only `index_number` and scan it on every `find`.", "code": "class NumberContainers:\n    def __init__(self):\n        self.index_number = {}\n\n    def change(self, index: int, number: int) -> None:\n        self.index_number[index] = number\n\n    def find(self, number: int) -> int:\n        best = -1\n        for index, held in self.index_number.items():\n            if held == number and (best == -1 or index < best):\n                best = index\n        return best\n", "codeLabel": "Brute force", "points": ["`change` is O(1), but `find` is O(n) in the number of filled indices."]},
+{"phase": "choose", "title": "How do I keep each number's indices ordered?", "say": "The trouble is `change(1, 20)`: index 1 must leave number 10's group. Removing it from the middle of a heap is the expensive part.", "choices": [{"option": "Sorted list per number with `bisect`", "verdict": "no", "reason": "Insert and remove shift elements, O(k) per change."}, {"option": "SortedSet per number (`sortedcontainers`)", "verdict": "yes", "reason": "Remove the index from the old set and add it to the new one, O(log k) each; `find` reads `set[0]`. Clean, but it is a third-party package."}, {"option": "Min heap per number with lazy deletion", "verdict": "yes", "reason": "Only standard library. `change` just pushes; stale entries stay in the old heap and `find` pops them when they reach the top. This is the version I code."}]},
+{"phase": "code", "title": "Plan as comments", "codeLabel": "Python", "fresh": true, "say": "Four Parts: state, change, the stale-top loop, the return.", "code": "import heapq\nfrom collections import defaultdict\n\n\nclass NumberContainers:\n    def __init__(self):\n        # Part 1. index -> number now; number -> min heap of indices\n\n    def change(self, index: int, number: int) -> None:\n        # Part 2. Overwrite the index, push it into the new number's heap\n\n    def find(self, number: int) -> int:\n        # Part 3. Pop stale tops until heap[0] still holds number\n        # Part 4. heap[0] is now the smallest valid index\n"},
+{"phase": "code", "title": "Fill in the four Parts", "say": "`change` never searches the old heap. `find` trusts a heap entry only after checking it against `index_number`.", "notes": [{"match": "self.index_number[index] = number", "note": "This single write is what makes the old heap's entry stale; nothing else has to change."}, {"match": "while heap and self.index_number[heap[0]] != number:", "note": "Validity is checked against the current truth, so an entry that went stale and later became true again counts as valid, and duplicates are harmless."}, {"match": "heapq.heappop(heap)", "note": "Safe: if this index ever holds `number` again, that `change` pushes it again."}, {"match": "return heap[0] if heap else -1", "note": "Every entry is ≥ heap[0], so the first valid top is the smallest valid index."}], "code": "import heapq\nfrom collections import defaultdict\n\n\nclass NumberContainers:\n    def __init__(self):\n        # Part 1. State that survives between calls\n        self.index_number = {}  # index -> number stored there now\n        self.number_indices = defaultdict(list)  # number -> min heap of indices\n\n    def change(self, index: int, number: int) -> None:\n        # Part 2. Overwrite the index, push it into the new number's heap\n        self.index_number[index] = number\n        heapq.heappush(self.number_indices[number], index)\n        # The old number's heap keeps index as a stale entry\n\n    def find(self, number: int) -> int:\n        # Part 3. Pop stale tops until heap[0] still holds number\n        heap = self.number_indices[number]\n        while heap and self.index_number[heap[0]] != number:\n            heapq.heappop(heap)\n        # Part 4. heap[0] is now the smallest valid index\n        return heap[0] if heap else -1\n"},
+{"phase": "test", "title": "Dry run Example 1", "say": "After four changes, `number_indices[10] = [1, 2, 3, 5]` and `find(10)` returns 1 with no pops. `change(1, 20)` sets `index_number[1] = 20` and pushes 1 into `number_indices[20]`; the 1 in heap 10 stays. The next `find(10)` sees `index_number[1] = 20 != 10`, pops 1, then sees `index_number[2] = 10` and returns 2.", "focus": ["while heap and self.index_number[heap[0]] != number:", "heapq.heappop(heap)", "return heap[0] if heap else -1"]},
+{"phase": "test", "title": "Edge cases", "say": "`find` on a number never seen: `defaultdict` creates an empty list and the answer is -1. An index changed away and back has two entries in the same heap; both say something true while it holds the number, and both get popped once it leaves. A `find` can pop every entry and return -1.", "focus": ["heap = self.number_indices[number]"]},
+{"phase": "wrap", "title": "Complexity and the trade-off", "say": "Let c be the number of `change` calls. Each `change` pushes once: O(log c). Each entry is popped at most once over the whole run, so all pops together cost O(c log c), and each `find` is amortized O(log c). Space is O(c), because stale entries stay until they surface.", "ask": {"q": "Why not a SortedSet per number?", "a": "It removes the index eagerly, so memory stays at one entry per filled index and every call is worst-case O(log n), not amortized. It needs `sortedcontainers`; the heap version needs only the standard library and is shorter."}}
+]</script>
+      </section>
+      <section class="section" aria-labelledby="nc-why"><h2 id="nc-why">为什么 index_number[heap[0]] != number 就是正确的过期判断</h2><p class="section-intro">堆里的条目 <code>i</code> 只表示“下标 i 曾经被推进这个数的堆”。它现在是否有效，不存在堆里，而是每次拿真相 <code>index_number[i]</code> 现查：等于 <code>number</code> 就有效，不等就过期。所以 change 不用碰旧堆；一个下标改走又改回来，旧条目也会自动重新有效。</p><div class="card-grid"><article class="paper-card"><strong>重复条目无害</strong><p>下标 3 改走再改回 5，堆 5 里有两个 3。只要 3 现在存 5，两份都说“3 存 5”，都是真的，find 返回 3 不会错；3 改走以后，两份都会过期，各自浮到堆顶时被同一个检查弹掉。</p></article><article class="paper-card"><strong>弹出是安全的</strong><p>弹出的下标 <code>i</code> 此刻不存 <code>number</code>。它以后要重新存 <code>number</code>，只能通过 <code>change(i, number)</code>，而那次调用会再把 <code>i</code> 推进堆里。所以弹掉的条目不会让将来的 find 漏答案。</p></article><article class="paper-card"><strong>只清理堆顶就够了</strong><p>堆里每个条目都 ≥ heap[0]。堆顶有效时，它就是有效下标里最小的；更深处的过期条目挡不住答案，留到它们浮上来再弹。</p></article><article class="paper-card"><strong>和 SortedSet 的取舍</strong><p>每个数一个 SortedSet：change 时把下标从旧集合删掉、加进新集合，每次调用最坏 O(log n)，内存只占已存下标数。代价是要 <code>sortedcontainers</code> 这个第三方包。堆版本只用标准库，更短，但时间是均摊的，过期条目在被弹出前一直占内存。</p></article></div></section>
+      <section class="section" aria-labelledby="nc-cost"><h2 id="nc-cost">复杂度</h2><p class="section-intro">设 c 为 change 的调用次数，m 为某个堆的长度（m ≤ c）。</p><div class="card-grid"><article class="paper-card"><strong>Time · change O(log c)，find 均摊 O(log c)</strong><p>change 是一次字典写入 O(1) 加一次 heappush O(log m)。find 每弹一次 O(log m)，但每个条目只被推入一次，所以整个运行中所有 find 的弹出合计最多 c 次，总计 O(c log c)；不弹的部分每次 O(1)。</p></article><article class="paper-card"><strong>Space · O(c)</strong><p>index_number 最多 c 个键；所有堆的条目合计最多 c 个，因为过期条目要等浮上堆顶才删。SortedSet 版本可以把它压到“已存下标数”。</p></article></div></section>
+      <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../design-a-food-rating-system/">设计食物评分系统（同样的延迟删除）</a><a href="../stock-price-fluctuation/">股票价格波动</a><a href="../design-movie-rental-system/">设计电影租借系统</a><a href="../kth-largest-element-in-an-array/">数组中的第 K 个最大元素</a><a href="../lru-cache/">LRU 缓存</a><a href="../?chapter=heaps">Heaps 章节</a><a href="../">返回目录</a></nav>
     </main>
+
     <script src="../assets/core.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const root = document.querySelector('#nc-lab');
+        const $ = selector => root.querySelector(selector);
+        const stage = $('[data-stage]');
+        const svg = $('[data-scene]');
+        const scene = AlgorithmVisualCore.createSvgScene(svg);
+        const motion = AlgorithmVisualCore.createMotionController();
+        const clone = value => JSON.parse(JSON.stringify(value));
+        scene.defineMarker('nc-ref', { fill: '#555' });
+        scene.defineMarker('nc-link', { fill: '#333' });
+
+        const INK = '#272727';
+        const MUTED = '#555';
+        const FAINT = '#999';
+        const RULE = '#b7b7b1';
+        const PAPER = '#fffdf8';
+        const DASH = '#777';
+        const KEPT = '#e9e5d9';
+        const EDGE = '#333';
+
+        const cases = {
+          ex1: { calls: [['init'], ['find', 10], ['change', 2, 10], ['change', 1, 10], ['change', 3, 10], ['change', 5, 10], ['find', 10], ['change', 1, 20], ['find', 10]] },
+          dup: { calls: [['init'], ['change', 3, 5], ['change', 6, 5], ['change', 3, 8], ['change', 3, 5], ['find', 5], ['change', 3, 8], ['change', 6, 8], ['find', 5], ['find', 8]] },
+          back: { calls: [['init'], ['change', 2, 7], ['change', 4, 7], ['change', 2, 9], ['find', 7], ['change', 2, 7], ['find', 7], ['find', 9]] }
+        };
+        const CASE_LABELS = [
+          ['ex1', '示例 1（LeetCode）：find(10) → -1，… → 1，… → 2'],
+          ['dup', '示例 2：下标 3 改走又改回，有重复条目，find 弹空返回 -1'],
+          ['back', '示例 3：被弹出的下标又 change 回来']
+        ];
+        const list = values => `[${values.join(', ')}]`;
+        const callText = c => c[0] === 'init' ? 'NumberContainers()' : c[0] === 'change' ? `change(${c[1]}, ${c[2]})` : `find(${c[1]})`;
+
+        // Python heapq on entries ordered by .idx (ties keep heapq's exact behavior).
+        function siftDown(heap, start, pos) {
+          const item = heap[pos];
+          while (pos > start) {
+            const parent = (pos - 1) >> 1;
+            if (item.idx < heap[parent].idx) { heap[pos] = heap[parent]; pos = parent; continue; }
+            break;
+          }
+          heap[pos] = item;
+        }
+        function siftUp(heap, pos) {
+          const end = heap.length, start = pos, item = heap[pos];
+          let child = 2 * pos + 1;
+          while (child < end) {
+            const right = child + 1;
+            if (right < end && !(heap[child].idx < heap[right].idx)) child = right;
+            heap[pos] = heap[child];
+            pos = child;
+            child = 2 * pos + 1;
+          }
+          heap[pos] = item;
+          siftDown(heap, start, pos);
+        }
+        const heappush = (heap, item) => { heap.push(item); siftDown(heap, 0, heap.length - 1); };
+        function heappop(heap) {
+          const last = heap.pop();
+          if (!heap.length) return last;
+          const top = heap[0];
+          heap[0] = last;
+          siftUp(heap, 0);
+          return top;
+        }
+
+        const isStale = (state, num, entry) => state.map[entry.idx] !== num;
+        const staleEntries = state => state.heaps.flatMap(h => h.entries.filter(e => isStale(state, h.num, e)).map(e => ({ num: h.num, idx: e.idx })));
+
+        function buildFrames(config) {
+          const frames = [];
+          const state = { calls: config.calls.map(c => ({ text: callText(c), result: null })), cur: 0, map: {}, heaps: [], focusNum: null, heapVar: false, focus: {}, popped: [], result: null };
+          let nextId = 0;
+          const add = (keys, label, line, text) => frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
+          const heapOf = num => {
+            let h = state.heaps.find(x => x.num === num);
+            if (!h) { h = { num, entries: [] }; state.heaps.push(h); }
+            return h;
+          };
+          const idxs = h => list(h.entries.map(e => e.idx));
+
+          config.calls.forEach((c, ci) => {
+            Object.assign(state, { cur: ci, focus: {}, popped: [], heapVar: false, result: null });
+            if (c[0] === 'init') {
+              state.focusNum = null;
+              add(['init-map', 'init-heaps'], 'NumberContainers()', 'NumberContainers()  # index_number = {}，number_indices = {}',
+                '两张表都从空开始。index_number 按下标查它现在存的数（下标 → 数）；number_indices 按数查一个下标最小堆，堆里是被推进来过的下标，堆顶最小。');
+              return;
+            }
+            if (c[0] === 'change') {
+              const [, index, number] = c;
+              const old = state.map[index];
+              state.map[index] = number;
+              state.focusNum = number;
+              const oldHeap = old !== undefined && old !== number ? state.heaps.find(h => h.num === old) : null;
+              const target = state.heaps.find(h => h.num === number);
+              const revived = target ? target.entries.filter(e => e.idx === index).map(e => e.id) : [];
+              state.focus = { mapIdx: index, oldNum: old, entryIds: [...(oldHeap ? oldHeap.entries.filter(e => e.idx === index).map(e => e.id) : []), ...revived] };
+              let text;
+              if (old === undefined) text = `下标 ${index} 之前是空的，现在存 ${number}。index_number 记录的永远是“现在”，find 靠它判断堆里的条目还算不算数。`;
+              else if (old === number) text = `下标 ${index} 本来就存 ${number}，值不变。`;
+              else text = `下标 ${index} 原来存 ${old}，改成 ${number}。number_indices[${old}] 里的 ${index} 不去删（在堆中间找它要 O(m)），它就此过期：index_number[${index}] 已经不等于 ${old}。`;
+              if (revived.length && old !== number) text += `另外，number_indices[${number}] 里以前过期的 ${index} 又变回有效：是否过期不存下来，每次拿 index_number 现查。`;
+              add(['ch-set'], `change(${index}, ${number})：写入`, `change(${index}, ${number})：self.index_number[${index}] = ${number}`, text);
+
+              const h = heapOf(number);
+              const entry = { id: nextId++, idx: index };
+              heappush(h.entries, entry);
+              state.focus = { entryIds: [entry.id] };
+              const copies = h.entries.filter(e => e.idx === index).length;
+              const top = h.entries[0];
+              let pushText = `把下标 ${index} 推进数 ${number} 的最小堆，O(log m)。`;
+              pushText += top.id === entry.id && h.entries.length > 1 ? `${index} 比堆里其他下标都小，上浮到堆顶。` : h.entries.length === 1 ? `这是数 ${number} 的第一个条目，也就是堆顶。` : `堆顶仍是 ${top.idx}。`;
+              if (copies > 1) pushText += `堆里现在有 ${copies} 个 ${index}，重复没关系：它们都说“下标 ${index} 存 ${number}”，现在这是真的。`;
+              add(['ch-push'], `heappush ${index}`, `heapq.heappush(self.number_indices[${number}], ${index})  # ${idxs(h)}`, pushText);
+              return;
+            }
+            const number = c[1];
+            const existed = state.heaps.some(h => h.num === number);
+            const h = heapOf(number);
+            state.focusNum = number;
+            state.heapVar = true;
+            const staleNow = h.entries.filter(e => isStale(state, number, e)).length;
+            add(['f-heap'], `find(${number})`, `find(${number})：heap = self.number_indices[${number}]  # ${idxs(h)}`,
+              existed
+                ? `heap 指向数 ${number} 的堆本身（不是拷贝，下面的弹出会直接改它）。堆里 ${h.entries.length} 个条目，${staleNow ? `其中 ${staleNow} 个过期` : '目前都有效'}。`
+                : `数 ${number} 从没出现过。defaultdict 当场建一个空列表，heap 指向它。`);
+            for (;;) {
+              if (!h.entries.length) {
+                state.focus = {};
+                add(['f-while'], '堆空 → 停', 'while heap  →  heap = []，False', `堆已经空了：没有任何下标现在存着 ${number}。`);
+                break;
+              }
+              const top = h.entries[0];
+              const held = state.map[top.idx];
+              state.focus = { mapIdx: top.idx, entryIds: [top.id] };
+              if (held !== number) {
+                add(['f-while'], `堆顶 ${top.idx} 过期`, `heap[0] = ${top.idx}；index_number[${top.idx}] = ${held} != ${number}  →  True`,
+                  `堆顶 ${top.idx} 是最小的候选，但下标 ${top.idx} 现在存的是 ${held}，不是 ${number}。这个条目过期了，不能当答案，弹掉。`);
+                const popped = heappop(h.entries);
+                state.popped = [popped.id];
+                state.focus = {};
+                const again = h.entries.some(e => e.idx === popped.idx);
+                add(['f-pop'], `弹出 ${popped.idx}`, `heapq.heappop(heap)  # 弹出 ${popped.idx}，heap = ${idxs(h)}`,
+                  `弹出过期的 ${popped.idx}，O(log m)。这是安全的：下标 ${popped.idx} 以后要重新存 ${number}，只能靠 change(${popped.idx}, ${number})，那次调用会把它再推进来。${again ? `堆里还有一个 ${popped.idx}，它浮上堆顶时会被同一个检查弹掉。` : ''}${h.entries.length ? `新堆顶是 ${h.entries[0].idx}，回到 while 再检查。` : '堆空了，回到 while。'}`);
+                state.popped = [];
+                continue;
+              }
+              const deeper = h.entries.filter(e => isStale(state, number, e)).length;
+              const dupes = h.entries.filter(e => e.idx === top.idx).length;
+              add(['f-while'], `堆顶 ${top.idx} 有效`, `heap[0] = ${top.idx}；index_number[${top.idx}] = ${number} == ${number}  →  False`,
+                `下标 ${top.idx} 现在确实存 ${number}，有效，停止弹出。${dupes > 1 ? `堆里有 ${dupes} 个 ${top.idx}，都说同一件真事，不影响答案。` : ''}${deeper ? `更深处还有 ${deeper} 个过期条目，它们都 ≥ 堆顶，挡不住答案，留到浮上堆顶再弹。` : ''}`);
+              break;
+            }
+            const result = h.entries.length ? h.entries[0].idx : -1;
+            state.calls[ci].result = result;
+            state.result = result;
+            state.focus = h.entries.length ? { entryIds: [h.entries[0].id], strong: true } : {};
+            add(['f-return'], `返回 ${result}`, `return heap[0] if heap else -1  # ${result}`,
+              result === -1 ? `heap 为空，返回 -1。` : `返回 ${result}：每个条目都 ≥ heap[0]，所以它是现在存着 ${number} 的下标里最小的。`);
+          });
+          return frames;
+        }
+
+        // ---------- Drawing ----------
+        const roundedRect = (x, y, w, h, r) => r ? `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z` : `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+        const withRect = el => ({ ...el, rect: (id, { x, y, width, height, rx = 0, ...rest }) => el.path(id, { d: roundedRect(x, y, width, height, rx), ...rest }) });
+        const lerp = (a, b, t) => a + (b - a) * t;
+
+        const CALL_Y = i => 46 + i * 24;
+        const MAP_TOP = 34, MAP_KEY_H = 22, MAP_VAL_H = 30;
+        const MX = i => 274 + i * 54;
+        const ROW_Y = r => 138 + r * 62;
+        const CELL_W = 42, CELL_H = 34;
+        const AX = j => 272 + j * 50;
+        const TREE_TOP = 272;
+        const TREE = [[360, 302], [300, 350], [420, 350], [270, 396], [330, 396], [390, 396], [450, 396]];
+        const sortedIdx = state => Object.keys(state.map).map(Number).sort((a, b) => a - b);
+
+        function tokens(state) {
+          const out = {};
+          sortedIdx(state).forEach((idx, i) => { out[`m:${idx}`] = { x: MX(i), y: MAP_TOP + MAP_KEY_H + MAP_VAL_H / 2 }; });
+          state.heaps.forEach((h, r) => h.entries.forEach((e, j) => {
+            out[`a:${e.id}`] = { x: AX(j), y: ROW_Y(r) + CELL_H / 2, idx: e.idx, num: h.num, id: e.id, kind: 'a', n: h.entries.length };
+            if (h.num === state.focusNum && j < TREE.length) out[`t:${e.id}`] = { x: TREE[j][0], y: TREE[j][1], idx: e.idx, num: h.num, id: e.id, kind: 't', left: j % 2 === 1, n: Math.min(h.entries.length, TREE.length) };
+          }));
+          if (state.heapVar) {
+            const r = state.heaps.findIndex(h => h.num === state.focusNum);
+            const n = state.heaps[r].entries.length;
+            const end = n ? AX(n - 1) + CELL_W / 2 : 274;
+            out['label:heap'] = { x: end + 14, y: ROW_Y(r) + CELL_H / 2 };
+          }
+          return out;
+        }
+
+        function draw(state, anim) {
+          scene.update(raw => {
+            const el = withRect(raw);
+            const { path, text, rect, circle } = el;
+            const to = tokens(state);
+            const from = anim?.from || {};
+            const t = anim ? anim.t : 1;
+            const focus = state.focus || {};
+            const focusIds = new Set(focus.entryIds || []);
+
+            // calls in order
+            text('calls-title', { x: 12, y: 22, 'font-size': 12, fill: MUTED }, '调用顺序');
+            state.calls.forEach((call, i) => {
+              const y = CALL_Y(i);
+              const current = i === state.cur;
+              const done = i < state.cur || (current && call.result !== null);
+              rect(`call-box-${i}`, { x: 6, y: y - 16, width: 156, height: 22, rx: 3, fill: 'none', stroke: current ? INK : 'none', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
+              text(`call-${i}`, { x: 12, y, 'font-size': 12, class: 'mono', fill: i > state.cur ? FAINT : INK }, call.text);
+              text(`call-out-${i}`, { x: 156, y, 'text-anchor': 'end', 'font-size': 12, class: 'mono', fill: INK }, done && call.result !== null ? `→ ${call.result}` : '');
+            });
+            path('divider', { d: 'M168 10 L168 412', stroke: RULE, 'stroke-width': 1, fill: 'none' });
+
+            // index_number: key -> value table
+            text('map-title', { x: 176, y: 22, 'font-size': 12, fill: MUTED }, 'index_number：下标 → 它现在存的数');
+            text('map-key-label', { x: 176, y: MAP_TOP + 15, 'font-size': 11, class: 'mono', fill: MUTED }, 'index');
+            text('map-val-label', { x: 176, y: MAP_TOP + MAP_KEY_H + 20, 'font-size': 11, class: 'mono', fill: MUTED }, 'number');
+            const keys = sortedIdx(state);
+            if (!keys.length) text('map-empty', { x: 254, y: MAP_TOP + MAP_KEY_H + 20, 'font-size': 13, class: 'mono', fill: MUTED }, '{}');
+            keys.forEach(idx => {
+              const target = to[`m:${idx}`];
+              const start = anim && from[`m:${idx}`] ? from[`m:${idx}`] : target;
+              const x = lerp(start.x, target.x, t);
+              const isFocus = focus.mapIdx === idx;
+              rect(`map-key-${idx}`, { x: x - 24, y: MAP_TOP, width: 48, height: MAP_KEY_H, fill: 'none', stroke: RULE, 'stroke-width': 1 });
+              text(`map-keyv-${idx}`, { x, y: MAP_TOP + 15, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: MUTED }, String(idx));
+              rect(`map-cell-${idx}`, { x: x - 24, y: MAP_TOP + MAP_KEY_H, width: 48, height: MAP_VAL_H, fill: PAPER, stroke: INK, 'stroke-width': isFocus ? 2.2 : 1 });
+              text(`map-val-${idx}`, { x, y: MAP_TOP + MAP_KEY_H + 20, 'text-anchor': 'middle', 'font-size': 15, fill: INK }, String(state.map[idx]));
+              rect(`map-focus-${idx}`, { x: x - 29, y: MAP_TOP + MAP_KEY_H - 5, width: 58, height: MAP_VAL_H + 10, rx: 4, fill: 'none', stroke: isFocus ? DASH : 'none', 'stroke-dasharray': '4 3' });
+              const note = isFocus && focus.oldNum !== undefined && focus.oldNum !== null && focus.oldNum !== state.map[idx] ? `原来 ${focus.oldNum}` : isFocus && focus.oldNum === undefined && state.calls[state.cur].text.startsWith('change') ? '新下标' : '';
+              text(`map-note-${idx}`, { x, y: MAP_TOP + MAP_KEY_H + MAP_VAL_H + 18, 'text-anchor': 'middle', 'font-size': 11, fill: MUTED }, note);
+            });
+
+            // number_indices: number -> min heap (array form)
+            text('heaps-title', { x: 176, y: 120, 'font-size': 12, fill: MUTED }, 'number_indices：数 → 下标的最小堆（数组形式）');
+            if (!state.heaps.length) text('heaps-empty', { x: 176, y: 158, 'font-size': 13, class: 'mono', fill: MUTED }, '{}');
+            state.heaps.forEach((h, r) => {
+              const y = ROW_Y(r);
+              const active = h.num === state.focusNum;
+              rect(`key-${h.num}`, { x: 176, y, width: 46, height: CELL_H, rx: 3, fill: PAPER, stroke: INK, 'stroke-width': active ? 2 : 1 });
+              text(`keyv-${h.num}`, { x: 199, y: y + 22, 'text-anchor': 'middle', 'font-size': 15, fill: INK }, String(h.num));
+              path(`link-${h.num}`, { d: `M224 ${y + CELL_H / 2} L244 ${y + CELL_H / 2}`, stroke: EDGE, 'stroke-width': 1.3, fill: 'none', 'marker-end': 'url(#nc-link)' });
+              text(`heap-empty-${h.num}`, { x: 254, y: y + 22, 'font-size': 14, class: 'mono', fill: MUTED }, h.entries.length ? '' : '[]');
+            });
+
+            const drawEntry = (key, tok, x, y, opacity, popped) => {
+              const stale = popped || state.map[tok.idx] !== tok.num;
+              const inFocus = focusIds.has(tok.id);
+              const strong = inFocus && focus.strong;
+              if (tok.kind === 'a') {
+                rect(`tok-${key}`, { x: x - CELL_W / 2, y: y - CELL_H / 2, width: CELL_W, height: CELL_H, rx: 3, fill: stale ? PAPER : KEPT, stroke: stale ? DASH : INK, 'stroke-width': strong ? 2.6 : 1.1, 'stroke-dasharray': stale ? '4 3' : null, opacity });
+                rect(`ring-${key}`, { x: x - CELL_W / 2 - 5, y: y - CELL_H / 2 - 5, width: CELL_W + 10, height: CELL_H + 10, rx: 5, fill: 'none', stroke: inFocus && !popped ? DASH : 'none', 'stroke-dasharray': '4 3', opacity });
+                text(`stale-${key}`, { x, y: y + CELL_H / 2 + 14, 'text-anchor': 'middle', 'font-size': 10.5, fill: MUTED, opacity }, popped ? '弹出' : stale ? '过期' : '');
+              } else {
+                circle(`tok-${key}`, { cx: x, cy: y, r: 17, fill: stale ? PAPER : KEPT, stroke: stale ? DASH : INK, 'stroke-width': strong ? 2.6 : 1.2, 'stroke-dasharray': stale ? '4 3' : null, opacity });
+                circle(`ring-${key}`, { cx: x, cy: y, r: 23, fill: 'none', stroke: inFocus && !popped ? DASH : 'none', 'stroke-dasharray': '4 3', opacity });
+                text(`stale-${key}`, { x: tok.left ? x - 20 : x + 20, y: y - 14, 'text-anchor': tok.left ? 'end' : 'start', 'font-size': 10.5, fill: MUTED, opacity }, popped ? '弹出' : stale ? '过期' : '');
+              }
+              text(`tokv-${key}`, { x, y: y + 5.5, 'text-anchor': 'middle', 'font-size': 15, fill: stale ? MUTED : INK, opacity }, String(tok.idx));
+            };
+
+            // tree of the heap that the current call touches
+            const fr = state.heaps.findIndex(h => h.num === state.focusNum);
+            if (fr >= 0) {
+              const h = state.heaps[fr];
+              text('tree-title', { x: 176, y: TREE_TOP, 'font-size': 12, fill: MUTED }, `${state.heapVar ? 'heap = ' : ''}number_indices[${h.num}] 的树形：父 ≤ 子`);
+              for (let i = 1; i < Math.min(h.entries.length, TREE.length); i += 1) {
+                const [x1, y1] = TREE[(i - 1) >> 1];
+                const [x2, y2] = TREE[i];
+                const len = Math.hypot(x2 - x1, y2 - y1);
+                const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+                path(`edge-${i}`, { d: `M${x1 + ux * 18} ${y1 + uy * 18} L${x2 - ux * 18} ${y2 - uy * 18}`, stroke: EDGE, 'stroke-width': 1.2, fill: 'none' });
+              }
+              text('tree-root-note', { x: TREE[0][0] - 30, y: TREE[0][1] + 4, 'text-anchor': 'end', 'font-size': 11, fill: MUTED }, h.entries.length ? '堆顶 heap[0]' : '');
+              text('tree-empty', { x: TREE[0][0], y: TREE[0][1] + 5, 'text-anchor': 'middle', 'font-size': 13, fill: MUTED }, h.entries.length ? '' : '空堆');
+            }
+
+            for (const key of Object.keys(to)) {
+              if (key.startsWith('label') || key.startsWith('m:')) continue;
+              const tok = to[key];
+              // heappush appends at the end, then sifts up: a new entry starts in the last slot.
+              let start = tok;
+              let opacity = 1;
+              if (anim && !from[key]) {
+                opacity = Math.min(1, t * 2);
+                const pushed = !from[`a:${tok.id}`];
+                if (pushed) start = tok.kind === 'a' ? { x: AX(tok.n - 1), y: tok.y } : { x: TREE[tok.n - 1][0], y: TREE[tok.n - 1][1] };
+              } else if (anim) start = from[key];
+              drawEntry(key, tok, lerp(start.x, tok.x, t), lerp(start.y, tok.y, t), opacity, false);
+            }
+            if (anim) {
+              const popped = new Set(state.popped || []);
+              for (const key of Object.keys(from)) {
+                if (to[key] || key.startsWith('label') || key.startsWith('m:')) continue;
+                const f = from[key];
+                const isPop = popped.has(f.id);
+                drawEntry(key, f, f.x, f.y - (isPop ? 22 * t : 0), 1 - t, isPop);
+              }
+            }
+
+            if (to['label:heap']) {
+              const target = to['label:heap'];
+              const start = anim && from['label:heap'] ? from['label:heap'] : target;
+              const x = lerp(start.x, target.x, t), y = lerp(start.y, target.y, t);
+              rect('heap-var-box', { x: x + 14, y: y - 10, width: 44, height: 20, rx: 4, fill: PAPER, stroke: FAINT, 'stroke-width': 1 });
+              text('heap-var-text', { x: x + 36, y: y + 4, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', fill: INK }, 'heap');
+              path('heap-var-ref', { d: `M${x + 14} ${y} L${x - 8} ${y}`, stroke: MUTED, 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#nc-ref)' });
+            }
+
+            text('result-text', { x: 512, y: 410, 'text-anchor': 'end', 'font-size': 14, class: 'mono', fill: INK }, state.result !== null ? `返回 ${state.result}` : '');
+          });
+        }
+
+        function render({ frame, state, step, frames }) {
+          draw(state);
+          $('[data-phase]').textContent = frame.stepLabel;
+          const stale = staleEntries(state);
+          $('[data-value="a"]').textContent = String(Object.keys(state.map).length);
+          $('[data-value="b"]').textContent = String(state.heaps.reduce((sum, h) => sum + h.entries.length, 0));
+          $('[data-value="c"]').textContent = String(stale.length);
+          $('[data-side]').textContent = stale.length ? stale.map(s => `number_indices[${s.num}] 里的 ${s.idx}（${s.idx} 现在存 ${state.map[s.idx]}）`).join('；') : '无';
+          $('[data-expression]').textContent = frame.line;
+          $('[data-explanation]').textContent = frame.text;
+          stage.setAttribute('aria-label', `第 ${step + 1} / ${frames.length} 步。${frame.text}`);
+        }
+
+        const codeBlock = $('[data-code-scroll]');
+        const trace = AlgorithmVisualCore.createTrace({
+          root,
+          cloneState: clone,
+          motion,
+          onRender: render,
+          onBeforeStep: () => motion.cancel(),
+          onTransition: ({ beforeState, state }) => {
+            if (motion.reduced || !beforeState) return;
+            const from = tokens(beforeState);
+            draw(state, { from, t: 0 });
+            motion.tween({ duration: 400, update: t => draw(state, { from, t }), complete: () => draw(state) });
+          },
+          getCodeLines: () => [...codeBlock.querySelectorAll('[data-source-key]')],
+          getCodeScroll: () => codeBlock,
+          formatStepOption: (frame, index) => `${index + 1}. ${frame.stepLabel}`
+        });
+        window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
+
+        const select = $('[data-case]');
+        select.replaceChildren(...CASE_LABELS.map(([key, label]) => new Option(label, key)));
+        const requested = new URLSearchParams(location.search).get('case');
+        if (requested && requested in cases) select.value = requested;
+        const syncCaseUrl = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('case', select.value);
+          history.replaceState(history.state, '', url);
+        };
+        const install = initial => {
+          motion.cancel();
+          const frames = buildFrames(cases[select.value]);
+          if (initial) trace.setFrames(frames);
+          else trace.setFrames(frames, { initialStep: 0 });
+        };
+        select.addEventListener('change', () => { syncCaseUrl(); install(false); });
+        syncCaseUrl();
+        install(true);
+        window.__ncCases = { cases, buildFrames };
+      })();
+    </script>
   </body>
 </html>
