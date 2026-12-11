@@ -1,10 +1,11 @@
-/* Personal study progress: a completion checklist and a review list.
+/* Personal study progress for visuals and interview practice.
    Stored in this browser only (localStorage), with export/import so the
    learner can move it between devices. Lesson pages get two toggles beside
    the theme button; the catalog reads the same record to filter and badge. */
 (() => {
   'use strict';
   const KEY = 'algorithm-visuals:progress';
+  const lists = ['done', 'review', 'practiced'];
   const listeners = new Set();
   let memory = null; // used when an embed blocks storage
 
@@ -12,7 +13,7 @@
   const clean = value => {
     const pick = object => Object.fromEntries(Object.entries(object && typeof object === 'object' ? object : {})
       .filter(([slug, date]) => /^[a-z0-9-]+$/.test(slug) && typeof date === 'string'));
-    return {version: 1, done: pick(value?.done), review: pick(value?.review)};
+    return {version: 1, ...Object.fromEntries(lists.map(list => [list, pick(value?.[list])]))};
   };
   function read() {
     if (memory) return memory;
@@ -34,7 +35,7 @@
   function merge(incoming) {
     const record = read();
     const other = clean(incoming);
-    for (const list of ['done', 'review']) {
+    for (const list of lists) {
       for (const [slug, date] of Object.entries(other[list])) {
         if (!record[list][slug] || date < record[list][slug]) record[list][slug] = date;
       }
@@ -51,6 +52,7 @@
     isDone: slug => Boolean(read().done[slug]),
     inReview: slug => Boolean(read().review[slug]),
     toggleDone: (slug, on) => toggle('done', slug, on),
+    togglePracticed: (slug, on) => toggle('practiced', slug, on),
     toggleReview: (slug, on) => toggle('review', slug, on),
     merge,
     onChange: listener => { listeners.add(listener); return () => listeners.delete(listener); },
@@ -60,7 +62,7 @@
 
   // Lesson pages: <base>/<slug>/ with a step workspace or a design lesson.
   function lessonSlug() {
-    if (document.body.classList.contains('catalog-page')) return null;
+    if (document.body.matches('.catalog-page, .prep-page')) return null;
     const parts = location.pathname.split('/').filter(Boolean);
     const last = parts.at(-1) === 'index.html' ? parts.at(-2) : parts.at(-1);
     return last && /^[a-z0-9-]+$/.test(last) ? last : null;

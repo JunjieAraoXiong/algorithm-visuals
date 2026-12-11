@@ -2,6 +2,10 @@
 
 Interactive bilingual explanations for algorithm practice and system design, published at [Visual Library](https://junjiearaoxiong.github.io/algorithm-visuals/). Algorithm lessons pair a step-by-step diagram with synchronized source code. System design lessons build an architecture one decision at a time. Both support keyboard controls.
 
+## Study and interview practice
+
+Open 学习总览, 专题学习, or 面试题库 from the Visual Library. The question bank separates candidate accounts from practice variants and links back to related visuals. Progress and topic notes are stored in the current browser.
+
 ## Repository layout
 
 ```text

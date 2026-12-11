@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { themeColors, themePage, themePaletteCss } from './theme-palette.mjs';
+import { buildStudy } from './build-study.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(repositoryRoot, 'src');
@@ -265,7 +266,9 @@ for (const question of systemDesign) {
   fs.writeFileSync(page, themePage(readText(page), '../assets').replace('</head>', `${progressAssets('../assets')}</head>`));
 }
 
+const studyPages = buildStudy(outputRoot, questions, escapeHtml, fail);
 validateOutputLinks([
+  ...studyPages,
   path.join(outputRoot, 'index.html'),
   ...[...questions, ...systemDesign].map((question) => path.join(outputRoot, question.slug, 'index.html'))
 ]);
