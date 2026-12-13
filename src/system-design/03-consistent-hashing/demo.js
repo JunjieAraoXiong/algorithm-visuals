@@ -168,7 +168,8 @@
     const closeBefore = (token.position - previous.position + 360) % 360 < 8;
     const closeAfter = (next.position - token.position + 360) % 360 < 8;
     if (closeBefore || closeAfter) {
-      const offset = closeBefore && closeAfter ? 0 : closeBefore ? 3 : -3;
+      // Six degrees leaves space for the selected stroke on both ends of a cluster.
+      const offset = closeBefore && closeAfter ? 0 : closeBefore ? 6 : -6;
       insetAngles.set(token.id, token.position + offset);
     }
   }

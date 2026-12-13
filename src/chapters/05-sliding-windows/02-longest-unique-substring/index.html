@@ -258,7 +258,7 @@
           width 0.34s ease;
       }
       .window-band:after {
-        content: "unique window / 无重复窗口";
+        content: "window / 窗口";
         position: absolute;
         bottom: -20px;
         left: 50%;
@@ -847,6 +847,7 @@
               );
               w.leaving = null;
               w.left++;
+              w.duplicate = w.set.includes(ch) ? w.right : null;
               add(
                 "left-move",
                 "left += 1",
@@ -932,7 +933,7 @@
           );
           while (w.right < n) {
             w.iteration++;
-            w.end = w.right;
+            w.end = w.right - 1;
             add(
               "outer",
               "while right < len(s):",
@@ -942,6 +943,7 @@
             const ch = s[w.right],
               has = Object.hasOwn(w.map, ch),
               previous = has ? w.map[ch] : null;
+            w.end = w.right;
             w.duplicate = has && previous >= w.left ? w.right : null;
             add(
               "duplicate-check",
@@ -961,19 +963,20 @@
             );
             const inside = has && previous >= w.left;
             add(
-              "inside-check",
-              "and prev_indexes[s[right]] >= left:",
+              has ? "inside-check" : "short-circuit",
+              has ? "and prev_indexes[s[right]] >= left):" : "if (s[right] in prev_indexes",
               inside
                 ? `Index ${previous} is inside [${w.left}, ${w.right}], so this is a duplicate in the current window.`
                 : has
                   ? `Index ${previous} is before left = ${w.left}; the old occurrence is already outside.`
-                  : "There is no previous index to test.",
+                  : "The character is absent. Python skips the second condition, so the lookup is safe.",
               inside
                 ? `下标 ${previous} 位于当前窗口内，因此构成重复。`
                 : has
                   ? `下标 ${previous} 小于 left = ${w.left}，旧字符已经在窗口外。`
-                  : "没有旧下标需要判断。",
+                  : "字符不在映射中，Python 跳过第二个条件，不会读取不存在的下标。",
               {
+                source: has ? "inside-check" : "duplicate-check",
                 condition: has
                   ? `${previous} ${inside ? ">=" : "<"} left = ${w.left}`
                   : "no previous index",
@@ -982,6 +985,7 @@
             if (inside) {
               const old = w.left;
               w.left = previous + 1;
+              w.duplicate = null;
               add(
                 "left-jump",
                 "left = prev_indexes[s[right]] + 1",
@@ -1138,6 +1142,7 @@
               outer: "Loop guard / 循环条件",
               "duplicate-check": "Duplicate lookup / 查找重复",
               "inside-check": "Inside window? / 是否在窗口内",
+              "short-circuit": "Skip lookup / 短路求值",
               remove: "Remove left / 移除左端",
               "left-move": "Shrink / 收缩",
               "left-jump": "Jump left / 左端跳跃",

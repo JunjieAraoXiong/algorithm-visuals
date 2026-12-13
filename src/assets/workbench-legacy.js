@@ -17,7 +17,8 @@
     };
     if (ids[owner?.id]) return ids[owner.id];
     if (layout.querySelector('#connect-source')) return 'flatten';
-    if (layout.querySelector('[data-m-mid]')) return 'palindrome';
+    // Binary search also has a midpoint, but only the list has a second head.
+    if (layout.querySelector('[data-m-second]')) return 'palindrome';
     return null;
   }
 
