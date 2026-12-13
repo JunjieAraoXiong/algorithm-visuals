@@ -74,7 +74,7 @@
         <h2 id="ksort-code-title">完整 Python 代码</h2>
         <p class="code-status" data-code-status></p>
         <pre data-code-scroll tabindex="0"><code><span class="code-line">import heapq</span><span class="code-line"> </span><span class="code-line" data-source-key="def-sort">def sort_a_k_sorted_array(nums: List[int], k: int) -&gt; List[int]:</span><span class="code-line">    # Populate a min-heap with the first k + 1 values in 'nums'.</span><span class="code-line" data-source-key="heap-slice">    min_heap = nums[:k+1]</span><span class="code-line" data-source-key="heap-heapify">    heapq.heapify(min_heap)</span><span class="code-line">    # Replace elements in the array with the minimum from the heap at each</span><span class="code-line">    # iteration.</span><span class="code-line" data-source-key="init-insert">    insert_index = 0</span><span class="code-line" data-source-key="for-i">    for i in range(k + 1, len(nums)):</span><span class="code-line" data-source-key="pop-write">        nums[insert_index] = heapq.heappop(min_heap)</span><span class="code-line" data-source-key="inc-insert">        insert_index += 1</span><span class="code-line" data-source-key="push-next">        heapq.heappush(min_heap, nums[i])</span><span class="code-line">    # Pop the remaining elements from the heap to finish sorting the array.</span><span class="code-line" data-source-key="while-drain">    while min_heap:</span><span class="code-line" data-source-key="drain-pop">        nums[insert_index] = heapq.heappop(min_heap)</span><span class="code-line" data-source-key="drain-inc">        insert_index += 1</span><span class="code-line" data-source-key="return-nums">    return nums</span></code></pre>
-        <p class="note">heapq 是小顶堆：<code>min_heap[0]</code> 永远是当前候选中的最小值，恰好就是 <code>insert_index</code> 位置上该写的数。</p>
+        <p class="note">heapq 是小顶堆：每次弹出之前，<code>min_heap[0]</code> 是当前候选中的最小值，恰好就是 <code>insert_index</code> 位置上该写的数。</p>
       </aside>
     </div>
 
@@ -118,18 +118,18 @@
 
     <section class="section" aria-labelledby="ksort-heap">
       <h2 id="ksort-heap">小顶堆：窗口最小值的快速通道 / Min-heap as the fast lane</h2>
-      <p class="section-intro">每次在一个大小不超过 <code>k+1</code> 的集合里取最小值，正是小顶堆的看家本领：堆顶 <code>O(1)</code> 读取，push / pop 各 <code>O(log k)</code>。先 <code>heapify</code> 前 <code>k+1</code> 个值，之后每写出一个最小值，就把 <code>nums[i]</code> 补进堆——窗口随 <code>i</code> 右移，堆大小在主循环里恒为 <code>k+1</code>，收尾阶段逐次减小。</p>
+      <p class="section-intro">每次在一个大小不超过 <code>k+1</code> 的集合里取最小值，正是小顶堆的看家本领：堆顶 <code>O(1)</code> 读取，push / pop 各 <code>O(log k)</code>。先 <code>heapify</code> 前 <code>k+1</code> 个值，之后每写出一个最小值，就把 <code>nums[i]</code> 补进堆——窗口随 <code>i</code> 右移，每轮结束时堆大小恢复到 <code>k+1</code>，收尾阶段逐次减小。</p>
       <div class="case-grid">
-        <article class="paper-card"><strong>朴素做法 · O(nk)</strong><p>每个位置都线性扫一遍 <code>[i, i+k]</code> 找最小值，最多比较 k+1 个候选。k 接近 n 时退化为 <code>O(n²)</code>——和直接排序一样差。</p></article>
-        <article class="paper-card"><strong>堆优化 · O(n log k)</strong><p><code>heapify</code> 用 <code>O(k)</code> 建堆；主循环执行 <code>n − k</code> 次，每次一次 <code>heappop</code> 加一次 <code>heappush</code>，各 <code>O(log k)</code>。k 越小，优势越大。</p></article>
-        <article class="paper-card"><strong>堆为什么恰好够用</strong><p>任意时刻，堆里装的正是「下一个待写位置的候选窗口」中尚未写出的值：一个不多、一个不少。堆顶即窗口最小值，直接就是 <code>insert_index</code> 位置的答案。</p></article>
+        <article class="paper-card"><strong>朴素做法 · O(nk)</strong><p>每个位置都线性扫一遍 <code>[i, i+k]</code> 找最小值，最多比较 k+1 个候选。k 接近 n 时退化为 <code>O(n²)</code>——比直接排序的 O(n log n) 更慢。</p></article>
+        <article class="paper-card"><strong>堆优化 · O(n log k)</strong><p><code>heapify</code> 用 <code>O(k)</code> 建堆；主循环执行 <code>max(0, n − k − 1)</code> 次，每次一次 <code>heappop</code> 加一次 <code>heappush</code>，各 <code>O(log k)</code>。k 越小，优势越大。</p></article>
+        <article class="paper-card"><strong>堆为什么恰好够用</strong><p>每次弹出前，堆里装的正是「下一个待写位置的候选窗口」中尚未写出的值：一个不多、一个不少。堆顶即窗口最小值，直接就是 <code>insert_index</code> 位置的答案。</p></article>
         <article class="paper-card"><strong>heapify 还是逐个 push</strong><p>对 k+1 个值，<code>heapq.heapify</code> 自底向上调整只要 <code>O(k)</code>；逐个 <code>heappush</code> 是 <code>O(k log k)</code>。两者代码都短，建堆选 heapify 更优——这也是书中的写法。</p></article>
       </div>
     </section>
 
     <section class="section" aria-labelledby="ksort-why">
       <h2 id="ksort-why">为什么原地覆写是安全的 / Why overwriting in place is safe</h2>
-      <p class="section-intro"><code>nums[insert_index] = heapq.heappop(min_heap)</code> 直接覆盖原值：被覆盖的数会不会是后面某个位置的答案？不会——它一定早已进了堆。主循环里 <code>i = insert_index + k + 1</code> 恒成立：<code>insert_index</code> 要追到 <code>i</code> 至少还需 <code>k+1</code> 步，而任何数离它的排序位置最多 <code>k</code> 步，所以 <code>nums[i]</code> 被覆写之前必先被 <code>push</code> 进堆。更本质的不变量：<strong>堆中恰好装着下一个待写位置的全部候选</strong>。</p>
+      <p class="section-intro"><code>nums[insert_index] = heapq.heappop(min_heap)</code> 直接覆盖原值：被覆盖的数会不会是后面某个位置的答案？不会——它一定早已进了堆。主循环每次写入前，<code>i = insert_index + k + 1</code>：<code>insert_index</code> 要追到 <code>i</code> 至少还需 <code>k+1</code> 步，而任何数离它的排序位置最多 <code>k</code> 步，所以 <code>nums[i]</code> 被覆写之前必先被 <code>push</code> 进堆。更本质的不变量：<strong>堆中恰好装着下一个待写位置的全部候选</strong>。</p>
       <div class="case-grid">
         <article class="paper-card"><strong>不变量</strong><p>每次 <code>heappop</code> 之前，堆 = 候选窗口中未写出的值。堆顶不大于窗口内任何值，正是 <code>insert_index</code> 位置该写的数——写出后窗口右移，不变量保持。</p></article>
         <article class="paper-card"><strong>指针关系</strong><p>每轮循环：先 <code>pop</code> 写出（<code>insert_index</code> 指向的位置），再 <code>insert_index += 1</code>，最后 <code>push nums[i]</code>。写出一个、补进一个，堆大小回到 <code>k+1</code>。</p></article>
@@ -151,16 +151,16 @@
     <section class="section" aria-labelledby="ksort-complexity">
       <h2 id="ksort-complexity">复杂度 / Complexity</h2>
       <div class="complexity">
-        <article class="paper-card"><strong>heapify · O(k)</strong><p>对 k+1 个元素自底向上调整，比较与交换次数与 k 成正比。</p></article>
-        <article class="paper-card"><strong>主循环 · O((n − k) log k)</strong><p><code>n − k</code> 次迭代，每次 <code>heappop</code> + <code>heappush</code> 各 <code>O(log k)</code>（堆大小恒为 k+1）。</p></article>
-        <article class="paper-card"><strong>收尾 · O(k log k)</strong><p>drain 阶段从堆中弹出剩余 k+1 个值依次落位，各 <code>O(log k)</code>。</p></article>
-        <article class="paper-card"><strong>总计 · O(n log k)</strong><p><code>O(k) + O((n − k) log k) + O(k log k) = O(n log k)</code>。k ≪ n 时远优于完整排序的 <code>O(n log n)</code>。</p></article>
-        <article class="paper-card"><strong>空间 · O(k)</strong><p>堆最多同时保存 k+1 个元素；排序在原数组上原地进行，不分配额外数组。</p></article>
+        <article class="paper-card"><strong>建堆 · O(h)</strong><p>令 <code>h = min(n, k + 1)</code>。切片复制 h 个值，<code>heapify</code> 自底向上建堆。</p></article>
+        <article class="paper-card"><strong>主循环 · n − h 次</strong><p>每次先弹出再补入，堆大小从 h 减到 h − 1，再恢复到 h。本例有 6 − 3 = 3 次迭代。</p></article>
+        <article class="paper-card"><strong>收尾 · h 次</strong><p>输入已经读完，依次弹出剩余 h 个值，不再补入。</p></article>
+        <article class="paper-card"><strong>时间 · O(n log(h + 1))</strong><p>共 n 次弹出和 n − h 次补入。每次操作最多花费 O(log(h + 1)) 时间。k = 0 时 h = 1，只需 O(n) 时间。</p></article>
+        <article class="paper-card"><strong>空间 · O(h)</strong><p>结果写回原数组，额外空间来自保存 h 个值的堆。</p></article>
       </div>
     </section>
 
     <section class="section derivation" data-derivation aria-labelledby="k-sorted-derive"><h2 id="k-sorted-derive">From idea to code · 从思路到代码</h2>
-      <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem and pin down the rules","say":"Every value in `nums` is at most `k` positions away from where it belongs in sorted order. I return the array sorted ascending: `[5, 1, 9, 4, 7, 10]` with `k = 2` becomes `[1, 4, 5, 7, 9, 10]`.","ask":{"q":"May I sort in place, and can there be duplicates or negatives?","a":"In place is fine, and the function returns `nums` itself. Duplicates and negatives need nothing special, since only comparisons matter."}},{"phase":"idea","title":"Brute force: sort, or search each small window","say":"`nums.sort()` works in O(n log n) but ignores `k`. Using `k`: the value that belongs at index `i` is somewhere in `nums[i..i+k]`, so I can scan that window for the minimum and swap it into place.","codeLabel":"Brute force","code":"\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    for i in range(len(nums)):\n        end = min(i + k + 1, len(nums))\n        j = min(range(i, end), key=lambda t: nums[t])\n        nums[i], nums[j] = nums[j], nums[i]\n    return nums\n","notes":[{"match":"j = min(range(i, end)","note":"Rescans up to `k + 1` values for every index."}],"points":["O(n · k) time: better than sorting for small `k`, but O(n²) as `k` approaches `n`."]},{"phase":"idea","title":"The bottleneck: a sliding window minimum","say":"Each window differs from the previous one by a single value: the one I just placed leaves, and `nums[i + k + 1]` arrives. Rescanning the other `k` values is the waste.","points":["Index 0 gets the global minimum, and it must lie in `nums[0..k]`.","Repeat: take the minimum of the candidates, add one new value, and take the minimum again. That is exactly what a min-heap of size `k + 1` does in O(log k)."]},{"phase":"choose","title":"How do I build the first heap?","say":"The heap starts with the `k + 1` candidates for index 0.","choices":[{"option":"Push the first `k + 1` values one by one","verdict":"no","reason":"O(k log k). `heapify` builds the same heap bottom-up in O(k)."},{"option":"`heapify` a copy of `nums[:k+1]`","verdict":"yes","reason":"O(k), one line, and it leaves `nums` itself untouched."}]},{"phase":"choose","title":"Where does the sorted output go?","say":"Each popped minimum has a fixed destination: the next index from the left.","choices":[{"option":"Write the output into a new list","verdict":"no","reason":"Costs O(n) more space for no gain."},{"option":"Overwrite `nums` from the left with `insert_index`","verdict":"yes","reason":"Safe: the write position trails the read position by `k + 1`, so every overwritten value is already in the heap."}]},{"phase":"code","title":"Write the plan as comments first","say":"Three parts: fill the heap, slide over the rest of the array, and empty the heap at the end.","codeLabel":"Python","fresh":true,"code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n\n    # Pop the remaining elements from the heap to finish sorting the array.\n\n"},{"phase":"code","title":"Part 1: heapify the first k + 1 values","say":"Slicing makes a new list, so `heapify` rearranges the copy, not `nums`. If `k + 1` is longer than the array, the slice is just the whole array.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n\n    # Pop the remaining elements from the heap to finish sorting the array.\n\n"},{"phase":"code","title":"Part 2: pop one, write it, push the next (first draft)","say":"`insert_index` is the next position to fill. For each remaining index `i`, the heap top is the smallest candidate for `insert_index`: write it there, advance, and push `nums[i]` as the new candidate. Then I return `nums`.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n    insert_index = 0\n    for i in range(k + 1, len(nums)):\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n        heapq.heappush(min_heap, nums[i])\n    # Pop the remaining elements from the heap to finish sorting the array.\n    return nums\n","notes":[{"match":"nums[insert_index] = heapq.heappop(min_heap)","note":"Pop before push: the heap stays at `k + 1` values."},{"match":"heapq.heappush(min_heap, nums[i])","note":"`i` is always `insert_index + k`, ahead of every write."}]},{"phase":"test","title":"Dry run `[5, 1, 9, 4, 7, 10]`, `k = 2`","say":"Heap `{1, 5, 9}`. `i = 3`: write 1, push 4. `i = 4`: write 4, push 7. `i = 5`: write 5, push 10. The loop ends with `[1, 4, 5, 4, 7, 10]` and `{7, 9, 10}` still in the heap.","ask":{"q":"What is missing?","a":"The last `k + 1` positions. The loop only runs while there are new values to push, so the values left in the heap are never written back."},"focus":["for i in range(k + 1, len(nums)):","    return nums"]},{"phase":"code","title":"Fix: drain the heap into the tail","say":"After the loop, the heap holds exactly the values for the remaining positions, so I pop them in order into `nums[insert_index:]`.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n    insert_index = 0\n    for i in range(k + 1, len(nums)):\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n        heapq.heappush(min_heap, nums[i])\n    # Pop the remaining elements from the heap to finish sorting the array.\n    while min_heap:\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n    return nums\n","notes":[{"match":"while min_heap:","note":"Runs `min(k + 1, n)` times, because the main loop keeps the heap at that size."}]},{"phase":"test","title":"Re-run, and why the overwrite is safe","say":"The drain writes 7, 9 and 10, giving `[1, 4, 5, 7, 9, 10]`. In the main loop each write lands on a position whose old value was pushed in an earlier iteration, or was in the first `k + 1`.","ask":{"q":"Could a write destroy a value that has not reached the heap yet?","a":"No. Values are pushed up to index `insert_index + k`, so everything at or left of `insert_index` is already in the heap or already placed."},"focus":["nums[insert_index] = heapq.heappop(min_heap)","heapq.heappush(min_heap, nums[i])"]},{"phase":"test","title":"Edge cases","say":"`k = 0`: the heap holds one value, so each step writes back the value it just read: O(n) and the array stays sorted. `k >= n - 1`: the main loop never runs, and the drain is a plain heap sort. Empty or one-element arrays pass through the slice and the drain unchanged.","focus":["min_heap = nums[:k+1]","while min_heap:"]},{"phase":"wrap","title":"Complexity and follow-ups","say":"`heapify` is O(k). The main loop runs `n - k - 1` times with one pop and one push at O(log k) each, and the drain pops `k + 1` values. Total O(n log k) time, O(k) extra space for the heap.","points":["For small `k` this beats a general O(n log n) sort; it never does worse.","Merging `k` sorted lists uses the same pattern: keep only the values that can come next in a heap, pop one, replace it."]}]</script>
+      <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem and pin down the rules","say":"Every value in `nums` is at most `k` positions away from where it belongs in sorted order. I return the array sorted ascending: `[5, 1, 9, 4, 7, 10]` with `k = 2` becomes `[1, 4, 5, 7, 9, 10]`.","ask":{"q":"May I sort in place, and can there be duplicates or negatives?","a":"In place is fine, and the function returns `nums` itself. Duplicates and negatives need nothing special, since only comparisons matter."}},{"phase":"idea","title":"Brute force: sort, or search each small window","say":"`nums.sort()` works in O(n log n) but ignores `k`. Using `k`: the value that belongs at index `i` is somewhere in `nums[i..i+k]`, so I can scan that window for the minimum and swap it into place.","codeLabel":"Brute force","code":"\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    for i in range(len(nums)):\n        end = min(i + k + 1, len(nums))\n        j = min(range(i, end), key=lambda t: nums[t])\n        nums[i], nums[j] = nums[j], nums[i]\n    return nums\n","notes":[{"match":"j = min(range(i, end)","note":"Rescans up to `k + 1` values for every index."}],"points":["O(n · k) time: better than sorting for small `k`, but O(n²) as `k` approaches `n`."]},{"phase":"idea","title":"The bottleneck: a sliding window minimum","say":"Each window differs from the previous one by a single value: the one I just placed leaves, and `nums[i + k + 1]` arrives. Rescanning the other `k` values is the waste.","points":["Index 0 gets the global minimum, and it must lie in `nums[0..k]`.","Repeat: take the minimum of the candidates, add one new value, and take the minimum again. That is exactly what a min-heap of size `k + 1` does in O(log k)."]},{"phase":"choose","title":"How do I build the first heap?","say":"The heap starts with the `k + 1` candidates for index 0.","choices":[{"option":"Push the first `k + 1` values one by one","verdict":"no","reason":"O(k log k). `heapify` builds the same heap bottom-up in O(k)."},{"option":"`heapify` a copy of `nums[:k+1]`","verdict":"yes","reason":"O(k), one line, and it leaves `nums` itself untouched."}]},{"phase":"choose","title":"Where does the sorted output go?","say":"Each popped minimum has a fixed destination: the next index from the left.","choices":[{"option":"Write the output into a new list","verdict":"no","reason":"Costs O(n) more space for no gain."},{"option":"Overwrite `nums` from the left with `insert_index`","verdict":"yes","reason":"Safe: the write position trails the read position by `k + 1`, so every overwritten value is already in the heap."}]},{"phase":"code","title":"Write the plan as comments first","say":"Three parts: fill the heap, slide over the rest of the array, and empty the heap at the end.","codeLabel":"Python","fresh":true,"code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n\n    # Pop the remaining elements from the heap to finish sorting the array.\n\n"},{"phase":"code","title":"Part 1: heapify the first k + 1 values","say":"Slicing makes a new list, so `heapify` rearranges the copy, not `nums`. If `k + 1` is longer than the array, the slice is just the whole array.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n\n    # Pop the remaining elements from the heap to finish sorting the array.\n\n"},{"phase":"code","title":"Part 2: pop one, write it, push the next (first draft)","say":"`insert_index` is the next position to fill. For each remaining index `i`, the heap top is the smallest candidate for `insert_index`: write it there, advance, and push `nums[i]` as the new candidate. Then I return `nums`.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n    insert_index = 0\n    for i in range(k + 1, len(nums)):\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n        heapq.heappush(min_heap, nums[i])\n    # Pop the remaining elements from the heap to finish sorting the array.\n    return nums\n","notes":[{"match":"nums[insert_index] = heapq.heappop(min_heap)","note":"Pop before push so the heap never exceeds `k + 1` values."},{"match":"heapq.heappush(min_heap, nums[i])","note":"After advancing `insert_index`, `i` equals `insert_index + k`."}]},{"phase":"test","title":"Dry run `[5, 1, 9, 4, 7, 10]`, `k = 2`","say":"Heap `{1, 5, 9}`. `i = 3`: write 1, push 4. `i = 4`: write 4, push 7. `i = 5`: write 5, push 10. The loop ends with `[1, 4, 5, 4, 7, 10]` and `{7, 9, 10}` still in the heap.","ask":{"q":"What is missing?","a":"The last `k + 1` positions. The loop only runs while there are new values to push, so the values left in the heap are never written back."},"focus":["for i in range(k + 1, len(nums)):","    return nums"]},{"phase":"code","title":"Fix: drain the heap into the tail","say":"After the loop, the heap holds exactly the values for the remaining positions, so I pop them in order into `nums[insert_index:]`.","code":"\nimport heapq\n\ndef sort_a_k_sorted_array(nums: List[int], k: int) -> List[int]:\n    # Populate a min-heap with the first k + 1 values in 'nums'.\n    min_heap = nums[:k+1]\n    heapq.heapify(min_heap)\n    # Replace elements in the array with the minimum from the heap at each\n    # iteration.\n    insert_index = 0\n    for i in range(k + 1, len(nums)):\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n        heapq.heappush(min_heap, nums[i])\n    # Pop the remaining elements from the heap to finish sorting the array.\n    while min_heap:\n        nums[insert_index] = heapq.heappop(min_heap)\n        insert_index += 1\n    return nums\n","notes":[{"match":"while min_heap:","note":"Runs `min(k + 1, n)` times, because the main loop keeps the heap at that size."}]},{"phase":"test","title":"Re-run, and why the overwrite is safe","say":"The drain writes 7, 9 and 10, giving `[1, 4, 5, 7, 9, 10]`. In the main loop each write lands on a position whose old value was pushed in an earlier iteration, or was in the first `k + 1`.","ask":{"q":"Could a write destroy a value that has not reached the heap yet?","a":"No. Values are pushed up to index `insert_index + k`, so everything at or left of `insert_index` is already in the heap or already placed."},"focus":["nums[insert_index] = heapq.heappop(min_heap)","heapq.heappush(min_heap, nums[i])"]},{"phase":"test","title":"Edge cases","say":"`k = 0`: the heap holds one value, so each step writes back the value it just read: O(n) and the array stays sorted. `k >= n - 1`: the main loop never runs, and the drain is a plain heap sort. Empty or one-element arrays pass through the slice and the drain unchanged.","focus":["min_heap = nums[:k+1]","while min_heap:"]},{"phase":"wrap","title":"Complexity and follow-ups","say":"Let `h = min(n, k + 1)`. Building the heap takes O(h). The main loop runs `n - h` times, and the drain pops `h` values. Total O(n log(h + 1)) time and O(h) extra space, including the heap copy.","points":["For small `k` this beats a general O(n log n) sort; it never does worse.","Merging `k` sorted lists uses the same pattern: keep only the values that can come next in a heap, pop one, replace it."]}]</script>
     </section>
 
     <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../median-of-an-integer-stream/">整数流的中位数</a><a href="../combine-sorted-linked-lists/">合并 K 个有序链表</a><a href="../k-most-frequent-strings/">前 K 个高频字符串</a><a href="../">全部题目</a></nav>
@@ -226,7 +226,7 @@
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[0] = 1',
           'Pop the heap top 1 — the minimum of all candidates — and overwrite nums[0] with it. Index 0 is now final.',
           '弹出堆顶 1（所有候选中的最小值），覆写到 nums[0]。index 0 就此定型。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
+          '刚弹出的最小值已写入 nums[insert_index]。',
           { ...base(), nums: [1, 1, 9, 4, 7, 10], heap: [5, 9], insertIndex: 0, i: 3 }),
         fr('insert_index = 1', 'prime', ['inc-insert'],
           'insert_index += 1  # insert_index = 1',
@@ -239,18 +239,18 @@
           'The candidate window slides right: push nums[3] = 4 into the heap — before insert_index could ever reach index 3. Heap back to k + 1 = 3 values.',
           '候选窗口右移一格：把 nums[3] = 4 推进堆——此时 insert_index 还远追不到 index 3。堆恢复到 k + 1 = 3 个值。',
           'nums[i] 先于 insert_index 到达它而入堆：原地覆写永不丢失未处理的值。',
-          { ...base(), nums: [1, 1, 9, 4, 7, 10], heap: [4, 5, 9], insertIndex: 1, i: 3 }),
+          { ...base(), nums: [1, 1, 9, 4, 7, 10], heap: [4, 9, 5], insertIndex: 1, i: 3 }),
         fr('for i = 4', 'prime', ['for-i'],
           'for i in range(k + 1, len(nums)):  # i = 4',
           'Next iteration: i moves to 4, the new value that will enter the heap after this round writes nums[1].',
           '进入下一轮：i 移到 4——本轮写出 nums[1] 之后，它将入堆补位。',
-          '每轮 i 恒等于 insert_index + k + 1：窗口始终领先待写位置。',
-          { ...base(), nums: [1, 1, 9, 4, 7, 10], heap: [4, 5, 9], insertIndex: 1, i: 4 }),
+          '每轮写入前，i = insert_index + k + 1。',
+          { ...base(), nums: [1, 1, 9, 4, 7, 10], heap: [4, 9, 5], insertIndex: 1, i: 4 }),
         fr('nums[1] = pop 最小值 4', 'pop', ['pop-write'],
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[1] = 4',
           'Pop the heap top 4 and overwrite nums[1]. The old value 1 at nums[1] was only a leftover copy — the real 1 already sits at index 0.',
           '弹出堆顶 4，覆写到 nums[1]。nums[1] 原来的 1 只是遗留的副本——真正的 1 早已写在 index 0。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
+          '刚弹出的最小值已写入 nums[insert_index]。',
           { ...base(), nums: [1, 4, 9, 4, 7, 10], heap: [5, 9], insertIndex: 1, i: 4 }),
         fr('insert_index = 2', 'prime', ['inc-insert'],
           'insert_index += 1  # insert_index = 2',
@@ -263,23 +263,23 @@
           'Push nums[4] = 7 into the heap. The window now holds the candidates for index 2: {5, 9, 7}.',
           '把 nums[4] = 7 推进堆。此时候选窗口装着 index 2 的全部候选：{5, 9, 7}。',
           'nums[i] 先于 insert_index 到达它而入堆：原地覆写永不丢失未处理的值。',
-          { ...base(), nums: [1, 4, 9, 4, 7, 10], heap: [5, 7, 9], insertIndex: 2, i: 4 }),
+          { ...base(), nums: [1, 4, 9, 4, 7, 10], heap: [5, 9, 7], insertIndex: 2, i: 4 }),
         fr('for i = 5', 'prime', ['for-i'],
           'for i in range(k + 1, len(nums)):  # i = 5',
           'Last iteration of the main loop: i = 5, the final input value to feed the heap.',
           '主循环的最后一轮：i = 5，这是最后一个要入堆的输入值。',
-          '每轮 i 恒等于 insert_index + k + 1：窗口始终领先待写位置。',
-          { ...base(), nums: [1, 4, 9, 4, 7, 10], heap: [5, 7, 9], insertIndex: 2, i: 5 }),
+          '每轮写入前，i = insert_index + k + 1。',
+          { ...base(), nums: [1, 4, 9, 4, 7, 10], heap: [5, 9, 7], insertIndex: 2, i: 5 }),
         fr('nums[2] = pop 最小值 5', 'pop', ['pop-write'],
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[2] = 5',
-          'Pop the heap top 5 and overwrite nums[2]. The main loop is done — no more input values to push.',
-          '弹出堆顶 5，覆写到 nums[2]。主循环到此结束——没有新的输入值要入堆了。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
+          'Pop the heap top 5 and overwrite nums[2]. One last input, nums[5], still needs to enter the heap.',
+          '弹出堆顶 5，覆写到 nums[2]。还有最后一个输入 nums[5] 等待入堆。',
+          '刚弹出的最小值已写入 nums[insert_index]。',
           { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9], insertIndex: 2, i: 5 }),
         fr('insert_index = 3', 'prime', ['inc-insert'],
           'insert_index += 1  # insert_index = 3',
-          'insert_index advances to 3. Three positions remain, and exactly three values are left in the heap.',
-          'insert_index 前进到 3。还剩三个位置，堆里也恰好剩三个值。',
+          'insert_index advances to 3. Three positions remain. The heap holds 7 and 9, and nums[5] is next.',
+          'insert_index 前进到 3。还剩三个位置，堆里有 7 和 9，接下来要读 nums[5]。',
           'insert_index 左侧（不含它自己）是已经最终有序的前缀。',
           { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9], insertIndex: 3, i: 5 }),
         fr('push nums[5] = 10', 'push', ['push-next'],
@@ -289,77 +289,77 @@
           'nums[i] 先于 insert_index 到达它而入堆：原地覆写永不丢失未处理的值。',
           { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9, 10], insertIndex: 3, i: 5 }),
         fr('for 循环结束 · i 完成使命', 'check', ['for-i'],
-          'for i in range(k + 1, len(nums)):  # i 越界，循环结束',
-          'i = 6 is out of range, so the for loop ends. The heap still holds the k + 1 = 3 values that belong at indexes 3, 4, 5.',
-          'i = 6 超出范围，for 循环结束。堆里还剩 k + 1 = 3 个值，它们正属于 index 3、4、5。',
+          'for i in range(k + 1, len(nums)):  # range 已耗尽',
+          'The range is exhausted. Python keeps i = 5. The heap still holds the k + 1 = 3 values that belong at indexes 3, 4, 5.',
+          'range 已耗尽，i 保留最后的值 5。堆里还剩 k + 1 = 3 个值，它们正属于 index 3、4、5。',
           '输入已耗尽；堆中剩余的值按从小到大依次落位即可。',
-          { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9, 10], insertIndex: 3, i: null }),
+          { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9, 10], insertIndex: 3, i: 5 }),
         fr('while min_heap · 非空', 'check', ['while-drain'],
           'while min_heap:  # 非空，进入收尾',
           'The heap is not empty, so enter the drain loop: pop the remaining values in ascending order.',
           '堆非空，进入收尾循环：把剩余的值按从小到大依次弹出、写回。',
           '输入已耗尽；堆中剩余的值按从小到大依次落位即可。',
-          { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9, 10], insertIndex: 3, i: null }),
+          { ...base(), nums: [1, 4, 5, 4, 7, 10], heap: [7, 9, 10], insertIndex: 3, i: 5 }),
         fr('nums[3] = pop 7', 'drain-pop', ['drain-pop'],
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[3] = 7',
           'Pop the heap top 7 and overwrite nums[3].',
           '弹出堆顶 7，覆写到 nums[3]。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
-          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 3, i: null }),
+          '刚弹出的最小值已写入 nums[insert_index]。',
+          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 3, i: 5 }),
         fr('insert_index = 4', 'prime', ['drain-inc'],
           'insert_index += 1  # insert_index = 4',
           'insert_index advances to 4.',
           'insert_index 前进到 4。',
           'insert_index 左侧（不含它自己）是已经最终有序的前缀。',
-          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 4, i: null }),
+          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 4, i: 5 }),
         fr('while min_heap · 非空', 'check', ['while-drain'],
           'while min_heap:  # 非空，继续收尾',
           'The heap still holds two values; keep draining.',
           '堆里还有两个值，继续收尾。',
           '输入已耗尽；堆中剩余的值按从小到大依次落位即可。',
-          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 4, i: null }),
+          { ...base(), nums: [1, 4, 5, 7, 7, 10], heap: [9, 10], insertIndex: 4, i: 5 }),
         fr('nums[4] = pop 9', 'drain-pop', ['drain-pop'],
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[4] = 9',
           'Pop the heap top 9 and overwrite nums[4].',
           '弹出堆顶 9，覆写到 nums[4]。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 4, i: null }),
+          '刚弹出的最小值已写入 nums[insert_index]。',
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 4, i: 5 }),
         fr('insert_index = 5', 'prime', ['drain-inc'],
           'insert_index += 1  # insert_index = 5',
           'insert_index advances to 5 — the last position.',
           'insert_index 前进到 5——最后一个位置。',
           'insert_index 左侧（不含它自己）是已经最终有序的前缀。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 5, i: null }),
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 5, i: 5 }),
         fr('while min_heap · 非空', 'check', ['while-drain'],
           'while min_heap:  # 非空，继续收尾',
           'One value left in the heap; the condition is still true.',
           '堆还剩一个值，条件依然成立。',
           '输入已耗尽；堆中剩余的值按从小到大依次落位即可。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 5, i: null }),
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [10], insertIndex: 5, i: 5 }),
         fr('nums[5] = pop 10', 'drain-pop', ['drain-pop'],
           'nums[insert_index] = heapq.heappop(min_heap)  # nums[5] = 10',
           'Pop the last value 10 and overwrite nums[5]. The heap is now empty.',
           '弹出最后一个值 10，覆写到 nums[5]。堆空了。',
-          '堆顶是候选中的最小值，恰好属于 insert_index。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 5, i: null }),
+          '刚弹出的最小值已写入 nums[insert_index]。',
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 5, i: 5 }),
         fr('insert_index = 6', 'prime', ['drain-inc'],
           'insert_index += 1  # insert_index = 6',
           'insert_index advances past the end of the array.',
           'insert_index 越过数组末尾：所有位置都已写出。',
           'insert_index 左侧（不含它自己）是已经最终有序的前缀。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: null }),
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: 5 }),
         fr('while min_heap · 空，退出', 'check', ['while-drain'],
           'while min_heap:  # 空 → 退出循环',
           'The heap is empty now, so the while loop exits.',
           '堆已空，while 循环退出。',
-          '堆空 ⇔ 数组有序：每个值都已落位。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: null }),
+          '收尾时堆已空，每个值都已落位。',
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: 5 }),
         fr('return nums', 'done', ['return-nums'],
           'return nums  # [1, 4, 5, 7, 9, 10]',
           'Return the same nums list, now sorted in non-decreasing order: [1, 4, 5, 7, 9, 10].',
           '返回同一个 nums 列表，已按非递减顺序排好：[1, 4, 5, 7, 9, 10]。排序全部在原数组上原地完成。',
-          '堆空 ⇔ 数组有序：每个值都已落位。',
-          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: null })
+          '收尾时堆已空，每个值都已落位。',
+          { ...base(), nums: [1, 4, 5, 7, 9, 10], heap: [], insertIndex: 6, i: 5 })
       ];
 
       // readEnd: last input index already read into the heap; written: cells already overwritten with final values.
@@ -389,10 +389,13 @@
       function layout() {
         const width = stage.clientWidth;
         const compact = width < 540;
-        const cellW = compact ? 28 : 52;
-        const gap = compact ? 4 : 10;
+        // Reserve the full width of the heap before sizing the array.
+        const heapHalf = compact ? 57 : 85;
+        const gap = compact ? 5 : 9;
+        const numsX = compact ? 6 : 48;
+        const available = width - numsX - 2 * heapHalf - (compact ? 36 : 42);
+        const cellW = Math.min(compact ? 40 : 52, (available - (N - 1) * gap) / N);
         const cellH = compact ? 24 : 30;
-        const numsX = compact ? 4 : 74;
         const numsY = compact ? 50 : 56;
         const idxY = numsY + cellH + (compact ? 11 : 13);
         const chipH = compact ? 18 : 20;
@@ -402,16 +405,16 @@
         const iChipY = zoneY + (compact ? 22 : 24);
         const ghostY = iChipY + chipH + (compact ? 18 : 18);
         const arrW = N * cellW + (N - 1) * gap;
-        const heapCx = compact ? width - 62 : Math.min(width - 170, numsX + arrW + 200);
+        const heapCx = Math.min(width - heapHalf - 6, numsX + arrW + heapHalf + 68);
         const rootY = compact ? 58 : 68;
         const spread = compact ? 44 : 70;
         const rowH = compact ? 38 : 46;
         const heapCellW = compact ? 30 : 44;
-        const stageH = Math.max(ghostY + cellH + (compact ? 14 : 26), rootY + rowH + cellH + 54);
+        const stageH = Math.max(ghostY + cellH + 26, rootY + rowH + cellH + 54);
         geom = {
           width, compact, cellW, gap, cellH, numsX, numsY, idxY, chipH,
           insChipW, iChipW, zoneY, iChipY, ghostY, arrW, heapCx, rootY, spread, rowH,
-          heapCellW, stageH
+          heapCellW, heapHalf, stageH
         };
         svg.setAttribute('viewBox', `0 0 ${width} ${stageH}`);
         stage.style.height = `${Math.ceil(stageH)}px`;
@@ -492,15 +495,10 @@
                 d: `M ${cx} ${chipY + g.chipH + 2} L ${targetX} ${g.numsY - 4}`,
                 stroke: '#555', 'stroke-width': 1.1, fill: 'none', 'marker-end': 'url(#ksort-arrow)'
               });
-            } else if (g.compact) {
+            } else {
               text('ins-done-tag', {
                 x: cx - g.insChipW / 2, y: chipY + g.chipH + 10, 'text-anchor': 'start',
                 'font-size': 8.5, fill: '#555', 'font-family': MONO
-              }, '全部就位');
-            } else {
-              text('ins-done-tag', {
-                x: cx + g.insChipW / 2 + 8, y: chipY + g.chipH / 2 + 3.5, 'text-anchor': 'start',
-                'font-size': 9.5, fill: '#555', 'font-family': MONO
               }, '全部就位');
             }
           }
@@ -519,7 +517,7 @@
             }, label);
           };
           zone('final', 0, Math.min(state.written, N) - 1, frame.kind === 'done' ? '✓ 有序' : '已定型');
-          zone('stale', state.written, state.readEnd, g.compact ? '已读·待写' : '已读入堆 · 待覆写');
+          zone('stale', state.written, state.readEnd, '已读待写');
 
           // Why the heap top is safe to write: every unread value is more than k cells from insert_index.
           if (frame.kind === 'pop' && state.readEnd < N - 1) {
@@ -528,13 +526,13 @@
             const by = g.numsY - 7;
             path('unread-bracket', { d: `M ${x0} ${by + 5} v -5 H ${x1} v 5`, fill: 'none', stroke: '#555', 'stroke-width': 1.1, 'stroke-dasharray': '4 3' });
             text('unread-label', {
-              x: (x0 + x1) / 2, y: by - 6, 'text-anchor': 'middle',
+              x: x1, y: by - 6, 'text-anchor': 'end',
               'font-size': g.compact ? 8.5 : 10, fill: '#555', 'font-family': MONO
-            }, g.compact ? `未读·离 ${state.insertIndex} > k` : `未读：离 index ${state.insertIndex} 至少 k+1 格`);
+            }, g.compact ? '未读' : '未读，距离 > k');
           }
 
           // i chip (below the array) with a thin gray reference arrow.
-          if (state.i !== null) {
+          if (state.i !== null && state.i > state.readEnd) {
             const targetX = numsCenter(state.i).x;
             const cx = Math.min(Math.max(g.iChipW / 2 + 3, targetX), g.width - g.iChipW / 2 - 3);
             const chipY = g.iChipY;
@@ -599,11 +597,12 @@
           }
 
           // min_heap: trapezoid outline + min chip + value tokens.
+          if (frame.kind === 'setup') return;
           const heapLen = state.heap.length;
           const rows = heapLen ? Math.ceil(Math.log2(heapLen + 1)) : 1;
           const topY = g.rootY - 8;
           const bottomY = g.rootY + (rows - 1) * g.rowH + g.cellH + 9;
-          const bottomHalf = g.spread / 2 + g.heapCellW / 2 + (g.compact ? 20 : 28);
+          const bottomHalf = g.heapHalf;
           path('heap-trap', {
             d: `M ${g.heapCx - (g.heapCellW / 2 + 10)} ${topY} L ${g.heapCx + (g.heapCellW / 2 + 10)} ${topY} L ${g.heapCx + bottomHalf} ${bottomY} L ${g.heapCx - bottomHalf} ${bottomY} Z`,
             fill: 'none', stroke: '#777', 'stroke-width': 1.2
@@ -620,7 +619,7 @@
           text('heap-min-chip-text', {
             x: g.heapCx, y: minChipY + g.chipH / 2 + (g.compact ? 3.2 : 3.8), 'text-anchor': 'middle',
             'font-size': g.compact ? 9 : 10.5, fill: '#272727', 'font-family': MONO
-          }, heapLen ? `min: ${state.heap[0]}` : 'min: None');
+          }, frame.kind === 'copy' ? '待建堆' : heapLen ? `min: ${state.heap[0]}` : '空堆');
           path('heap-min-link', { d: `M ${g.heapCx} ${minChipY + g.chipH} L ${g.heapCx} ${g.rootY - 2}`, stroke: '#555', 'stroke-width': 1, fill: 'none' });
           if (frame.kind === 'check') {
             path('heap-min-ring', { d: rectPath(g.heapCx - minChipW / 2 - 4, minChipY - 4, minChipW + 8, g.chipH + 8, 3), fill: 'none', stroke: '#555', 'stroke-width': 1.1, 'stroke-dasharray': '4 3' });
@@ -628,6 +627,7 @@
 
           // What the current line did to the heap, readable without the motion.
           let heapOp = '';
+          if (frame.kind === 'copy') heapOp = '复制 k + 1 个值';
           if (frame.kind === 'heapify') heapOp = `最小值 ${state.heap[0]} 上到堆顶`;
           if (frame.kind === 'pop' || frame.kind === 'drain-pop') heapOp = `弹出 ${state.nums[state.insertIndex]} → nums[${state.insertIndex}]`;
           if (frame.kind === 'push') heapOp = `读入 nums[${state.i}] = ${state.nums[state.i]}`;
@@ -673,34 +673,6 @@
               x: pos.x, y: pos.y + g.cellH / 2 + (g.compact ? 3.5 : 4.2), 'text-anchor': 'middle',
               'font-size': g.compact ? 10.5 : 12.5, fill: '#272727', 'font-family': MONO, opacity
             }, String(v));
-          }
-
-          // Static source arrow for the copy frame.
-          if (frame.kind === 'copy') {
-            const root = heapSlot(0);
-            if (g.compact) {
-              const sx = numsCellX(Math.min(2, N - 1)) + g.cellW + 4;
-              const midX = (sx + root.x) / 2;
-              path('copy-arrow', {
-                d: `M ${sx} ${g.numsY - 5} C ${midX} ${g.numsY - 28}, ${root.x - 26} ${root.y - 20}, ${root.x - g.heapCellW / 2 - 3} ${root.y + 1}`,
-                fill: 'none', stroke: '#555', 'stroke-width': 1.2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#ksort-arrow)'
-              });
-              text('copy-arrow-label', {
-                x: midX, y: g.numsY - 32, 'text-anchor': 'middle',
-                'font-size': 8, fill: '#555', 'font-family': MONO
-              }, '复制 k+1 个值');
-            } else {
-              const sx = numsCellX(Math.min(2, N - 1)) + g.cellW;
-              const sy = g.numsY + g.cellH / 2;
-              path('copy-arrow', {
-                d: `M ${sx + 4} ${sy} C ${sx + 28} ${sy - 18}, ${root.x - 40} ${root.y - 16}, ${root.x - g.heapCellW / 2 - 3} ${root.y + 2}`,
-                fill: 'none', stroke: '#555', 'stroke-width': 1.2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#ksort-arrow)'
-              });
-              text('copy-arrow-label', {
-                x: (sx + root.x) / 2, y: Math.min(sy, root.y) - (g.compact ? 12 : 18), 'text-anchor': 'middle',
-                'font-size': 9.5, fill: '#555', 'font-family': MONO
-              }, '复制 k+1 个值');
-            }
           }
 
           // Flying chips: pop (heap → cell) and push (cell → heap).
@@ -754,7 +726,7 @@
         invariantEl.textContent = frame.invariant;
         mInsert.textContent = state.insertIndex === null ? '—' : String(state.insertIndex);
         mI.textContent = state.i === null ? '—' : String(state.i);
-        mHeap.textContent = `[${state.heap.join(', ')}]`;
+        mHeap.textContent = frame.kind === 'setup' ? '—' : `[${state.heap.join(', ')}]`;
         expressionEl.textContent = frame.line;
         explanationEl.textContent = frame.en;
         explanationZhEl.textContent = frame.zh;
@@ -772,7 +744,11 @@
         onTransition: ({ state, frame }) => {
           const from = transitionFrom;
           transitionFrom = null;
-          if (!from || motion.reduced) { draw(state, 1, null, frame); return; }
+          const popping = frame.kind === 'pop' || frame.kind === 'drain-pop';
+          const forwardPop = from && from.heap.length === state.heap.length + 1 &&
+            from.heap[0] === state.nums[state.insertIndex];
+          const forwardPush = from && from.heap.length + 1 === state.heap.length && from.i === state.i;
+          if (!from || motion.reduced || (popping && !forwardPop) || (frame.kind === 'push' && !forwardPush)) { draw(state, 1, null, frame); return; }
           motion.tween({
             duration: 460,
             update: eased => draw(state, eased, from, frame),

@@ -29,8 +29,8 @@
     #matrix-lab .found-mark { fill: #272727; font-size: 11px; }
 
     #matrix-lab .target-tag { position: absolute; z-index: 4; top: 6px; right: 6px; color: var(--quiet); font: 11px/1.2 monospace; }
-    #matrix-lab .mchip { position: absolute; z-index: 4; padding: 2px 7px; border: 1px solid #555; border-radius: 2px; background: var(--paper); font: 10.5px/1.4 monospace; transform: translateX(-50%); white-space: nowrap; transition: left .34s ease; }
-    #matrix-lab .mchip::after { content: ""; position: absolute; top: 100%; left: 50%; height: 6px; border-left: 1px solid #666; }
+    #matrix-lab .mchip { position: absolute; z-index: 4; padding: 2px 7px; border: 1px solid #555; border-radius: 2px; background: var(--paper); font: 10.5px/1.4 monospace; transform: translateX(-50%); white-space: nowrap; }
+    #matrix-lab .chip-ref { fill: none; stroke: var(--quiet); stroke-width: 1; }
     #matrix-lab .space-bracket { position: absolute; z-index: 1; height: 7px; border-right: 1px solid #555; border-bottom: 1px solid #555; border-left: 1px solid #555; }
     #matrix-lab .space-bracket span { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); color: var(--quiet); font: 9px/1 monospace; white-space: nowrap; }
     #matrix-lab .mapchip { position: absolute; z-index: 4; padding: 6px 9px; border: 1px dashed #777; background: var(--paper); font: 11px/1.55 monospace; white-space: nowrap; transition: left .34s ease, top .34s ease, opacity .25s; }
@@ -44,7 +44,9 @@
     #matrix-lab .metrics { display: grid; gap: 4px; margin: 0; font: 11px/1.45 monospace; }
     #matrix-lab .metrics div { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
     #matrix-lab .metrics dt { color: var(--quiet); white-space: nowrap; }
-    #matrix-lab .metrics dd { margin: 0; text-align: right; white-space: nowrap; }
+    #matrix-lab .metrics dd { margin: 0; text-align: right; }
+    #matrix-lab .metrics .cell-value { grid-column: 1 / -1; }
+    #matrix-lab .metrics .cell-value dd { overflow-wrap: anywhere; }
 
     #matrix-lab .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--rule); }
     #matrix-lab .section h2 { margin: 0 0 8px; font-size: 19px; font-weight: 500; }
@@ -115,8 +117,8 @@
             <div><dt><code>left</code></dt><dd data-m-left></dd></div>
             <div><dt><code>mid</code></dt><dd data-m-mid></dd></div>
             <div><dt><code>right</code></dt><dd data-m-right></dd></div>
-            <div><dt><code>matrix[r][c]</code></dt><dd data-m-val></dd></div>
             <div><dt>轮次 / round</dt><dd data-m-round></dd></div>
+            <div class="cell-value"><dt><code>matrix[r][c]</code></dt><dd data-m-val></dd></div>
           </dl>
         </div>
         <div class="operation" role="status" aria-live="polite">
@@ -125,7 +127,7 @@
       </section>
 
       <aside class="code-panel" data-code-panel aria-labelledby="matrix-code-title">
-        <h2 id="matrix-code-title">Final Python <span lang="zh-CN">/ 最终代码</span></h2>
+        <h2 id="matrix-code-title">完整 Python 代码</h2>
         <p class="code-status" data-code-status></p>
         <pre data-code-scroll tabindex="0"><code><span class="code-line">def matrix_search(matrix: List[List[int]], target: int) -&gt; bool:</span><span class="code-line" data-source-key="init-mn">    m, n = len(matrix), len(matrix[0])</span><span class="code-line" data-source-key="init-lr">    left, right = 0, m * n - 1</span><span class="code-line code-comment">    # Perform binary search to find the target.</span><span class="code-line" data-source-key="loop">    while left &lt;= right:</span><span class="code-line" data-source-key="mid">        mid = (left + right) // 2</span><span class="code-line" data-source-key="rc">        r, c = mid // n, mid % n</span><span class="code-line" data-source-key="hit">        if matrix[r][c] == target:</span><span class="code-line" data-source-key="return-true">            return True</span><span class="code-line" data-source-key="gt">        elif matrix[r][c] &gt; target:</span><span class="code-line" data-source-key="go-left">            right = mid - 1</span><span class="code-line">        else:</span><span class="code-line" data-source-key="go-right">            left = mid + 1</span><span class="code-line" data-source-key="return-false">    return False</span></code></pre>
         <p class="note">移动 chip 只改变下标变量（<code>left</code>、<code>right</code>、<code>mid</code> 以及由 <code>mid</code> 映射出的 <code>r</code>、<code>c</code>）；矩阵本身从不被修改。/ Moving a chip changes only index variables; the matrix is never modified.</p>
@@ -292,6 +294,7 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
       let connector = null;
       let midOutline = null;
       let foundMark = null;
+      const chipRefs = new Map();
       let midChipX = null;
       let trace = null;
 
@@ -324,11 +327,11 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           const add = (keys, label, line, en, zh) =>
             frames.push({ sourceKeys: keys, stepLabel: `${sc.name} · ${label}`, line, en, zh, state: { ...s } });
 
-          s.left = 0;
-          s.right = M * N - 1;
           add(['init-mn'], '初始化 m, n', 'm, n = len(matrix), len(matrix[0])',
             `The matrix has m = ${M} rows and n = ${N} columns, so the flattened sequence has m·n = ${CELLS} cells (indexes 0–${CELLS - 1}).`,
             `矩阵有 m = ${M} 行、n = ${N} 列，扁平序列共 m·n = ${CELLS} 格（下标 0–${CELLS - 1}）。`);
+          s.left = 0;
+          s.right = M * N - 1;
           add(['init-lr'], `搜索空间 0..${CELLS - 1}`, 'left, right = 0, m * n - 1',
             `left = 0 and right = ${CELLS - 1}: the whole flattened sequence is the search space, and no flattened copy is ever built.`,
             `left = 0、right = ${CELLS - 1}：整条扁平序列就是搜索空间——并不需要真的构造扁平数组。`);
@@ -345,17 +348,12 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
                   ? `${s.left} ≤ ${s.right} 仍成立：只剩一格，<= 让循环继续，最后一格也要被检查。`
                   : `${s.left} ≤ ${s.right} 成立，进入第 ${s.round} 轮。`);
             } else {
-              s.mid = null;
-              s.r = null;
-              s.c = null;
               add(['loop'], `第${s.round + 1}轮 · 循环结束`, 'while left <= right:',
                 `${s.left} <= ${s.right} fails, so the loop ends with an empty search space.`,
                 `${s.left} ≤ ${s.right} 不成立：搜索区间为空，循环结束。`);
               break;
             }
             s.mid = Math.floor((s.left + s.right) / 2);
-            s.r = null;
-            s.c = null;
             add(['mid'], `第${s.round}轮 · mid = ${s.mid}`, 'mid = (left + right) // 2',
               `mid = (${s.left} + ${s.right}) // 2 = ${s.mid}; the flat strip is cut at index ${s.mid}.`,
               `mid = (${s.left} + ${s.right}) // 2 = ${s.mid}，扁平数轴在中点 ${s.mid} 处切开。`);
@@ -367,7 +365,7 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
               `r = ${s.mid} // ${N} = ${s.r}、c = ${s.mid} % ${N} = ${s.c}：扁平下标 ${s.mid} 对应单元格 (${s.r}, ${s.c})，即虚线链接指向的那一格。`);
             if (v === s.target) {
               s.found = s.mid;
-              add(['hit', 'return-true'], `第${s.round}轮 · ${v} == target`, 'return True',
+              add(['hit'], `第${s.round}轮 · ${v} == target`, 'if matrix[r][c] == target:',
                 `matrix[${s.r}][${s.c}] = ${v} equals target — found at flat index ${s.mid}; return True.`,
                 `matrix[${s.r}][${s.c}] = ${v} == target，在扁平下标 ${s.mid} 命中，返回 True。`);
               add(['return-true'], '返回 True', 'return True',
@@ -442,10 +440,12 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           ticks[i] = { mark, label };
         }
 
+        for (const chip of [chipL, chipM, chipR]) {
+          chipRefs.set(chip, el('path', { class: 'chip-ref' }, svg));
+        }
         connector = el('path', { 'class': 'connector off', 'marker-end': 'url(#ms-arrow)' }, svg);
         midOutline = el('rect', { 'class': 'mid-outline', width: g.cellW - 5, height: g.cellH - 5, rx: 3, style: 'display: none' }, svg);
         foundMark = el('g', { 'class': 'found-mark', style: 'display: none' }, svg);
-        el('rect', { x: -8, y: 0, width: 15, height: 14, rx: 2, fill: '#fffdf8', stroke: '#555', 'stroke-width': 1 }, foundMark);
         const foundTick = txt({ x: 0, y: 10.5, 'text-anchor': 'middle', 'font-size': 10, fill: '#272727' }, '✓', foundMark);
         foundTick.setAttribute('font-family', MONO);
       }
@@ -468,10 +468,9 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           stripY: compact ? 182 : 226,
           tickY: compact ? 195 : 240,
           bracketY: compact ? 204 : 250,
-          braceH: compact ? 6 : 7,
           stripL: 8,
           stripR: W - 8,
-          stageH: compact ? 272 : 276,
+          stageH: compact ? 238 : 276,
         };
         geom.step = (geom.stripR - geom.stripL) / CELLS;
         buildScene();
@@ -482,31 +481,42 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
       }
 
       function placeChips(state) {
-        const g = geom;
-        const W = g.width;
-        const margin = el => el.offsetWidth / 2 + 2;
-        const clampI = i => Math.max(0, Math.min(CELLS - 1, i));
         const entries = [];
-        if (state.left !== null) entries.push({ el: chipL, x: tickX(clampI(state.left)) });
-        if (state.mid !== null) entries.push({ el: chipM, x: tickX(state.mid) });
-        if (state.right !== null) entries.push({ el: chipR, x: tickX(clampI(state.right)) });
-        const minGap = 44;
-        const sorted = [...entries].sort((a, b) => a.x - b.x);
-        for (let i = 1; i < sorted.length; i += 1) {
-          if (sorted[i].x < sorted[i - 1].x + minGap) sorted[i].x = sorted[i - 1].x + minGap;
+        for (const [chip, ref] of chipRefs) {
+          const name = chip.dataset.chip;
+          const index = state[name];
+          chip.hidden = index === null;
+          ref.removeAttribute('d');
+          if (chip.hidden) continue;
+          const onStrip = index >= 0 && index < CELLS;
+          chip.textContent = onStrip ? name : `${name} = ${index}`;
+          chip.setAttribute('aria-label', `${name} = ${index}`);
+          const target = onStrip ? tickX(index) : geom.width;
+          entries.push({ chip, ref, target, onStrip, half: chip.offsetWidth / 2 });
         }
-        const rawMean = entries.reduce((sum, e) => sum + e.x, 0) / entries.length;
-        const newMean = sorted.reduce((sum, e) => sum + e.x, 0) / sorted.length;
-        let shift = rawMean - newMean;
-        const lo = sorted[0].x + shift;
-        const hi = sorted[sorted.length - 1].x + shift;
-        if (lo < margin(sorted[0].el)) shift += margin(sorted[0].el) - lo;
-        if (hi > W - margin(sorted[sorted.length - 1].el)) shift -= hi - (W - margin(sorted[sorted.length - 1].el));
+
+        // Spread only the labels. Each leader still ends at its exact index,
+        // including when left, mid and right all refer to the same cell.
+        entries.sort((a, b) => a.target - b.target);
+        let edge = 2;
+        for (const entry of entries) {
+          entry.x = Math.max(entry.target, edge + entry.half);
+          edge = entry.x + entry.half + 6;
+        }
+        if (entries.length && entries[0].target === entries.at(-1).target) {
+          const center = (entries[0].x + entries.at(-1).x) / 2;
+          const shift = Math.min(center - entries[0].target, entries[0].x - entries[0].half - 2);
+          for (const entry of entries) entry.x -= shift;
+        }
+        edge = geom.width - 2;
         midChipX = null;
-        for (const e of entries) {
-          const x = Math.max(margin(e.el), Math.min(W - margin(e.el), e.x + shift));
-          e.el.style.left = `${x}px`;
-          if (e.el === chipM) midChipX = x;
+        for (const entry of entries.reverse()) {
+          const { chip, ref, target, onStrip, half } = entry;
+          const x = Math.min(entry.x, edge - half);
+          edge = x - half - 6;
+          chip.style.left = `${x}px`;
+          if (chip === chipM) midChipX = x;
+          if (onStrip) ref.setAttribute('d', `M ${x} ${geom.chipsTop + chip.offsetHeight} L ${target} ${geom.stripY - 2}`);
         }
       }
 
@@ -522,9 +532,11 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           connector.classList.add('off');
           return;
         }
+        const mapped = state.r !== null && state.r * N + state.c === state.mid &&
+          state.left <= state.mid && state.mid <= state.right;
         for (let i = 0; i < CELLS; i += 1) {
           const outside = state.left !== null && (i < state.left || i > state.right);
-          const isMid = state.mid !== null && state.r !== null && i === state.mid;
+          const isMid = mapped && i === state.mid;
           const isFound = state.found !== null && i === state.found;
           const dim = outside && !isMid && !isFound;
           cells[i].group.classList.toggle('dim', dim);
@@ -535,9 +547,6 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
         }
         targetTag.textContent = `target = ${state.target}`;
 
-        chipL.hidden = state.left === null;
-        chipM.hidden = state.mid === null;
-        chipR.hidden = state.right === null;
         placeChips(state);
 
         if (state.left !== null && state.right !== null && state.right >= state.left) {
@@ -545,29 +554,28 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           bracket.style.left = `${tickX(state.left) - g.step / 2}px`;
           bracket.style.width = `${tickX(state.right) - tickX(state.left) + g.step}px`;
           bracket.style.top = `${g.bracketY}px`;
+          const label = bracket.querySelector('span');
+          const center = (tickX(state.left) + tickX(state.right)) / 2;
+          const margin = label.offsetWidth / 2 + 2;
+          label.style.left = `calc(50% + ${Math.max(margin, Math.min(g.width - margin, center)) - center}px)`;
         } else {
           bracket.hidden = true;
         }
 
-        if (state.r !== null) {
+        if (mapped) {
           midOutline.style.display = '';
           midOutline.setAttribute('transform', `translate(${colX(state.c) + 2.5} ${rowY(state.r) + 2.5})`);
           mapchip.hidden = false;
           mapR.textContent = `r = ${state.mid} // ${N} = ${state.r}`;
           mapC.textContent = `c = ${state.mid} % ${N} = ${state.c}`;
-          if (g.compact) {
-            mapchip.style.left = '4px';
-            mapchip.style.top = `${g.bracketY + g.braceH + 8}px`;
-          } else {
-            mapchip.style.left = `${colX(N - 1) + g.cellW + 14}px`;
-            mapchip.style.top = `${rowCenterY(state.r) - 22}px`;
-          }
+          mapchip.style.left = `${colX(N - 1) + g.cellW + 10}px`;
+          mapchip.style.top = `${Math.max(26, Math.min(rowCenterY(state.r) - 22, g.busY - mapchip.offsetHeight - 3))}px`;
         } else {
           midOutline.style.display = 'none';
           mapchip.hidden = true;
         }
 
-        const showConnector = state.mid !== null && state.r !== null && midChipX !== null;
+        const showConnector = mapped && midChipX !== null;
         connector.classList.toggle('off', !showConnector);
         if (showConnector) {
           const laneX = state.c === 0 ? g.gridX - (g.compact ? 4 : 6) : colX(state.c) - g.gap / 2;
@@ -579,7 +587,7 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
           const fr = Math.floor(state.found / N);
           const fc = state.found % N;
           foundMark.style.display = '';
-          foundMark.setAttribute('transform', `translate(${colX(fc) + g.cellW - 9} ${rowY(fr) + 2})`);
+          foundMark.setAttribute('transform', `translate(${colX(fc) + g.cellW - 9} ${rowY(fr) + g.cellH - 16})`);
         } else {
           foundMark.style.display = 'none';
         }
@@ -601,7 +609,7 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
         if (state.found !== null) {
           return 'matrix[r][c] == target：命中，直接返回 True。/ Equal — return True immediately.';
         }
-        if (state.mid !== null && state.r === null) {
+        if (frame.sourceKeys.includes('mid')) {
           return 'mid 把当前区间切成两半；下一步把它映射回二维格子。/ mid cuts the space in half; next, map it back to a cell.';
         }
         if (state.r !== null && frame.sourceKeys.includes('hit')) {
@@ -613,7 +621,7 @@ mid = 9  → cell (2, 1) = 21 == 21 → return True</div>
         if (state.r !== null && frame.sourceKeys.includes('go-left')) {
           return 'matrix[r][c] > target ⇒ 右侧（含 mid）全部 > target，丢弃安全；right = mid − 1。/ Larger midpoint: the right side (mid included) cannot contain target.';
         }
-        if (state.r !== null) {
+        if (frame.sourceKeys.includes('rc')) {
           return '映射：r = mid // n 定位行，c = mid % n 定位列；虚线即这条映射。/ r = mid // n finds the row, c = mid % n the column; the dashed link is this mapping.';
         }
         if (state.right !== null && state.right < state.left) {

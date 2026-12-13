@@ -30,6 +30,7 @@
       #median-lab .metrics dt { color: var(--quiet); }
       #median-lab .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 
+      #median-lab .metrics dd[data-previous]::before { content: "上轮 "; color: var(--quiet); }
       #median-lab .section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--rule); }
       #median-lab .section h2 { margin: 0 0 8px; font-size: 19px; font-weight: 500; }
       #median-lab .section-intro { max-width: 920px; color: var(--quiet); }
@@ -99,7 +100,7 @@
         </section>
 
         <aside class="code-panel" data-code-panel aria-labelledby="median-code-title">
-          <h2 id="median-code-title">Final Python <span lang="zh-CN">/ 最终代码</span></h2>
+          <h2 id="median-code-title">完整 Python 代码</h2>
           <p class="code-status" data-code-status></p>
           <pre data-code-scroll tabindex="0"><code><span class="code-line" data-source-key="def">def find_the_median_from_two_sorted_arrays(nums1: List[int],</span><span class="code-line">                                           nums2: List[int]) -&gt; float:</span><span class="code-line">    # Optimization: ensure 'nums1' is the smaller array.</span><span class="code-line" data-source-key="swap-check">    if len(nums2) &lt; len(nums1):</span><span class="code-line" data-source-key="swap">        nums1, nums2 = nums2, nums1</span><span class="code-line" data-source-key="mn">    m, n = len(nums1), len(nums2)</span><span class="code-line" data-source-key="half">    half_total_len = (m + n) // 2</span><span class="code-line" data-source-key="bounds">    left, right = 0, m - 1</span><span class="code-line">    # A median always exists in a non-empty array, so continue binary search until</span><span class="code-line">    # it's found.</span><span class="code-line" data-source-key="loop">    while True:</span><span class="code-line" data-source-key="l1-index">        L1_index = (left + right) // 2</span><span class="code-line" data-source-key="l2-index">        L2_index = half_total_len - (L1_index + 1) - 1</span><span class="code-line">        # Set to -infinity or +infinity if out of bounds.</span><span class="code-line" data-source-key="l1">        L1 = float('-inf') if L1_index &lt; 0 else nums1[L1_index]</span><span class="code-line" data-source-key="r1">        R1 = float('inf') if L1_index &gt;= m - 1 else nums1[L1_index + 1]</span><span class="code-line" data-source-key="l2">        L2 = float('-inf') if L2_index &lt; 0 else nums2[L2_index]</span><span class="code-line" data-source-key="r2">        R2 = float('inf') if L2_index &gt;= n - 1 else nums2[L2_index + 1]</span><span class="code-line">        # If 'L1 &gt; R2', then 'L1' is too far to the right. Narrow the search space</span><span class="code-line">        # toward the left.</span><span class="code-line" data-source-key="if-l1-gt-r2">        if L1 &gt; R2:</span><span class="code-line" data-source-key="narrow-right">            right = L1_index - 1</span><span class="code-line">        # If 'L2 &gt; R1', then 'L1' is too far to the left. Narrow the search space</span><span class="code-line">        # toward the right.</span><span class="code-line" data-source-key="if-l2-gt-r1">        elif L2 &gt; R1:</span><span class="code-line" data-source-key="narrow-left">            left = L1_index + 1</span><span class="code-line">        # If both 'L1' and 'L2' are less than or equal to both 'R1' and 'R2', we</span><span class="code-line">        # found the correct slice.</span><span class="code-line" data-source-key="slice-found">        else:</span><span class="code-line" data-source-key="parity-even">            if (m + n) % 2 == 0:</span><span class="code-line" data-source-key="return-even">                return (max(L1, L2) + min(R1, R2)) / 2.0</span><span class="code-line" data-source-key="parity-odd">            else:</span><span class="code-line" data-source-key="return-odd">                return min(R1, R2)</span></code></pre>
           <p class="note">虚线切片和 <code>L1</code> / <code>R1</code> / <code>L2</code> / <code>R2</code> chip 都只是变量引用：二分过程只改下标变量，<code>nums1</code> 和 <code>nums2</code> 从头到尾没有被修改。/ <span lang="zh-CN">The slices and chips are variable references only; the two arrays are never modified.</span></p>
@@ -125,7 +126,7 @@
       </section>
 
       <section class="section" aria-labelledby="median-slices">
-        <h2 id="median-slices">候选切片很多，正确的只有一个 / Many slices, one correct</h2>
+        <h2 id="median-slices">用交叉比较检验切片 / Check both cross pairs</h2>
         <p class="section-intro">左半区必须恰好装 <code>half_total_len</code> 个值，但满足“大小”的切法有很多种。以交换后的 <code>nums1 = [1, 3, 7]</code>、<code>nums2 = [0, 2, 5, 6, 8]</code> 为例（总长 8，左半区 4 个值），下面三种切法大小全对，却只有一种是合并数组真正的两半：/ <span lang="zh-CN">The left partition must hold exactly <code>half_total_len</code> values, but many cuts satisfy that size. With the swapped <code>nums1 = [1, 3, 7]</code>, <code>nums2 = [0, 2, 5, 6, 8]</code> (total 8, left half 4), all three cuts below have the right size — only one is the merged array's true halves.</span></p>
         <div class="slice-grid">
           <article class="paper-card">
@@ -149,7 +150,7 @@
 
       <section class="section" aria-labelledby="median-search">
         <h2 id="median-search">只在 nums1 上二分 / Binary search on the smaller array</h2>
-        <p class="section-intro">四个边界值里只要定下 <code>L1_index</code>，其余三个都能推出来：<code>L2_index</code> 由 <code>half_total_len</code> 反推，<code>R1</code> / <code>R2</code> 就是 <code>L1</code> / <code>L2</code> 右边一格。于是问题变成“在 nums1 里二分 <code>L1_index</code>”：猜一个位置、检查两个交叉比较、不对就按方向收缩。开头的交换保证 nums1 是较短数组，搜索空间最多 <code>log(min(m, n))</code>。/ <span lang="zh-CN">Once <code>L1_index</code> is chosen, the other three boundary values follow: <code>L2_index</code> is forced by <code>half_total_len</code>, and <code>R1</code> / <code>R2</code> sit one step right of <code>L1</code> / <code>L2</code>. So binary-search <code>L1_index</code> inside nums1 — guess, check both crossings, narrow. The initial swap keeps nums1 the smaller array, capping the search space at <code>log(min(m, n))</code>.</span></p>
+        <p class="section-intro">四个边界值里只要定下 <code>L1_index</code>，其余三个都能推出来：<code>L2_index</code> 由 <code>half_total_len</code> 反推，<code>R1</code> / <code>R2</code> 就是 <code>L1</code> / <code>L2</code> 右边一格。于是问题变成“在 nums1 里二分 <code>L1_index</code>”：猜一个位置、检查两个交叉比较、不对就按方向收缩。开头的交换保证 nums1 是较短数组，只有 <code>min(m, n) + 1</code> 个切分位置。/ <span lang="zh-CN">Once <code>L1_index</code> is chosen, the other three boundary values follow: <code>L2_index</code> is forced by <code>half_total_len</code>, and <code>R1</code> / <code>R2</code> sit one step right of <code>L1</code> / <code>L2</code>. So binary-search <code>L1_index</code> inside nums1 — guess, check both crossings, narrow. The shorter array has <code>min(m, n) + 1</code> possible cuts. Each round discards about half.</span></p>
         <div class="case-grid">
           <article class="paper-card">
             <strong><code>L1 &gt; R2</code> → 向左收缩</strong>
@@ -186,7 +187,7 @@
           </article>
           <article class="paper-card">
             <strong>负数</strong>
-            <p><code>-∞</code> / <code>+∞</code> 只是越界占位符，与真实值比较不受影响；负数走完全相同的逻辑（演示 2 的输入里就有 0）。/ <span lang="zh-CN">The infinities are out-of-bounds placeholders only; negative numbers flow through the identical logic.</span></p>
+            <p><code>-∞</code> / <code>+∞</code> 只是越界占位符，与真实值比较不受影响；负数走完全相同的逻辑。/ <span lang="zh-CN">The infinities are out-of-bounds placeholders only; negative numbers flow through the identical logic.</span></p>
           </article>
           <article class="paper-card">
             <strong><code>while True</code> 会死循环吗</strong>
@@ -255,6 +256,12 @@
           return { values, mids };
         }
 
+        function boundaryValue(name, index, value) {
+          if (value === NEG_INF) return "float('-inf')";
+          if (value === POS_INF) return "float('inf')";
+          return `${name}[${index}]`;
+        }
+
         function buildFrames() {
           const frames = [];
           const fmtA = a => `[${a.join(', ')}]`;
@@ -267,13 +274,14 @@
             let swapped = false;
             let m = null, n = null, half = null, left = null, right = null, round = 0;
             let l1i = null, l2i = null, l1 = null, r1 = null, l2 = null, r2 = null;
+            let previous = {};
             let compare = null, compareBad = false, narrow = null, parity = null, computing = null;
             let result = null, merged = null, maxChip = null, minChip = null, compute = null;
 
             const snap = over => ({
               nums1: [...d1], nums2: [...d2], swapped, m, n, half, left, right, round,
               l1i, l2i, l1, r1, l2, r2, compare, compareBad, narrow, parity, computing,
-              result, merged, maxChip, minChip, compute, ...over,
+              result, merged, maxChip, minChip, compute, previous, ...over,
             });
             const add = (keys, label, line, en, zh, invariant, over) => {
               frames.push({ sourceKeys: keys, stepLabel: `${sc.tag} · ${label}`, line, en, zh, invariant, state: snap(over) });
@@ -301,7 +309,7 @@
               needSwap
                 ? `len(nums2) = ${nums2.length} < len(nums1) = ${nums1.length} 成立：接下来交换两个数组，让 nums1 始终是较短的那个。`
                 : `len(nums2) = ${nums2.length} < len(nums1) = ${nums1.length} 不成立：nums1 已经是较短的数组，无需交换。`,
-              '让 nums1 恒为较短数组：二分只搜它，搜索空间 ≤ log(min(m, n))。',
+              'nums1 是较短数组，二分只需在它的 min(m, n) + 1 个切分位置中查找。',
               {});
 
             if (needSwap) {
@@ -339,6 +347,7 @@
 
             while (true) {
               round += 1;
+              previous = { l1i, l2i, l1, r1, l2, r2 };
               l1i = null; l2i = null; l1 = null; r1 = null; l2 = null; r2 = null;
               compare = null; compareBad = false; narrow = null;
               add(['loop'], `第 ${round} 轮开始`, 'while True:  # 中位数必然存在，找到才停',
@@ -367,7 +376,7 @@
               l1 = L1v;
               r1 = R1v;
               add(['l1', 'r1'], `第 ${round} 轮 · nums1 的边界值`,
-                `L1 = nums1[${L1_index}] = ${fmtV(L1v)} · R1 = nums1[${L1_index + 1}] = ${fmtV(R1v)}`,
+                `L1, R1 = ${boundaryValue('nums1', L1_index, L1v)}, ${boundaryValue('nums1', L1_index + 1, R1v)}`,
                 `Read nums1's boundary values: L1 = ${fmtV(L1v)}${L1_index < 0 ? ' (L1_index < 0, so float(\'-inf\'))' : ` (nums1[${L1_index}])`}, R1 = ${fmtV(R1v)}${L1_index >= m - 1 ? ' (past the last index, so float(\'inf\'))' : ` (nums1[${L1_index + 1}])`}.`,
                 `读出 nums1 一侧的两个边界值：L1 = ${fmtV(L1v)}${L1_index < 0 ? '（L1_index < 0 越界，取 -∞）' : `（nums1[${L1_index}]）`}，R1 = ${fmtV(R1v)}${L1_index >= m - 1 ? '（越过最后一个下标，取 +∞）' : `（nums1[${L1_index + 1}]）`}。`,
                 'L1 / R1 只是引用 nums1 里的值；数组本身没有被修改。',
@@ -375,7 +384,7 @@
               l2 = L2v;
               r2 = R2v;
               add(['l2', 'r2'], `第 ${round} 轮 · nums2 的边界值`,
-                `L2 = nums2[${L2_index}] = ${fmtV(L2v)} · R2 = nums2[${L2_index + 1}] = ${fmtV(R2v)}`,
+                `L2, R2 = ${boundaryValue('nums2', L2_index, L2v)}, ${boundaryValue('nums2', L2_index + 1, R2v)}`,
                 `Read nums2's boundary values: L2 = ${fmtV(L2v)}${L2_index < 0 ? ' (L2_index < 0, so float(\'-inf\'))' : ` (nums2[${L2_index}])`}, R2 = ${fmtV(R2v)}${L2_index >= n - 1 ? ' (past the last index, so float(\'inf\'))' : ` (nums2[${L2_index + 1}])`}.`,
                 `读出 nums2 一侧的两个边界值：L2 = ${fmtV(L2v)}${L2_index < 0 ? '（越界取 -∞）' : `（nums2[${L2_index}]）`}，R2 = ${fmtV(R2v)}${L2_index >= n - 1 ? '（越界取 +∞）' : `（nums2[${L2_index + 1}]）`}。`,
                 'R1 / R2 是各自右段的第一个值；切口两侧的值都在手上了。',
@@ -386,7 +395,7 @@
               compareBad = viol1;
               add(['if-l1-gt-r2'], `第 ${round} 轮 · L1 > R2 ?`, `if L1 > R2:  # ${fmtV(L1v)} > ${fmtV(R2v)} ${viol1 ? '✗ 成立' : '→ 不成立'}`,
                 viol1
-                  ? `${fmtV(L1v)} > ${fmtV(R2v)}: a nums1 left value exceeds every value that should sit to its right. L1 is too far right — narrow left with right = L1_index - 1.`
+                  ? `${fmtV(L1v)} > ${fmtV(R2v)}: the largest value on the left of nums1 exceeds the smallest on the right of nums2. L1 is too far right — narrow left with right = L1_index - 1.`
                   : `${fmtV(L1v)} ≤ ${fmtV(R2v)}: every nums1 left value ≤ every nums2 right value. This crossing passes; check the other one.`,
                 viol1
                   ? `${fmtV(L1v)} > ${fmtV(R2v)} 成立：nums1 左段里有值超过 nums2 右段的最小值，切片太靠右 → 下一行 right = L1_index - 1 向左收缩。`
@@ -409,7 +418,7 @@
               compareBad = viol2;
               add(['if-l2-gt-r1'], `第 ${round} 轮 · L2 > R1 ?`, `elif L2 > R1:  # ${fmtV(L2v)} > ${fmtV(R1v)} ${viol2 ? '✗ 成立' : '→ 不成立'}`,
                 viol2
-                  ? `${fmtV(L2v)} > ${fmtV(R1v)}: a nums2 left value exceeds every value that should sit to its right. L1 is too far left — narrow right with left = L1_index + 1.`
+                  ? `${fmtV(L2v)} > ${fmtV(R1v)}: the largest value on the left of nums2 exceeds the smallest on the right of nums1. L1 is too far left — narrow right with left = L1_index + 1.`
                   : `${fmtV(L2v)} ≤ ${fmtV(R1v)}: every nums2 left value ≤ every nums1 right value. Both crossings pass — the correct slice is found.`,
                 viol2
                   ? `${fmtV(L2v)} > ${fmtV(R1v)} 成立：nums2 左段里有值超过 nums1 右段的最小值，切片太靠左 → 下一行 left = L1_index + 1 向右收缩。`
@@ -486,25 +495,26 @@
         function layout() {
           const width = Math.max(280, stage.clientWidth);
           const compact = width < 560;
+          const maxCells = Math.max(...SCENARIOS.map(sc => sc.in1.length + sc.in2.length));
           geom = {
             width, compact,
-            cw: compact ? 25 : 48,
+            cw: compact ? Math.min(25, (width - 108) / maxCells) : Math.min(48, (width - 172) / maxCells),
             gap: compact ? 4 : 8,
             cellH: compact ? 22 : 30,
-            arrX: compact ? 34 : 52,
-            chipW: compact ? 24 : 36,
+            arrX: compact ? 68 : 96,
+            chipW: compact ? 21 : 36,
             chipH: compact ? 15 : 18,
             ghostW: compact ? 26 : 36,
             ghostH: compact ? 16 : 22,
-            row1Y: compact ? 30 : 42,
+            row1Y: compact ? 30 : 46,
             row2Y: compact ? 104 : 146,
-            searchY: compact ? 70 : 98,
-            bracket1Y: 93,
+            searchY: compact ? 70 : 104,
+            bracket1Y: 98,
             bracketY: compact ? 142 : 198,
             bracketLabelY: compact ? 153 : 213,
             mergedY: compact ? 162 : 226,
             mergedH: compact ? 20 : 26,
-            mergedIdxY: compact ? 192 : 264,
+            mergedIdxY: compact ? 196 : 268,
             computeY: compact ? 206 : 280,
             stageH: compact ? 214 : 296,
           };
@@ -523,12 +533,9 @@
         // change.
         function derive(st) {
           const g = geom;
-          const lenM = st.merged ? st.merged.values.length : 0;
-          const contentW = Math.max(
-            st.nums1.length * (g.cw + g.gap) - g.gap,
-            st.nums2.length * (g.cw + g.gap) - g.gap,
-            lenM ? lenM * (g.cw + g.gap) - g.gap : 0
-          );
+          // Reserve the merged reference row throughout the scenario so the
+          // original arrays stay still when the reference appears or disappears.
+          const contentW = (st.nums1.length + st.nums2.length) * (g.cw + g.gap) - g.gap;
           const x0 = Math.max(g.arrX, Math.round((g.width - contentW) / 2));
           const cellCx = i => x0 + i * (g.cw + g.gap) + g.cw / 2;
           const cutX = (li) => li < 0
@@ -563,8 +570,10 @@
             };
             put('L1', 1, st.l1i);
             put('R1', 1, st.l1i);
-            put('L2', 2, st.l2i);
-            put('R2', 2, st.l2i);
+            if (st.l2 !== null) {
+              put('L2', 2, st.l2i);
+              put('R2', 2, st.l2i);
+            }
           }
           return d;
         }
@@ -664,8 +673,8 @@
             st.nums2.forEach((v, i) => {
               path(`c2-${i}`, { d: rectPath(rowX(i), g.row2Y, g.cw, g.cellH, 3), fill: '#fffdf8', stroke: '#333', 'stroke-width': 1.3 });
             });
-            if (w1) path('wash1', { d: rectPath(x0 - 2, g.row1Y - 2, Math.max(2, w1.x1 - x0 + 3), g.cellH + 4, 4), fill: '#f5f2e9', stroke: 'none', opacity: 0.95 * w1.opacity });
-            if (w2) path('wash2', { d: rectPath(x0 - 2, g.row2Y - 2, Math.max(2, w2.x1 - x0 + 3), g.cellH + 4, 4), fill: '#f5f2e9', stroke: 'none', opacity: 0.95 * w2.opacity });
+            if (w1) path('wash1', { d: rectPath(x0 - 2, g.row1Y - 2, Math.max(2, w1.x1 - x0 + 3), g.cellH + 4, 4), fill: '#f5f2e9', stroke: 'none', opacity: 0.55 * w1.opacity });
+            if (w2) path('wash2', { d: rectPath(x0 - 2, g.row2Y - 2, Math.max(2, w2.x1 - x0 + 3), g.cellH + 4, 4), fill: '#f5f2e9', stroke: 'none', opacity: 0.55 * w2.opacity });
             if (st.merged) {
               st.merged.values.forEach((v, i) => {
                 path(`mc-${i}`, { d: rectPath(rowX(i), g.mergedY, g.cw, g.mergedH, 3), fill: '#fffdf8', stroke: '#b7b7b1', 'stroke-width': 1.1, 'stroke-dasharray': '4 3', opacity: mergedOpacity });
@@ -760,8 +769,8 @@
                 : `左半区合计 = (L1_index+1) + (L2_index+1) = ${st.l1i + 1} + ${st.l2i + 1} = ${halfVal} = half_total_len`;
               text('br-label', { x: x0, y: g.bracketLabelY, 'font-size': smallFs, fill: '#555', 'font-family': MONO }, label);
             }
-            if (sMix && !fs && st.left !== null) {
-              text('search-label', { x: x0 - 8, y: g.searchY + 13, 'text-anchor': 'end', 'font-size': 9.5, fill: '#555', 'font-family': MONO }, `left = ${st.left} · right = ${st.right}`);
+            if (sMix && st.left !== null) {
+              text('search-label', { x: g.width - 6, y: g.searchY + 3, 'text-anchor': 'end', 'font-size': fs ? 9 : 10, fill: '#555', 'font-family': MONO }, `left = ${st.left} · right = ${st.right}`);
             }
             for (const key of ['L1', 'R1', 'L2', 'R2']) {
               const mix = chipMix[key];
@@ -791,7 +800,7 @@
               }
             }
             if (st.compute) {
-              text('compute', { x: x0 + to.contentW / 2, y: g.computeY, 'text-anchor': 'middle', 'font-size': fs ? 9 : 11.5, fill: '#272727', 'font-family': MONO, 'data-compute': '1' }, st.compute);
+              text('compute', { x: g.width / 2, y: g.computeY, 'text-anchor': 'middle', 'font-size': fs ? 9 : 11.5, fill: '#272727', 'font-family': MONO, 'data-compute': '1' }, st.compute);
             }
             if (badgeFor) {
               for (const key of badgeFor) {
@@ -799,7 +808,9 @@
                 if (!mix) continue;
                 const rowY = mix.row === 1 ? g.row1Y : g.row2Y;
                 const chipY = chipYof(rowY);
-                text(`badge-${key}`, { x: mix.x + g.chipW / 2 + 5, y: chipY + g.chipH / 2 + (fs ? 2.6 : 3.5), 'font-size': fs ? 9 : 11, fill: violated ? '#8a2f2f' : '#272727', 'font-family': MONO }, violated ? '✗' : '✓');
+                const leftChip = key.startsWith('L');
+                const badgeX = mix.x + (leftChip ? -1 : 1) * (g.chipW / 2 + 5);
+                text(`badge-${key}`, { x: badgeX, 'text-anchor': leftChip ? 'end' : 'start', y: chipY + g.chipH / 2 + (fs ? 2.6 : 3.5), 'font-size': fs ? 9 : 11, fill: violated ? '#8a2f2f' : '#272727', 'font-family': MONO }, violated ? '✗' : '✓');
               }
             }
             const tagChip = (key, tag) => {
@@ -807,7 +818,7 @@
               if (!mix || fs) return;
               const rowY = mix.row === 1 ? g.row1Y : g.row2Y;
               const chipY = chipYof(rowY);
-              text(`mm-${key}`, { x: mix.x, y: chipY - 4, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#555', 'font-family': MONO }, tag);
+              text(`mm-${key}`, { x: mix.x, y: chipY - 6, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#555', 'font-family': MONO }, tag);
             };
             if (st.maxChip) tagChip(st.maxChip, 'max');
             if (st.minChip) tagChip(st.minChip, 'min');
@@ -830,12 +841,11 @@
           metrics.half.textContent = fmtV(state.half);
           metrics.left.textContent = state.left === null ? '—' : String(state.left);
           metrics.right.textContent = state.right === null ? '—' : String(state.right);
-          metrics.l1i.textContent = state.l1i === null ? '—' : String(state.l1i);
-          metrics.l2i.textContent = state.l2i === null ? '—' : String(state.l2i);
-          metrics.l1.textContent = fmtV(state.l1);
-          metrics.r1.textContent = fmtV(state.r1);
-          metrics.l2.textContent = fmtV(state.l2);
-          metrics.r2.textContent = fmtV(state.r2);
+          // Only draw current cuts, but retain Python locals until reassignment.
+          for (const key of ['l1i', 'l2i', 'l1', 'r1', 'l2', 'r2']) {
+            metrics[key].textContent = fmtV(state[key] ?? state.previous[key]);
+            metrics[key].toggleAttribute('data-previous', state[key] === null && state.previous[key] != null);
+          }
           stage.setAttribute('aria-label', `两个有序数组的中位数演示：第 ${step + 1} / ${frames.length} 步。${frame.zh}`);
           draw(state, 1, null);
         }

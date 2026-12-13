@@ -126,7 +126,7 @@
           return nodes;
         }
 
-        const NODES = buildNodes(TREE_SPEC); // ids: 0:5 1:9 2:3 3:2 4:1 5:4 6:7
+        const NODES = buildNodes(TREE_SPEC);
         const BY_VAL = new Map(NODES.map(n => [n.val, n]));
 
         function simulateBinaryTreeColumns(spec) {
@@ -436,12 +436,11 @@
           const fsNode = narrow ? 11 : 13;
           const cx = W / 2;
           const r = narrow ? 13 : 15;
-          const colPitch = Math.min(narrow ? 72 : 96, (W / 2 - pad - r - 16) / 2);
+          const colPitch = Math.min(narrow ? 80 : 96, (W - pad * 2) / COLS.length);
           const rowPitch = narrow ? 46 : 54;
           const bandTop = 12;
           const topY = bandTop + 16 + r + 10;
-          const labelSpace = 15;
-          const treeH = topY + 2 * rowPitch + r + labelSpace + 4;
+          const treeH = topY + 2 * rowPitch + r + 12;
 
           const qY = treeH + (narrow ? 12 : 16);
           const fsQ = 10.5;
@@ -478,7 +477,7 @@
           stage.style.height = `${H}px`;
         }
 
-        const nodeX = n => geom.cx + n.col * geom.colPitch + (n.val === 1 ? -geom.r - 7 : n.val === 4 ? geom.r + 7 : 0);
+        const nodeX = n => geom.cx + n.col * geom.colPitch + (n.val === 1 ? -geom.r - 5 : n.val === 4 ? geom.r + 5 : 0);
         const nodeY = n => geom.topY + n.depth * geom.rowPitch;
         const colX = c => geom.cx + c * geom.colPitch;
 
@@ -501,7 +500,7 @@
                 text(`band-h-${c}`, {
                   x, y: g.bandTop + 11, 'text-anchor': 'middle', 'font-size': g.fs,
                   fill: '#555', 'font-family': MONO, 'font-weight': hot ? 'bold' : 'normal'
-                }, String(c));
+                }, `col ${c}`);
               }
             }
           }
@@ -547,7 +546,7 @@
             drawNode(prims, n, { stroke: '#272727', sw: 1.5, textFill: '#272727', bold: true });
           }
           const root = NODES[0];
-          text('i1-root-tag', { x: nodeX(root), y: nodeY(root) - g.r - 8, 'text-anchor': 'middle', 'font-size': g.fs, fill: '#555', 'font-family': MONO }, 'root');
+          text('i1-root-tag', { x: nodeX(root) + g.r + 5, y: nodeY(root) + 3.5, 'font-size': g.fs, fill: '#555', 'font-family': MONO }, 'root');
           const answers = [[2], [9], [5, 1, 4], [3], [7]];
           const boxH = g.narrow ? 20 : 22;
           text('i1-out-lab', { x: g.cx, y: g.treeH + (g.narrow ? 14 : 13), 'text-anchor': 'middle', 'font-size': g.fs, fill: '#272727', 'font-family': MONO, 'font-weight': 'bold' }, '书例输出 Output →');
@@ -590,14 +589,6 @@
           const ry = nodeY(root);
           chip('i2-cl', nodeX(root) - g.r - 8, ry, '左：col − 1', 'end');
           chip('i2-cr', nodeX(root) + g.r + 8, ry, '右：col + 1', 'start');
-          // per-node column labels: above for shallow nodes, below for depth-2
-          for (const n of NODES) {
-            text(`i2-c-${n.id}`, {
-              x: nodeX(n), y: n.depth === 2 ? nodeY(n) + g.r + 11 : nodeY(n) - g.r - 6, 'text-anchor': 'middle',
-              'font-size': g.fs - 0.5, fill: n.val === 1 || n.val === 4 ? '#272727' : '#555',
-              'font-family': MONO, 'font-weight': n.val === 1 || n.val === 4 ? 'bold' : 'normal'
-            }, `col = ${n.col}`);
-          }
           const y = g.treeH + (g.narrow ? 16 : 14);
           text('i2-note', {
             x: g.cx, y, 'text-anchor': 'middle', 'font-size': g.fs, fill: '#555', 'font-family': MONO
@@ -632,7 +623,7 @@
           text('q-title', { x: g.pad, y: y0 + 9, 'font-size': g.fs, fill: '#272727', 'font-family': MONO, 'font-weight': 'bold' }, 'queue');
           text('q-hint', { x: g.pad + textW('queue', g.fs) + 8, y: y0 + 9, 'font-size': g.fs - 0.5, fill: '#777', 'font-family': MONO }, '(节点, 列号) · 先入先出');
           const cellY = y0 + 12 + g.ghostH;
-          const newVals = state.enqueued ? state.enqueued.map(e => `${e.val}@${e.col}`) : [];
+          const firstNew = state.queue.length - (state.enqueued?.length || 0);
           let x = g.pad;
           let row = 0;
           state.queue.forEach((e, k) => {
@@ -640,7 +631,7 @@
             const w = textW(label, g.fsQ) + 12;
             if (x + w > g.W - g.pad && x > g.pad) { x = g.pad; row += 1; }
             const y = cellY + row * (g.cellH + 16);
-            const isNew = from && newVals.includes(`${e.val}@${e.col}`) && !from.queue.some(f => f.val === e.val && f.col === e.col);
+            const isNew = from && k >= firstNew && k >= from.queue.length;
             const op = isNew ? t : 1;
             const stroke = e.isNull ? '#999' : '#555';
             path(`q-${k}`, {
@@ -680,7 +671,12 @@
           const g = geom;
           const y0 = g.bY;
           text('m-title', { x: g.pad, y: y0 + 9, 'font-size': g.fs, fill: '#272727', 'font-family': MONO, 'font-weight': 'bold' }, 'column_map');
-          text('m-hint', { x: g.pad + textW('column_map', g.fs) + 8, y: y0 + 9, 'font-size': g.fs - 0.5, fill: '#777', 'font-family': MONO }, '按列保存 · 保持入桶顺序');
+          const added = state.appended;
+          const values = added && state.map[added.col];
+          const hint = added
+            ? `col ${added.col}：${fmtList(values.slice(0, -1))} → ${fmtList(values)}`
+            : '按列保存 · 保持入桶顺序';
+          text('m-hint', { x: g.pad + textW('column_map', g.fs) + 8, y: y0 + 9, 'font-size': g.fs - 0.5, fill: added ? '#272727' : '#777', 'font-family': MONO }, hint);
           const headY = y0 + 15;
           COLS.forEach((c, k) => {
             const x = g.pad + k * (g.slotW + g.slotGap);
@@ -701,16 +697,17 @@
             }
             vals.forEach((v, j) => {
               const by = headY + 13 + 2 + j * (g.buckH + 2);
-              const isNew = from && state.appended && state.appended.val === v && state.appended.col === c && !(from.map[String(c)] || []).includes(v);
+              const appended = added && added.col === c && j === vals.length - 1;
+              const isNew = appended && from && (from.map[c]?.length || 0) < vals.length;
               const op = isNew ? t : 1;
               path(`m-b-${k}-${j}`, {
                 d: rectPath(x + 3, by + (isNew ? (1 - t) * 5 : 0), g.slotW - 6, g.buckH, 2),
-                fill: '#eeece2', stroke: isNew ? '#272727' : '#8a8a84', 'stroke-width': isNew ? 1.4 : 1,
+                fill: appended ? '#272727' : '#eeece2', stroke: appended ? '#272727' : '#8a8a84', 'stroke-width': appended ? 1.4 : 1,
                 opacity: op
               });
               text(`m-bv-${k}-${j}`, {
                 x: x + g.slotW / 2, y: by + (isNew ? (1 - t) * 5 : 0) + g.buckH / 2 + 3,
-                'text-anchor': 'middle', 'font-size': g.fs, fill: '#272727', 'font-family': MONO, opacity: op
+                'text-anchor': 'middle', 'font-size': g.fs, fill: appended ? '#fffdf8' : '#272727', 'font-family': MONO, 'font-weight': appended ? 'bold' : 'normal', opacity: op
               }, String(v));
             });
           });
@@ -775,13 +772,6 @@
               bold: vis,
               ring: isCur
             });
-            if (vis) {
-              text(`nc-${n.id}`, {
-                x: nodeX(n), y: nodeY(n) + g.r + (isCur ? 13 : 11), 'text-anchor': 'middle',
-                'font-size': g.fs - 1, fill: isCur ? '#272727' : '#555', 'font-family': MONO,
-                'font-weight': isCur ? 'bold' : 'normal'
-              }, `col = ${n.col}`);
-            }
           }
           drawQueue(state, t, from, prims);
           drawMapAndBounds(state, t, from, prims);

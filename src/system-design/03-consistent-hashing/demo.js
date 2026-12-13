@@ -138,7 +138,7 @@
       {
         key: 'virtual', title: '分区规则之外，还要设计什么', phase: '回顾 / 边界',
         why: '一致性哈希减少成员变化导致的重路由。它没有自动提供复制、持久化、一致性或热点 key 的拆分。把这些职责分开，才能知道下一步要解决什么。',
-        evidence: `${selected.id} 始终归属 ${virtualAfter[selected.id]}\n即使它占大多数请求，也不会自动分流\n\n下一步：副本 / 缓存 / 热点拆分`,
+        evidence: `当前配置：${selected.id} 归属 ${virtualAfter[selected.id]}\n即使它占大多数请求，也不会自动分流\n\n下一步：副本 / 缓存 / 热点拆分`,
         tradeoff: '对只读热点可以考虑复制或缓存；可变数据需要额外的一致性方案。不能把虚拟节点数量当作可用性的证明。',
         change: '路由、搬迁、复制与热点治理是不同问题；这张环只实现前者的归属计算。',
         state: { mode: 'ring', servers: after, placement: virtualAfter, virtual: config.virtual, selected: selected.id, route: true, note: `热点 ${selected.id} 的请求仍集中到 ${virtualAfter[selected.id]}` }
@@ -156,6 +156,21 @@
     if (owner === 'B') return `<rect class="${className}" x="${x - size}" y="${y - size}" width="${size * 2}" height="${size * 2}"/>`;
     if (owner === 'C') return `<path class="${className}" d="M${x} ${y - size} L${x + size} ${y} L${x} ${y + size} L${x - size} ${y} Z"/>`;
     return `<path class="${className}" d="M${x} ${y - size} L${x + size} ${y + size} L${x - size} ${y + size} Z"/>`;
+  }
+  // Keep the anchor at the real hash. Spread nearby symbols inward using all possible
+  // servers so adding or removing a member never shifts a surviving symbol.
+  const maxVirtual = Math.max(...Object.values(model.positions).map(positions => positions.length));
+  const allTokens = model.tokens(Object.keys(model.positions), maxVirtual);
+  const insetAngles = new Map();
+  for (const [index, token] of allTokens.entries()) {
+    const previous = allTokens.at(index - 1);
+    const next = allTokens[(index + 1) % allTokens.length];
+    const closeBefore = (token.position - previous.position + 360) % 360 < 8;
+    const closeAfter = (next.position - token.position + 360) % 360 < 8;
+    if (closeBefore || closeAfter) {
+      const offset = closeBefore && closeAfter ? 0 : closeBefore ? 3 : -3;
+      insetAngles.set(token.id, token.position + offset);
+    }
   }
   function renderScene(state) {
     const selected = model.keys.find(key => key.id === state.selected);
@@ -176,15 +191,25 @@
       const tokens = model.tokens(state.servers, state.virtual);
       const chosenToken = selected && state.route ? model.successor(selected.hash, tokens) : null;
       for (const token of tokens) {
-        const position = point(token.position), label = point(token.position, 95);
-        drawing += `<g data-token="${token.id}" data-position="${token.position}" data-physical-owner="${token.owner}"><title>${token.id}，位置 ${token.position}，物理服务器 ${token.owner}</title>${tokenShape(token.owner, position.x, position.y, state.virtual === 1 ? 8 : 5, `server-token${chosenToken?.id === token.id ? ' selected-token' : ''}`)}${state.virtual === 1 ? `<text class="token-label" x="${label.x}" y="${label.y + 5}">${token.id}</text>` : ''}</g>`;
+        const anchor = point(token.position);
+        const inset = state.virtual > 1 && insetAngles.has(token.id);
+        const position = inset ? point(insetAngles.get(token.id), 103) : anchor;
+        const leader = inset ? `<line class="token-leader" x1="${anchor.x}" y1="${anchor.y}" x2="${position.x}" y2="${position.y}"/>` : '';
+        const label = point(token.position, 95);
+        const shape = tokenShape(token.owner, position.x, position.y, state.virtual === 1 ? 8 : 5, `server-token${chosenToken?.id === token.id ? ' selected-token' : ''}`);
+        drawing += `<g data-token="${token.id}" data-position="${token.position}" data-physical-owner="${token.owner}"><title>${token.id}，位置 ${token.position}，物理服务器 ${token.owner}</title>${leader}${shape}${state.virtual === 1 ? `<text class="token-label" x="${label.x}" y="${label.y + 5}">${token.id}</text>` : ''}</g>`;
       }
       if (chosenToken) {
-        const start = point(selected.hash, 127), end = point(chosenToken.position, 127);
+        const start = point(selected.hash, 135), end = point(chosenToken.position, 135);
+        const inset = state.virtual > 1 && insetAngles.has(chosenToken.id);
+        const tip = point(chosenToken.position, inset ? 121 : state.virtual === 1 ? 131 : 129);
         const distance = (chosenToken.position - selected.hash + 360) % 360;
-        drawing += `<path class="lookup-path" d="M${start.x} ${start.y} A127 127 0 ${distance > 180 ? 1 : 0} 1 ${end.x} ${end.y}"/>`;
+        drawing += `<path class="lookup-path" d="M${start.x} ${start.y} A135 135 0 ${distance > 180 ? 1 : 0} 1 ${end.x} ${end.y} L${tip.x} ${tip.y}"/>`;
+        drawing += `<text class="ring-center" x="220" y="198">${selected.id} → ${chosenToken.id}</text><text class="ring-detail" x="220" y="224">${selected.hash}° → ${chosenToken.position}°</text>`;
+      } else {
+        drawing += '<text class="ring-center" x="220" y="211">顺时针找后继</text>';
       }
-      drawing += `<text class="ring-center" x="220" y="208">${state.route && selected ? `${selected.id} → ${chosenToken.id}` : '顺时针找后继'}</text><text class="ring-detail" x="220" y="237">${state.virtual} 节点 / 台</text>`;
+      drawing += `<text class="ring-detail" x="220" y="249">${state.virtual} 节点 / 台</text>`;
     } else {
       drawing += `<text class="formula" x="220" y="135">hash(key) % ${state.servers.length}</text><text class="ring-detail" x="220" y="165">成员：[${state.servers.join(', ')}]</text>`;
       model.keys.forEach((key, index) => {
@@ -198,7 +223,7 @@
       const assigned = model.keys.filter(key => state.placement[key.id] === server).map(key => key.id);
       const present = state.servers.includes(server);
       const parts = [assigned.slice(0, 4), assigned.slice(4, 8), assigned.slice(8)];
-      drawing += `<g class="server${server === owner && state.route ? ' is-selected' : ''}${present ? '' : ' is-absent'}" data-server="${server}" data-present="${present}" data-key-count="${assigned.length}" data-keys="${assigned.join(',')}"><rect class="server-box" x="${x}" y="${y}" width="190" height="125" rx="4"/><use class="system-figure" href="../assets/system-figures.svg#server" x="${x + 9}" y="${y + 8}" width="46" height="46"/>${tokenShape(server, x + 173, y + 27, 6, 'server-token')}<text x="${x + 110}" y="${y + 30}">Server ${server}</text><text class="owner-count" x="${x + 110}" y="${y + 53}">${present ? `${assigned.length} 个 key` : '不在当前配置'}</text><path class="server-divider" d="M${x + 12} ${y + 64} H${x + 178}"/>${parts.map((part, row) => `<text class="owner-keys" x="${x + 95}" y="${y + 87 + row * 18}">${part.join(' ') || (row === 0 && present ? '空' : '')}</text>`).join('')}</g>`;
+      drawing += `<g class="server${server === owner && state.route ? ' is-selected' : ''}${present ? '' : ' is-absent'}" data-server="${server}" data-present="${present}" data-key-count="${assigned.length}" data-keys="${assigned.join(',')}"><rect class="server-box" x="${x}" y="${y}" width="190" height="125" rx="4"/><use class="system-figure" href="../assets/system-figures.svg#server" x="${x + 9}" y="${y + 8}" width="46" height="46"/>${tokenShape(server, x + 173, y + 27, 6, 'server-token')}<text x="${x + 110}" y="${y + 30}">Server ${server}</text><text class="owner-count" x="${x + 110}" y="${y + 53}">${present ? `${assigned.length} 个 key` : '不在当前配置'}</text><path class="server-divider" d="M${x + 12} ${y + 64} H${x + 178}"/>${parts.map((part, row) => `<text class="owner-keys" x="${x + 95}" y="${y + 84 + row * 24}">${part.join(' ') || (row === 0 && present ? '空' : '')}</text>`).join('')}</g>`;
     });
     if (owner && state.route) {
       const index = ['A', 'B', 'C', 'D'].indexOf(owner), x = 550 + (index % 2) * 215, y = 100 + Math.floor(index / 2) * 145;

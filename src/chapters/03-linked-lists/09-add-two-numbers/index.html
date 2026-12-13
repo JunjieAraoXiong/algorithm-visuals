@@ -22,6 +22,7 @@
       .metrics div { display: flex; justify-content: space-between; gap: 10px; }
       .metrics dt { color: #555; white-space: nowrap; }
       .metrics dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+      .metrics dd[data-previous]::before { content: "上列 "; color: var(--quiet); font-size: 11px; }
       .calls strong { display: block; margin-bottom: 5px; font: 12px/1.4 monospace; }
       .calls p { margin: 0; color: #555; font: 12px/1.6 monospace; overflow-wrap: anywhere; }
       .calls p.is-result { color: #272727; }
@@ -62,7 +63,7 @@
               <div><dt>carry</dt><dd data-value="carry"></dd></div>
               <div><dt>结果链表</dt><dd data-value="result"></dd></div>
             </dl>
-            <div class="calls"><strong>链表代表的整数</strong><p data-number="l1"></p><p data-number="l2"></p><p data-number="sum"></p></div>
+            <div class="calls"><strong>原始输入与结果</strong><p data-number="l1"></p><p data-number="l2"></p><p data-number="sum"></p></div>
           </div>
         </section>
 
@@ -144,7 +145,7 @@
           const frames = [];
           const state = {
             l1: 0, l2: 0, tail: -1, carry: 0, digit1: null, digit2: null, total: null,
-            result: [], column: null, read: false, changed: null, carryChanged: false, done: false, returned: false
+            result: [], column: null, read: false, summed: false, changed: null, carryChanged: false, done: false, returned: false
           };
           const add = (keys, label, line, text) => {
             frames.push({ sourceKeys: keys, stepLabel: label, line, text, state: clone(state) });
@@ -157,7 +158,8 @@
 
           let column = 0;
           while (has(list1, state.l1) || has(list2, state.l2) || state.carry) {
-            Object.assign(state, { column, read: false, digit1: null, digit2: null, total: null, changed: null, carryChanged: false });
+            // The loop condition keeps the previous locals until their assignments run.
+            Object.assign(state, { column, read: false, summed: false, changed: null, carryChanged: false });
             const reasons = [];
             if (state.l1 != null) reasons.push(`l1 指向${ref(list1, state.l1)}`);
             if (state.l2 != null) reasons.push(`l2 指向${ref(list2, state.l2)}`);
@@ -177,6 +179,7 @@
             const total = d1 + d2 + state.carry;
             const carryIn = state.carry;
             state.total = total;
+            state.summed = true;
             add(['total'], `total = ${total}`, `total = ${d1} + ${d2} + ${carryIn}  # ${total}`,
               `这一列的和是两个数字再加上上一列的进位 ${carryIn}：${d1} + ${d2} + ${carryIn} = ${total}。`);
 
@@ -212,7 +215,7 @@
             column += 1;
           }
 
-          Object.assign(state, { column: null, read: false, digit1: null, digit2: null, total: null, changed: null, done: true });
+          Object.assign(state, { column: null, read: false, summed: false, changed: null, done: true });
           add(['while'], 'while 条件为假', 'while l1 or l2 or carry:  # False',
             'l1 和 l2 都是 None，carry = 0：没有任何一位要算了，退出循环。');
           state.returned = true;
@@ -259,16 +262,16 @@
             text('carry-value', { x: cx, y: 147, 'text-anchor': 'middle', 'font-size': 20, fill: INK }, String(state.carry));
 
             // Column sum, written on the addition rule.
-            text('sum', c != null && state.total != null
+            text('sum', state.summed
               ? { x: slot(c + 1), y: RULE_Y - 6, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: INK }
               : { x: 0, y: 0, fill: 'none' },
-              c != null && state.total != null ? `${state.digit1}+${state.digit2}+${state.total - state.digit1 - state.digit2}=${state.total}` : '');
+              state.summed ? `${state.digit1}+${state.digit2}+${state.total - state.digit1 - state.digit2}=${state.total}` : '');
 
             // Input lists: dashed boxes mark the digits read in this column.
-            const drawList = (name, list, y, index) => {
+            const drawList = (name, list, y) => {
               list.forEach((value, i) => {
                 const x = slot(i + 1);
-                const reading = state.read && index === i;
+                const reading = state.read && i === c;
                 path(`${name}-mark-${i}`, { d: box(x - R - 5, y - R - 5, 2 * R + 10, 2 * R + 10), fill: 'none', stroke: DASH, 'stroke-dasharray': '4 4', opacity: reading ? 1 : 0 });
                 const end = i + 1 < list.length ? slot(i + 2) - R - 3 : x + R + 22;
                 path(`${name}-link-${i}`, { d: `M${x + R} ${y} L${end} ${y}`, stroke: LINK, 'stroke-width': 1.5, fill: 'none', 'marker-end': 'url(#atn-link)' });
@@ -277,8 +280,8 @@
               });
               text(`${name}-none`, { x: noneX(slot(list.length)), y: y + 4, 'text-anchor': 'middle', 'font-size': 13, class: 'mono', fill: MUTED }, 'None');
             };
-            drawList('l1', list1, L1Y, state.read ? state.l1 : null);
-            drawList('l2', list2, L2Y, state.read ? state.l2 : null);
+            drawList('l1', list1, L1Y);
+            drawList('l2', list2, L2Y);
 
             // Result list: dummy, then one node per finished column.
             const dx = slot(0);
@@ -330,13 +333,16 @@
           draw(state);
           const show = value => value == null ? '—' : String(value);
           $('[data-phase]').textContent = frame.stepLabel;
-          $('[data-value="digit1"]').textContent = show(state.digit1);
-          $('[data-value="digit2"]').textContent = show(state.digit2);
-          $('[data-value="total"]').textContent = show(state.total);
+          for (const name of ['digit1', 'digit2', 'total']) {
+            const field = $(`[data-value="${name}"]`);
+            const assigned = name === 'total' ? state.summed : state.read;
+            field.textContent = show(state[name]);
+            field.toggleAttribute('data-previous', state.column > 0 && !assigned);
+          }
           $('[data-value="carry"]').textContent = String(state.carry);
           $('[data-value="result"]').textContent = state.result.length ? `dummy → ${state.result.join(' → ')}` : 'dummy';
-          $('[data-number="l1"]').textContent = `l1 = ${asList(list1)} 表示 ${asNumber(list1)}`;
-          $('[data-number="l2"]').textContent = `l2 = ${asList(list2)} 表示 ${asNumber(list2)}`;
+          $('[data-number="l1"]').textContent = `初始 l1 = ${asList(list1)} 表示 ${asNumber(list1)}`;
+          $('[data-number="l2"]').textContent = `初始 l2 = ${asList(list2)} 表示 ${asNumber(list2)}`;
           const sum = $('[data-number="sum"]');
           sum.textContent = state.returned
             ? `${asNumber(list1)} + ${asNumber(list2)} = ${asNumber(state.result)} → ${asList(state.result)}`

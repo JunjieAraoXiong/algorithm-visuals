@@ -83,10 +83,16 @@
           const p = points[id];
           circle(`node-${id}`, {cx:p.x,cy:p.y,r:radius,class:`node${pathNodes.has(id)?' on-path':''}${state.focus===id ? ' active' : ''}${(state.marked||[]).includes(id)?' marked':''}`});
           text(`value-${id}`,{x:p.x,y:p.y+1},node.val);
-          if (state.labels?.[id] != null) text(`label-${id}`,{x:p.x,y:p.y+31,class:'annotation'},state.labels[id]);
+          if (state.labels?.[id] != null) {
+            // Keep parent annotations clear of the child links and their L/R labels.
+            const beside = (state.labelParentsBeside || state.showChildSides) && (node.left || node.right);
+            const side = p.x < width / 2 ? -1 : 1;
+            const x = beside ? p.x + side * (radius + 42) : p.x;
+            text(`label-${id}`,{x,y:beside ? p.y : p.y+31,class:'annotation'},state.labels[id]);
+          }
           if (state.indexes?.[id] != null) text(`index-${id}`,{x:p.x,y:p.y+31,class:'annotation'},`i=${state.indexes[id]}`);
           const tag = state.tags?.[id];
-          if (tag) text(`tag-${id}`,{x:p.x,y:p.y-24,class:'annotation'},tag);
+          if (tag) text(`tag-${id}`,{x:p.x,y:p.y-radius-15,class:'annotation'},tag);
         }
         if (state.widthLevel != null) {
           const {depth,left,right} = state.widthLevel;

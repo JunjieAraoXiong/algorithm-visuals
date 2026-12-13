@@ -77,7 +77,8 @@
     state.mode = '遍历后排序';
     add('query', '按词频排序并截取 K 个', '把所有匹配词按词频降序排列，同频用字母顺序打破平局；只返回前 K 个，不足 K 个就全部返回。', `候选 C = ${collected.matches.length}\nK = ${k}\n返回：${format(state.result)}`, '此处使用完整排序，开销随候选数增长；也可以用大小为 K 的堆减少选取成本。', `返回 ${state.result.length} 个词：${format(state.result)}。`);
     state.visited = [];
-    state.mode = '节点缓存已准备';
+    state.mode = '前缀节点缓存（Top-3）';
+    state.result = state.serving.caches[prefix] || [];
     state.work = '每个节点最多缓存 3 个词';
     add('cache', '在每个前缀节点预存 Top-3', '离线构建时，为每个前缀保存排好序的前三个候选。在线查询先找到前缀，再读取已有候选，不再遍历子树。', `本页缓存上限 = 3\n节点 ${prefix || 'root'}：${format(state.serving.caches[prefix] || [])}`, '把查询计算提前，会增加存储和构建成本。K 超过缓存上限时，需要更大的缓存或额外查询策略。', '把排序结果放入快照的节点缓存，作为后续查询的捷径。');
     state.result = (state.serving.caches[prefix] || []).slice(0, k);
@@ -99,6 +100,7 @@
     state.serving = state.draft;
     state.draft = null;
     state.active = 'publish';
+    state.mode = '上一条响应来自 v1';
     state.status = '服务指针切换到 v2；上一条响应仍来自 v1';
     add('update', '把服务指针切换到 v2', '以一次切换替换当前快照。树上的词频现在来自 v2，下一条请求才能使用新的节点缓存。', `服务指针：v1 → v2\n${updateWord} = ${newFrequency}\n上一条响应仍是 v1 的结果`, '本例只有一个查询进程；多实例分发不能靠这一个动作自动同步，需要版本发布协议。', '发布 v2；右侧保留上一条响应，避免把发布画成已经完成新查询。');
     state.active = '';
@@ -131,7 +133,8 @@
       for (const word of root.querySelectorAll('[data-word]')) word.textContent = `${word.dataset.word} ${state.serving.frequencies[word.dataset.word]}`;
       for (const row of root.querySelectorAll('[data-result]')) {
         const index = Number(row.dataset.result), item = state.result?.[index];
-        row.textContent = item ? `${index + 1}. ${item.word}  ${item.frequency}` : index === 0 ? state.result ? '无匹配结果' : '尚未查询' : '';
+        const placeholder = state.result ? '无匹配结果' : state.path.length ? '尚未返回' : '尚未查询';
+        row.textContent = item ? `${index + 1}. ${item.word}  ${item.frequency}` : index === 0 ? placeholder : '';
       }
       for (const component of root.querySelectorAll('[data-pipeline]')) component.classList.toggle('is-current', component.dataset.pipeline === state.active);
       root.querySelector('#build-flow').classList.toggle('is-current', state.active === 'build');

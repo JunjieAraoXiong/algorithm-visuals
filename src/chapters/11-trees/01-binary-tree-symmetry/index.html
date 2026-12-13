@@ -275,7 +275,7 @@
             'main:2': '3 的左孩子不存在、右侧 3 的右孩子也不存在：node1 = null、node2 = null。都 null ⇒ return True。注意代码先判空，从不访问 null.left 之类的属性。',
             'main:3': '3 的另一对空孩子也对应：dfs(null, null) 返回 True。接着把这个结果交回 dfs(3, 3)。',
             'main:4': '左子树整棵返回 True。现在走 dfs(2, 2) 的第二对镜像孩子：node1.right = 4（左 2 的右孩子）对 node2.left = 4（右 2 的左孩子）——同样关于对称轴镜像。4 == 4，继续。',
-            'main:5': '4 的左孩子不存在、左侧 4 的右孩子也不存在：node1 = null、node2 = null ⇒ return True。',
+            'main:5': '左侧 4 的左孩子和右侧 4 的右孩子都不存在：node1 = null、node2 = null ⇒ return True。',
             'main:6': '4 的另一对空孩子也对应，返回 True。接下来逐层把 True 交回父调用。',
             'val:0': 'node1 = 2、node2 = 3：都非 null，但 2 != 3。镜像位置的值不相等，直接 return False——标红的镜像对就是失败现场，根本等不到递归孩子。',
             'nulltree:0': 'node1 = 左 2、node2 = 右 2：值相等，三个检查通过。于是递归第一对镜像孩子：node1.left（null！左 2 没有左孩子）对 node2.right（3，右 2 的右孩子）。',
@@ -406,11 +406,6 @@
           const pos = new Map();
           const ghosts = new Map();
 
-          let ghostMaxDepth = -1;
-          const rec = state.mode === 'run' && state.callIndex >= 0 ? tree.sim.calls[state.callIndex] : null;
-          const wantGhosts = rec && (rec.gA || rec.gB);
-          if (wantGhosts) ghostMaxDepth = rec.depth;
-
           (function place(node, lo, hi, depth) {
             const mid = (lo + hi) / 2;
             pos.set(node.id, { x: pad + mid * slotW, y: topY + depth * rowPitch, node });
@@ -421,8 +416,9 @@
             else ghosts.set(node.id + '-R', { x: pad + (mid + hi) / 2 * slotW, y: cY, parent: node, side: 'R' });
           })(tree.root, 0, slots, 0);
 
-          const extraRows = Math.max(0, ghostMaxDepth - maxD);
-          const treeBottom = topY + (maxD + extraRows) * rowPitch + r + 8;
+          // Reserve one stable result row below every pair, including missing children.
+          const lastRow = state.mode === 'run' ? Math.max(maxD, ...tree.sim.calls.map(call => call.depth)) : maxD;
+          const treeBottom = topY + lastRow * rowPitch + r + 8;
           let H;
           if (state.mode === 'intro1') H = topY + maxD * rowPitch + r + 64;
           else if (state.mode === 'intro2') H = topY + maxD * rowPitch + r + 62;
@@ -449,7 +445,7 @@
           // mirror axis
           if (opts.axis) {
             path('axis', { d: `M ${g.rootX} ${g.topY - 16} L ${g.rootX} ${g.treeBottom - 6}`, stroke: '#c4c2b8', 'stroke-width': 1.1, 'stroke-dasharray': '5 4', fill: 'none' });
-            text('axis-label', { x: g.rootX + 5, y: g.topY - 8, 'font-size': g.fs - 1, fill: '#999', 'font-family': MONO }, '对称轴');
+            text('axis-label', { x: g.rootX + g.r + 6, y: g.topY + 3.5, 'font-size': g.fs - 1, fill: '#777', 'font-family': MONO }, '对称轴');
           }
           // edges to real children
           for (const node of all) {
@@ -481,57 +477,48 @@
             if (node === g.tree.root) text('root-tag', { x: p.x - g.r - 6, y: p.y + 3.5, 'text-anchor': 'end', 'font-size': g.fs - 0.5, fill: '#777', 'font-family': MONO }, 'root');
             if (opts.marks) {
               const ok = opts.marks === 'all-ok';
-              text(`mark-${node.id}`, { x: p.x, y: p.y + g.r + 12, 'text-anchor': 'middle', 'font-size': g.fs, fill: ok ? '#555' : RED, 'font-family': MONO, 'font-weight': 'bold' }, ok ? '✓' : '✗');
+              if (node !== g.tree.root) text(`mark-${node.id}`, { x: p.x + g.r + 9, y: p.y + 3.5, 'text-anchor': 'middle', 'font-size': g.fs, fill: ok ? '#555' : RED, 'font-family': MONO, 'font-weight': 'bold' }, ok ? '✓' : '✗');
             }
           }
         }
 
         function endpoint(ref, gkey) {
           const g = geom;
-          if (ref) return { ...g.pos.get(ref.id), r: g.r, ghost: false };
+          if (ref) return { ...g.pos.get(ref.id), r: g.r };
           const gh = g.ghosts.get(gkey);
-          return gh ? { x: gh.x, y: gh.y, r: g.gr, ghost: true } : null;
+          return gh ? { x: gh.x, y: gh.y, r: g.gr } : null;
         }
 
-        function pairLine(prims, A, B, color) {
+        function drawPairMember(prims, point, tag, color) {
           const g = geom;
-          const { path } = prims;
-          if (A.ghost && B.ghost) {
-            // both ghosts: route the compare line below the tree to keep edges readable
-            const yU = Math.max(A.y, B.y) + g.r + 24;
-            path('pair-conn', { d: `M ${A.x} ${A.y + A.r + 2} V ${yU - 6} Q ${A.x} ${yU} ${A.x + 6} ${yU} H ${B.x - 6} Q ${B.x} ${yU} ${B.x} ${yU - 6} V ${B.y + B.r + 2}`, stroke: color, 'stroke-width': 1.5, fill: 'none' });
-            return { bx: (A.x + B.x) / 2, by: yU - 8 };
-          }
-          const dist = Math.hypot(B.x - A.x, B.y - A.y);
-          const lift = Math.min(Math.max(26, dist * 0.24 + 12), Math.max(26, Math.min(A.y, B.y) - 16));
-          const my = Math.min(A.y, B.y) - lift;
-          path('pair-conn', { d: `M ${A.x} ${A.y - A.r - 2} C ${A.x} ${my}, ${B.x} ${my}, ${B.x} ${B.y - B.r - 2}`, stroke: color, 'stroke-width': 1.5, fill: 'none' });
-          const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-          return { bx: mid.x, by: (mid.y + my * 3) / 4 - 8 };
+          const { text, circle } = prims;
+          // Place each name alongside its ring, away from both parent and child links.
+          const outward = point.x < g.rootX ? -1 : 1;
+          const gap = point.r + 10;
+          const room = Math.min(point.x, g.W - point.x);
+          const side = room >= gap + textW(tag, g.fs) + 2 ? outward : -outward;
+          circle(`pair-ring-${tag}`, { cx: point.x, cy: point.y, r: point.r + 4.5, fill: 'none', stroke: color, 'stroke-width': 2 });
+          text(`pair-tag-${tag}`, {
+            x: point.x + side * gap, y: point.y + 3.5, 'text-anchor': side < 0 ? 'end' : 'start',
+            'font-size': g.fs, fill: color, 'font-family': MONO, 'font-weight': 'bold'
+          }, tag);
         }
 
-        function pairBadge(prims, m, color, label) {
+        function pairBadge(prims, color, label) {
           const g = geom;
           const { path, text } = prims;
-          const bw = textW(label, g.fs) + 10;
-          path('pair-badge-bg', { d: rectPath(m.bx - bw / 2, m.by - 8, bw, 15, 3), fill: '#fffdf8', stroke: color, 'stroke-width': 1.1 });
-          text('pair-badge', { x: m.bx, y: m.by + 3.5, 'text-anchor': 'middle', 'font-size': g.fs, fill: color, 'font-family': MONO, 'font-weight': 'bold' }, label);
+          const bw = textW(label, g.fs) + 16;
+          const by = g.treeBottom + 16;
+          path('pair-badge-bg', { d: rectPath(g.rootX - bw / 2, by - 10, bw, 20, 3), fill: '#fffdf8', stroke: color, 'stroke-width': 1.1 });
+          text('pair-badge', { x: g.rootX, y: by + 3.5, 'text-anchor': 'middle', 'font-size': g.fs, fill: color, 'font-family': MONO, 'font-weight': 'bold' }, label);
         }
 
         function drawRun(state, prims) {
           const g = geom;
-          const { text, circle } = prims;
+          const { text } = prims;
           const sim = g.tree.sim;
           const rec = state.callIndex >= 0 ? sim.calls[state.callIndex] : null;
           const color = !['one-null', 'val', 'early'].includes(state.kind) && state.verdict !== false ? ORANGE : RED;
-          let m = null;
-          if (rec && state.kind !== 'final') {
-            const A = endpoint(rec.a, rec.gA);
-            const B = endpoint(rec.b, rec.gB);
-            // the compare line is drawn first so nodes stay on top where it crosses them
-            if (A && B) m = pairLine(prims, A, B, color);
-          }
-
           drawTreeBase(prims, {
             axis: true,
             ghostKeys: rec && rec.gA ? [rec.gA, ...(rec.gB ? [rec.gB] : [])] : (rec && rec.gB ? [rec.gB] : null),
@@ -542,10 +529,8 @@
             const A = endpoint(rec.a, rec.gA);
             const B = endpoint(rec.b, rec.gB);
             if (A && B) {
-              for (const [pt, tag] of [[A, 'node1'], [B, 'node2']]) {
-                circle(`pair-ring-${tag}`, { cx: pt.x, cy: pt.y, r: pt.r + 4.5, fill: 'none', stroke: color, 'stroke-width': 2 });
-                text(`pair-tag-${tag}`, { x: pt.x, y: pt.y - pt.r - 9, 'text-anchor': 'middle', 'font-size': g.fs, fill: color, 'font-family': MONO, 'font-weight': 'bold' }, tag);
-              }
+              drawPairMember(prims, A, 'node1', color);
+              drawPairMember(prims, B, 'node2', color);
               const label = {
                 launch: `发起 dfs(${vstr(rec.node1)}, ${vstr(rec.node2)})`,
                 checks: `${vstr(rec.node1)} == ${vstr(rec.node2)} ✓ 继续`,
@@ -554,7 +539,7 @@
                 val: `${vstr(rec.node1)} ≠ ${vstr(rec.node2)} ⇒ False`,
                 left: '下一层：左 ↔ 右', right: '下一层：右 ↔ 左', returned: `返回 ${state.verdict ? 'True' : 'False'}`, early: '左对 False ⇒ 提前返回'
               }[state.kind];
-              pairBadge(prims, m, color, label);
+              pairBadge(prims, color, label);
             }
           }
 
