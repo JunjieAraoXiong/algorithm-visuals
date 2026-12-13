@@ -79,7 +79,7 @@ button,select{color:inherit;font:inherit;background:var(--paper);border:1px soli
 <aside class="code-panel" data-code-panel aria-labelledby="code-panel-title">
 <h2 id="code-panel-title">Final Python <span lang="zh-CN">/ 最终代码</span></h2>
 <p class="code-status" data-code-status aria-live="polite"></p>
-<pre data-code-scroll tabindex="0" aria-label="Complete Python implementation with synchronized current line"><code class="source-code"><span class="code-line" id="source-function" data-code-line="function">def linked_list_loop(head: ListNode) -&gt; bool:</span><span class="code-line" id="source-init" data-code-line="init">    slow = fast = head</span><span class="code-line" aria-hidden="true"> </span><span class="code-line code-comment" id="source-guard-comment" data-code-line="guard-comment">    # Check both 'fast' and 'fast.next' before taking two hops</span><span class="code-line code-comment" id="source-guard-comment-2" data-code-line="guard-comment-2">    # so we never access '.next' on None.</span><span class="code-line" id="source-guard" data-code-line="guard">    while fast and fast.next:</span><span class="code-line" id="source-slow-move" data-code-line="slow-move">        slow = slow.next</span><span class="code-line" id="source-fast-move" data-code-line="fast-move">        fast = fast.next.next</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-compare" data-code-line="compare">        if fast == slow:</span><span class="code-line" id="source-return-true" data-code-line="return-true">            return True</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-return-false" data-code-line="return-false">    return False</span></code></pre>
+<pre data-code-scroll tabindex="0" aria-label="Complete Python implementation with synchronized current line"><code class="source-code"><span class="code-line">class ListNode:</span><span class="code-line">    def __init__(self, val=0, next=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.next = next</span><span class="code-line"> </span><span class="code-line" id="source-function" data-code-line="function">def linked_list_loop(head: ListNode) -&gt; bool:</span><span class="code-line" id="source-init" data-code-line="init">    slow = fast = head</span><span class="code-line" aria-hidden="true"> </span><span class="code-line code-comment" id="source-guard-comment" data-code-line="guard-comment">    # Check both 'fast' and 'fast.next' before taking two hops</span><span class="code-line code-comment" id="source-guard-comment-2" data-code-line="guard-comment-2">    # so we never access '.next' on None.</span><span class="code-line" id="source-guard" data-code-line="guard">    while fast and fast.next:</span><span class="code-line" id="source-slow-move" data-code-line="slow-move">        slow = slow.next</span><span class="code-line" id="source-fast-move" data-code-line="fast-move">        fast = fast.next.next</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-compare" data-code-line="compare">        if fast == slow:</span><span class="code-line" id="source-return-true" data-code-line="return-true">            return True</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-return-false" data-code-line="return-false">    return False</span></code></pre>
 <p class="small"><strong>Identity assumption / 身份比较前提：</strong> the source keeps <code>fast == slow</code>, which acts as identity when <code>ListNode</code> uses Python’s default equality. If <code>__eq__</code> is overridden, use <code>fast is slow</code> to state object identity explicitly. / <span lang="zh-CN">源码保留 <code>fast == slow</code>；只有在 <code>ListNode</code> 使用默认相等规则时，它才等同于身份比较。若类重写了 <code>__eq__</code>，应使用 <code>fast is slow</code> 明确比较对象身份。</span></p>
 </aside>
 </div>
@@ -336,20 +336,29 @@ function pointAlongLink(from,to,progress){
 function trimmedLine(from,to){
  const a=pointFor(from),b=pointFor(to),radius=stage.clientWidth<520?17:21,targetRadius=to===null?20:radius+5;
  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
- return{x1:a.x+dx/length*(radius+2),y1:a.y+dy/length*(radius+2),x2:b.x-dx/length*targetRadius,y2:b.y-dy/length*targetRadius,midX:(a.x+b.x)/2,midY:(a.y+b.y)/2,nx:-dy/length,ny:dx/length};
+ // Shift diagonal edge labels toward the top and bottom of the diamond.
+ const onDiamond=mode==='delayed'&&config.cycle.includes(from);
+ const t=onDiamond ? (from==='n2'||from==='n4' ? .58 : .42) : .5;
+ return{x1:a.x+dx/length*(radius+2),y1:a.y+dy/length*(radius+2),x2:b.x-dx/length*targetRadius,y2:b.y-dy/length*targetRadius,midX:a.x+dx*t,midY:a.y+dy*t,nx:-dy/length,ny:dx/length};
 }
 
 function pointerPlacement(name,targetPoint,target){
  const compact=stage.clientWidth<520;
- const vertical=name==='slow'?-(compact?47:58):(compact?47:58);
+ const slow=name==='slow';
+ let vertical=(slow?-1:1)*(compact?47:58);
  let horizontal=target===null&&name==='fast'?-(compact?35:46):0;
- if(mode==='delayed'&&compact){
-  if(target==='n2')horizontal=-15;
-  if(target==='n4')horizontal=15;
- }
- if(mode==='perfect'){
-  if(target==='n0')horizontal=40;
-  if(target==='n2'&&name==='fast'||target==='n3'&&name==='slow')horizontal=-49;
+ // Keep each name in the open sector between the two stored links at its node.
+ if(mode==='delayed'){
+  if(compact&&target==='n2')horizontal=-15;
+  if(compact&&target==='n4')horizontal=15;
+  if(!slow&&target==='n3')vertical=75;
+  if(slow&&target==='n5')vertical=-75;
+ }else if(mode==='perfect'){
+  if(target==='n0'){horizontal=-10;vertical=slow?-66:66;}
+  if((target==='n1'&&!slow)||(target==='n4'&&slow))horizontal=36;
+  if((target==='n2'&&!slow)||(target==='n3'&&slow))horizontal=-60;
+ }else if(compact&&target==='n3'&&!slow){
+  vertical=-47;
  }
  const halfWidth=motion?.name===name?44:name==='fast'&&frames[index]?.kind==='fast-1'?40:30;
  const x=Math.max(halfWidth,Math.min(stage.clientWidth-halfWidth,targetPoint.x+horizontal));
@@ -379,12 +388,14 @@ function drawDiagram(placements){
    const line=trimmedLine(from,to),movingHere=motion&&motion.from===from&&motion.to===to;
    if(movingHere)path(`stored-halo-${from}`,{d:linePath(line),fill:'none',stroke:'#777','stroke-width':7,opacity:'.12'});
    path(`stored-${from}`,{d:linePath(line),fill:'none',stroke:'#333','stroke-width':1.8,'marker-end':'url(#stored-arrow)'});
-   text(`stored-label-${from}`,{x:line.midX+line.nx*10,y:line.midY+line.ny*10,fill:'#686864','font-size':9,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'next');
+   const outside=mode==='delayed'?config.cycle.includes(from):mode==='perfect'&&from==='n2';
+   const offset=outside?-16:16;
+   text(`stored-label-${from}`,{x:line.midX+line.nx*offset,y:line.midY+line.ny*offset+3,fill:'#686864','font-size':9,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'next');
   }
   if(mode==='delayed'){
    const x=positions.n3.x,y=positions.n2.y;
    const label={x,fill:'#555','font-size':10,'font-family':'ui-monospace,monospace','text-anchor':'middle'};
-   text('cycle-entry-en',{...label,y:y-3},'cycle entry');
+   text('cycle-entry-en',{...label,y:y-3},'cycle entry #2');
    text('cycle-entry-zh',{...label,y:y+12},'环入口 #2');
   }
   for(const name of ['slow','fast']){
