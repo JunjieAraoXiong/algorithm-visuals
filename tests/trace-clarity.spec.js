@@ -63,6 +63,23 @@ test('both substring methods report duplicates only inside the displayed window'
   }
 });
 
+test('the digit helper fits the embed and follows the same Python as the full trace', async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 700 });
+  await page.goto('/happy-number/');
+  const demo = page.locator('.digit-demo');
+  const helper = await demo.locator('.code-line').allTextContents();
+  const full = await page.locator('[data-code-panel] .code-line').allTextContents();
+  expect(helper[0]).toMatch(/^def get_next_num\(/);
+  expect(full.join('\n')).toContain(helper.join('\n'));
+  await expect(demo.locator('.digit-chip')).toHaveText(['1', '2', '3']);
+  for (const selector of ['.digit-workbench', '.mini-source']) {
+    const overflow = await demo.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
+  await demo.locator('[data-digit-next]').click();
+  await expect(demo.locator('[aria-current="step"]')).toHaveText('while x > 0:');
+});
+
 async function expectSeparated(first, second) {
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
@@ -102,4 +119,3 @@ for (const [width, height] of [[760, 700], [900, 700], [1280, 900]]) {
     await expectSeparated(serverB, page.locator('[data-token="D1"] .server-token'));
   });
 }
-
