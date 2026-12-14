@@ -79,7 +79,7 @@ button,select{color:inherit;font:inherit;background:var(--paper);border:1px soli
 <aside class="code-panel" data-code-panel aria-labelledby="code-panel-title">
 <h2 id="code-panel-title">Final Python <span lang="zh-CN">/ 最终代码</span></h2>
 <p class="code-status" data-code-status aria-live="polite"></p>
-<pre data-code-scroll tabindex="0" aria-label="Complete Python implementation with synchronized current line"><code class="source-code"><span class="code-line" id="source-function" data-code-line="function">def linked_list_loop(head: ListNode) -&gt; bool:</span><span class="code-line" id="source-init" data-code-line="init">    slow = fast = head</span><span class="code-line" aria-hidden="true"> </span><span class="code-line code-comment" id="source-guard-comment" data-code-line="guard-comment">    # Check both 'fast' and 'fast.next' before taking two hops</span><span class="code-line code-comment" id="source-guard-comment-2" data-code-line="guard-comment-2">    # so we never access '.next' on None.</span><span class="code-line" id="source-guard" data-code-line="guard">    while fast and fast.next:</span><span class="code-line" id="source-slow-move" data-code-line="slow-move">        slow = slow.next</span><span class="code-line" id="source-fast-move" data-code-line="fast-move">        fast = fast.next.next</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-compare" data-code-line="compare">        if fast == slow:</span><span class="code-line" id="source-return-true" data-code-line="return-true">            return True</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-return-false" data-code-line="return-false">    return False</span></code></pre>
+<pre data-code-scroll tabindex="0" aria-label="Complete Python implementation with synchronized current line"><code class="source-code"><span class="code-line">class ListNode:</span><span class="code-line">    def __init__(self, val=0, next=None):</span><span class="code-line">        self.val = val</span><span class="code-line">        self.next = next</span><span class="code-line"> </span><span class="code-line" id="source-function" data-code-line="function">def linked_list_loop(head: ListNode) -&gt; bool:</span><span class="code-line" id="source-init" data-code-line="init">    slow = fast = head</span><span class="code-line" aria-hidden="true"> </span><span class="code-line code-comment" id="source-guard-comment" data-code-line="guard-comment">    # Check both 'fast' and 'fast.next' before taking two hops</span><span class="code-line code-comment" id="source-guard-comment-2" data-code-line="guard-comment-2">    # so we never access '.next' on None.</span><span class="code-line" id="source-guard" data-code-line="guard">    while fast and fast.next:</span><span class="code-line" id="source-slow-move" data-code-line="slow-move">        slow = slow.next</span><span class="code-line" id="source-fast-move" data-code-line="fast-move">        fast = fast.next.next</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-compare" data-code-line="compare">        if fast == slow:</span><span class="code-line" id="source-return-true" data-code-line="return-true">            return True</span><span class="code-line" aria-hidden="true"> </span><span class="code-line" id="source-return-false" data-code-line="return-false">    return False</span></code></pre>
 <p class="small"><strong>Identity assumption / 身份比较前提：</strong> the source keeps <code>fast == slow</code>, which acts as identity when <code>ListNode</code> uses Python’s default equality. If <code>__eq__</code> is overridden, use <code>fast is slow</code> to state object identity explicitly. / <span lang="zh-CN">源码保留 <code>fast == slow</code>；只有在 <code>ListNode</code> 使用默认相等规则时，它才等同于身份比较。若类重写了 <code>__eq__</code>，应使用 <code>fast is slow</code> 明确比较对象身份。</span></p>
 </aside>
 </div>
@@ -155,7 +155,7 @@ button,select{color:inherit;font:inherit;background:var(--paper);border:1px soli
 </div>
 </section>
 <section class="section derivation" data-derivation aria-labelledby="loop-derive"><h2 id="loop-derive">From idea to code · 从思路到代码</h2>
-  <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem · 复述题目","say":"Given the head of a singly linked list, I return whether following `.next` ever comes back to a node already visited. For `0 → 1 → 2 → 3 → 4 → 5`, where `5.next` points back to node 2, the answer is `True`.","ask":{"q":"Can two different nodes have the same value?","a":"Yes, so comparing values proves nothing. A cycle means reaching the same node object again."},"points":["Without a cycle, the walk ends at `None`. With one, it never ends, so I cannot simply walk until the end."]},{"phase":"idea","title":"Brute force: remember every node · 暴力：记住每个节点","say":"Walk the list and keep a set of nodes already seen. Seeing a node twice means a cycle; reaching `None` means none.","code":"def linked_list_loop_naive(head: ListNode) -> bool:\n    visited = set()\n    curr = head\n    while curr:\n        if curr in visited:\n            return True\n        visited.add(curr)\n        curr = curr.next\n    return False\n","codeLabel":"Hash set","notes":[{"match":"if curr in visited:","note":"Nodes hash by identity, so this asks whether this exact object was seen."}],"points":["O(n) time, but the set can grow to O(n) nodes."]},{"phase":"idea","title":"Two runners on a track · 跑道上的两个人","say":"On a circular track a faster runner eventually laps a slower one. If `fast` takes two edges for every one edge `slow` takes, then once both are inside a cycle, `fast` gains exactly one node per round, so it cannot jump over `slow`.","points":["Inside a cycle of length k, the distance from `fast` forward to `slow` goes d, d − 1, …, 0: they meet within k rounds.","Without a cycle, `fast` reaches `None` first, which ends the loop."]},{"phase":"choose","title":"How to detect the cycle in O(1) space? · 怎样用 O(1) 空间判环","say":"I want to drop the set.","choices":[{"option":"Mark visited nodes by changing their values or links","verdict":"no","reason":"It destroys the input, and values may legitimately repeat."},{"option":"Walk n + 1 steps and see if `None` appeared","verdict":"no","reason":"I do not know n; counting it requires reaching the end, which never happens in a cycle."},{"option":"Fast and slow pointers (Floyd)","verdict":"yes","reason":"Two references, O(1) space. Speeds 1 and 2 close the gap by exactly one node per round."}]},{"phase":"code","title":"Plan as comments · 先写注释计划","say":"I write the signature and the plan.","code":"def linked_list_loop(head: ListNode) -> bool:\n    # Start slow and fast together at head.\n    # While fast can take two hops: slow moves one edge, fast moves two.\n    # Same node after moving: there is a cycle.\n    # fast ran off the end: no cycle.\n","codeLabel":"Python","fresh":true},{"phase":"code","title":"Start together and move · 同时起跑并移动","say":"Both pointers start at `head`. My first draft loops while `fast` has a next node: `slow` takes one edge and `fast` takes two.","code":"def linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    while fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n    # Same node after moving: there is a cycle.\n    # fast ran off the end: no cycle.\n","notes":[{"match":"slow = fast = head","note":"Both variables reference the same node. Nothing is compared yet."},{"match":"fast = fast.next.next","note":"Two real edges: through `fast.next`, then its `.next`."}]},{"phase":"code","title":"Compare after moving · 移动之后再比较","say":"After each move I check whether they reference the same node. If the loop ends, `fast` reached the end, so there is no cycle.","code":"def linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    while fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n        if fast == slow:\n            return True\n\n    return False\n","notes":[{"match":"if fast == slow:","note":"For nodes without a custom `__eq__`, `==` compares identity, the same as `is`."}],"ask":{"q":"Why compare after moving instead of at the top of the loop?","a":"At the start `slow` and `fast` are both `head`, so a check first would return `True` for every list."}},{"phase":"test","title":"Dry run on `1 → 2 → 3 → 4` · 验算无环偶数链表","say":"No cycle. Round 1: `1.next` exists, `slow = 2`, `fast = 3`. Round 2: `3.next` exists, `slow = 3`, `fast = 4.next`, which is `None`. Back at the top, the condition reads `None.next`.","ask":{"q":"What happens?","a":"`AttributeError`. The guard checks that one more edge exists, but `fast` can land on `None` after its two hops. An empty list fails the same way on the first check."},"focus":["while fast.next:","fast = fast.next.next"]},{"phase":"code","title":"Fix: check fast and fast.next · 修正：同时检查 fast 和 fast.next","say":"Before taking two hops I need both `fast` and `fast.next`. `and` short-circuits left to right, so `fast.next` is never read when `fast` is `None`.","code":"def linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    # Check both 'fast' and 'fast.next' before taking two hops\n    # so we never access '.next' on None.\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n        if fast == slow:\n            return True\n\n    return False\n","notes":[{"match":"while fast and fast.next:","note":"`fast` is None → stop. `fast.next` is None → stop. Otherwise both hops are safe."}]},{"phase":"test","title":"Re-run: with and without a cycle · 重新验算","say":"`1 → 2 → 3 → 4`: after round 2 `fast` is `None`, the guard fails, and the function returns `False`. For `0 → … → 5 → 2`: (slow, fast) goes (1, 2), (2, 4), (3, 2), (4, 4). They meet on node 4 in round 4: `True`.","focus":["while fast and fast.next:","if fast == slow:"]},{"phase":"test","title":"Edge cases · 边界情况","say":"An empty list fails the guard immediately: `False`. A single node with `next = None` fails on `fast.next`: `False`. A single node pointing to itself: both pointers move back to it, so `True` after one round.","focus":["while fast and fast.next:","return False"]},{"phase":"wrap","title":"Complexity and the cycle entry · 复杂度与入环点","say":"`fast` reaches `None` within n/2 rounds, or both enter the cycle and meet within at most k more rounds: O(n) time. Two references: O(1) extra space.","ask":{"q":"Now return the node where the cycle starts.","a":"That is a second phase (LeetCode 142). After they meet, move one pointer back to `head` and step both one edge at a time; they meet again exactly at the entry. This question only asks whether a cycle exists."}}]</script>
+  <script type="application/json" data-derivation-steps>[{"phase":"idea","title":"Restate the problem · 复述题目","say":"Given the head of a singly linked list, I return whether following `.next` ever comes back to a node already visited. For `0 → 1 → 2 → 3 → 4 → 5`, where `5.next` points back to node 2, the answer is `True`.","ask":{"q":"Can two different nodes have the same value?","a":"Yes, so comparing values proves nothing. A cycle means reaching the same node object again."},"points":["Without a cycle, the walk ends at `None`. With one, it never ends, so I cannot simply walk until the end."]},{"phase":"idea","title":"Brute force: remember every node · 暴力：记住每个节点","say":"Walk the list and keep a set of nodes already seen. Seeing a node twice means a cycle; reaching `None` means none.","code":"class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef linked_list_loop_naive(head: ListNode) -> bool:\n    visited = set()\n    curr = head\n    while curr:\n        if curr in visited:\n            return True\n        visited.add(curr)\n        curr = curr.next\n    return False\n","codeLabel":"Hash set","notes":[{"match":"if curr in visited:","note":"Nodes hash by identity, so this asks whether this exact object was seen."}],"points":["O(n) time, but the set can grow to O(n) nodes."]},{"phase":"idea","title":"Two runners on a track · 跑道上的两个人","say":"On a circular track a faster runner eventually laps a slower one. If `fast` takes two edges for every one edge `slow` takes, then once both are inside a cycle, `fast` gains exactly one node per round, so it cannot jump over `slow`.","points":["Inside a cycle of length k, the distance from `fast` forward to `slow` goes d, d − 1, …, 0: they meet within k rounds.","Without a cycle, `fast` reaches `None` first, which ends the loop."]},{"phase":"choose","title":"How to detect the cycle in O(1) space? · 怎样用 O(1) 空间判环","say":"I want to drop the set.","choices":[{"option":"Mark visited nodes by changing their values or links","verdict":"no","reason":"It destroys the input, and values may legitimately repeat."},{"option":"Walk n + 1 steps and see if `None` appeared","verdict":"no","reason":"I do not know n; counting it requires reaching the end, which never happens in a cycle."},{"option":"Fast and slow pointers (Floyd)","verdict":"yes","reason":"Two references, O(1) space. Speeds 1 and 2 close the gap by exactly one node per round."}]},{"phase":"code","title":"Plan as comments · 先写注释计划","say":"I write the signature and the plan.","code":"class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef linked_list_loop(head: ListNode) -> bool:\n    # Start slow and fast together at head.\n    # While fast can take two hops: slow moves one edge, fast moves two.\n    # Same node after moving: there is a cycle.\n    # fast ran off the end: no cycle.\n","codeLabel":"Python","fresh":true},{"phase":"code","title":"Start together and move · 同时起跑并移动","say":"Both pointers start at `head`. My first draft loops while `fast` has a next node: `slow` takes one edge and `fast` takes two.","code":"class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    while fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n    # Same node after moving: there is a cycle.\n    # fast ran off the end: no cycle.\n","notes":[{"match":"slow = fast = head","note":"Both variables reference the same node. Nothing is compared yet."},{"match":"fast = fast.next.next","note":"Two real edges: through `fast.next`, then its `.next`."}]},{"phase":"code","title":"Compare after moving · 移动之后再比较","say":"After each move I check whether they reference the same node. If the loop ends, `fast` reached the end, so there is no cycle.","code":"class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    while fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n        if fast == slow:\n            return True\n\n    return False\n","notes":[{"match":"if fast == slow:","note":"For nodes without a custom `__eq__`, `==` compares identity, the same as `is`."}],"ask":{"q":"Why compare after moving instead of at the top of the loop?","a":"At the start `slow` and `fast` are both `head`, so a check first would return `True` for every list."}},{"phase":"test","title":"Dry run on `1 → 2 → 3 → 4` · 验算无环偶数链表","say":"No cycle. Round 1: `1.next` exists, `slow = 2`, `fast = 3`. Round 2: `3.next` exists, `slow = 3`, `fast = 4.next`, which is `None`. Back at the top, the condition reads `None.next`.","ask":{"q":"What happens?","a":"`AttributeError`. The guard checks that one more edge exists, but `fast` can land on `None` after its two hops. An empty list fails the same way on the first check."},"focus":["while fast.next:","fast = fast.next.next"]},{"phase":"code","title":"Fix: check fast and fast.next · 修正：同时检查 fast 和 fast.next","say":"Before taking two hops I need both `fast` and `fast.next`. `and` short-circuits left to right, so `fast.next` is never read when `fast` is `None`.","code":"class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\ndef linked_list_loop(head: ListNode) -> bool:\n    slow = fast = head\n\n    # Check both 'fast' and 'fast.next' before taking two hops\n    # so we never access '.next' on None.\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n        if fast == slow:\n            return True\n\n    return False\n","notes":[{"match":"while fast and fast.next:","note":"`fast` is None → stop. `fast.next` is None → stop. Otherwise both hops are safe."}]},{"phase":"test","title":"Re-run: with and without a cycle · 重新验算","say":"`1 → 2 → 3 → 4`: after round 2 `fast` is `None`, the guard fails, and the function returns `False`. For `0 → … → 5 → 2`: (slow, fast) goes (1, 2), (2, 4), (3, 2), (4, 4). They meet on node 4 in round 4: `True`.","focus":["while fast and fast.next:","if fast == slow:"]},{"phase":"test","title":"Edge cases · 边界情况","say":"An empty list fails the guard immediately: `False`. A single node with `next = None` fails on `fast.next`: `False`. A single node pointing to itself: both pointers move back to it, so `True` after one round.","focus":["while fast and fast.next:","return False"]},{"phase":"wrap","title":"Complexity and the cycle entry · 复杂度与入环点","say":"`fast` reaches `None` within n/2 rounds, or both enter the cycle and meet within at most k more rounds: O(n) time. Two references: O(1) extra space.","ask":{"q":"Now return the node where the cycle starts.","a":"That is a second phase (LeetCode 142). After they meet, move one pointer back to `head` and step both one edge at a time; they meet again exactly at the entry. This question only asks whether a cycle exists."}}]</script>
 </section>
 <nav class="related-nav" aria-label="相关题目">相关题目：<a href="../linked-list-midpoint/">链表中点</a><a href="../happy-number/">快乐数</a><a href="../">全部题目</a></nav>
 </main>
@@ -243,11 +243,10 @@ function buildFrames(){
    {move:{name:'slow',from:oldSlow,to:work.slow,label:'slow · +1'},sourceLine:'slow-move'});
 
   const fastStart=work.fast,fastMiddle=config.links[fastStart];
-  work.fast=fastMiddle;
   add('fast-1','fast = fast.next.next  ·  hop 1 / 第 1 跳',
    `First follow fast.next: ${nodeName(fastStart)} → ${nodeName(fastMiddle)}. This intermediate pause makes the first real edge visible; the assignment is not complete yet.`,
    `先沿 fast.next：${nodeNameZh(fastStart)} → ${nodeNameZh(fastMiddle)}。中间暂停用于看清第一条真实连接；赋值尚未完成。`,
-   {move:{name:'fast',from:fastStart,to:fastMiddle,label:'fast · 1/2'},sourceLine:'fast-move'});
+   {move:{name:'fast',from:fastStart,to:fastMiddle,label:'fast.next'},condition:`fast = #${fastStart.slice(1)}    fast.next = #${fastMiddle.slice(1)}`,sourceLine:'fast-move'});
 
   const fastEnd=config.links[fastMiddle];
   work.fast=fastEnd;
@@ -293,22 +292,27 @@ function makeNodes(){
 }
 
 function calculatePositions(){
- const width=stage.clientWidth,mobile=width<520,height=stage.clientHeight;
+ const width=stage.clientWidth,compact=width<520,height=stage.clientHeight;
  if(mode==='delayed'){
-  positions=mobile
-   ?{n0:{x:34,y:92},n1:{x:width*.34,y:92},n2:{x:width*.66,y:92},n3:{x:width-35,y:193},n4:{x:width*.68,y:302},n5:{x:width*.32,y:280},null:{x:width-38,y:height-30}}
-   :{n0:{x:width*.07,y:205},n1:{x:width*.22,y:205},n2:{x:width*.39,y:205},n3:{x:width*.58,y:82},n4:{x:width*.79,y:205},n5:{x:width*.58,y:326},null:{x:width*.92,y:326}};
+  // Keep the prefix outside the cycle even inside a narrow desktop workspace.
+  const centerY=height/2,entryX=width*(compact ? .45 : .39),rightX=compact?width-40:width*.79;
+  const middleX=(entryX+rightX)/2;
+  positions={
+   n0:{x:compact?32:width*.07,y:centerY},n1:{x:compact?width*.26:width*.22,y:centerY},
+   n2:{x:entryX,y:centerY},n3:{x:middleX,y:82},
+   n4:{x:rightX,y:centerY},n5:{x:middleX,y:height-84}
+  };
  }else if(mode==='perfect'){
-  positions=mobile
+  positions=compact
    ?{n0:{x:39,y:190},n1:{x:width*.33,y:83},n2:{x:width-40,y:125},n3:{x:width-53,y:282},n4:{x:width*.34,y:311},null:{x:width-35,y:height-30}}
    :{n0:{x:width*.22,y:205},n1:{x:width*.39,y:75},n2:{x:width*.68,y:105},n3:{x:width*.74,y:285},n4:{x:width*.42,y:326},null:{x:width*.9,y:326}};
- }else if(mode==='noneOdd'&&mobile){
+ }else if(mode==='noneOdd'&&compact){
   positions={n0:{x:31,y:108},n1:{x:width*.34,y:108},n2:{x:width*.66,y:108},n3:{x:width-31,y:108},n4:{x:width*.65,y:274},null:{x:width*.25,y:274}};
- }else if(mode==='noneEven'&&mobile){
+ }else if(mode==='noneEven'&&compact){
   positions={n0:{x:31,y:120},n1:{x:width*.34,y:120},n2:{x:width*.66,y:120},n3:{x:width-31,y:120},null:{x:width*.67,y:282}};
  }else{
-  const count=config.values.length,left=mobile?30:width*.08,right=mobile?width-54:width*.80,step=(right-left)/(count-1);
-  positions={null:{x:mobile?width-18:width*.92,y:190}};
+  const count=config.values.length,left=width*.08,right=width*.80,step=(right-left)/(count-1);
+  positions={null:{x:width*.92,y:190}};
   config.values.forEach((_,i)=>{positions[`n${i}`]={x:left+step*i,y:190};});
  }
 }
@@ -332,31 +336,38 @@ function pointAlongLink(from,to,progress){
 function trimmedLine(from,to){
  const a=pointFor(from),b=pointFor(to),radius=stage.clientWidth<520?17:21,targetRadius=to===null?20:radius+5;
  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
- return{x1:a.x+dx/length*(radius+2),y1:a.y+dy/length*(radius+2),x2:b.x-dx/length*targetRadius,y2:b.y-dy/length*targetRadius,midX:(a.x+b.x)/2,midY:(a.y+b.y)/2,nx:-dy/length,ny:dx/length};
+ // Shift diagonal edge labels toward the top and bottom of the diamond.
+ const onDiamond=mode==='delayed'&&config.cycle.includes(from);
+ const t=onDiamond ? (from==='n2'||from==='n4' ? .58 : .42) : .5;
+ return{x1:a.x+dx/length*(radius+2),y1:a.y+dy/length*(radius+2),x2:b.x-dx/length*targetRadius,y2:b.y-dy/length*targetRadius,midX:a.x+dx*t,midY:a.y+dy*t,nx:-dy/length,ny:dx/length};
 }
 
 function pointerPlacement(name,targetPoint,target){
- const mobile=stage.clientWidth<520,vertical=name==='slow'?-(mobile?47:58):(mobile?47:58);
- let horizontal=target===null&&name==='fast'?-(mobile?35:46):0;
- return{x:Math.max(30,Math.min(stage.clientWidth-30,targetPoint.x+horizontal)),y:Math.max(17,Math.min(stage.clientHeight-17,targetPoint.y+vertical)),targetX:targetPoint.x,targetY:targetPoint.y};
+ const compact=stage.clientWidth<520;
+ const slow=name==='slow';
+ let vertical=(slow?-1:1)*(compact?47:58);
+ let horizontal=target===null&&name==='fast'?-(compact?35:46):0;
+ // Keep each name in the open sector between the two stored links at its node.
+ if(mode==='delayed'){
+  if(compact&&target==='n2')horizontal=-15;
+  if(compact&&target==='n4')horizontal=15;
+  if(!slow&&target==='n3')vertical=75;
+  if(slow&&target==='n5')vertical=-75;
+ }else if(mode==='perfect'){
+  if(target==='n0'){horizontal=-10;vertical=slow?-66:66;}
+  if((target==='n1'&&!slow)||(target==='n4'&&slow))horizontal=36;
+  if((target==='n2'&&!slow)||(target==='n3'&&slow))horizontal=-60;
+ }else if(compact&&target==='n3'&&!slow){
+  vertical=-47;
+ }
+ const halfWidth=motion?.name===name?44:name==='fast'&&frames[index]?.kind==='fast-1'?40:30;
+ const x=Math.max(halfWidth,Math.min(stage.clientWidth-halfWidth,targetPoint.x+horizontal));
+ return{x,y:Math.max(17,Math.min(stage.clientHeight-17,targetPoint.y+vertical)),targetX:targetPoint.x,targetY:targetPoint.y};
 }
 
 function referenceLine(placement,target,moving=false){
  const radius=moving?4:(target===null?22:(stage.clientWidth<520?20:25)),dx=placement.targetX-placement.x,dy=placement.targetY-placement.y,length=Math.hypot(dx,dy)||1;
  return{x1:placement.x+dx/length*14,y1:placement.y+dy/length*14,x2:placement.targetX-dx/length*radius,y2:placement.targetY-dy/length*radius};
-}
-
-function cycleOutline(){
- if(!config.cycle.length)return'';
- const points=config.cycle.map(id=>positions[id]),minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
- const px=stage.clientWidth<520?24:40,py=stage.clientWidth<520?28:34;
- return`<rect x="${minX-px}" y="${minY-py}" width="${maxX-minX+2*px}" height="${maxY-minY+2*py}" rx="24" fill="none" stroke="#aaa" stroke-width="1" stroke-dasharray="6 6"/><text x="${minX-px+6}" y="${Math.max(11,minY-py-5)}" fill="#666" font-size="10" font-family="ui-monospace,monospace">cycle / 环</text>`;
-}
-
-function cycleEntryLabel(){
- if(mode!=='delayed')return'';
- const point=positions.n2,y=point.y+(stage.clientWidth<520?68:48);
- return`<text data-cycle-entry x="${point.x}" y="${y}" fill="#555" font-size="8" font-family="ui-monospace,monospace" text-anchor="middle"><tspan x="${point.x}">cycle entry</tspan><tspan x="${point.x}" dy="9">/ 环入口</tspan></text>`;
 }
 
 const linePath=({x1,y1,x2,y2})=>`M ${x1} ${y1} L ${x2} ${y2}`;
@@ -377,12 +388,15 @@ function drawDiagram(placements){
    const line=trimmedLine(from,to),movingHere=motion&&motion.from===from&&motion.to===to;
    if(movingHere)path(`stored-halo-${from}`,{d:linePath(line),fill:'none',stroke:'#777','stroke-width':7,opacity:'.12'});
    path(`stored-${from}`,{d:linePath(line),fill:'none',stroke:'#333','stroke-width':1.8,'marker-end':'url(#stored-arrow)'});
-   text(`stored-label-${from}`,{x:line.midX+line.nx*10,y:line.midY+line.ny*10,fill:'#686864','font-size':9,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'next');
+   const outside=mode==='delayed'?config.cycle.includes(from):mode==='perfect'&&from==='n2';
+   const offset=outside?-16:16;
+   text(`stored-label-${from}`,{x:line.midX+line.nx*offset,y:line.midY+line.ny*offset+3,fill:'#686864','font-size':9,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'next');
   }
   if(mode==='delayed'){
-   const point=positions.n2,y=point.y+(stage.clientWidth<520?68:48);
-   text('cycle-entry-en',{x:point.x,y,fill:'#555','font-size':8,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'cycle entry');
-   text('cycle-entry-zh',{x:point.x,y:y+9,fill:'#555','font-size':8,'font-family':'ui-monospace,monospace','text-anchor':'middle'},'/ 环入口');
+   const x=positions.n3.x,y=positions.n2.y;
+   const label={x,fill:'#555','font-size':10,'font-family':'ui-monospace,monospace','text-anchor':'middle'};
+   text('cycle-entry-en',{...label,y:y-3},'cycle entry #2');
+   text('cycle-entry-zh',{...label,y:y+12},'环入口 #2');
   }
   for(const name of ['slow','fast']){
    const placement=placements[name],moving=motion?.name===name,reference=referenceLine(placement,state[name],moving);
@@ -395,11 +409,15 @@ function paintDiagram(){
  if(!state||!positions[config.start])return;
  const placements={};
  for(const name of ['slow','fast']){
-  const moving=motion?.name===name,target=moving?motion.to:state[name],targetPoint=moving?motion.point:pointFor(state[name]);
+  const moving=motion?.name===name;
+  // The first lookup yields a temporary node. Python assigns fast only after hop two.
+  const intermediate=name==='fast'&&frames[index]?.kind==='fast-1';
+  const target=intermediate?frames[index].move.to:state[name];
+  const targetPoint=moving?motion.point:pointFor(target);
   placements[name]=pointerPlacement(name,targetPoint,target);
   const element=pointerElements[name];
   position(element,placements[name].x,placements[name].y);
-  element.textContent=moving?motion.label:name;element.classList.toggle('moving',moving);
+  element.textContent=moving?motion.label:intermediate?'fast.next':name;element.classList.toggle('moving',moving);
  }
  drawDiagram(placements);
  for(const [id,element] of nodeElements){

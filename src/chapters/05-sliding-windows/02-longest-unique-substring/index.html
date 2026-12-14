@@ -258,7 +258,7 @@
           width 0.34s ease;
       }
       .window-band:after {
-        content: "unique window / 无重复窗口";
+        content: "window / 窗口";
         position: absolute;
         bottom: -20px;
         left: 50%;
@@ -767,8 +767,8 @@
         function buildBasic() {
           const out = [],
             w = {
-              left: 0,
-              right: 0,
+              left: null,
+              right: null,
               end: -1,
               max: 0,
               set: [],
@@ -792,6 +792,7 @@
             "The set stores the unique characters currently accepted into the window.",
             "集合保存当前窗口中已经确认的唯一字符。",
           );
+          w.left = w.right = 0;
           add(
             "pointers",
             "left = right = 0",
@@ -846,6 +847,7 @@
               );
               w.leaving = null;
               w.left++;
+              w.duplicate = w.set.includes(ch) ? w.right : null;
               add(
                 "left-move",
                 "left += 1",
@@ -897,8 +899,8 @@
         function buildOptimized() {
           const out = [],
             w = {
-              left: 0,
-              right: 0,
+              left: null,
+              right: null,
               end: -1,
               max: 0,
               set: [],
@@ -922,6 +924,7 @@
             "The map stores the most recent index of every character seen.",
             "映射保存每个字符最近一次出现的下标。",
           );
+          w.left = w.right = 0;
           add(
             "pointers",
             "left = right = 0",
@@ -930,7 +933,7 @@
           );
           while (w.right < n) {
             w.iteration++;
-            w.end = w.right;
+            w.end = w.right - 1;
             add(
               "outer",
               "while right < len(s):",
@@ -940,6 +943,7 @@
             const ch = s[w.right],
               has = Object.hasOwn(w.map, ch),
               previous = has ? w.map[ch] : null;
+            w.end = w.right;
             w.duplicate = has && previous >= w.left ? w.right : null;
             add(
               "duplicate-check",
@@ -959,19 +963,20 @@
             );
             const inside = has && previous >= w.left;
             add(
-              "inside-check",
-              "and prev_indexes[s[right]] >= left:",
+              has ? "inside-check" : "short-circuit",
+              has ? "and prev_indexes[s[right]] >= left):" : "if (s[right] in prev_indexes",
               inside
                 ? `Index ${previous} is inside [${w.left}, ${w.right}], so this is a duplicate in the current window.`
                 : has
                   ? `Index ${previous} is before left = ${w.left}; the old occurrence is already outside.`
-                  : "There is no previous index to test.",
+                  : "The character is absent. Python skips the second condition, so the lookup is safe.",
               inside
                 ? `下标 ${previous} 位于当前窗口内，因此构成重复。`
                 : has
                   ? `下标 ${previous} 小于 left = ${w.left}，旧字符已经在窗口外。`
-                  : "没有旧下标需要判断。",
+                  : "字符不在映射中，Python 跳过第二个条件，不会读取不存在的下标。",
               {
+                source: has ? "inside-check" : "duplicate-check",
                 condition: has
                   ? `${previous} ${inside ? ">=" : "<"} left = ${w.left}`
                   : "no previous index",
@@ -980,6 +985,7 @@
             if (inside) {
               const old = w.left;
               w.left = previous + 1;
+              w.duplicate = null;
               add(
                 "left-jump",
                 "left = prev_indexes[s[right]] + 1",
@@ -1069,9 +1075,16 @@
         }
         function paint() {
           if (!state || !positions.length) return;
-          leftEl.style.left = `${pointerX(state.left)}px`;
-          rightEl.style.left = `${pointerX(state.right)}px`;
-          leftEl.style.top = rightEl.style.top = "38px";
+          leftEl.hidden = rightEl.hidden = state.left === null;
+          if (!leftEl.hidden) {
+            const left = pointerX(state.left);
+            const right = pointerX(state.right);
+            leftEl.style.left = `${left}px`;
+            rightEl.style.left = `${right}px`;
+            // Stagger close labels without shifting either pointer off its cell.
+            leftEl.style.top = right - left < 52 ? "8px" : "38px";
+            rightEl.style.top = "38px";
+          }
           const visible = state.end >= state.left && state.left < n;
           band.hidden = !visible;
           if (visible) {
@@ -1129,6 +1142,7 @@
               outer: "Loop guard / 循环条件",
               "duplicate-check": "Duplicate lookup / 查找重复",
               "inside-check": "Inside window? / 是否在窗口内",
+              "short-circuit": "Skip lookup / 短路求值",
               remove: "Remove left / 移除左端",
               "left-move": "Shrink / 收缩",
               "left-jump": "Jump left / 左端跳跃",
@@ -1148,7 +1162,7 @@
             state.duplicate !== null ? "duplicate / 重复" : "unique / 无重复";
           maxEl.textContent = state.max;
           currentEl.textContent =
-            state.right < n ? `'${s[state.right]}'` : "end";
+            state.right === null ? "—" : state.right < n ? `'${s[state.right]}'` : "end";
           code.textContent = f.line;
           en.textContent = f.en;
           zh.textContent = f.zh;
