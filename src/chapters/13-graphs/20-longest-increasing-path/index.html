@@ -6,6 +6,8 @@
   <title>Longest Increasing Path · 矩阵中的最长递增路径 · Algorithm Visuals</title>
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/dfs-frames.css">
+  <link rel="stylesheet" href="call-tree.css">
   <link rel="stylesheet" href="longest-path.css">
 </head>
 <body>
@@ -19,11 +21,19 @@
         <button type="button" data-action="previous">← 上一步</button>
         <output data-count aria-live="polite"></output>
         <button type="button" data-action="next">下一步 →</button>
+        <div class="path-options learning-tools">
+          <div class="switch" role="group" aria-label="学习模式">
+            <button type="button" data-mode="concept">概念速览</button>
+            <button type="button" data-mode="execution">逐步执行</button>
+          </div>
+          <label class="predict"><input type="checkbox" data-predict> 先预测</label>
+        </div>
         <div class="path-options">
           <label>示例
             <select data-example>
               <option value="classic">3 × 3 · 两条分支</option>
-              <option value="diamond">2 × 2 · 共享终点</option>
+              <option value="diamond">2 × 2 · 入门</option>
+              <option value="fork">2 × 3 · 两个 3</option>
               <option value="equal">2 × 2 · 全部相等</option>
               <option value="single">1 × 1 · 单格</option>
             </select>
@@ -36,24 +46,45 @@
         </div>
       </div>
       <div class="trace-scene" tabindex="0" role="group" aria-label="格子数值、缓存长度和当前递归状态">
-        <h2 data-phase>面试思路</h2>
+        <div class="stage-head">
+          <div class="switch" role="group" aria-label="可视化视图">
+            <button type="button" data-view="matrix">矩阵</button>
+            <button type="button" data-view="graph">有向图</button>
+            <button type="button" data-view="dfs">递归树</button>
+          </div>
+          <h2 data-phase>面试思路</h2>
+        </div>
         <div class="boards">
           <figure>
-            <figcaption><code>matrix</code> · 格子数值</figcaption>
+            <figcaption data-caption><code>matrix</code> · 格子数值</figcaption>
             <div class="board" data-matrix role="group" aria-label="选择格子单独运行 DFS"></div>
+            <svg data-dag hidden role="img" aria-labelledby="dag-title dag-desc"></svg>
           </figure>
           <figure>
             <figcaption><code>memo</code> · 从各格出发的长度</figcaption>
             <div class="board" data-memo role="group" aria-label="按坐标排列的缓存长度"></div>
           </figure>
         </div>
+        <div class="tree-panel" hidden>
+          <svg data-call-tree role="img"></svg>
+          <p data-tree-caption></p>
+        </div>
         <dl class="path-state">
           <div><dt data-path-label>最长路径</dt><dd data-path></dd></div>
           <div><dt data-stack-label>调用栈</dt><dd data-stack></dd></div>
           <div class="lengths"><dt>当前层</dt><dd>best = <b data-best></b></dd><dt>全局</dt><dd>result = <b data-result></b></dd></div>
         </dl>
+        <div data-dfs-frames hidden></div>
       </div>
-      <div class="operation" aria-live="polite" aria-atomic="true"><code data-expression></code><p data-explanation></p></div>
+      <div class="operation" aria-live="polite" aria-atomic="true">
+        <code data-expression></code>
+        <div data-evaluation hidden></div>
+        <p data-explanation></p>
+        <div data-quiz hidden>
+          <div data-choices></div>
+          <button type="button" data-reveal>看答案</button>
+        </div>
+      </div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
       <h2>完整 Python 代码</h2>
@@ -120,6 +151,10 @@
     <h3>逐行算到这个 1，为什么两条分支都不用再展开？</h3>
     <p>单独调用 <code>dfs(2, 1)</code> 时，空的 <code>memo</code> 让两条分支都展开。按行扫描时，到这里之前已经有 <code>memo[(1, 1)] = 2</code> 和 <code>memo[(2, 0)] = 3</code>。两次调用都能直接返回，省去下面整段搜索。</p>
     <div class="compare"><button type="button" data-compare="fresh">空缓存展开两条分支</button><button type="button" data-compare="scan">逐行算到这个 1</button></div>
+    <h3>两个相邻的 3，为什么一个返回 3，另一个只返回 2？</h3>
+    <p>在 <code>[[1, 4, 5], [2, 3, 3]]</code> 中，两个 3 相等，彼此之间没有有向边。中间的 3 能走 <code>3 → 4 → 5</code>，右边的 3 只能走 <code>3 → 5</code>。用数值作键会把两个答案混在一起。</p>
+    <p>从 1 先向下，<code>1 → 2 → 3 → 4 → 5</code> 让这一层的 best 变成 5。再向右时，<code>dfs(0, 1)</code> 直接返回 2。短分支只能走 3 格，<code>max(5, 1 + 2)</code> 仍然是 5。</p>
+    <div class="compare"><button type="button" data-compare="edges">看两个 3 的出边</button><button type="button" data-compare="reuse">看两条分支共用 4</button></div>
     <h3>为什么可以省掉 visited？</h3>
     <p><a href="../number-of-islands/">Number of Islands</a> 里，相邻的陆地可以来回走，需要记录哪些格子已经访问过。这里每步都必须变大，沿同一条路径不可能绕回起点。所有合法移动构成一个有向无环图（DAG）。</p>
     <p>不同路径仍可能到达同一格。无论从哪里来，下一步都只取决于当前格与邻格的值，所以只用坐标当作缓存键。<a href="../clone-graph/">Clone Graph</a> 的映射保存副本，<a href="../bipartite-graph-validation/">二分图验证</a> 的颜色保存组别，这里的 <code>memo</code> 保存已经算完的长度。两个值相同的格子也可能有不同的长度。</p>
@@ -131,6 +166,10 @@
   <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../pacific-atlantic-water-flow/">Pacific Atlantic Water Flow</a> <a href="../longest-increasing-subsequence/">Longest Increasing Subsequence</a> <a href="../">返回目录</a></nav>
 </main>
 <script src="../assets/core.js"></script>
+<script src="../assets/dfs-frames.js"></script>
+<script src="../assets/live-expression.js"></script>
+<script src="call-tree.js"></script>
+<script src="path-diagrams.js"></script>
 <script src="longest-path.js"></script>
 </body>
 </html>

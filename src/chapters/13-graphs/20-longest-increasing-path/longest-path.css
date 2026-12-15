@@ -22,7 +22,7 @@
 .board {
   display: grid;
   justify-content: center;
-  grid-template: var(--cell-index) repeat(var(--size), var(--cell-size)) / var(--cell-index) repeat(var(--size), var(--cell-size));
+  grid-template: var(--cell-index) repeat(var(--rows), var(--cell-size)) / var(--cell-index) repeat(var(--size), var(--cell-size));
   gap: var(--cell-gap);
   font: 18px/1 var(--font-outlier);
 }
@@ -55,7 +55,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
-.trace-scene:focus-visible { outline-offset: -1px; }
+#longest-path .trace-scene:focus-visible { outline-offset: -1px; }
 .board button:hover { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .board button:active { border-color: var(--color-ink); }
 .board [data-toward]::after {
@@ -148,4 +148,125 @@ body.av-study #longest-path [data-learning-layout] .av-transport button { min-he
 }
 @media (prefers-reduced-motion: no-preference) {
   .board .tile { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+}
+:root {
+  --running: #1d579a;
+  --checking: #8c4e05;
+  --finished: #236443;
+  --hit: #7942a1;
+  --blocked: #ab302f;
+}
+:root[data-theme="dark"] {
+  --running: #97c8ff;
+  --checking: #f3c480;
+  --finished: #98d4b4;
+  --hit: #d9b5ff;
+  --blocked: #ffa7a4;
+}
+#longest-path [hidden] { display: none !important; }
+#longest-path .switch, #longest-path [data-choices], #longest-path [data-quiz] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+#longest-path :is(.switch, [data-quiz]) button {
+  font: 13px/1.45 var(--font-body);
+  cursor: pointer;
+  padding: var(--space-2xs) var(--space-sm);
+  border: 1px solid var(--color-field-edge);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+}
+#longest-path .switch button[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: bold;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#longest-path :is(.switch, [data-quiz]) button:hover { border-color: var(--color-ink); background: var(--color-paper-2); }
+#longest-path :is(.switch, [data-quiz]) button:active { background: var(--color-paper-3); }
+#longest-path :is(.switch, [data-quiz]) button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#longest-path .learning-tools { justify-content: space-between; }
+#longest-path .learning-tools .predict { flex: none; cursor: pointer; }
+.predict input { accent-color: var(--color-accent); width: 16px; height: 16px; margin: 0; }
+.stage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); }
+.stage-head [data-phase] { font-size: 16px; }
+.board .tile { font-size: 21px; }
+.board .tile.stored { color: var(--finished); border-color: var(--finished); }
+.board .tile.stored.neighbor { color: var(--checking); border-color: var(--checking); }
+.board .tile.stored.rejected { color: var(--blocked); border-color: var(--blocked); }
+.board .tile.executing { --ink: var(--running); }
+.board .tile.complete { --ink: var(--finished); }
+.board .tile.reused { --ink: var(--hit); }
+.board .tile.current { background: var(--ink); border-color: var(--ink); color: var(--color-paper); }
+.board .tile.current.empty { background: var(--color-paper); color: var(--ink); }
+.board .tile.neighbor, [data-dag] .candidate { --mark: var(--checking); }
+.board .tile.rejected, [data-dag] .rejected { --mark: var(--blocked); }
+.board :is(.tile.neighbor, .tile.rejected) {
+  color: var(--mark);
+  border: 1px solid currentColor;
+  background-color: color-mix(in srgb, var(--mark) 10%, var(--color-paper));
+  outline: 1px dashed var(--mark);
+  outline-offset: 2px;
+}
+.board .rejected::before {
+  content: '×';
+  position: absolute;
+  right: -5px;
+  top: -8px;
+  background-color: var(--color-paper);
+  font-size: 16px;
+}
+[data-dag] { display: block; margin: 0 auto; width: 100%; height: calc(var(--rows) * (var(--cell-size) + var(--cell-gap)) + var(--cell-index)); }
+[data-dag] text { font: bold 21px var(--font-outlier); fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+[data-dag] .index { font: 15px var(--font-outlier); fill: var(--color-muted); }
+[data-dag] path { stroke: var(--color-field-edge); stroke-width: 2; fill: none; stroke-linecap: round; }
+[data-dag] path.selected { stroke: var(--finished); stroke-width: 3; }
+[data-dag] path.candidate { stroke: var(--checking); stroke-width: 4; }
+[data-dag] .executing { color: var(--running); }
+[data-dag] .complete { color: var(--finished); }
+[data-dag] .reused { color: var(--hit); }
+[data-dag] :is(g.candidate, .rejected) { color: var(--mark); }
+[data-dag] :is(rect, circle) { stroke: currentColor; stroke-width: 1.5; fill: var(--color-paper); }
+[data-dag] .ring { fill: none; }
+[data-dag] :is(.executing, .complete, .reused, .candidate, .rejected) rect:not(.ring) {
+  fill: color-mix(in srgb, currentColor 12%, var(--color-paper));
+}
+[data-dag] :is(.candidate, .rejected) rect { stroke-dasharray: 4 2; stroke-width: 2; }
+.tree-panel { margin: var(--space-sm) auto; }
+.tree-panel [data-tree-caption] { text-align: center; font: 12px/1.4 var(--font-body); color: var(--color-muted); margin: var(--space-2xs) 0 0; }
+[data-runtime="true"] .boards { margin-block: var(--space-sm); }
+[data-runtime="true"] .path-state > div:not(:first-child) { display: none; }
+[data-runtime="true"] .path-state > div { padding-block: var(--space-2xs); }
+[data-evaluation] { color: var(--running); line-height: 1.55; margin: var(--space-2xs) 0; }
+[data-event="hit"] [data-evaluation] { color: var(--hit); }
+[data-event="blocked"] [data-evaluation] { color: var(--blocked); }
+:is([data-event="write"],[data-event="done"],[data-event="return"]) [data-evaluation] { color: var(--finished); }
+[data-evaluation] code { font: 600 13px/1.5 var(--font-outlier); white-space: nowrap; display: inline-block; }
+[data-evaluation] code + code { padding-left: .35em; }
+#longest-path [data-quiz] { margin-top: var(--space-xs); align-items: center; }
+#longest-path [data-reveal] { margin-left: auto; }
+#longest-path [data-choice] { min-width: 36px; }
+@media (max-width: 1099px), (max-height: 840px) {
+  #longest-path { --cell-size: clamp(34px, 4.65vw, 40px); --cell-gap: 16px; --cell-index: 14px; }
+  .board .tile { font-size: 18px; }
+  .stage-head { gap: var(--space-2xs); }
+  .stage-head [data-phase] { font-size: 13px; }
+  #longest-path :is(.switch, [data-quiz]) button { padding: var(--space-2xs) var(--space-xs); font-size: 12px; }
+  #longest-path [data-runtime="true"] .boards, .tree-panel { margin-block: var(--space-2xs) var(--space-xs); }
+  #longest-path .trace-scene { padding-top: 0; }
+  #longest-path [data-call-tree] { max-height: 146px; }
+  #longest-path .operation { padding: var(--space-xs); margin-top: var(--space-xs); }
+  #longest-path .operation :is([data-expression], [data-explanation], [data-evaluation] code) { font-size: 12px; line-height: 1.5; }
+  .path-state, [data-evaluation] { font-size: 12px; }
+  [data-runtime="true"] .path-state { display: none; }
+}
+@media (max-width: 820px) {
+  .stage-head .switch { gap: 2px; }
+  #longest-path .stage-head .switch button { padding: var(--space-2xs); }
+  #longest-path [data-runtime="true"] { --cell-size: 32px; --cell-gap: 16px; }
+  #longest-path [data-runtime="true"] .board .tile { font-size: 17px; }
 }

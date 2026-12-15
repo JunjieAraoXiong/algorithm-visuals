@@ -112,3 +112,70 @@ test('Shared suffixes, equal neighbors and a single cell have distinct memo tabl
     await expect(page.locator('[data-memo-cell]')).toHaveText(memo);
   }
 });
+
+test('The fork DAG excludes equal neighbors and keeps each 3’s length separate', async ({ page }) => {
+  await page.goto(lesson);
+  await page.locator('[data-example]').selectOption('fork');
+  await page.locator('[data-view="graph"]').click();
+  const dag = page.locator('[data-dag]');
+  await expect(dag).toBeVisible();
+  const edges = await dag.locator('[data-edge]').evaluateAll(arrows => arrows.map(arrow => arrow.dataset.edge));
+  // Row-major cell IDs 4 and 5 both contain 3, so no edge connects them.
+  expect(edges.sort()).toEqual(['0-1', '0-3', '1-2', '3-4', '4-1', '5-2']);
+  await page.locator('[data-action="next"]').press('End');
+  await expectCurrent(page, 'answer');
+  await expect(page.locator('[data-result]')).toHaveText('5');
+  await expect(page.locator('[data-path]')).toHaveText('1 → 2 → 3 → 4 → 5');
+  await expect(page.locator('[data-memo-cell]')).toHaveText(['5', '2', '1', '4', '3', '2']);
+});
+
+test('Concept mode shortens the walkthrough without changing the final result', async ({ page }) => {
+  await page.goto(lesson + '?example=diamond#step=0');
+  const steps = page.locator('[data-step-select] option');
+  const fullLength = await steps.count();
+  await page.locator('[data-mode="concept"]').click();
+  const shortLength = await steps.count();
+  expect(shortLength).toBeGreaterThanOrEqual(6);
+  expect(shortLength).toBeLessThanOrEqual(10);
+  expect(shortLength).toBeLessThan(fullLength);
+  await page.locator('[data-action="next"]').press('End');
+  await expect(page.locator('[data-result]')).toHaveText('3');
+  await page.locator('[data-mode="execution"]').click();
+  await expect(steps).toHaveCount(fullLength);
+  await page.locator('.trace-scene').press('End');
+  await expectCurrent(page, 'answer');
+  await expect(page.locator('[data-result]')).toHaveText('3');
+});
+
+test('The diamond’s second branch has its own best while the parent retains 3', async ({ page }) => {
+  await page.goto(lesson + '?example=diamond#step=0');
+  await page.locator('[data-run]').click();
+  await page.locator('[data-view="dfs"]').click();
+  const picker = page.locator('[data-step-select]');
+  const hit = picker.locator('option').filter({ hasText: '命中' }).first();
+  await picker.selectOption(await hit.getAttribute('value'));
+  await expectCurrent(page, 'cached');
+  await expect(page.locator('[data-call-tree]')).toBeVisible();
+  const locals = page.locator('[data-dfs-frames] [data-frame] [data-frame-best]');
+  await expect(locals.filter({ hasText: /\b3\b/ }).first()).toBeVisible();
+  await expect(locals.filter({ hasText: /\b1\b/ }).first()).toBeVisible();
+  await expect(page.locator('[data-result]')).toHaveText('0');
+});
+
+test('Prediction pauses before an update and reveals the actual operands', async ({ page }) => {
+  await page.goto(lesson + '?example=diamond#step=0');
+  await page.locator('[data-run]').click();
+  await page.locator('[data-predict]').check();
+  const next = page.locator('[data-action="next"]');
+  const quiz = page.locator('[data-quiz]');
+  for (let i = 0; i < 40 && !(await quiz.isVisible()); i++) {
+    if (await next.isDisabled()) break;
+    await next.click();
+  }
+  await expect(quiz).toBeVisible();
+  await expect(quiz.locator('[data-choice]').nth(1)).toBeVisible();
+  await page.locator('[data-reveal]').click();
+  await expectCurrent(page, 'extend');
+  await expect(page.locator('[data-evaluation]')).toContainText(/max\(\s*1\s*,\s*1\s*\+\s*1\s*\)/);
+  await expect(page.locator('[data-best]')).toHaveText('2');
+});
