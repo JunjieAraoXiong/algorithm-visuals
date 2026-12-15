@@ -3,8 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="description" content="Shortest Transformation Sequence 最短转换序列：把单词看成图的节点、相差一个字母的词之间连边，用逐层 BFS 求 start 到 end 的最短路径；邻居现场生成，不建邻接表；再用双向逐层 BFS 让两次搜索在中间相遇。" />
-    <title>Shortest Transformation Sequence · Algorithm Visuals</title>
+    <meta name="description" content="Word Ladder 单词接龙，使用通配符桶和 BFS 求最短转换序列。还可切换逐字枚举和双向 BFS。" />
+    <title>127. Word Ladder · 单词接龙 · Algorithm Visuals</title>
+    <link rel="stylesheet" href="word-graph.css" />
+    <link rel="stylesheet" href="word-ladder.css" />
     <link rel="stylesheet" href="../assets/guide.css" />
     <link rel="stylesheet" href="../assets/visual.css" />
     <style>
@@ -26,47 +28,151 @@
     </style>
   </head>
   <body>
-    <main id="ladder-lab">
+    <main id="ladder-lab" data-variant="wildcard">
       <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-      <header class="heading"><div><h1>Shortest Transformation Sequence · 最短转换序列</h1></div></header>
-      <p class="problem">从 start 变到 end，每次只改一个字母，且序列中的每个词都必须在 dictionary 里；返回最短转换序列包含的词数，不存在则返回 0。<span>示例：start = "red"，end = "hit"，dictionary = ["red", "bed", "hat", "rod", "rad", "rat", "hit", "bad", "bat"] → red → rad → rat → hat → hit，返回 5。</span></p>
+      <header class="heading"><div><h1>127. Word Ladder · 单词接龙</h1></div></header>
+      <p class="problem" data-wildcard>每次只改一个字母，从 beginWord 变到 endWord。除起点外，每个词都要在 wordList 里。返回最短序列的词数，无解返回 0。</p>
+      <p class="problem" data-original>从 start 变到 end，每次只改一个字母，且序列中的每个词都必须在 dictionary 里；返回最短转换序列包含的词数，不存在则返回 0。<span>示例：start = "red"，end = "hit"，dictionary = ["red", "bed", "hat", "rod", "rad", "rat", "hit", "bad", "bat"] → red → rad → rat → hat → hit，返回 5。</span></p>
 
       <div class="learning-layout" data-learning-layout>
         <section class="animation-panel" data-animation-panel aria-label="最短转换序列逐步执行">
-          <div class="method-controls"><div class="method-switch" role="group" aria-label="解法切换">
-<button type="button" class="method-choice" data-method="bfs" aria-label="逐层 BFS" aria-pressed="true"><span>逐层 BFS</span><small>从 start 一层层向外</small></button>
-<button type="button" class="method-choice" data-method="bidirectional" aria-label="优化：双向逐层 BFS" aria-pressed="false"><span>优化：双向逐层 BFS</span><small>start、end 两头交替，相遇即停</small></button>
-</div></div>
-          <label class="settings">示例 <select data-case aria-label="最短转换序列示例"></select></label>
           <div class="controls">
             <button type="button" data-action="previous">← 上一步</button>
             <output data-count></output>
             <button type="button" data-action="next">下一步 →</button>
-            <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+            <div class="wl-options">
+              <div class="wl-tabs" role="group" aria-label="解法切换">
+                <button type="button" data-method="wildcard">通配符 BFS</button>
+                <button type="button" data-method="bfs">逐层 BFS</button>
+                <button type="button" data-method="bidirectional">双向 BFS</button>
+              </div>
+              <label class="wl-predict" data-wildcard><input type="checkbox" data-predict>先预测</label>
+            </div>
+            <div class="wl-options" data-wildcard>
+              <div class="wl-tabs" role="group" aria-label="学习模式">
+                <button type="button" data-mode="concept">概念速览</button>
+                <button type="button" data-mode="execution">逐步执行</button>
+              </div>
+              <label>示例 <select data-example>
+                <option value="classic">hit → cog</option>
+                <option value="direct">一步可达</option>
+                <option value="disconnected">终点孤立</option>
+                <option value="missing">缺少终点</option>
+              </select></label>
+            </div>
+            <label class="settings" data-original>示例 <select data-case aria-label="最短转换序列示例"></select></label>
+            <div class="wl-options">
+              <label>跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+              <button type="button" data-run data-wildcard>直接运行</button>
+            </div>
           </div>
           <div class="step-meta"><span data-phase></span></div>
-          <div class="stage" data-stage tabindex="0" aria-label="最短转换序列执行状态">
+          <div class="wl-panel" data-wildcard>
+            <div class="wl-tabs" role="group" aria-label="可视化视图">
+              <button type="button" data-panel="graph">单词图</button>
+              <button type="button" data-panel="patterns">通配符桶</button>
+              <button type="button" data-panel="levels">BFS 分层</button>
+            </div>
+            <div data-wild-scene class="wl-scene" tabindex="0" role="group" aria-label="单词图与搜索状态">
+              <svg data-word-graph role="img"></svg>
+              <div data-patterns hidden></div>
+              <div data-levels hidden></div>
+            </div>
+            <div data-input>
+              <div><code data-endpoints></code></div>
+              <div><code>wordList</code> <span data-words></span></div>
+            </div>
+            <dl data-search>
+              <div class="wl-locals"><dt>word</dt><dd data-word></dd><dt>i</dt><dd data-index></dd><dt>nei</dt><dd data-neighbor></dd><dt>res</dt><dd data-res></dd></div>
+              <div class="wl-current"><dt data-pattern></dt><dd data-bucket></dd></div>
+              <div><dt>queue</dt><dd class="wl-fifo">队首 <span data-queue></span> 队尾</dd></div>
+              <div><dt>visited</dt><dd data-visited></dd></div>
+            </dl>
+            <div class="wl-output" data-output hidden><span data-path></span><code>return <b data-result></b></code></div>
+          </div>
+          <div class="stage" data-original data-stage tabindex="0" aria-label="最短转换序列执行状态">
             <svg data-scene viewBox="0 0 570 440" role="img" aria-label="左侧是单词图：相差一个字母的词之间有一条细线，箭头表示该词第一次被谁发现；右侧是队列、visited 与层数变量；下方是当前词逐位替换字母生成邻居的过程"></svg>
           </div>
-          <div class="operation" role="status" aria-live="polite"><code data-expression></code><span data-explanation></span></div>
+          <div class="operation" role="status" aria-live="polite"><code data-expression></code>
+            <div data-evaluation data-wildcard hidden></div>
+            <span data-explanation></span>
+            <div data-quiz data-wildcard hidden><div data-choices></div><button type="button" data-reveal>看答案</button></div>
+          </div>
         </section>
 
         <aside class="code-panel" data-code-panel aria-labelledby="ladder-code-title">
           <h2 id="ladder-code-title">完整 Python 代码</h2>
           <p class="code-status" data-code-status></p>
+          <template data-method-template><code data-method-code="wildcard" data-code-label="Word Ladder 通配符 BFS 的 Python 实现"><span class="code-line" data-source-key="w-import">from collections import defaultdict, deque</span>
+<span class="code-line" data-source-key="w-class">class Solution:</span>
+<span class="code-line" data-source-key="w-def">    def ladderLength(self, beginWord: str, endWord: str, wordList: list[str]) -&gt; int:</span>
+<span class="code-line plan" data-source-key="w-plan1">        # 1. Edge case</span>
+<span class="code-line" data-source-key="w-check">        if endWord not in wordList:</span>
+<span class="code-line" data-source-key="w-missing">            return 0</span>
+<span class="code-line plan" data-source-key="w-plan2">        # 2. Build the pattern graph</span>
+<span class="code-line" data-source-key="w-graph">        graph = defaultdict(list)</span>
+<span class="code-line" data-source-key="w-words">        for word in wordList:</span>
+<span class="code-line" data-source-key="w-build-i">            for i in range(len(word)):</span>
+<span class="code-line" data-source-key="w-build-pattern">                pattern = word[:i] + "*" + word[i + 1:]</span>
+<span class="code-line" data-source-key="w-store">                graph[pattern].append(word)</span>
+<span class="code-line plan" data-source-key="w-plan3">        # 3. Initialize BFS</span>
+<span class="code-line" data-source-key="w-queue">        queue = deque([beginWord])</span>
+<span class="code-line" data-source-key="w-visited">        visited = {beginWord}</span>
+<span class="code-line" data-source-key="w-res">        res = 1</span>
+<span class="code-line plan" data-source-key="w-plan4">        # 4. Traverse level by level</span>
+<span class="code-line" data-source-key="w-while">        while queue:</span>
+<span class="code-line" data-source-key="w-level">            for _ in range(len(queue)):</span>
+<span class="code-line" data-source-key="w-pop">                word = queue.popleft()</span>
+<span class="code-line" data-source-key="w-target">                if word == endWord:</span>
+<span class="code-line" data-source-key="w-answer">                    return res</span>
+<span class="code-line plan" data-source-key="w-plan5">                # 5. Generate all possible patterns</span>
+<span class="code-line" data-source-key="w-pos">                for i in range(len(word)):</span>
+<span class="code-line" data-source-key="w-pattern">                    pattern = word[:i] + "*" + word[i + 1:]</span>
+<span class="code-line plan" data-source-key="w-plan6">                    # 6. Visit neighboring words</span>
+<span class="code-line" data-source-key="w-bucket">                    for nei in graph[pattern]:</span>
+<span class="code-line" data-source-key="w-unseen">                        if nei not in visited:</span>
+<span class="code-line" data-source-key="w-visit">                            visited.add(nei)</span>
+<span class="code-line" data-source-key="w-append">                            queue.append(nei)</span>
+<span class="code-line" data-source-key="w-comment">                    # Avoid processing the same bucket again</span>
+<span class="code-line" data-source-key="w-clear">                    graph[pattern].clear()</span>
+<span class="code-line" data-source-key="w-next">            res += 1</span>
+<span class="code-line" data-source-key="w-empty">        return 0</span></code></template>
           <pre data-code-scroll tabindex="0" aria-label="逐层 BFS 的完整 Python 实现"><code data-method-code="bfs" data-code-label="逐层 BFS 的完整 Python 实现"><span class="code-line" data-line-number="1">from collections import deque</span><span class="code-line" data-line-number="2">from typing import List</span><span class="code-line" data-line-number="3"></span><span class="code-line" data-line-number="4">def shortest_transformation_sequence(start: str, end: str,</span><span class="code-line" data-line-number="5">                                     dictionary: List[str]) -&gt; int:</span><span class="code-line" data-line-number="6" data-source-key="b-dict">    dictionary_set = set(dictionary)</span><span class="code-line" data-line-number="7" data-source-key="b-check">    if start not in dictionary_set or end not in dictionary_set:</span><span class="code-line" data-line-number="8" data-source-key="b-ret-missing">        return 0</span><span class="code-line" data-line-number="9" data-source-key="b-same">    if start == end:</span><span class="code-line" data-line-number="10" data-source-key="b-ret-same">        return 1</span><span class="code-line" data-line-number="11" data-source-key="b-alpha">    lower_case_alphabet = 'abcdefghijklmnopqrstuvwxyz'</span><span class="code-line" data-line-number="12" data-source-key="b-queue">    queue = deque([start])</span><span class="code-line" data-line-number="13" data-source-key="b-visited">    visited = set([start])</span><span class="code-line" data-line-number="14" data-source-key="b-dist">    dist = 0</span><span class="code-line" data-line-number="15">    # Use level-order traversal to find the shortest path from the</span><span class="code-line" data-line-number="16">    # start word to the end word.</span><span class="code-line" data-line-number="17" data-source-key="b-while">    while queue:</span><span class="code-line" data-line-number="18" data-source-key="b-for-level">        for _ in range(len(queue)):</span><span class="code-line" data-line-number="19" data-source-key="b-pop">            curr_word = queue.popleft()</span><span class="code-line" data-line-number="20">            # If we found the end word, we've reached it via the</span><span class="code-line" data-line-number="21">            # shortest path.</span><span class="code-line" data-line-number="22" data-source-key="b-if-end">            if curr_word == end:</span><span class="code-line" data-line-number="23" data-source-key="b-ret-dist">                return dist + 1</span><span class="code-line" data-line-number="24">            # Generate all possible words that have a one-letter</span><span class="code-line" data-line-number="25">            # difference to the current word.</span><span class="code-line" data-line-number="26" data-source-key="b-for-i">            for i in range(len(curr_word)):</span><span class="code-line" data-line-number="27" data-source-key="b-for-c">                for c in lower_case_alphabet:</span><span class="code-line" data-line-number="28" data-source-key="b-next">                    next_word = curr_word[:i] + c + curr_word[i + 1:]</span><span class="code-line" data-line-number="29">                    # If 'next_word' exists in the dictionary, it's a</span><span class="code-line" data-line-number="30">                    # neighbor of the current word. If unvisited, add it</span><span class="code-line" data-line-number="31">                    # to the queue to be processed in the next level.</span><span class="code-line" data-line-number="32" data-source-key="b-if-add">                    if (next_word in dictionary_set</span><span class="code-line" data-line-number="33" data-source-key="b-if-add2">                            and next_word not in visited):</span><span class="code-line" data-line-number="34" data-source-key="b-add">                        visited.add(next_word)</span><span class="code-line" data-line-number="35" data-source-key="b-append">                        queue.append(next_word)</span><span class="code-line" data-line-number="36" data-source-key="b-dist-inc">        dist += 1</span><span class="code-line" data-line-number="37">    # If there is no way to reach the end node, then no path exists.</span><span class="code-line" data-line-number="38" data-source-key="b-ret-none">    return 0</span></code></pre><template data-method-template><code data-method-code="bidirectional" data-code-label="双向逐层 BFS 的完整 Python 实现"><span class="code-line" data-line-number="1">from collections import deque</span><span class="code-line" data-line-number="2">from typing import List</span><span class="code-line" data-line-number="3"></span><span class="code-line" data-line-number="4">def shortest_transformation_sequence_optimized(</span><span class="code-line" data-line-number="5">        start: str, end: str, dictionary: List[str]) -&gt; int:</span><span class="code-line" data-line-number="6" data-source-key="o-dict">    dictionary_set = set(dictionary)</span><span class="code-line" data-line-number="7" data-source-key="o-check">    if start not in dictionary_set or end not in dictionary_set:</span><span class="code-line" data-line-number="8" data-source-key="o-ret-missing">        return 0</span><span class="code-line" data-line-number="9" data-source-key="o-same">    if start == end:</span><span class="code-line" data-line-number="10" data-source-key="o-ret-same">        return 1</span><span class="code-line" data-line-number="11" data-source-key="o-sq">    start_queue = deque([start])</span><span class="code-line" data-line-number="12" data-source-key="o-sv">    start_visited = {start}</span><span class="code-line" data-line-number="13" data-source-key="o-eq">    end_queue = deque([end])</span><span class="code-line" data-line-number="14" data-source-key="o-ev">    end_visited = {end}</span><span class="code-line" data-line-number="15" data-source-key="o-levels">    level_start = level_end = 0</span><span class="code-line" data-line-number="16">    # Perform a level-order traversal from the start word and another</span><span class="code-line" data-line-number="17">    # from the end word.</span><span class="code-line" data-line-number="18" data-source-key="o-while">    while start_queue and end_queue:</span><span class="code-line" data-line-number="19">        # Explore the next level of the traversal that starts from the</span><span class="code-line" data-line-number="20">        # start word. If it meets the other traversal, the shortest</span><span class="code-line" data-line-number="21">        # path between 'start' and 'end' has been found.</span><span class="code-line" data-line-number="22" data-source-key="o-ls-inc">        level_start += 1</span><span class="code-line" data-line-number="23" data-source-key="o-call-s1">        if explore_level(</span><span class="code-line" data-line-number="24" data-source-key="o-call-s2">            start_queue, start_visited, end_visited, dictionary_set</span><span class="code-line" data-line-number="25" data-source-key="o-call-s3">        ):</span><span class="code-line" data-line-number="26" data-source-key="o-ret-s">            return level_start + level_end + 1</span><span class="code-line" data-line-number="27">        # Explore the next level of the traversal that starts from the</span><span class="code-line" data-line-number="28">        # end word.</span><span class="code-line" data-line-number="29" data-source-key="o-le-inc">        level_end += 1</span><span class="code-line" data-line-number="30" data-source-key="o-call-e1">        if explore_level(</span><span class="code-line" data-line-number="31" data-source-key="o-call-e2">            end_queue, end_visited, start_visited, dictionary_set</span><span class="code-line" data-line-number="32" data-source-key="o-call-e3">        ):</span><span class="code-line" data-line-number="33" data-source-key="o-ret-e">            return level_start + level_end + 1</span><span class="code-line" data-line-number="34">    # If the traversals never met, then no path exists.</span><span class="code-line" data-line-number="35" data-source-key="o-ret-none">    return 0</span><span class="code-line" data-line-number="36"></span><span class="code-line" data-line-number="37"># This function explores the next level in the level-order traversal</span><span class="code-line" data-line-number="38"># and checks if two searches meet.</span><span class="code-line" data-line-number="39" data-source-key="o-def1">def explore_level(queue, visited, other_visited,</span><span class="code-line" data-line-number="40" data-source-key="o-def2">                  dictionary_set) -&gt; bool:</span><span class="code-line" data-line-number="41" data-source-key="o-alpha">    lower_case_alphabet = 'abcdefghijklmnopqrstuvwxyz'</span><span class="code-line" data-line-number="42" data-source-key="o-for-level">    for _ in range(len(queue)):</span><span class="code-line" data-line-number="43" data-source-key="o-pop">        current_word = queue.popleft()</span><span class="code-line" data-line-number="44" data-source-key="o-for-i">        for i in range(len(current_word)):</span><span class="code-line" data-line-number="45" data-source-key="o-for-c">            for c in lower_case_alphabet:</span><span class="code-line" data-line-number="46" data-source-key="o-next">                next_word = current_word[:i] + c + current_word[i + 1:]</span><span class="code-line" data-line-number="47">                # If 'next_word' has been visited during the other</span><span class="code-line" data-line-number="48">                # traversal, it means both searches have met.</span><span class="code-line" data-line-number="49" data-source-key="o-if-other">                if next_word in other_visited:</span><span class="code-line" data-line-number="50" data-source-key="o-ret-true">                    return True</span><span class="code-line" data-line-number="51" data-source-key="o-if-add">                if (next_word in dictionary_set</span><span class="code-line" data-line-number="52" data-source-key="o-if-add2">                        and next_word not in visited):</span><span class="code-line" data-line-number="53" data-source-key="o-add">                    visited.add(next_word)</span><span class="code-line" data-line-number="54" data-source-key="o-append">                    queue.append(next_word)</span><span class="code-line" data-line-number="55">    # If no word has been visited by the other traversal, the searches</span><span class="code-line" data-line-number="56">    # have not met yet.</span><span class="code-line" data-line-number="57" data-source-key="o-ret-false">    return False</span></code></template>
         </aside>
       </div>
 
-      <section class="section" aria-labelledby="wl-graph"><h2 id="wl-graph">把单词看成图，最短序列就是最短路径</h2><p class="section-intro">每个词是一个节点，只差一个字母的两个词之间连一条边。转换序列就是图上从 start 到 end 的一条路径，最短序列就是边数最少的路径。边没有权重，所以用 BFS：它先处理离 start 1 步的所有词，再处理 2 步的，依此类推，第一次弹出 end 时走的一定是最少的步数。</p><div class="card-grid"><article class="paper-card"><strong>逐层遍历与 dist</strong><p><code>for _ in range(len(queue))</code> 先固定当前层的大小，这一层的词全部处理完才 <code>dist += 1</code>。因此弹出某个词时，<code>dist</code> 恰好是它离 start 的步数。</p></article><article class="paper-card"><strong>为什么返回 dist + 1</strong><p><code>dist</code> 数的是变换次数，也就是边数；题目要的是序列里的词数。n 条边连着 n + 1 个词，把起点也算上，所以 red 到 hit 走 4 步返回 5。</p></article><article class="paper-card"><strong>visited：入队时就标记</strong><p>bad 既是 bed 的邻居也是 rad 的邻居。它在 bed 那里第一次被发现时就加入 <code>visited</code>，rad 再生成 bad 时直接跳过。每个词最多入队一次，也不会在环里来回走。</p></article><article class="paper-card"><strong>先检查 start 和 end</strong><p>序列中的每个词都必须在字典里，end 不在 <code>dictionary_set</code> 时不可能到达，直接返回 0；start 等于 end 时序列只有一个词，返回 1。</p></article></div></section>
-      <section class="section" aria-labelledby="wl-neighbors"><h2 id="wl-neighbors">邻居现场生成，不建邻接表</h2><p class="section-intro">可以先把每个词的邻居列表算好再做 BFS，但每个词只会被弹出一次，它的邻居也只需要用一次。所以弹出 <code>curr_word</code> 时再生成邻居：把第 i 位依次换成 a–z，得到 26 个候选（如 <code>_ed</code>、<code>r_d</code>、<code>re_</code>），只保留在 <code>dictionary_set</code> 里的。这样省掉了整张邻接表的空间。</p><div class="card-grid"><article class="paper-card"><strong>为什么枚举字母而不是两两比较</strong><p>两两比较字典里的词要 O(n² · L)。枚举字母只需 26 · L 个候选，每个候选用哈希集合 O(L) 判断，与字典大小无关。</p></article><article class="paper-card"><strong>候选的三种结果</strong><p>不在字典：大多数候选，直接跳过。在字典但已访问：包括 <code>curr_word</code> 自身，跳过。在字典且未访问：加入 <code>visited</code> 并入队，留到下一层处理。</p></article></div></section>
-      <section class="section" aria-labelledby="wl-bidirectional"><h2 id="wl-bidirectional">优化：双向逐层 BFS</h2><p class="section-intro">从 start 和 end 各做一次逐层遍历，交替地各推进一层。如果路径存在，两边迟早会碰到同一个词：一边生成的 <code>next_word</code> 已经在另一边的 <code>visited</code> 里。示例中两边各走 2 层就在 rat–hat 相遇，而单向 BFS 要走 4 层。</p><div class="card-grid"><article class="paper-card"><strong>为什么访问的词更少</strong><p>每层的词数会随层数增长。单向搜索要一路扩到 end 那一层；双向搜索各自只扩到一半的深度，两个较小的“圆”代替一个大“圆”，被访问的词通常少得多。</p></article><article class="paper-card"><strong>level_start + level_end + 1</strong><p>相遇时，start 一侧走了 <code>level_start</code> 步到达 <code>current_word</code>，再走 1 步到 <code>next_word</code>，后者距 end 还有若干步。示例：start 侧到 rat 为 2 步，end 侧生成 rat 时 <code>level_end = 2</code>，序列 red → rad → rat → hat → hit 共 2 + 2 + 1 = 5 个词。</p></article><article class="paper-card"><strong>先查 other_visited</strong><p><code>explore_level</code> 先判断 <code>next_word in other_visited</code>，再判断是否入队。另一边访问过的词一定在字典里，所以这一检查足以说明两边已经连通。</p></article><article class="paper-card"><strong>任一队列为空就停止</strong><p><code>while start_queue and end_queue</code>：只要一边已无词可扩展，它能到达的词就都访问完了，两边不可能再相遇。示例 2 中 hit 没有邻居，end 一侧第一层就空了，立即返回 0。</p></article></div></section>
-      <section class="section" aria-labelledby="wl-cost"><h2 id="wl-cost">复杂度</h2><p class="section-intro">n 是字典中的词数，L 是词长。两种写法的上界相同，双向搜索在实践中处理的词更少。</p><div class="card-grid"><article class="paper-card"><strong>Time · O(n · L²)</strong><p>建 <code>dictionary_set</code> 要哈希 n 个词，O(n · L)。BFS 最多处理 n 个词，每个词生成 26 · L 个候选，每个候选拼接和查集合都要 O(L)，合计 O(n · 26 · L · L) = O(n · L²)。</p></article><article class="paper-card"><strong>Space · O(n · L)</strong><p><code>dictionary_set</code>、<code>visited</code>（双向时为两个 visited）和队列最多各存 n 个长度为 L 的词。</p></article></div></section>
+      <section class="section wl-notes" data-wildcard>
+        <h2>一个星号怎么连起三个词？</h2>
+        <p>把单词当作节点，恰好相差一个字母的词之间连一条边。两两比较要花 O(N²L) 时间。换个思路，固定其余字母，只让一个位置变化，就能直接找出这个位置上的所有邻居。</p>
+        <h3>从 wordList 建桶，从 beginWord 查桶</h3>
+        <p><code>hot</code> 的三个模式是 <code>*ot</code>、<code>h*t</code>、<code>ho*</code>。当 <code>i = 0</code> 时，<code>word[:i] + "*" + word[i + 1:]</code> 只替换第一个字母。<code>hot</code>、<code>dot</code>、<code>lot</code> 的其余字母都相同，因此会放进同一个桶。</p>
+        <p><code>hit</code> 虽然不在词表里，仍能生成 <code>h*t</code>，从桶里找到 <code>hot</code>。题目只要求转换后的词都在词表里。若终点不在其中，第一步检查就能返回 0。</p>
+        <button type="button" data-jump="build">看 *ot 如何收集三个词</button>
+        <h3>为什么 res 从 1 开始？</h3>
+        <p>每次转换只需一步，BFS 总是先处理离起点更近的词。<code>res</code> 数的是序列里的词，起点本身就算一个。<code>hit → hot → dot → dog → cog</code> 改了四次字母，包含五个词。</p>
+        <h3>为什么固定 len(queue)？</h3>
+        <p>第 3 层开始时队列是 <code>[dot, lot]</code>。<code>range(len(queue))</code> 只取一次长度 2。处理完 dot，队列变成 <code>[lot, dog]</code>。本层还剩 lot，刚入队的 dog 必须等到下一层。等这两次出队结束，才执行 <code>res += 1</code>。</p>
+        <button type="button" data-jump="split">看同一队列里的两层</button>
+        <h3>清空桶会不会漏掉一条更短的路？</h3>
+        <p>处理 hot 时扫描 <code>*ot</code>，已经访问过的 hot 跳过。dot 和 lot 第一次被发现，先写进 <code>visited</code>，再入队。此时桶里的每个词都已获得最短距离，以后从更深的层再查同一桶，无法得到更短的路。</p>
+        <p><code>graph[pattern].clear()</code> 只清空这个桶。队列中的词都还在，dot 仍能通过 <code>do*</code> 找到 dog。这种优化适用于求最短长度。若要找出所有最短序列，还要保留同层的其他前驱。</p>
+        <button type="button" data-jump="clear">对照清空前后的队列</button>
+        <h3>复杂度</h3>
+        <p>N 是词表大小，L 是单词长度。每个词构造 L 个模式，Python 的切片、拼接与字符串哈希各需 O(L) 时间。每个桶只完整扫描一次，全部桶合计 NL 个词引用。建桶和 BFS 的时间上界都是 <code>O(NL²)</code>。最多 NL 个长度为 L 的模式键占 <code>O(NL²)</code> 空间，队列与访问集合另用 O(N) 个词引用。</p>
+      </section>
+      <section class="section" data-original aria-labelledby="wl-graph"><h2 id="wl-graph">把单词看成图，最短序列就是最短路径</h2><p class="section-intro">每个词是一个节点，只差一个字母的两个词之间连一条边。转换序列就是图上从 start 到 end 的一条路径，最短序列就是边数最少的路径。边没有权重，所以用 BFS：它先处理离 start 1 步的所有词，再处理 2 步的，依此类推，第一次弹出 end 时走的一定是最少的步数。</p><div class="card-grid"><article class="paper-card"><strong>逐层遍历与 dist</strong><p><code>for _ in range(len(queue))</code> 先固定当前层的大小，这一层的词全部处理完才 <code>dist += 1</code>。因此弹出某个词时，<code>dist</code> 恰好是它离 start 的步数。</p></article><article class="paper-card"><strong>为什么返回 dist + 1</strong><p><code>dist</code> 数的是变换次数，也就是边数；题目要的是序列里的词数。n 条边连着 n + 1 个词，把起点也算上，所以 red 到 hit 走 4 步返回 5。</p></article><article class="paper-card"><strong>visited：入队时就标记</strong><p>bad 既是 bed 的邻居也是 rad 的邻居。它在 bed 那里第一次被发现时就加入 <code>visited</code>，rad 再生成 bad 时直接跳过。每个词最多入队一次，也不会在环里来回走。</p></article><article class="paper-card"><strong>先检查 start 和 end</strong><p>序列中的每个词都必须在字典里，end 不在 <code>dictionary_set</code> 时不可能到达，直接返回 0；start 等于 end 时序列只有一个词，返回 1。</p></article></div></section>
+      <section class="section" data-original aria-labelledby="wl-neighbors"><h2 id="wl-neighbors">邻居现场生成，不建邻接表</h2><p class="section-intro">可以先把每个词的邻居列表算好再做 BFS，但每个词只会被弹出一次，它的邻居也只需要用一次。所以弹出 <code>curr_word</code> 时再生成邻居：把第 i 位依次换成 a–z，得到 26 个候选（如 <code>_ed</code>、<code>r_d</code>、<code>re_</code>），只保留在 <code>dictionary_set</code> 里的。这样省掉了整张邻接表的空间。</p><div class="card-grid"><article class="paper-card"><strong>为什么枚举字母而不是两两比较</strong><p>两两比较字典里的词要 O(n² · L)。枚举字母只需 26 · L 个候选，每个候选用哈希集合 O(L) 判断，与字典大小无关。</p></article><article class="paper-card"><strong>候选的三种结果</strong><p>不在字典：大多数候选，直接跳过。在字典但已访问：包括 <code>curr_word</code> 自身，跳过。在字典且未访问：加入 <code>visited</code> 并入队，留到下一层处理。</p></article></div></section>
+      <section class="section" data-original aria-labelledby="wl-bidirectional"><h2 id="wl-bidirectional">优化：双向逐层 BFS</h2><p class="section-intro">从 start 和 end 各做一次逐层遍历，交替地各推进一层。如果路径存在，两边迟早会碰到同一个词：一边生成的 <code>next_word</code> 已经在另一边的 <code>visited</code> 里。示例中两边各走 2 层就在 rat–hat 相遇，而单向 BFS 要走 4 层。</p><div class="card-grid"><article class="paper-card"><strong>为什么访问的词更少</strong><p>每层的词数会随层数增长。单向搜索要一路扩到 end 那一层；双向搜索各自只扩到一半的深度，两个较小的“圆”代替一个大“圆”，被访问的词通常少得多。</p></article><article class="paper-card"><strong>level_start + level_end + 1</strong><p>相遇时，start 一侧走了 <code>level_start</code> 步到达 <code>current_word</code>，再走 1 步到 <code>next_word</code>，后者距 end 还有若干步。示例：start 侧到 rat 为 2 步，end 侧生成 rat 时 <code>level_end = 2</code>，序列 red → rad → rat → hat → hit 共 2 + 2 + 1 = 5 个词。</p></article><article class="paper-card"><strong>先查 other_visited</strong><p><code>explore_level</code> 先判断 <code>next_word in other_visited</code>，再判断是否入队。另一边访问过的词一定在字典里，所以这一检查足以说明两边已经连通。</p></article><article class="paper-card"><strong>任一队列为空就停止</strong><p><code>while start_queue and end_queue</code>：只要一边已无词可扩展，它能到达的词就都访问完了，两边不可能再相遇。示例 2 中 hit 没有邻居，end 一侧第一层就空了，立即返回 0。</p></article></div></section>
+      <section class="section" data-original aria-labelledby="wl-cost"><h2 id="wl-cost">复杂度</h2><p class="section-intro">n 是字典中的词数，L 是词长。两种写法的上界相同，双向搜索在实践中处理的词更少。</p><div class="card-grid"><article class="paper-card"><strong>Time · O(n · L²)</strong><p>建 <code>dictionary_set</code> 要哈希 n 个词，O(n · L)。BFS 最多处理 n 个词，每个词生成 26 · L 个候选，每个候选拼接和查集合都要 O(L)，合计 O(n · 26 · L · L) = O(n · L²)。</p></article><article class="paper-card"><strong>Space · O(n · L)</strong><p><code>dictionary_set</code>、<code>visited</code>（双向时为两个 visited）和队列最多各存 n 个长度为 L 的词。</p></article></div></section>
       <nav class="related-nav" aria-label="相关题目"><strong>相关题目：</strong><a href="../shortest-path/">最短路径</a><a href="../number-of-islands/">岛屿数量（网格 BFS）</a><a href="../rightmost-nodes-of-a-binary-tree/">二叉树的右视图（逐层遍历）</a><a href="../?chapter=graphs">Graphs 章节</a><a href="../">返回目录</a></nav>
     </main>
 
     <script src="../assets/core.js"></script>
     <script src="../assets/method-switch.js"></script>
+    <script src="../assets/live-expression.js"></script>
+    <script src="word-graph.js"></script>
+    <script src="wildcard-trace.js"></script>
+    <script src="word-ladder.js"></script>
     <script>
       (() => {
         'use strict';
@@ -591,6 +697,10 @@
         }
 
         function render({ frame, state, step, frames }) {
+          if (state.wildcard) {
+            wildcard.render(frame, state);
+            return;
+          }
           draw(state);
           $('[data-phase]').textContent = frame.stepLabel;
           $('[data-expression]').textContent = frame.line;
@@ -617,6 +727,7 @@
         });
         window.addEventListener('resize', () => { motion.cancel(); trace.render(); });
 
+        const wildcard = window.createWordLadder(root, programs.wildcard, trace);
         const select = $('[data-case]');
         select.replaceChildren(...Object.entries(EXAMPLES).map(([value, example]) => new Option(example.label, value)));
         const requestedCase = new URLSearchParams(location.search).get('case');
@@ -625,12 +736,18 @@
         const install = initial => {
           const example = EXAMPLES[select.value];
           motion.cancel();
+          if (method === 'wildcard') return wildcard.install(initial);
           const frames = method === 'bidirectional' ? buildBidirectional(example) : buildBfs(example);
           if (initial) trace.setFrames(frames);
           else trace.setFrames(frames, { initialStep: 0 });
         };
         const useMethod = value => {
           method = value;
+          root.dataset.variant = value;
+          const name = value === 'wildcard' ? '127. Word Ladder · 单词接龙' : 'Shortest Transformation Sequence · 最短转换序列';
+          $('h1').textContent = name;
+          document.title = name + ' · Algorithm Visuals';
+          $('#ladder-code-title').textContent = '完整 Python 代码';
           const program = programs[method];
           if (codeScroll.firstElementChild !== program) {
             codeScroll.replaceChildren(program);
@@ -644,7 +761,7 @@
           history.replaceState(history.state, '', url);
           install(false);
         });
-        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: 'bfs', onChange: value => { useMethod(value); install(false); } });
+        const methods = AlgorithmVisualMethods.create({ root, defaultMethod: Object.hasOwn(EXAMPLES, requestedCase) ? 'bfs' : 'wildcard', onChange: value => { useMethod(value); install(false); } });
         useMethod(methods.value);
         install(true);
       })();
