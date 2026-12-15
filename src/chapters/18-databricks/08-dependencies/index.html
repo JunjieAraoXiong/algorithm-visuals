@@ -7,19 +7,13 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
-  <style>
-    .example-io { margin: var(--space-xs) 0 0; font: 13px/1.55 var(--font-body); overflow-wrap: anywhere; }
-    .example-io code, .trace-reading code { font-family: var(--font-outlier); }
-    .trace-scene { min-height: 0; }
-    .trace-scene svg { max-width: min(100%, 416px); }
-  </style>
 </head>
-<body>
+<body data-focus-step="8" data-db-lesson="dependencies">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>Dependencies · <span lang="zh-CN">构建任务的瓶颈</span></h1></header>
+  <header class="heading"><h1>Dependencies <span lang="zh-CN">构建任务的瓶颈</span></h1></header>
   <p class="problem">给定 n 个从 0 编号的构建任务及无环依赖图。边 [a,b] 表示 a 必须先于 b 完成。每项耗时一轮，每轮把所有就绪任务同时启动。找出独占一整轮的所有任务，按轮次返回编号。</p>
-  <p class="example-io"><strong>示例</strong>　<code>n = 6</code>，<code>edges = [[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]]</code>，返回 <code>[0,3]</code>。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>6 个任务，依赖边 0→1、0→2、1→3、2→3、3→4、3→5</samp></div><div><span>预期输出</span><samp>[0, 3]</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="构建任务的瓶颈逐步执行">
       <div class="controls">
@@ -28,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code data-expression></code><p data-explanation></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -36,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="def">def bottlenecks(n, edges):</span><span class="code-line" data-source-key="doc">    """Find tasks that run alone in a unit-time DAG."""</span><span class="code-line" data-source-key="adj">    after = [[] for _ in range(n)]</span><span class="code-line" data-source-key="init">    pending = [0] * n</span><span class="code-line" data-source-key="scan">    for a, b in edges:</span><span class="code-line" data-source-key="edge">        after[a].append(b)</span><span class="code-line" data-source-key="prereq">        pending[b] += 1</span><span class="code-line" data-source-key="ready">    ready = [v for v in range(n) if pending[v] == 0]</span><span class="code-line" data-source-key="answer">    result = []</span><span class="code-line" data-source-key="round">    while ready:</span><span class="code-line" data-source-key="prepare">        following = []</span><span class="code-line" data-source-key="test">        if len(ready) == 1:</span><span class="code-line" data-source-key="record">            result.append(ready[0])</span><span class="code-line" data-source-key="build">        for task in ready:</span><span class="code-line" data-source-key="outgoing">            for v in after[task]:</span><span class="code-line" data-source-key="decrease">                pending[v] -= 1</span><span class="code-line" data-source-key="check">                if pending[v] == 0:</span><span class="code-line" data-source-key="unlock">                    following.append(v)</span><span class="code-line" data-source-key="advance">        ready = following</span><span class="code-line" data-source-key="done">    return result</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>什么时候能判断瓶颈？</h2>
     <p>只在一轮开始时检查一次 ready 的长度。处理任务时新解锁的后继都留给 following。这样即使程序逐个访问节点，模拟的仍是并行执行。</p>
     <p>用 <code>pending[v]</code> 记录尚未完成的前置任务数。每处理一条边只减 1，恰好在最后一个前置任务完成时降到 0。初始所有入度为 0 的任务一起启动，后续各轮也就不会漏掉可并行的任务。</p>
@@ -50,21 +44,24 @@
 <script src="../assets/core.js"></script>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"prereq","note":"边从前置任务指向依赖它的任务。pending 按编号 0 到 5 排列，3 需要等 1 和 2 完成，所以它的计数是 2。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[3]],["任务",["本轮 []","下轮 []"],[]],["result",["[]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,2,3],"directed":true}},
-  {"line":"ready","note":"只有任务 0 无需等待，第一轮 ready 就是 [0]。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[0]],["任务",["本轮 [0]","下轮 []"],[0]],["result",["[]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0],"directed":true}},
-  {"line":"record","note":"本轮只有一个任务。把 0 记为瓶颈，然后再处理它的后继。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[]],["任务",["本轮 [0]","下轮 []"],[]],["result",["[0]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0],"directed":true}},
-  {"line":"unlock","note":"任务 0 完成，1 的计数减到 0。暂存到 following，等这一轮结束才能开工。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","1","2","1","1"],[1]],["任务",["本轮 [0]","下轮 [1]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,1],"directed":true}},
-  {"line":"unlock","note":"2 也只依赖 0，所以和 1 一起进入下一轮。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","2","1","1"],[2]],["任务",["本轮 [0]","下轮 [1,2]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,2],"directed":true}},
-  {"line":"test","note":"第二轮要同时执行 1 和 2。本轮宽度为 2，两者都不是瓶颈。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","2","1","1"],[]],["任务",["本轮 [1,2]","下轮 []"],[0]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,2],"directed":true}},
-  {"line":"decrease","note":"先处理 1 → 3，pending[3] 从 2 变为 1。任务 2 也在本轮，但它对 3 的贡献还没处理。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","1","1","1"],[3]],["任务",["本轮 [1,2]","下轮 []"],[]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,3],"directed":true}},
-  {"line":"check","note":"还有一个前置任务没有扣除。只看见一条指向 3 的边就安排它，会让 3 被提前或重复加入。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","1","1","1"],[3]],["任务",["本轮 [1,2]","下轮 []"],[]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3],"directed":true}},
-  {"line":"unlock","note":"再处理 2 → 3。计数从 1 降到 0，任务 3 此时才能进入 following。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","1","1"],[3]],["任务",["本轮 [1,2]","下轮 [3]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[2,3],"directed":true}},
-  {"line":"record","note":"第三轮只有任务 3。即使它有两个前置任务，这一轮它仍独自占用一个时间步。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","1","1"],[]],["任务",["本轮 [3]","下轮 []"],[]],["result",["[0,3]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3],"directed":true}},
-  {"line":"unlock","note":"3 完成后解锁 4 和 5，两者都要等到下一轮再执行。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[4,5]],["任务",["本轮 [3]","下轮 [4,5]"],[1]],["result",["[0,3]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3,4,5],"directed":true}},
-  {"line":"test","note":"第四轮同时执行 4 和 5。即使代码按顺序遍历它们，处理到最后一个时也不能把它当成独占一轮。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[]],["任务",["本轮 [4,5]","下轮 []"],[0]],["result",["[0,3]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[4,5],"directed":true}},
-  {"line":"done","note":"两项任务都没有后继。四轮的任务数依次为 1、2、1、2，所以返回 [0, 3]。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[]],["任务",["本轮 []","下轮 []"],[]],["result",["[0,3]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,3],"directed":true}}
+  {"line":"prereq","note":"边从前置任务指向依赖它的任务。pending 按编号 0 到 5 排列，3 需要等 1 和 2 完成，所以它的计数是 2。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[3]],["任务",["本轮 []","下轮 []"],[]],["result",["[]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,2,3],"directed":true},"stepLabel":"统计前置任务"},
+  {"line":"ready","note":"只有任务 0 无需等待，第一轮 ready 就是 [0]。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[0]],["任务",["本轮 [0]","下轮 []"],[0]],["result",["[]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0],"directed":true},"stepLabel":"找出就绪任务"},
+  {"line":"record","note":"本轮只有一个任务。把 0 记为瓶颈，然后再处理它的后继。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","1","1","2","1","1"],[]],["任务",["本轮 [0]","下轮 []"],[]],["result",["[0]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0],"directed":true},"stepLabel":"标记首个瓶颈"},
+  {"line":"unlock","note":"任务 0 完成，1 的计数减到 0。暂存到 following，等这一轮结束才能开工。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","1","2","1","1"],[1]],["任务",["本轮 [0]","下轮 [1]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,1],"directed":true},"stepLabel":"解锁任务一"},
+  {"line":"unlock","note":"2 也只依赖 0，所以和 1 一起进入下一轮。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","2","1","1"],[2]],["任务",["本轮 [0]","下轮 [1,2]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,2],"directed":true},"stepLabel":"解锁任务二"},
+  {"line":"test","note":"第二轮要同时执行 1 和 2。本轮宽度为 2，两者都不是瓶颈。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","2","1","1"],[]],["任务",["本轮 [1,2]","下轮 []"],[0]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,2],"directed":true},"stepLabel":"两项并行"},
+  {"line":"decrease","note":"先处理 1 → 3，pending[3] 从 2 变为 1。任务 2 也在本轮，但它对 3 的贡献还没处理。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","1","1","1"],[3]],["任务",["本轮 [1,2]","下轮 []"],[]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[1,3],"directed":true},"stepLabel":"扣除一条依赖"},
+  {"line":"check","note":"还有一个前置任务没有扣除。只看见一条指向 3 的边就安排它，会让 3 被提前或重复加入。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","1","1","1"],[3]],["任务",["本轮 [1,2]","下轮 []"],[]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3],"directed":true},"stepLabel":"等待另一项"},
+  {"line":"unlock","note":"再处理 2 → 3。计数从 1 降到 0，任务 3 此时才能进入 following。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","1","1"],[3]],["任务",["本轮 [1,2]","下轮 [3]"],[1]],["result",["[0]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[2,3],"directed":true},"stepLabel":"任务三就绪"},
+  {"line":"record","note":"第三轮只有任务 3。即使它有两个前置任务，这一轮它仍独自占用一个时间步。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","1","1"],[]],["任务",["本轮 [3]","下轮 []"],[]],["result",["[0,3]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3],"directed":true},"stepLabel":"记录第二个瓶颈"},
+  {"line":"unlock","note":"3 完成后解锁 4 和 5，两者都要等到下一轮再执行。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[4,5]],["任务",["本轮 [3]","下轮 [4,5]"],[1]],["result",["[0,3]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[3,4,5],"directed":true},"stepLabel":"解锁最后两项"},
+  {"line":"test","note":"第四轮同时执行 4 和 5。即使代码按顺序遍历它们，处理到最后一个时也不能把它当成独占一轮。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[]],["任务",["本轮 [4,5]","下轮 []"],[0]],["result",["[0,3]"],[]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[4,5],"directed":true},"stepLabel":"并行收尾"},
+  {"line":"done","note":"两项任务都没有后继。四轮的任务数依次为 1、2、1、2，所以返回 [0, 3]。","rows":[["编号",[0,1,2,3,4,5],[]],["pending",["0","0","0","0","0","0"],[]],["任务",["本轮 []","下轮 []"],[]],["result",["[0,3]"],[0]]],"graph":{"nodes":[[0,"0",40,100],[1,"1",138,50],[2,"2",138,150],[3,"3",244,100],[4,"4",355,50],[5,"5",355,150]],"edges":[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],"active":[0,3],"directed":true},"stepLabel":"返回瓶颈任务"}
 ]
 </script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/core.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-graphs.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>

@@ -7,24 +7,13 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
-  <style>
-    .problem, .trace-reading p { overflow-wrap: anywhere; }
-    .trace-row dt { font-family: var(--font-body); }
-
-    .trace-scene { gap: var(--space-sm); }
-    .trace-scene svg { max-width: 354px; }
-    .trace-node text { font-size: 19px; }
-    @media (max-width: 1000px), (max-height: 760px) {
-      .trace-scene svg { max-width: 272px; }
-      .trace-row dd span { padding-block: 3px; }
-    }
-  </style>
 </head>
-<body>
+<body data-focus-step="5" data-db-lesson="customer-revenue-management-api">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>Customer Revenue Management API · 客户收入与推荐奖励</h1></header>
+  <header class="heading"><h1>Customer Revenue Management API <span lang="zh-CN">客户收入与推荐奖励</span></h1></header>
   <p class="problem">实现 <code>insert(revenue, referrerId=None)</code>，返回从 0 递增的客户 ID。总收入等于本人收入加直接推荐客户的个人收入。<code>get_lowest_k_by_total_revenue(k, threshold)</code> 从总收入达标（含等于）的人中选最低的至多 k 人，按总收入升序返回 ID，同额时小 ID 优先。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>依次插入 10、14、6、20、20。0 推荐 1，1 推荐 2，门槛 20，k = 2</samp></div><div><span>预期输出</span><samp>[1, 3]</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="客户收入与推荐奖励逐步执行">
       <div class="controls">
@@ -33,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label>跳到步骤 <select data-step-select></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="客户收入与推荐奖励的当前状态"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="客户收入与推荐奖励的当前状态"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -41,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="line-1">class RevenueManager:</span><span class="code-line" data-source-key="line-2">    """Track one-level referral credits for existing referrers."""</span><span class="code-line" data-source-key="line-3"></span><span class="code-line" data-source-key="line-4">    def __init__(self):</span><span class="code-line" data-source-key="line-5">        self.totals = []</span><span class="code-line" data-source-key="line-6"></span><span class="code-line" data-source-key="line-7">    def insert(self, revenue, referrerId=None):</span><span class="code-line" data-source-key="line-8">        customer = len(self.totals)</span><span class="code-line" data-source-key="line-9">        if referrerId is not None and not 0 &lt;= referrerId &lt; customer:</span><span class="code-line" data-source-key="line-10">            raise ValueError("Unknown referrer")</span><span class="code-line" data-source-key="new">        self.totals.append(revenue)</span><span class="code-line" data-source-key="line-12">        if referrerId is not None:</span><span class="code-line" data-source-key="credit">            self.totals[referrerId] += revenue</span><span class="code-line" data-source-key="line-14">        return customer</span><span class="code-line" data-source-key="line-15"></span><span class="code-line" data-source-key="line-16">    def get_lowest_k_by_total_revenue(self, k, threshold):</span><span class="code-line" data-source-key="line-17">        if k &lt;= 0:</span><span class="code-line" data-source-key="line-18">            return []</span><span class="code-line" data-source-key="line-19">        candidates = [</span><span class="code-line" data-source-key="line-20">            (total, customer)</span><span class="code-line" data-source-key="line-21">            for customer, total in enumerate(self.totals)</span><span class="code-line" data-source-key="filter">            if total &gt;= threshold</span><span class="code-line" data-source-key="line-23">        ]</span><span class="code-line" data-source-key="sort">        candidates.sort()</span><span class="code-line" data-source-key="result">        return [customer for total, customer in candidates[:k]]</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>客户 1 多赚了 6，客户 0 为什么没变？</h2>
     <p>客户 0 的奖励来自 1 的个人收入 14。1 后来获得的推荐奖励不算个人收入。每次插入只需把新客户的收入加给直接推荐人，不必保存整棵推荐树。图中的箭头用于解释推荐关系。</p>
     <h3>示例与返回值</h3>
@@ -56,19 +45,21 @@
 </main>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"new","note":"首位客户的 ID 为 0，个人收入 10 直接成为初始总收入。箭头从推荐人指向新客户。","rows":[["操作",["insert(10) → 0"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[10,"·","·","·","·"],[0]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33]],"edges":[],"active":[0],"directed":true}},
-  {"line":"new","note":"0 推荐了新客户 1。先把新客户自己的 14 记入下标 1。","rows":[["操作",["insert(14, 0)"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[10,14,"·","·","·"],[1]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100]],"edges":[[0,1]],"active":[1],"directed":true}},
-  {"line":"credit","note":"推荐人 ID 是 0，也有效。给 0 加 14，总收入变成 24。","rows":[["操作",["insert(14, 0) → 1"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,14,"·","·","·"],[0]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100]],"edges":[[0,1]],"active":[0],"directed":true}},
-  {"line":"new","note":"1 又推荐了 2，新客户 2 带来 6 的个人收入。","rows":[["操作",["insert(6, 1)"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,14,6,"·","·"],[2]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167]],"edges":[[0,1],[1,2]],"active":[2],"directed":true}},
-  {"line":"credit","note":"只有直接推荐人 1 加 6，变成 20。0 仍是 24，否则这 6 就会被重复向上传递。","rows":[["操作",["insert(6, 1) → 2"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,"·","·"],[1]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167]],"edges":[[0,1],[1,2]],"active":[1],"directed":true}},
-  {"line":"new","note":"客户 3 没有推荐人，只有自己拿到 20。","rows":[["操作",["insert(20) → 3"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,"·"],[3]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33]],"edges":[[0,1],[1,2]],"active":[3],"directed":true}},
-  {"line":"new","note":"客户 4 也有 20。现在三位客户的总收入恰好等于门槛。","rows":[["操作",["insert(20) → 4"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[4]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[4],"directed":true}},
-  {"line":"filter","note":"总收入 ≥ 20 就有资格。客户 2 只有 6，剩下 0、1、3、4。","rows":[["操作",["k = 2，threshold = 20"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[2]],["候选 ID",[0,1,3,4],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[2],"directed":true}},
-  {"line":"sort","note":"按 (总收入, ID) 从小到大排。三个 20 依 ID 递增排在 24 前面。","rows":[["操作",["k = 2，threshold = 20"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[]],["候选 ID",[1,3,4,0],[0,1,2]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[],"directed":true}},
-  {"line":"result","note":"只取前两位的 ID。客户 4 虽然也有 20，但排在 1 和 3 之后。","rows":[["操作",["返回 [1, 3]"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[]],["候选 ID",[1,3,4,0],[0,1]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[],"directed":true}}
+  {"line":"new","note":"首位客户的 ID 为 0，个人收入 10 直接成为初始总收入。箭头从推荐人指向新客户。","rows":[["操作",["insert(10) → 0"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[10,"·","·","·","·"],[0]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33]],"edges":[],"active":[0],"directed":true},"stepLabel":"创建首位客户"},
+  {"line":"new","note":"0 推荐了新客户 1。先把新客户自己的 14 记入下标 1。","rows":[["操作",["insert(14, 0)"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[10,14,"·","·","·"],[1]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100]],"edges":[[0,1]],"active":[1],"directed":true},"stepLabel":"记录新客户收入"},
+  {"line":"credit","note":"推荐人 ID 是 0，也有效。给 0 加 14，总收入变成 24。","rows":[["操作",["insert(14, 0) → 1"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,14,"·","·","·"],[0]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100]],"edges":[[0,1]],"active":[0],"directed":true},"stepLabel":"计入推荐奖励"},
+  {"line":"new","note":"1 又推荐了 2，新客户 2 带来 6 的个人收入。","rows":[["操作",["insert(6, 1)"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,14,6,"·","·"],[2]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167]],"edges":[[0,1],[1,2]],"active":[2],"directed":true},"stepLabel":"新增第二级推荐"},
+  {"line":"credit","note":"只有直接推荐人 1 加 6，变成 20。0 仍是 24，否则这 6 就会被重复向上传递。","rows":[["操作",["insert(6, 1) → 2"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,"·","·"],[1]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167]],"edges":[[0,1],[1,2]],"active":[1],"directed":true},"stepLabel":"只奖励直接上级"},
+  {"line":"new","note":"客户 3 没有推荐人，只有自己拿到 20。","rows":[["操作",["insert(20) → 3"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,"·"],[3]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33]],"edges":[[0,1],[1,2]],"active":[3],"directed":true},"stepLabel":"无推荐人加入"},
+  {"line":"new","note":"客户 4 也有 20。现在三位客户的总收入恰好等于门槛。","rows":[["操作",["insert(20) → 4"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[4]],["候选 ID",["·","·","·","·"],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[4],"directed":true},"stepLabel":"三人收入相同"},
+  {"line":"filter","note":"总收入 ≥ 20 就有资格。客户 2 只有 6，剩下 0、1、3、4。","rows":[["操作",["k = 2，threshold = 20"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[2]],["候选 ID",[0,1,3,4],[]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[2],"directed":true},"stepLabel":"按门槛筛选"},
+  {"line":"sort","note":"按 (总收入, ID) 从小到大排。三个 20 依 ID 递增排在 24 前面。","rows":[["操作",["k = 2，threshold = 20"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[]],["候选 ID",[1,3,4,0],[0,1,2]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[],"directed":true},"stepLabel":"同额按编号排序"},
+  {"line":"result","note":"只取前两位的 ID。客户 4 虽然也有 20，但排在 1 和 3 之后。","rows":[["操作",["返回 [1, 3]"],[]],["客户 ID",[0,1,2,3,4],[]],["总收入",[24,20,6,20,20],[]],["候选 ID",[1,3,4,0],[0,1]]],"graph":{"nodes":[[0,"0",90,33],[1,"1",90,100],[2,"2",90,167],[3,"3",210,33],[4,"4",305,33]],"edges":[[0,1],[1,2]],"active":[],"directed":true},"stepLabel":"返回最低两人"}
 ]
 </script>
 <script src="../assets/core.js"></script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-state.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>

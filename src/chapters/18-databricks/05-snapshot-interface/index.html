@@ -7,17 +7,13 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
-  <style>
-    .problem, .trace-reading p { overflow-wrap: anywhere; }
-    .trace-row dt { font-family: var(--font-body); }
-
-  </style>
 </head>
-<body>
+<body data-focus-step="8" data-db-lesson="snapshot-interface">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>Snapshot Interface · 快照集合</h1></header>
+  <header class="heading"><h1>Snapshot Interface <span lang="zh-CN">快照集合</span></h1></header>
   <p class="problem">实现 <code>SnapshotSet</code> 的 <code>add(value)</code>、<code>remove(value)</code>、<code>contains(value)</code> 和 <code>iterator()</code>。迭代器只看创建时存在的值，按插入顺序返回。重复添加或删除不存在的值不改变状态，删后重加排到末尾。要求创建迭代器只用 O(1) 时间。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>加入 7、9，创建迭代器，删除 7 后重新加入 7</samp></div><div><span>预期输出</span><samp>旧迭代器 [7, 9]，新迭代器 [9, 7]</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="快照集合逐步执行">
       <div class="controls">
@@ -26,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label>跳到步骤 <select data-step-select></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="快照集合的当前状态"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="快照集合的当前状态"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -34,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="line-1">class SnapshotSet:</span><span class="code-line" data-source-key="line-2">    """Iterate over hashable values in snapshot insertion order."""</span><span class="code-line" data-source-key="line-3"></span><span class="code-line" data-source-key="line-4">    def __init__(self):</span><span class="code-line" data-source-key="setup">        self.version = 0</span><span class="code-line" data-source-key="line-6">        self.history = []</span><span class="code-line" data-source-key="line-7">        self.live = {}</span><span class="code-line" data-source-key="line-8"></span><span class="code-line" data-source-key="line-9">    def add(self, value):</span><span class="code-line" data-source-key="line-10">        if value in self.live:</span><span class="code-line" data-source-key="line-11">            return</span><span class="code-line" data-source-key="line-12">        self.version += 1</span><span class="code-line" data-source-key="line-13">        record = [value, self.version, None]</span><span class="code-line" data-source-key="append">        self.history.append(record)</span><span class="code-line" data-source-key="line-15">        self.live[value] = record</span><span class="code-line" data-source-key="line-16"></span><span class="code-line" data-source-key="line-17">    def remove(self, value):</span><span class="code-line" data-source-key="line-18">        if value not in self.live:</span><span class="code-line" data-source-key="line-19">            return</span><span class="code-line" data-source-key="line-20">        self.version += 1</span><span class="code-line" data-source-key="line-21">        record = self.live.pop(value)</span><span class="code-line" data-source-key="close">        record[2] = self.version</span><span class="code-line" data-source-key="line-23"></span><span class="code-line" data-source-key="line-24">    def contains(self, value):</span><span class="code-line" data-source-key="contains">        return value in self.live</span><span class="code-line" data-source-key="line-26"></span><span class="code-line" data-source-key="line-27">    def iterator(self):</span><span class="code-line" data-source-key="line-28">        # Capture both arguments before the first next() call.</span><span class="code-line" data-source-key="capture">        return self._scan(self.version, len(self.history))</span><span class="code-line" data-source-key="line-30"></span><span class="code-line" data-source-key="line-31">    def _scan(self, version, end):</span><span class="code-line" data-source-key="line-32">        for i in range(end):</span><span class="code-line" data-source-key="line-33">            value, born, removed = self.history[i]</span><span class="code-line" data-source-key="check">            if removed is None or version &lt; removed:</span><span class="code-line" data-source-key="yield">                yield value</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>第一次 next 之前，快照已经固定了吗？</h2>
     <p>直接复制当前有序集合就能冻结结果，但创建时要遍历所有元素。这里让 iterator 立即把版本号和历史长度传给生成器。若把读取当前版本的代码放到带 yield 的 iterator 内部，第一次 next 才会执行，快照就取晚了。</p>
     <h3>示例与返回值</h3>
@@ -49,21 +45,23 @@
 </main>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"setup","note":"从版本 0 开始。每次真正加入或删除一个值，版本号才加一。","rows":[["操作",["SnapshotSet()"],[]],["当前",["v0   []"],[]],["插入顺序",["·","·","·"],[]],["加入版本",["·","·","·"],[]],["删除版本",["·","·","·"],[]],["旧快照",["·"],[]]]},
-  {"line":"append","note":"加入 7，记录它从版本 1 开始可见。","rows":[["操作",["add(7)"],[]],["当前",["v1   [7]"],[]],["插入顺序",[7,"·","·"],[0]],["加入版本",[1,"·","·"],[]],["删除版本",["仍在","·","·"],[]],["旧快照",["·"],[]]]},
-  {"line":"append","note":"加入 9，新记录接在 7 后面。","rows":[["操作",["add(9)"],[]],["当前",["v2   [7, 9]"],[]],["插入顺序",[7,9,"·"],[1]],["加入版本",[1,2,"·"],[]],["删除版本",["仍在","仍在","·"],[]],["旧快照",["·"],[]]]},
-  {"line":"capture","note":"创建 it 时立即固定版本 2 和前两条记录的范围，还没有读取任何值。","rows":[["操作",["it = iterator()"],[]],["当前",["v2   [7, 9]"],[]],["插入顺序",[7,9,"·"],[0,1]],["加入版本",[1,2,"·"],[]],["删除版本",["仍在","仍在","·"],[]],["旧快照",["v2 · 前 2 条"],[]]]},
-  {"line":"close","note":"版本 3 删除 7。给第一条记录写上结束版本 3，旧版本仍可查询它。","rows":[["操作",["remove(7)"],[]],["当前",["v3   [9]"],[]],["插入顺序",[7,9,"·"],[]],["加入版本",[1,2,"·"],[]],["删除版本",[3,"仍在","·"],[0]],["旧快照",["v2 · 前 2 条"],[]]]},
-  {"line":"contains","note":"现在查询的是 live，7 已经不存在。it 看到的仍是版本 2。","rows":[["操作",["contains(7) → False"],[]],["当前",["v3   [9]"],[]],["插入顺序",[7,9,"·"],[]],["加入版本",[1,2,"·"],[]],["删除版本",[3,"仍在","·"],[]],["旧快照",["v2 · 前 2 条"],[]]]},
-  {"line":"append","note":"再次加入 7，追加一条全新记录。此时 7 排在 9 后面，原有记录不能复用。","rows":[["操作",["add(7)"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[2]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 前 2 条"],[]]]},
-  {"line":"check","note":"旧迭代器第一次取值。第一条 7 在 [1, 3) 内可见，而 1 ≤ 2 < 3。","rows":[["操作",["next(it)"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[0]],["旧快照",["v2 · 前 2 条"],[]]]},
-  {"line":"yield","note":"旧迭代器返回 7。它来自第一条记录，和刚刚加入的新 7 无关。","rows":[["操作",["next(it) → 7"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7]"],[]]]},
-  {"line":"yield","note":"记录 9 尚未删除，返回 9。旧快照的范围到此为止，不会再次读到新 7。","rows":[["操作",["next(it) → 9"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[1]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7, 9]"],[]]]},
-  {"line":"check","note":"新快照固定到版本 4。第一条记录在版本 3 已结束，跳过它。","rows":[["操作",["list(iterator())"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[0]],["旧快照",["v2 · 已读 [7, 9]"],[]]]},
-  {"line":"yield","note":"新快照先读到 9，再读到末尾新加入的 7，结果是 [9, 7]。","rows":[["操作",["返回 [9, 7]"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[1,2]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7, 9]"],[]]]}
+  {"line":"setup","note":"从版本 0 开始。每次真正加入或删除一个值，版本号才加一。","rows":[["操作",["SnapshotSet()"],[]],["当前",["v0   []"],[]],["插入顺序",["·","·","·"],[]],["加入版本",["·","·","·"],[]],["删除版本",["·","·","·"],[]],["旧快照",["·"],[]]],"stepLabel":"从空集合开始"},
+  {"line":"append","note":"加入 7，记录它从版本 1 开始可见。","rows":[["操作",["add(7)"],[]],["当前",["v1   [7]"],[]],["插入顺序",[7,"·","·"],[0]],["加入版本",[1,"·","·"],[]],["删除版本",["仍在","·","·"],[]],["旧快照",["·"],[]]],"stepLabel":"记录首次加入"},
+  {"line":"append","note":"加入 9，新记录接在 7 后面。","rows":[["操作",["add(9)"],[]],["当前",["v2   [7, 9]"],[]],["插入顺序",[7,9,"·"],[1]],["加入版本",[1,2,"·"],[]],["删除版本",["仍在","仍在","·"],[]],["旧快照",["·"],[]]],"stepLabel":"按加入顺序追加"},
+  {"line":"capture","note":"创建 it 时立即固定版本 2 和前两条记录的范围，还没有读取任何值。","rows":[["操作",["it = iterator()"],[]],["当前",["v2   [7, 9]"],[]],["插入顺序",[7,9,"·"],[0,1]],["加入版本",[1,2,"·"],[]],["删除版本",["仍在","仍在","·"],[]],["旧快照",["v2 · 前 2 条"],[]]],"stepLabel":"固定快照版本"},
+  {"line":"close","note":"版本 3 删除 7。给第一条记录写上结束版本 3，旧版本仍可查询它。","rows":[["操作",["remove(7)"],[]],["当前",["v3   [9]"],[]],["插入顺序",[7,9,"·"],[]],["加入版本",[1,2,"·"],[]],["删除版本",[3,"仍在","·"],[0]],["旧快照",["v2 · 前 2 条"],[]]],"stepLabel":"关闭第一段记录"},
+  {"line":"contains","note":"现在查询的是 live，7 已经不存在。it 看到的仍是版本 2。","rows":[["操作",["contains(7) → False"],[]],["当前",["v3   [9]"],[]],["插入顺序",[7,9,"·"],[]],["加入版本",[1,2,"·"],[]],["删除版本",[3,"仍在","·"],[]],["旧快照",["v2 · 前 2 条"],[]]],"stepLabel":"检查当前集合"},
+  {"line":"append","note":"再次加入 7，追加一条全新记录。此时 7 排在 9 后面，原有记录不能复用。","rows":[["操作",["add(7)"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[2]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 前 2 条"],[]]],"stepLabel":"重新加入到末尾"},
+  {"line":"check","note":"旧迭代器第一次取值。第一条 7 在 [1, 3) 内可见，而 1 ≤ 2 < 3。","rows":[["操作",["next(it)"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[0]],["旧快照",["v2 · 前 2 条"],[]]],"stepLabel":"检查旧版本"},
+  {"line":"yield","note":"旧迭代器返回 7。它来自第一条记录，和刚刚加入的新 7 无关。","rows":[["操作",["next(it) → 7"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7]"],[]]],"stepLabel":"读取最初的 7"},
+  {"line":"yield","note":"记录 9 尚未删除，返回 9。旧快照的范围到此为止，不会再次读到新 7。","rows":[["操作",["next(it) → 9"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[1]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7, 9]"],[]]],"stepLabel":"继续读取 9"},
+  {"line":"check","note":"新快照固定到版本 4。第一条记录在版本 3 已结束，跳过它。","rows":[["操作",["list(iterator())"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[0]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[0]],["旧快照",["v2 · 已读 [7, 9]"],[]]],"stepLabel":"跳过旧记录"},
+  {"line":"yield","note":"新快照先读到 9，再读到末尾新加入的 7，结果是 [9, 7]。","rows":[["操作",["返回 [9, 7]"],[]],["当前",["v4   [9, 7]"],[]],["插入顺序",[7,9,7],[1,2]],["加入版本",[1,2,4],[]],["删除版本",[3,"仍在","仍在"],[]],["旧快照",["v2 · 已读 [7, 9]"],[]]],"stepLabel":"输出新的顺序"}
 ]
 </script>
 <script src="../assets/core.js"></script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-state.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>

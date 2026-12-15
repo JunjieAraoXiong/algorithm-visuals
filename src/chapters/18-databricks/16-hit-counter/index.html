@@ -7,22 +7,13 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
-  <style>
-    .problem, .trace-reading p { overflow-wrap: anywhere; }
-    .trace-row dt { font-family: var(--font-body); }
-
-    .trace-row:nth-child(3) dd span { border: 0; color: var(--color-muted); padding-block: 0; }
-    .trace-row:nth-child(4) dd span { border-bottom-style: dashed; }
-    .trace-row:nth-child(5) { margin-top: -10px; }
-    .trace-row:nth-child(5) dd span { border-top: 0; }
-    @media (max-width: 1000px), (max-height: 760px) { .trace-row:nth-child(5) { margin-top: -6px; } }
-  </style>
 </head>
-<body>
+<body data-focus-step="8" data-db-lesson="hit-counter">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>Hit Counter · 五分钟请求计数</h1></header>
+  <header class="heading"><h1>Hit Counter <span lang="zh-CN">五分钟请求计数</span></h1></header>
   <p class="problem">实现 <code>hit(t)</code> 记录一次请求，<code>getHits(t)</code> 返回最近五分钟内的请求总数。所有调用使用单调不减的整数秒，查询包含 t − 299 到 t 两端。同一秒的多次请求都要计入。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>2、2、3、301 秒各记录一次，在 301 秒和 302 秒分别查询</samp></div><div><span>预期输出</span><samp>4 → 2，在 302 秒再加一次变为 3，到 602 秒归零</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="五分钟请求计数逐步执行">
       <div class="controls">
@@ -31,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label>跳到步骤 <select data-step-select></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="五分钟请求计数的当前状态"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="五分钟请求计数的当前状态"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -39,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="line-1">from collections import deque</span><span class="code-line" data-source-key="line-2"></span><span class="code-line" data-source-key="line-3"></span><span class="code-line" data-source-key="line-4">class HitCounter:</span><span class="code-line" data-source-key="line-5">    """Count calls in the last 300 whole seconds, including t."""</span><span class="code-line" data-source-key="line-6"></span><span class="code-line" data-source-key="line-7">    def __init__(self):</span><span class="code-line" data-source-key="line-8">        self.buckets = deque()</span><span class="code-line" data-source-key="init">        self.total = 0</span><span class="code-line" data-source-key="line-10"></span><span class="code-line" data-source-key="line-11">    def _expire(self, t):</span><span class="code-line" data-source-key="expire">        while self.buckets and self.buckets[0][0] &lt;= t - 300:</span><span class="code-line" data-source-key="line-13">            second, count = self.buckets.popleft()</span><span class="code-line" data-source-key="decrease">            self.total -= count</span><span class="code-line" data-source-key="line-15"></span><span class="code-line" data-source-key="line-16">    def hit(self, t):</span><span class="code-line" data-source-key="line-17">        self._expire(t)</span><span class="code-line" data-source-key="line-18">        if self.buckets and self.buckets[-1][0] == t:</span><span class="code-line" data-source-key="line-19">            self.buckets[-1][1] += 1</span><span class="code-line" data-source-key="line-20">        else:</span><span class="code-line" data-source-key="line-21">            self.buckets.append([t, 1])</span><span class="code-line" data-source-key="increase">        self.total += 1</span><span class="code-line" data-source-key="line-23"></span><span class="code-line" data-source-key="line-24">    def getHits(self, t):</span><span class="code-line" data-source-key="line-25">        self._expire(t)</span><span class="code-line" data-source-key="answer">        return self.total</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>只移动一秒，计数为什么少了两次？</h2>
     <p>每个请求都入队会让空间随请求量增长。时间戳单调不减，同一秒的请求可以合并成一个 [秒数, 次数]。total 保存这些次数的和。第 2 秒离开窗口时，一次弹出就能扣掉它包含的两次请求。</p>
     <h3>示例与返回值</h3>
@@ -54,22 +45,24 @@
 </main>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"init","note":"从空队列开始。每列对应一个有请求的秒数，total 记录窗口内的请求总数。","rows":[["调用",["HitCounter()"],[]],["有效区间",["[-297, 2]"],[]],["队列",["","",""],[]],["时间",["·","·","·"],[]],["次数",["·","·","·"],[]],["total",[0],[]]]},
-  {"line":"increase","note":"第 2 秒的第一次请求，新建一列，total 变为 1。","rows":[["调用",["hit(2)"],[]],["有效区间",["[-297, 2]"],[]],["队列",["头尾","",""],[]],["时间",[2,"·","·"],[0]],["次数",[1,"·","·"],[0]],["total",[1],[]]]},
-  {"line":"increase","note":"同一秒再次请求，只增加第 2 秒的次数。队列长度仍是 1，total 已经是 2。","rows":[["调用",["hit(2)"],[]],["有效区间",["[-297, 2]"],[]],["队列",["头尾","",""],[]],["时间",[2,"·","·"],[0]],["次数",[2,"·","·"],[0]],["total",[2],[]]]},
-  {"line":"increase","note":"第 3 秒与队尾不同，追加一列。","rows":[["调用",["hit(3)"],[]],["有效区间",["[-296, 3]"],[]],["队列",["队头","队尾",""],[]],["时间",[2,3,"·"],[1]],["次数",[2,1,"·"],[1]],["total",[3],[]]]},
-  {"line":"increase","note":"来到第 301 秒。最早的 2 恰好是窗口包含的第一秒，不能删除。","rows":[["调用",["hit(301)"],[]],["有效区间",["[2, 301]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[2]],["次数",[2,1,1],[2]],["total",[4],[]]]},
-  {"line":"answer","note":"现在的窗口包含第 2 到 301 秒。三列合起来有 2 + 1 + 1 = 4 次请求。","rows":[["调用",["getHits(301) → 4"],[]],["有效区间",["[2, 301]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[]],["次数",[2,1,1],[]],["total",[4],[0]]]},
-  {"line":"expire","note":"只过了一秒，窗口变成 [3, 302]。即使没有新请求，查询时也必须检查过期记录。","rows":[["调用",["getHits(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[0]],["次数",[2,1,1],[0]],["total",[4],[]]]},
-  {"line":"decrease","note":"第 2 秒整列过期，一次减去 2。下一列的第 3 秒仍在窗口内。","rows":[["调用",["getHits(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","队尾",""],[]],["时间",[3,301,"·"],[0]],["次数",[1,1,"·"],[0]],["total",[2],[]]]},
-  {"line":"answer","note":"剩下第 3 秒和第 301 秒各一次，返回 2。","rows":[["调用",["getHits(302) → 2"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","队尾",""],[]],["时间",[3,301,"·"],[]],["次数",[1,1,"·"],[]],["total",[2],[0]]]},
-  {"line":"increase","note":"同一秒的查询已经结束，此后发生的新请求也落在 [3, 302]。","rows":[["调用",["hit(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[2]],["次数",[1,1,1],[2]],["total",[3],[]]]},
-  {"line":"answer","note":"再次查询第 302 秒，这一次包含刚记录的请求，返回 3。","rows":[["调用",["getHits(302) → 3"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[]],["次数",[1,1,1],[]],["total",[3],[0]]]},
-  {"line":"expire","note":"空闲了 300 秒，左端点移到 303。最后一次请求在第 302 秒，也已过期。","rows":[["调用",["getHits(602)"],[]],["有效区间",["[303, 602]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[0,1,2]],["次数",[1,1,1],[0,1,2]],["total",[3],[]]]},
-  {"line":"answer","note":"逐列清空后 total 为 0。即使最后一列也被删除，队列为空时循环就会停止。","rows":[["调用",["getHits(602) → 0"],[]],["有效区间",["[303, 602]"],[]],["队列",["","",""],[]],["时间",["·","·","·"],[]],["次数",["·","·","·"],[]],["total",[0],[0]]]}
+  {"line":"init","note":"从空队列开始。每列对应一个有请求的秒数，total 记录窗口内的请求总数。","rows":[["调用",["HitCounter()"],[]],["有效区间",["[-297, 2]"],[]],["队列",["","",""],[]],["时间",["·","·","·"],[]],["次数",["·","·","·"],[]],["total",[0],[]]],"stepLabel":"初始化空队列"},
+  {"line":"increase","note":"第 2 秒的第一次请求，新建一列，total 变为 1。","rows":[["调用",["hit(2)"],[]],["有效区间",["[-297, 2]"],[]],["队列",["头尾","",""],[]],["时间",[2,"·","·"],[0]],["次数",[1,"·","·"],[0]],["total",[1],[]]],"stepLabel":"记录首次请求"},
+  {"line":"increase","note":"同一秒再次请求，只增加第 2 秒的次数。队列长度仍是 1，total 已经是 2。","rows":[["调用",["hit(2)"],[]],["有效区间",["[-297, 2]"],[]],["队列",["头尾","",""],[]],["时间",[2,"·","·"],[0]],["次数",[2,"·","·"],[0]],["total",[2],[]]],"stepLabel":"合并同秒请求"},
+  {"line":"increase","note":"第 3 秒与队尾不同，追加一列。","rows":[["调用",["hit(3)"],[]],["有效区间",["[-296, 3]"],[]],["队列",["队头","队尾",""],[]],["时间",[2,3,"·"],[1]],["次数",[2,1,"·"],[1]],["total",[3],[]]],"stepLabel":"追加下一秒"},
+  {"line":"increase","note":"来到第 301 秒。最早的 2 恰好是窗口包含的第一秒，不能删除。","rows":[["调用",["hit(301)"],[]],["有效区间",["[2, 301]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[2]],["次数",[2,1,1],[2]],["total",[4],[]]],"stepLabel":"保留窗口首秒"},
+  {"line":"answer","note":"现在的窗口包含第 2 到 301 秒。三列合起来有 2 + 1 + 1 = 4 次请求。","rows":[["调用",["getHits(301) → 4"],[]],["有效区间",["[2, 301]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[]],["次数",[2,1,1],[]],["total",[4],[0]]],"stepLabel":"统计三列总和"},
+  {"line":"expire","note":"只过了一秒，窗口变成 [3, 302]。即使没有新请求，查询时也必须检查过期记录。","rows":[["调用",["getHits(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[2,3,301],[0]],["次数",[2,1,1],[0]],["total",[4],[]]],"stepLabel":"左边界前进一秒"},
+  {"line":"decrease","note":"第 2 秒整列过期，一次减去 2。下一列的第 3 秒仍在窗口内。","rows":[["调用",["getHits(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","队尾",""],[]],["时间",[3,301,"·"],[0]],["次数",[1,1,"·"],[0]],["total",[2],[]]],"stepLabel":"扣除两次请求"},
+  {"line":"answer","note":"剩下第 3 秒和第 301 秒各一次，返回 2。","rows":[["调用",["getHits(302) → 2"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","队尾",""],[]],["时间",[3,301,"·"],[]],["次数",[1,1,"·"],[]],["total",[2],[0]]],"stepLabel":"返回剩余次数"},
+  {"line":"increase","note":"同一秒的查询已经结束，此后发生的新请求也落在 [3, 302]。","rows":[["调用",["hit(302)"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[2]],["次数",[1,1,1],[2]],["total",[3],[]]],"stepLabel":"同秒又有新请求"},
+  {"line":"answer","note":"再次查询第 302 秒，这一次包含刚记录的请求，返回 3。","rows":[["调用",["getHits(302) → 3"],[]],["有效区间",["[3, 302]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[]],["次数",[1,1,1],[]],["total",[3],[0]]],"stepLabel":"更新窗口计数"},
+  {"line":"expire","note":"空闲了 300 秒，左端点移到 303。最后一次请求在第 302 秒，也已过期。","rows":[["调用",["getHits(602)"],[]],["有效区间",["[303, 602]"],[]],["队列",["队头","","队尾"],[]],["时间",[3,301,302],[0,1,2]],["次数",[1,1,1],[0,1,2]],["total",[3],[]]],"stepLabel":"跨过整个窗口"},
+  {"line":"answer","note":"逐列清空后 total 为 0。即使最后一列也被删除，队列为空时循环就会停止。","rows":[["调用",["getHits(602) → 0"],[]],["有效区间",["[303, 602]"],[]],["队列",["","",""],[]],["时间",["·","·","·"],[]],["次数",["·","·","·"],[]],["total",[0],[0]]],"stepLabel":"过期后归零"}
 ]
 </script>
 <script src="../assets/core.js"></script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-state.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>

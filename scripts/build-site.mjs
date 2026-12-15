@@ -273,7 +273,8 @@ for (const question of questions) {
 `;
   const readerControls = '<link rel="stylesheet" href="../assets/reader-controls.css">\n<script src="../assets/reader-controls.js" defer></script>\n';
   const derivation = lesson.includes('data-derivation') ? validateDerivation(question.slug, lesson) : '';
-  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}${derivation}${progressAssets('../assets')}</head>`));
+  const studio = lesson.includes('data-db-lesson') ? '<link rel="stylesheet" href="../assets/db-studio.css">\n' : '';
+  fs.writeFileSync(page, lesson.replace('</head>', `${workbench}${readerControls}${derivation}${progressAssets('../assets')}${studio}</head>`));
 }
 
 for (const question of systemDesign) {

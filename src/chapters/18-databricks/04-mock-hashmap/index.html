@@ -7,17 +7,13 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
-  <style>
-    .problem, .trace-reading p { overflow-wrap: anywhere; }
-    .trace-row dt { font-family: var(--font-body); }
-
-  </style>
 </head>
-<body>
+<body data-focus-step="9" data-db-lesson="mock-hashmap">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>MockHashMap Class Design · 读写速率统计</h1></header>
+  <header class="heading"><h1>MockHashMap Class Design <span lang="zh-CN">读写速率统计</span></h1></header>
   <p class="problem">实现支持覆盖的 <code>put(key, value)</code> 和缺失时返回 None 的 <code>get(key)</code>。<code>measure_get_load()</code> 和 <code>measure_put_load()</code> 分别返回最近 300 秒内平均每秒的读、写调用次数。此处统计区间为 (t − 300, t]，未命中也算读取，统计操作本身不计数。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>写入 x 的时间为 10、10.5、12 秒。在 11 秒各读一次 x 和 z</samp></div><div><span>预期输出</span><samp>310.5 秒时每秒写 1/300 次，读 2/300 次</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="读写速率统计逐步执行">
       <div class="controls">
@@ -26,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label>跳到步骤 <select data-step-select></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="读写速率统计的当前状态"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="读写速率统计的当前状态"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -34,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="line-1">from collections import deque</span><span class="code-line" data-source-key="line-2">from time import monotonic</span><span class="code-line" data-source-key="line-3"></span><span class="code-line" data-source-key="line-4"></span><span class="code-line" data-source-key="line-5">class MockHashMap:</span><span class="code-line" data-source-key="line-6">    """Track calls over (now - 300, now] with a monotone clock."""</span><span class="code-line" data-source-key="line-7"></span><span class="code-line" data-source-key="line-8">    def __init__(self, clock=monotonic):</span><span class="code-line" data-source-key="line-9">        self.clock = clock</span><span class="code-line" data-source-key="init">        self.data = {}</span><span class="code-line" data-source-key="line-11">        self.reads = deque()</span><span class="code-line" data-source-key="line-12">        self.writes = deque()</span><span class="code-line" data-source-key="line-13"></span><span class="code-line" data-source-key="line-14">    def _prune(self):</span><span class="code-line" data-source-key="line-15">        now = self.clock()</span><span class="code-line" data-source-key="line-16">        for queue in (self.reads, self.writes):</span><span class="code-line" data-source-key="expired">            while queue and queue[0] &lt;= now - 300:</span><span class="code-line" data-source-key="remove">                queue.popleft()</span><span class="code-line" data-source-key="line-19">        return now</span><span class="code-line" data-source-key="line-20"></span><span class="code-line" data-source-key="line-21">    def put(self, key, value):</span><span class="code-line" data-source-key="line-22">        now = self._prune()</span><span class="code-line" data-source-key="line-23">        self.data[key] = value</span><span class="code-line" data-source-key="put">        self.writes.append(now)</span><span class="code-line" data-source-key="line-25"></span><span class="code-line" data-source-key="line-26">    def get(self, key):</span><span class="code-line" data-source-key="line-27">        now = self._prune()</span><span class="code-line" data-source-key="line-28">        self.reads.append(now)</span><span class="code-line" data-source-key="get">        return self.data.get(key)</span><span class="code-line" data-source-key="line-30"></span><span class="code-line" data-source-key="line-31">    def measure_get_load(self):</span><span class="code-line" data-source-key="line-32">        self._prune()</span><span class="code-line" data-source-key="get-avg">        return len(self.reads) / 300</span><span class="code-line" data-source-key="line-34"></span><span class="code-line" data-source-key="line-35">    def measure_put_load(self):</span><span class="code-line" data-source-key="line-36">        self._prune()</span><span class="code-line" data-source-key="put-avg">        return len(self.writes) / 300</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>键的数量和写入次数为什么不同？</h2>
     <p>字典只保存键的最新值，每一次读写则在对应队列尾部留下时间戳。时钟单调不减，所以过期记录总是集中在队头。每次操作先清除两个队列里过期的记录，队列长度就是各自的窗口调用次数。</p>
     <h3>示例与返回值</h3>
@@ -49,21 +45,23 @@
 </main>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"init","note":"开始时没有键，也没有发生任何读写。每个时刻对应一次调用，最早的放在左边。","rows":[["时刻",["t = 10 秒"],[]],["调用",["MockHashMap()"],[]],["键 x",["空"],[]],["写入时刻",["·","·","·"],[]],["读取时刻",["·","·","·"],[]],["返回",["·"],[]]]},
-  {"line":"put","note":"存入 x = 1，写队列记录 10 秒。返回 None。","rows":[["时刻",["t = 10 秒"],[]],["调用",["put(\"x\", 1)"],[]],["键 x",["1"],[]],["写入时刻",[10,"·","·"],[0]],["读取时刻",["·","·","·"],[]],["返回",["None"],[0]]]},
-  {"line":"put","note":"同一秒内又写了一次。值被覆盖，先前的写入记录仍然有效。","rows":[["时刻",["t = 10.5 秒"],[]],["调用",["put(\"x\", 2)"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[1]],["读取时刻",["·","·","·"],[]],["返回",["None"],[0]]]},
-  {"line":"get","note":"读到当前值 2，读队列单独记一次。","rows":[["时刻",["t = 11 秒"],[]],["调用",["get(\"x\")"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[]],["读取时刻",[11,"·","·"],[0]],["返回",[2],[0]]]},
-  {"line":"get","note":"z 不存在，返回 None。这次查询也消耗了一次读取，两个 11 都要保留。","rows":[["时刻",["t = 11 秒"],[]],["调用",["get(\"z\")"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[]],["读取时刻",[11,11,"·"],[1]],["返回",["None"],[0]]]},
-  {"line":"put","note":"x 更新到 3。映射里只有一个键，写队列中却有三次调用。","rows":[["时刻",["t = 12 秒"],[]],["调用",["put(\"x\", 3)"],[]],["键 x",["3"],[]],["写入时刻",[10,10.5,12],[2]],["读取时刻",[11,11,"·"],[]],["返回",["None"],[0]]]},
-  {"line":"expired","note":"统计写速率。窗口是 (10, 310]，第 10 秒恰好过期，10.5 秒的写入仍在窗口内。","rows":[["时刻",["t = 310 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[10,10.5,12],[0]],["读取时刻",[11,11,"·"],[]],["返回",["·"],[]]]},
-  {"line":"put-avg","note":"弹出最早的一次写入，余下两次。做统计本身不增加读写次数。","rows":[["时刻",["t = 310 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[10.5,12,"·"],[0,1]],["读取时刻",[11,11,"·"],[]],["返回",["2 / 300 次每秒"],[0]]]},
-  {"line":"put-avg","note":"再过半秒，10.5 也过期。若把它和 10 合并成一桶，就无法在这两次查询之间区分它们。","rows":[["时刻",["t = 310.5 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[0]],["读取时刻",[11,11,"·"],[]],["返回",["1 / 300 次每秒"],[0]]]},
-  {"line":"get-avg","note":"两次读取的时刻都是 11，大于左端点 10.5，所以命中和未命中都计入。","rows":[["时刻",["t = 310.5 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",[11,11,"·"],[0,1]],["返回",["2 / 300 次每秒"],[0]]]},
-  {"line":"remove","note":"窗口左端点变成 11。先弹出最早的一条，但队头还是 11，while 必须再检查。","rows":[["时刻",["t = 311 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",[11,"·","·"],[0]],["返回",["·"],[]]]},
-  {"line":"get-avg","note":"第二条也过期了，读速率降为 0。x 仍为 3，只有统计记录会过期。","rows":[["时刻",["t = 311 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",["·","·","·"],[]],["返回",["0 次每秒"],[0]]]}
+  {"line":"init","note":"开始时没有键，也没有发生任何读写。每个时刻对应一次调用，最早的放在左边。","rows":[["时刻",["t = 10 秒"],[]],["调用",["MockHashMap()"],[]],["键 x",["空"],[]],["写入时刻",["·","·","·"],[]],["读取时刻",["·","·","·"],[]],["返回",["·"],[]]],"stepLabel":"分开记录读写"},
+  {"line":"put","note":"存入 x = 1，写队列记录 10 秒。返回 None。","rows":[["时刻",["t = 10 秒"],[]],["调用",["put(\"x\", 1)"],[]],["键 x",["1"],[]],["写入时刻",[10,"·","·"],[0]],["读取时刻",["·","·","·"],[]],["返回",["None"],[0]]],"stepLabel":"首次写入"},
+  {"line":"put","note":"同一秒内又写了一次。值被覆盖，先前的写入记录仍然有效。","rows":[["时刻",["t = 10.5 秒"],[]],["调用",["put(\"x\", 2)"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[1]],["读取时刻",["·","·","·"],[]],["返回",["None"],[0]]],"stepLabel":"覆盖仍算写入"},
+  {"line":"get","note":"读到当前值 2，读队列单独记一次。","rows":[["时刻",["t = 11 秒"],[]],["调用",["get(\"x\")"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[]],["读取时刻",[11,"·","·"],[0]],["返回",[2],[0]]],"stepLabel":"读取最新值"},
+  {"line":"get","note":"z 不存在，返回 None。这次查询也消耗了一次读取，两个 11 都要保留。","rows":[["时刻",["t = 11 秒"],[]],["调用",["get(\"z\")"],[]],["键 x",["2"],[]],["写入时刻",[10,10.5,"·"],[]],["读取时刻",[11,11,"·"],[1]],["返回",["None"],[0]]],"stepLabel":"未命中也计数"},
+  {"line":"put","note":"x 更新到 3。映射里只有一个键，写队列中却有三次调用。","rows":[["时刻",["t = 12 秒"],[]],["调用",["put(\"x\", 3)"],[]],["键 x",["3"],[]],["写入时刻",[10,10.5,12],[2]],["读取时刻",[11,11,"·"],[]],["返回",["None"],[0]]],"stepLabel":"再次覆盖原值"},
+  {"line":"expired","note":"统计写速率。窗口是 (10, 310]，第 10 秒恰好过期，10.5 秒的写入仍在窗口内。","rows":[["时刻",["t = 310 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[10,10.5,12],[0]],["读取时刻",[11,11,"·"],[]],["返回",["·"],[]]],"stepLabel":"判断过期边界"},
+  {"line":"put-avg","note":"弹出最早的一次写入，余下两次。做统计本身不增加读写次数。","rows":[["时刻",["t = 310 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[10.5,12,"·"],[0,1]],["读取时刻",[11,11,"·"],[]],["返回",["2 / 300 次每秒"],[0]]],"stepLabel":"计算写入速率"},
+  {"line":"put-avg","note":"再过半秒，10.5 也过期。若把它和 10 合并成一桶，就无法在这两次查询之间区分它们。","rows":[["时刻",["t = 310.5 秒"],[]],["调用",["measure_put_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[0]],["读取时刻",[11,11,"·"],[]],["返回",["1 / 300 次每秒"],[0]]],"stepLabel":"窗口前进半秒"},
+  {"line":"get-avg","note":"两次读取的时刻都是 11，大于左端点 10.5，所以命中和未命中都计入。","rows":[["时刻",["t = 310.5 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",[11,11,"·"],[0,1]],["返回",["2 / 300 次每秒"],[0]]],"stepLabel":"计算读取速率"},
+  {"line":"remove","note":"窗口左端点变成 11。先弹出最早的一条，但队头还是 11，while 必须再检查。","rows":[["时刻",["t = 311 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",[11,"·","·"],[0]],["返回",["·"],[]]],"stepLabel":"移除一条旧记录"},
+  {"line":"get-avg","note":"第二条也过期了，读速率降为 0。x 仍为 3，只有统计记录会过期。","rows":[["时刻",["t = 311 秒"],[]],["调用",["measure_get_load()"],[]],["键 x",["3"],[]],["写入时刻",[12,"·","·"],[]],["读取时刻",["·","·","·"],[]],["返回",["0 次每秒"],[0]]],"stepLabel":"清空过期读取"}
 ]
 </script>
 <script src="../assets/core.js"></script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-state.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>

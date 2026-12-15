@@ -8,11 +8,12 @@
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
 </head>
-<body>
+<body data-focus-step="7" data-db-lesson="cidr">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
-  <header class="heading"><h1>CIDR · Ordered Firewall Rules · 按顺序匹配地址前缀</h1></header>
-  <p class="problem">按给定顺序处理 IPv4 规则。每条包含 ALLOW 或 DENY 和一个地址或前缀块。/p 表示前 p 位相同。allowAccess(ip) 返回第一条匹配规则是否允许，保证能匹配。<br><strong>示例</strong>　公共前缀为 192.0.2，规则依次为 DENY .17、ALLOW .128/26、DENY .178。查询 .178 → True。</p>
+  <header class="heading"><h1>CIDR · Ordered Firewall Rules <span lang="zh-CN">按顺序匹配地址前缀</span></h1></header>
+  <p class="problem">按给定顺序处理 IPv4 规则。每条包含 ALLOW 或 DENY 和一个地址或前缀块。/p 表示前 p 位相同。allowAccess(ip) 返回第一条匹配规则是否允许，保证能匹配。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>公共前缀 192.0.2，按序 DENY .17、ALLOW .128/26、DENY .178</samp></div><div><span>预期输出</span><samp>查询 .178 得到 True</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="按顺序匹配地址前缀逐步执行">
       <div class="controls">
@@ -21,7 +22,7 @@
         <button type="button" data-action="next">下一步 →</button>
         <label>跳到步骤 <select data-step-select></select></label>
       </div>
-      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="db-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
       <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
@@ -29,7 +30,7 @@
       <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="decode">def number(ip):</span><span class="code-line" data-source-key="total">    value = 0</span><span class="code-line" data-source-key="part">    for octet in ip.split(&quot;.&quot;):</span><span class="code-line" data-source-key="pack">        value = (value &lt;&lt; 8) + int(octet)</span><span class="code-line" data-source-key="converted">    return value</span><span class="code-line" data-source-key="space"></span><span class="code-line" data-source-key="api">class Firewall:</span><span class="code-line" data-source-key="init">    def __init__(self, rules):</span><span class="code-line" data-source-key="save">        self.rules = rules</span><span class="code-line" data-source-key="space2"></span><span class="code-line" data-source-key="query">    def allowAccess(self, ip):</span><span class="code-line" data-source-key="ip">        target = number(ip)</span><span class="code-line" data-source-key="rule">        for action, block in self.rules:</span><span class="code-line" data-source-key="split">            base, _, length = block.partition(&quot;/&quot;)</span><span class="code-line" data-source-key="prefix">            shift = 32 - int(length or &quot;32&quot;)</span><span class="code-line" data-source-key="compare">            if target &gt;&gt; shift == number(base) &gt;&gt; shift:</span><span class="code-line" data-source-key="decision">                return action == &quot;ALLOW&quot;</span><span class="code-line" data-source-key="missing">        return False</span></code></pre>
     </section>
   </div>
-  <section class="section trace-reading">
+  <section id="reasoning" class="section trace-reading">
     <h2>先看顺序，再比较前缀</h2>
     <p>从左往右检查。来到一条规则时，之前所有规则都已经排除。第一次比较相等就可以返回，后面即使有更具体的规则也不影响结果。</p>
     <h3>为什么能直接右移</h3>
@@ -42,17 +43,19 @@
 </main>
 <script type="application/json" data-trace-frames>
 [
-  {"line":"ip","note":"四段各占 8 位。这里三个规则都以 192.0.2 开头，图中把能区分它们的最后 8 位展开。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["·","·","·","·","·","·","·","·"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]]},
-  {"line":"rule","note":"先读第一条。它指定单个地址 .17，默认比较全部 32 位。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["0","0","0","1","0","0","0","1"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]]},
-  {"line":"prefix","note":"单个地址没有可忽略的低位，shift = 0。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1,2,3,4,5,6,7]],["规则末段",["0","0","0","1","0","0","0","1"],[0,1,2,3,4,5,6,7]],["比较位数",["前 32 位"],[]],["结果",["待定"],[]]]},
-  {"line":"compare","note":"178 和 17 的末段不同，跳过第一条。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1,2,3,4,5,6,7]],["规则末段",["0","0","0","1","0","0","0","1"],[0,1,2,3,4,5,6,7]],["比较位数",["前 32 位"],[]],["结果",["不匹配"],[0]]]},
-  {"line":"rule","note":"第二条是 .128/26。它覆盖的地址从 .128 延伸到 .191。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["1","0","0","0","0","0","0","0"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]]},
-  {"line":"prefix","note":"32 − 26 = 6。把两边都右移 6 位，末段只留下开头的两位。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["待定"],[]]]},
-  {"line":"compare","note":"查询和规则都以 10 开头，连同前面相同的 24 位，恰好有 26 位满足要求。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["匹配"],[0]]]},
-  {"line":"decision","note":"第二条返回 True。第三条虽然精确写了 .178，执行已经结束。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["True"],[0]]]}
+  {"line":"ip","note":"四段各占 8 位。这里三个规则都以 192.0.2 开头，图中把能区分它们的最后 8 位展开。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["·","·","·","·","·","·","·","·"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]],"stepLabel":"拆出末段"},
+  {"line":"rule","note":"先读第一条。它指定单个地址 .17，默认比较全部 32 位。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["0","0","0","1","0","0","0","1"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]],"stepLabel":"取第一条"},
+  {"line":"prefix","note":"单个地址没有可忽略的低位，shift = 0。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1,2,3,4,5,6,7]],["规则末段",["0","0","0","1","0","0","0","1"],[0,1,2,3,4,5,6,7]],["比较位数",["前 32 位"],[]],["结果",["待定"],[]]],"stepLabel":"对齐单地址"},
+  {"line":"compare","note":"178 和 17 的末段不同，跳过第一条。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[0]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1,2,3,4,5,6,7]],["规则末段",["0","0","0","1","0","0","0","1"],[0,1,2,3,4,5,6,7]],["比较位数",["前 32 位"],[]],["结果",["不匹配"],[0]]],"stepLabel":"排除首条"},
+  {"line":"rule","note":"第二条是 .128/26。它覆盖的地址从 .128 延伸到 .191。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[]],["规则末段",["1","0","0","0","0","0","0","0"],[]],["比较位数",["前 24 位相同"],[]],["结果",["待定"],[]]],"stepLabel":"读取第二条"},
+  {"line":"prefix","note":"32 − 26 = 6。把两边都右移 6 位，末段只留下开头的两位。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["待定"],[]]],"stepLabel":"保留前两位"},
+  {"line":"compare","note":"查询和规则都以 10 开头，连同前面相同的 24 位，恰好有 26 位满足要求。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["匹配"],[0]]],"stepLabel":"前缀匹配"},
+  {"line":"decision","note":"第二条返回 True。第三条虽然精确写了 .178，执行已经结束。","rows":[["规则顺序",["拒绝 .17","允许 .128/26","拒绝 .178"],[1]],["查询 .178",["1","0","1","1","0","0","1","0"],[0,1]],["规则末段",["1","0","0","0","0","0","0","0"],[0,1]],["比较位数",["前 26 位"],[]],["结果",["True"],[0]]],"stepLabel":"首条命中生效"}
 ]
 </script>
 <script src="../assets/core.js"></script>
-<script src="../assets/trace-lesson.js"></script>
+<script src="../assets/db-draw.js"></script>
+<script src="../assets/db-spatial.js"></script>
+<script src="../assets/db-studio.js"></script>
 </body>
 </html>
