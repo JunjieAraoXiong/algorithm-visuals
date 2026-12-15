@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { themeColors, themePage, themePaletteCss } from './theme-palette.mjs';
+import { blind75 } from './blind-75.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(repositoryRoot, 'src');
@@ -166,6 +167,7 @@ for (const { tag, slug } of systemDesignCards) {
 const tagSlots = [...catalog.matchAll(/data-question-tags="([^"]+)"/g)].map(match => match[1]);
 sameMembers(tagSlots, slugs, 'catalog tag slots must exactly match src/questions.json');
 const questionsBySlug = new Map(questions.map(question => [question.slug, question]));
+const readingList = blind75(JSON.parse(readText(path.join(sourceRoot, 'blind-75.json'))), questionsBySlug, escapeHtml);
 const isCompany = id => registry.tags[id].kind === 'company';
 // Topic pills first, then company pills, as on LeetCode's problem list.
 const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(isCompany)];
@@ -223,6 +225,9 @@ fs.appendFileSync(path.join(outputRoot, 'assets', 'theme.css'), themePaletteCss(
 const progressAssets = assetPath => `<link rel="stylesheet" href="${assetPath}/progress.css">\n<script src="${assetPath}/progress.js"></script>\n<script src="${assetPath}/return.js"></script>\n`;
 fs.writeFileSync(path.join(outputRoot, 'index.html'), themePage(taggedCatalog, './assets').replace('</head>', `${progressAssets('./assets')}</head>`));
 fs.copyFileSync(path.join(sourceRoot, '.nojekyll'), path.join(outputRoot, '.nojekyll'));
+fs.mkdirSync(path.join(outputRoot, 'blind-75'), { recursive: true });
+const listPage = path.join(outputRoot, 'blind-75', 'index.html');
+fs.writeFileSync(listPage, themePage(readingList.index, '../assets'));
 
 
 // "From idea to code" walkthroughs: check the step data, then inject the shared asset.
@@ -244,7 +249,7 @@ function validateDerivation(slug, html) {
 for (const question of questions) {
   fs.cpSync(question.sourceDirectory, path.join(outputRoot, question.slug), { recursive: true });
   const page = path.join(outputRoot, question.slug, 'index.html');
-  const lesson = themePage(readText(page), '../assets');
+  const lesson = themePage(readingList.lesson(readText(page), question.slug), '../assets');
   // LCA keeps its own stylesheet; the script only moves its title beside the code.
   const workbench = question.slug === 'lowest-common-ancestor' ? `
   <script src="../assets/workbench.js"></script>
@@ -267,6 +272,7 @@ for (const question of systemDesign) {
 
 validateOutputLinks([
   path.join(outputRoot, 'index.html'),
+  listPage,
   ...[...questions, ...systemDesign].map((question) => path.join(outputRoot, question.slug, 'index.html'))
 ]);
 
