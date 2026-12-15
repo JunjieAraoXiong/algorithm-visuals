@@ -220,7 +220,7 @@
     animation.classList.add('av-animation');
     code.classList.add('av-code');
     const codeHeading = code.querySelector(':scope > h2, :scope > h3');
-    if (codeHeading) codeHeading.textContent = '完整 Python 代码';
+    if (codeHeading) codeHeading.textContent = `完整 ${code.dataset.language || 'Python'} 代码`;
     // These static teaching sections are siblings in the older linked-list
     // layouts. They stay visible below the bounded execution workspace.
     let after = layout;

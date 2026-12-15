@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Server Failover · 数据库故障转移 · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+  <style>
+    .example-io { margin: var(--space-xs) 0 0; font: 13px/1.55 var(--font-body); overflow-wrap: anywhere; }
+    .example-io code, .trace-reading code { font-family: var(--font-outlier); }
+    .trace-scene { min-height: 0; }
+    .trace-row dd span { min-height: 42px; }
+  </style>
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>Server Failover · <span lang="zh-CN">数据库故障转移</span></h1></header>
+  <p class="problem">每个请求依次尝试主库和两台备库，首次成功就停止。实际成功会清零该服务器的连败次数，连续失败两次则在本批次剩余时间跳过它。每行给出三台服务器若被调用的结果。返回每次成功的服务器名，均未成功则记 FAILED。</p>
+  <p class="example-io"><strong>示例</strong>　S 表示 SUCCESS，F 表示 FAILURE。五行输入 <code>FFS, FSF, SFF, SFF, SSS</code>，输出依次为备库 2、备库 1、失败、失败、失败。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="数据库故障转移逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count aria-live="polite"></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code data-expression></code><p data-explanation></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="def">def route(outcomes):</span><span class="code-line" data-source-key="doc">    """Return one handler per request in this batch."""</span><span class="code-line" data-source-key="servers">    servers = ('PRIMARY', 'REPLICA_1', 'REPLICA_2')</span><span class="code-line" data-source-key="counts">    failures = [0, 0, 0]</span><span class="code-line" data-source-key="init">    result = []</span><span class="code-line" data-source-key="batch">    for row in outcomes:</span><span class="code-line" data-source-key="default">        handler = 'FAILED'</span><span class="code-line" data-source-key="order">        for i, server in enumerate(servers):</span><span class="code-line" data-source-key="open">            if failures[i] &gt;= 2:</span><span class="code-line" data-source-key="skip">                continue</span><span class="code-line" data-source-key="check">            if row[i] == 'SUCCESS':</span><span class="code-line" data-source-key="reset">                failures[i] = 0</span><span class="code-line" data-source-key="winner">                handler = server</span><span class="code-line" data-source-key="stop">                break</span><span class="code-line" data-source-key="fail">            failures[i] += 1</span><span class="code-line" data-source-key="save">        result.append(handler)</span><span class="code-line" data-source-key="return">    return result</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>先检查能不能调用，再读取结果</h2>
+    <p>最容易出错的是把输入表里的每一个 F 都算成失败。计数器只在真实发起调用时变化。排在成功服务器后面的列、已熔断的列，都不会触发任何状态变化。</p>
+    <p><code>failures[i]</code> 表示第 i 台服务器自上次成功以来连续失败的实际调用次数。未调用时保留原值，因此两次失败之间即使隔了其他请求，只要这台服务器没有成功过，仍属于连续失败。</p>
+    <p>每条请求从 <code>handler = 'FAILED'</code> 开始。只有第一次成功时才改写它并退出内层循环。把写入结果的操作放在循环外，即使整行都被跳过，也会给调用者一个结果。</p>
+    <p>本例的完整返回值是 <code>["REPLICA_2", "REPLICA_1", "FAILED", "FAILED", "FAILED"]</code>。换到新批次再初始化计数，本批内没有定时恢复。</p>
+    <h3>复杂度</h3>
+    <p>q 个请求，每个最多检查 3 台服务器，时间 O(q)。三个计数器只用 O(1) 额外空间，返回列表占 O(q) 空间。</p>
+    <p><a href="https://www.fastprep.io/problems/databricks-circuit-breaker-database-failover" target="_blank" rel="noopener">题目来源 ↗</a></p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../lru-cache/">LRU Cache</a> <a href="../design-hashmap/">Design HashMap</a> <a href="../">返回目录</a></nav>
+</main>
+<script src="../assets/core.js"></script>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"counts","note":"三台服务器独立计数，开局都是 0。请求行写的是假如调用会发生什么，实际调用要按顺序决定。","rows":[["服务器",["主库","备 1","备 2"],[]],["请求 1",["F","F","S"],[]],["实际",["未调用","未调用","未调用"],[]],["连败",["0","0","0"],[]],["结果",["·","·","·","·","·"],[]]]},
+  {"line":"fail","note":"请求 1 先访问主库。第一次失败，把主库的连续失败次数加到 1，继续试备库。","rows":[["服务器",["主库","备 1","备 2"],[0]],["请求 1",["F","F","S"],[0]],["实际",["失败","未调用","未调用"],[0]],["连败",["1","0","0"],[0]],["结果",["·","·","·","·","·"],[]]]},
+  {"line":"fail","note":"备库 1 这次也失败了。两台各失败一次，都还能接收下一次请求。","rows":[["服务器",["主库","备 1","备 2"],[1]],["请求 1",["F","F","S"],[1]],["实际",["失败","失败","未调用"],[1]],["连败",["1","1","0"],[1]],["结果",["·","·","·","·","·"],[]]]},
+  {"line":"save","note":"备库 2 成功，计数保持 0。记下 REPLICA_2，请求 1 结束。","rows":[["服务器",["主库","备 1","备 2"],[2]],["请求 1",["F","F","S"],[2]],["实际",["失败","失败","成功"],[2]],["连败",["1","1","0"],[]],["结果",["备 2","·","·","·","·"],[0]]]},
+  {"line":"fail","note":"请求 2 重新从主库开始。连续第二次失败，主库熔断。这个请求还可以继续。","rows":[["服务器",["主库","备 1","备 2"],[0]],["请求 2",["F","S","F"],[0]],["实际",["失败","未调用","未调用"],[0]],["连败",["2 · 熔断","1","0"],[0]],["结果",["备 2","·","·","·","·"],[]]]},
+  {"line":"reset","note":"备库 1 成功，把自己的失败次数从 1 清零。主库仍处于熔断状态。","rows":[["服务器",["主库","备 1","备 2"],[1]],["请求 2",["F","S","F"],[1]],["实际",["失败","成功","未调用"],[1]],["连败",["2 · 熔断","0","0"],[1]],["结果",["备 2","·","·","·","·"],[]]]},
+  {"line":"stop","note":"备库 1 已经处理成功。备库 2 的 F 只是假设，程序不会访问它，计数仍为 0。","rows":[["服务器",["主库","备 1","备 2"],[2]],["请求 2",["F","S","F"],[2]],["实际",["失败","成功","未调用"],[2]],["连败",["2 · 熔断","0","0"],[2]],["结果",["备 2","·","·","·","·"],[]]]},
+  {"line":"save","note":"请求 2 的处理者是 REPLICA_1。","rows":[["服务器",["主库","备 1","备 2"],[1]],["请求 2",["F","S","F"],[1]],["实际",["失败","成功","未调用"],[1]],["连败",["2 · 熔断","0","0"],[]],["结果",["备 2","备 1","·","·","·"],[1]]]},
+  {"line":"skip","note":"请求 3 的主库位置虽然是 S，但计数已达 2。跳过调用，主库的状态不会清零。","rows":[["服务器",["主库","备 1","备 2"],[0]],["请求 3",["S","F","F"],[0]],["实际",["跳过","未调用","未调用"],[0]],["连败",["2 · 熔断","0","0"],[0]],["结果",["备 2","备 1","·","·","·"],[]]]},
+  {"line":"fail","note":"备库 1 在上一次成功后第一次失败，计数只到 1。","rows":[["服务器",["主库","备 1","备 2"],[1]],["请求 3",["S","F","F"],[1]],["实际",["跳过","失败","未调用"],[1]],["连败",["2 · 熔断","1","0"],[1]],["结果",["备 2","备 1","·","·","·"],[]]]},
+  {"line":"fail","note":"备库 2 也只累计一次失败，上轮未调用的 F 不参与计数。","rows":[["服务器",["主库","备 1","备 2"],[2]],["请求 3",["S","F","F"],[2]],["实际",["跳过","失败","失败"],[2]],["连败",["2 · 熔断","1","1"],[2]],["结果",["备 2","备 1","·","·","·"],[]]]},
+  {"line":"save","note":"没有服务器成功处理，handler 保持初值 FAILED。失败也要占一个输出位置。","rows":[["服务器",["主库","备 1","备 2"],[]],["请求 3",["S","F","F"],[]],["实际",["跳过","失败","失败"],[]],["连败",["2 · 熔断","1","1"],[]],["结果",["备 2","备 1","失败","·","·"],[2]]]},
+  {"line":"fail","note":"请求 4 跳过主库，备库 1 再次失败，轮到它熔断。","rows":[["服务器",["主库","备 1","备 2"],[1]],["请求 4",["S","F","F"],[1]],["实际",["跳过","失败","未调用"],[1]],["连败",["2 · 熔断","2 · 熔断","1"],[1]],["结果",["备 2","备 1","失败","·","·"],[]]]},
+  {"line":"save","note":"备库 2 也连续失败两次。请求 4 失败，三台服务器现在全部熔断。","rows":[["服务器",["主库","备 1","备 2"],[2]],["请求 4",["S","F","F"],[2]],["实际",["跳过","失败","失败"],[2]],["连败",["2 · 熔断","2 · 熔断","2 · 熔断"],[2]],["结果",["备 2","备 1","失败","失败","·"],[3]]]},
+  {"line":"skip","note":"请求 5 的三个潜在结果都是 S，但三个计数都达到 2。三次检查都跳过，实际调用次数为零。","rows":[["服务器",["主库","备 1","备 2"],[0,1,2]],["请求 5",["S","S","S"],[0,1,2]],["实际",["跳过","跳过","跳过"],[0,1,2]],["连败",["2 · 熔断","2 · 熔断","2 · 熔断"],[]],["结果",["备 2","备 1","失败","失败","·"],[]]]},
+  {"line":"return","note":"最后一个请求也返回 FAILED。只有前两次请求分别由备库 2 和备库 1 成功处理。","rows":[["服务器",["主库","备 1","备 2"],[]],["请求 5",["S","S","S"],[]],["实际",["跳过","跳过","跳过"],[]],["连败",["2 · 熔断","2 · 熔断","2 · 熔断"],[]],["结果",["备 2","备 1","失败","失败","失败"],[]]]}
+]
+</script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>

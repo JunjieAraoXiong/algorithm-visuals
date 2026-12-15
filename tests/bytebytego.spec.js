@@ -34,7 +34,7 @@ test('clicking recap text, stepping and changing questions preserve separate lis
   await page.locator('[data-blind-id="125"]').click();
   await expect(page.locator('.blind-nav [rel=next]')).toHaveAttribute('href', /3sum/);
   await page.locator('.blind-nav [data-list]').click();
-  await page.locator('[data-other]').click();
+  await page.locator('[data-other="bytebytego"]').click();
   await expect(page).toHaveURL(/bytebytego\/\?view=read$/);
   await link(page,'valid-palindrome').locator('.recap').click();
   const nav = page.locator('.blind-nav');
@@ -49,7 +49,7 @@ test('clicking recap text, stepping and changing questions preserve separate lis
   await expect(page).toHaveURL(/bytebytego\/\?view=read#q-pair-sum-sorted/);
   await expect(page.locator('[data-resume]')).toHaveAttribute('href', /pair-sum-sorted/);
   await expect(page.locator('[data-completed]')).toHaveText('已完成 0 / 101');
-  await page.locator('[data-other]').click();
+  await page.locator('[data-other="blind75"]').click();
   await expect(page.locator('[data-resume]')).toHaveAttribute('href', /valid-palindrome/);
 });
 
@@ -68,7 +68,7 @@ test('stars work independently and previous and next follow the reviewed subset'
   await page.locator('.blind-nav [data-finish]').click();
   await expect(page.locator('.recap:visible')).toHaveCount(2);
   await expect(page.locator('[data-completed]')).toHaveText('已完成 0 / 101');
-  await page.locator('[data-other]').click();
+  await page.locator('[data-other="blind75"]').click();
   await page.locator('[data-review-only]').click();
   await expect(page.locator('.blind-row:visible')).toHaveCount(1);
   await page.locator('.blind-row:visible button').click();

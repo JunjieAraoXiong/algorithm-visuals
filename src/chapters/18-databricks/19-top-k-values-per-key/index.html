@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Top K Values per Key · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>Top K Values per Key · 每个键的前 K 大值</h1></header>
+  <p class="problem">MapReduce 的 mapper 原样传递键值对，reducer 按键保留最大的 k 个整数，不足 k 个全部保留，重复值分开计。用等长数组模拟输入。按键名字典序、组内数值降序返回字符串对。<br><strong>示例</strong>　<code>keys = list("babbbbb"), values = [7,4,2,5,9,3,9], k = 3</code> → <code>[["a","4"],["b","9"],["b","9"],["b","7"]]</code>。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="每个键的前 K 大值逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="键 b 的最小堆、并行维护的键 a 和有序输出"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="map">from collections import defaultdict</span><span class="code-line" data-source-key="imp">from heapq import heappush, heapreplace</span><span class="code-line" data-source-key="space"></span><span class="code-line" data-source-key="def">def top_k_per_key(keys, values, k):</span><span class="code-line" data-source-key="doc">    """Return ordered string pairs for equal-length inputs."""</span><span class="code-line" data-source-key="guard">    if k &lt;= 0:</span><span class="code-line" data-source-key="empty">        return []</span><span class="code-line" data-source-key="init">    heaps = defaultdict(list)</span><span class="code-line" data-source-key="loop">    for key, value in zip(keys, values):</span><span class="code-line" data-source-key="select">        heap = heaps[key]</span><span class="code-line" data-source-key="space-left">        if len(heap) &lt; k:</span><span class="code-line" data-source-key="push">            heappush(heap, value)</span><span class="code-line" data-source-key="compare">        elif value &gt; heap[0]:</span><span class="code-line" data-source-key="replace">            heapreplace(heap, value)</span><span class="code-line" data-source-key="result">    result = []</span><span class="code-line" data-source-key="keys">    for key in sorted(heaps):</span><span class="code-line" data-source-key="values">        for value in sorted(heaps[key], reverse=True):</span><span class="code-line" data-source-key="append">            result.append([key, str(value)])</span><span class="code-line" data-source-key="return">    return result</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>解题思路</h2>
+    <p>给每组的所有值排序很直接，但如果一组有一百万条记录，最终只要前三个，就不必保存其余记录。分组由框架完成时，一个 reducer 只需维护一个最小堆。这里用字典模拟交错到来的多组输入。</p>
+    <h3>为什么可以永久丢弃小值</h3>
+    <p>堆满后，根节点是这一组第 k 大的值。若新值不大于根，已经有 k 个值至少和它一样大。之后只会读到更多记录，所以把它丢掉始终安全。若新值更大，用它替换根，再恢复最小堆的性质。</p>
+    <p>重复值按次数占位。示例中的第二个 9 超过当时的根 5，依然入堆。等于根时不用替换，因为留下哪一条相同记录都给出同样的数值结果。排序后才转字符串，避免把 10 排在 9 后面。</p>
+    <h3>复杂度</h3>
+    <p>n 条记录、g 个不同的键、r 个保留值。按定长键比较计算，选取和组内排序共用 O(n log(k + 1)) 时间，排序键名另需 O(g log g)。当 k ≥ 1 时，空间为 O(r)，其中 r ≤ min(n, gk)。</p>
+    <p><a href="https://www.fastprep.io/problems/databricks-mapreduce-per-key-top-k-values">题目来源 · FastPrep</a></p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../kth-largest-element-in-an-array/">Kth Largest Element in an Array</a>　<a href="../top-k-frequent-elements/">Top K Frequent Elements</a>　<a href="../">返回目录</a></nav>
+</main>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"init","note":"k = 3。树上三个空位留给 b 的最小堆，根节点始终放本组保留下来的最小值。","rows":[["键",["b","a","b","b","b","b","b"],[]],["值",[7,4,2,5,9,3,9],[]],["堆状态",["a = 空","b 如图 · 0/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","·",200,45],["l","·",115,144],["s","·",285,144]],"edges":[["r","l"],["r","s"]],"active":[],"directed":false}},
+  {"line":"push","note":"b 的第一条记录是 7，堆还没满，直接插入。","rows":[["键",["b","a","b","b","b","b","b"],[0]],["值",[7,4,2,5,9,3,9],[0]],["堆状态",["a = 空","b 如图 · 1/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","7",200,45],["l","·",115,144],["s","·",285,144]],"edges":[["r","l"],["r","s"]],"active":["r"],"directed":false}},
+  {"line":"push","note":"键换成 a，4 进入它自己的堆。b 的根节点仍为 7，两组互不竞争。","rows":[["键",["b","a","b","b","b","b","b"],[1]],["值",[7,4,2,5,9,3,9],[1]],["堆状态",["a = [4]","b 如图 · 1/3"],[0]],["输出",["·"],[]]],"graph":{"nodes":[["r","7",200,45],["l","·",115,144],["s","·",285,144]],"edges":[["r","l"],["r","s"]],"active":[],"directed":false}},
+  {"line":"push","note":"再读到 b 的 2，插入后小值向上交换。2 成为根，7 落到左孩子。","rows":[["键",["b","a","b","b","b","b","b"],[2]],["值",[7,4,2,5,9,3,9],[2]],["堆状态",["a = [4]","b 如图 · 2/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","2",200,45],["l","7",115,144],["s","·",285,144]],"edges":[["r","l"],["r","s"]],"active":["r","l"],"directed":false}},
+  {"line":"push","note":"5 比根 2 大，留在右孩子。堆已经满了，下个候选必须超过根才有机会。","rows":[["键",["b","a","b","b","b","b","b"],[3]],["值",[7,4,2,5,9,3,9],[3]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","2",200,45],["l","7",115,144],["s","5",285,144]],"edges":[["r","l"],["r","s"]],"active":["s"],"directed":false}},
+  {"line":"compare","note":"9 大于 2。当前最小的候选 2 可以被淘汰，保留其余两个值。","rows":[["键",["b","a","b","b","b","b","b"],[4]],["值",[7,4,2,5,9,3,9],[4]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","2",200,45],["l","7",115,144],["s","5",285,144]],"edges":[["r","l"],["r","s"]],"active":["r"],"directed":false}},
+  {"line":"replace","note":"9 替换根后，与较小的孩子 5 交换。新的门槛从 2 抬到了 5。","rows":[["键",["b","a","b","b","b","b","b"],[4]],["值",[7,4,2,5,9,3,9],[4]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","5",200,45],["l","7",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":["r","s"],"directed":false}},
+  {"line":"compare","note":"3 小于 5。堆里已经有三个不小于 5 的值，3 现在和以后都不可能入选。","rows":[["键",["b","a","b","b","b","b","b"],[5]],["值",[7,4,2,5,9,3,9],[5]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","5",200,45],["l","7",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":["r"],"directed":false}},
+  {"line":"replace","note":"第二个 9 也大于 5，替换后 7 上移。两个 9 来自两条记录，必须同时保留。","rows":[["键",["b","a","b","b","b","b","b"],[6]],["值",[7,4,2,5,9,3,9],[6]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","7",200,45],["l","9",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":["r","l"],"directed":false}},
+  {"line":"keys","note":"输入结束。最小堆只保证根最小，遍历堆数组无法直接得到降序。先按键名处理 a，再处理 b。","rows":[["键",["b","a","b","b","b","b","b"],[]],["值",[7,4,2,5,9,3,9],[]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["·"],[]]],"graph":{"nodes":[["r","7",200,45],["l","9",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":[],"directed":false}},
+  {"line":"append","note":"a 不足 3 个值，唯一的 4 转成十进制字符串直接输出。","rows":[["键",["b","a","b","b","b","b","b"],[]],["值",[7,4,2,5,9,3,9],[]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["a,4"],[0]]],"graph":{"nodes":[["r","7",200,45],["l","9",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":[],"directed":false}},
+  {"line":"append","note":"对 b 的三个保留值降序排列。取最大的 9，再取另一个 9。","rows":[["键",["b","a","b","b","b","b","b"],[]],["值",[7,4,2,5,9,3,9],[]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["a,4","b,9","b,9"],[2]]],"graph":{"nodes":[["r","7",200,45],["l","9",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":["l","s"],"directed":false}},
+  {"line":"return","note":"最后输出 b 的 7。这样键名升序，同一键下的数值降序，重复项也没有丢失。","rows":[["键",["b","a","b","b","b","b","b"],[]],["值",[7,4,2,5,9,3,9],[]],["堆状态",["a = [4]","b 如图 · 3/3"],[1]],["输出",["a,4","b,9","b,9","b,7"],[]]],"graph":{"nodes":[["r","7",200,45],["l","9",115,144],["s","9",285,144]],"edges":[["r","l"],["r","s"]],"active":["r"],"directed":false}}
+]
+</script>
+<script src="../assets/core.js"></script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>

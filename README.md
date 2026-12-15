@@ -28,6 +28,10 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 [Read ByteByteGo 101](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/) or [read the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/?view=read). The first 15 chapters follow the study sequence in `src/bytebytego.json`. The last four use the order of [Coding Interview Patterns](https://bytebytego.com/exercises/coding-patterns). Both lists use the same completion and review marks for shared lessons, with separate reading positions.
 
+### Databricks 27
+
+[Read the 27 coding questions](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/) or [review the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/?view=read). The sequence in `src/databricks.json` combines interview reports and related practice versions across roles. Question 25 shares the existing Time Based Key-Value Store lesson. The integer division lesson uses LLVM IR.
+
 ### Company question sets
 
 Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive the Companies filter and the 题单 / Question set switch in the catalog's progress panel. Google, Meta, Amazon, Databricks and Mercor are registered. To add questions to a company's set, append its id to each question's `tags`, e.g. `"tags": ["two-pointers", "google", "meta"]`. A company appears in the catalog once at least one question carries its tag. To add another company, register a new tag with `"kind": "company"`; no code changes are needed.
@@ -288,6 +292,35 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Swap Odd and Even Bits / 交换奇偶位](https://junjiearaoxiong.github.io/algorithm-visuals/swap-odd-and-even-bits/)
 - [Reverse 32-Bit Integer / 反转 32 位整数](https://junjiearaoxiong.github.io/algorithm-visuals/reverse-32-bit-integer/)
 - [Maximum Collinear Points / 最多共线点数](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-collinear-points/)
+
+### 18 · Databricks / 编程面试题
+
+- [Lazy Array / 惰性数组](https://junjiearaoxiong.github.io/algorithm-visuals/lazy-array/)
+- [Modified Tic Tac Toe / 可配置的井字棋](https://junjiearaoxiong.github.io/algorithm-visuals/modified-tic-tac-toe/)
+- [Hit Counter / 五分钟请求计数](https://junjiearaoxiong.github.io/algorithm-visuals/hit-counter/)
+- [MockHashMap Class Design / 读写速率统计](https://junjiearaoxiong.github.io/algorithm-visuals/mock-hashmap/)
+- [Run-Length Encoded Iterator / 游程编码迭代器](https://junjiearaoxiong.github.io/algorithm-visuals/rle-iterator/)
+- [Snapshot Interface / 快照集合](https://junjiearaoxiong.github.io/algorithm-visuals/snapshot-interface/)
+- [Customer Revenue Management API / 客户收入与推荐奖励](https://junjiearaoxiong.github.io/algorithm-visuals/customer-revenue-management-api/)
+- [Encoder / 游程编码与位打包](https://junjiearaoxiong.github.io/algorithm-visuals/encoder/)
+- [Optimal Commute Path / 最优通勤路线](https://junjiearaoxiong.github.io/algorithm-visuals/optimal-commute-path/)
+- [Maximum Sum / 不相邻房屋的最大收益](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-sum/)
+- [CIDR · Ordered Firewall Rules / 按顺序匹配地址前缀](https://junjiearaoxiong.github.io/algorithm-visuals/cidr/)
+- [Path Between Nodes / 斐波那契树路径](https://junjiearaoxiong.github.io/algorithm-visuals/path-between-nodes/)
+- [Permutation Query / 首个异位词的起点](https://junjiearaoxiong.github.io/algorithm-visuals/permutation-query/)
+- [Interval Range / 按位置删除区间中的整数](https://junjiearaoxiong.github.io/algorithm-visuals/interval-range/)
+- [String Interval Deletion / 删除覆盖串中的字符](https://junjiearaoxiong.github.io/algorithm-visuals/string-interval-deletion/)
+- [Dependencies / 构建任务的瓶颈](https://junjiearaoxiong.github.io/algorithm-visuals/dependencies/)
+- [File Directory · Encryption Cost / 文件目录的最小加密成本](https://junjiearaoxiong.github.io/algorithm-visuals/file-directory/)
+- [Group Connection / 连通所有节点组](https://junjiearaoxiong.github.io/algorithm-visuals/group-connection/)
+- [Falling Block / 方块下落距离](https://junjiearaoxiong.github.io/algorithm-visuals/falling-block/)
+- [Server Failover / 数据库故障转移](https://junjiearaoxiong.github.io/algorithm-visuals/server-failover/)
+- [Top K Values per Key / 每个键的前 K 大值](https://junjiearaoxiong.github.io/algorithm-visuals/top-k-values-per-key/)
+- [Minimum Knight Moves / 骑士的最少移动次数](https://junjiearaoxiong.github.io/algorithm-visuals/minimum-knight-moves/)
+- [Largest Square and Rectangle / 最大全 1 正方形与矩形](https://junjiearaoxiong.github.io/algorithm-visuals/largest-square-and-rectangle/)
+- [Max Area of Island / 最大岛屿面积](https://junjiearaoxiong.github.io/algorithm-visuals/max-area-of-island/)
+- [IP Range to CIDR Blocks / 连续地址的最少前缀块](https://junjiearaoxiong.github.io/algorithm-visuals/ip-range-to-cidr/)
+- [LLVM · Integer Division / 用 LLVM IR 实现整数除法](https://junjiearaoxiong.github.io/algorithm-visuals/llvm-integer-division/)
 
 ## System Design
 

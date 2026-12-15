@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Encoder · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>Encoder · 游程编码与位打包</h1></header>
+  <p class="problem">逐个读取整数并编码，再按顺序解码。每次取至多 8 个值，全相同就延长到值改变，输出 RLE。其余按固定位宽打包为 BP。末尾不足 8 个也照此判断。<br><strong>示例</strong>　每值 2 位，<code>[3]×9 + [0,1,2,3]×2 + [1,1]</code> → <code>RLE(3,9), BP(6939,8), RLE(1,2)</code>。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="游程编码与位打包逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="输入块、二进制位组与编解码进度"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="import">from itertools import islice</span><span class="code-line" data-source-key="gap"></span><span class="code-line" data-source-key="encode">def encode(values, width):</span><span class="code-line" data-source-key="docs">    """Yield tagged blocks for unsigned values fitting width bits."""</span><span class="code-line" data-source-key="iter">    stream = iter(values)</span><span class="code-line" data-source-key="initial">    pending = next(stream, None)</span><span class="code-line" data-source-key="loop">    while pending is not None:</span><span class="code-line" data-source-key="batch">        block = [pending, *islice(stream, 7)]</span><span class="code-line" data-source-key="read">        pending = next(stream, None)</span><span class="code-line" data-source-key="first">        first = block[0]</span><span class="code-line" data-source-key="same">        if all(x == first for x in block):</span><span class="code-line" data-source-key="count">            count = len(block)</span><span class="code-line" data-source-key="longer">            while pending == first:</span><span class="code-line" data-source-key="grow">                count += 1</span><span class="code-line" data-source-key="look">                pending = next(stream, None)</span><span class="code-line" data-source-key="rle">            yield ("RLE", first, count)</span><span class="code-line" data-source-key="mixed">        else:</span><span class="code-line" data-source-key="reset">            bits = 0</span><span class="code-line" data-source-key="items">            for x in block:</span><span class="code-line" data-source-key="pack">                bits = (bits &lt;&lt; width) | x</span><span class="code-line" data-source-key="bp">            yield ("BP", bits, len(block))</span><span class="code-line" data-source-key="gap2"></span><span class="code-line" data-source-key="decode">def decode(blocks, width):</span><span class="code-line" data-source-key="docd">    """Yield original integers in stream order."""</span><span class="code-line" data-source-key="mask">    mask = (1 &lt;&lt; width) - 1</span><span class="code-line" data-source-key="each">    for kind, data, count in blocks:</span><span class="code-line" data-source-key="test">        if kind == "RLE":</span><span class="code-line" data-source-key="times">            for _ in range(count):</span><span class="code-line" data-source-key="repeat">                yield data</span><span class="code-line" data-source-key="otherwise">        else:</span><span class="code-line" data-source-key="digits">            for i in reversed(range(count)):</span><span class="code-line" data-source-key="extract">                yield (data &gt;&gt; (i * width)) &amp; mask</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>解题思路</h2>
+    <p>不需要把整条流读入内存。每轮从 <code>pending</code> 起取一块。若这块只有一个值反复出现，继续计数，直到第一个不同的值。这个值已从迭代器取出，所以要把它留给下一轮。</p>
+    <h3>约定块的边界</h3>
+    <p>这里按块首决定类型，混合块取满 8 个才开始判断下一块，流结束时允许短块。若题目要求任何位置开始的长重复段都优先编码，就需要向前多看几个值，遇到长段时提前结束前面的混合块。</p>
+    <h3>为什么 BP 要保存长度</h3>
+    <p>编码和解码共享正整数位宽 <code>width</code>，每个输入都在 0 到 2<sup>width</sup> − 1 之间。左移空出低位，再用按位或写入下一个数。<code>[0,1]</code> 和 <code>[1]</code> 的打包值都是 1，只有块长能告诉解码器该还原几个数。</p>
+    <p>解码时从最高的位组向低位走。把目标组移至最低位，再和 <code>mask</code> 按位与，就可以只读出这一组。<code>list(decode(encode(values, 2), 2))</code> 会还原示例输入。</p>
+    <h3>复杂度</h3>
+    <p>位宽固定时，编码和解码各用 O(n) 时间。流式处理只保留一个小块、一个预读值和常数个计数器，额外空间 O(1) 个机器字，不含输出。</p>
+    <p><a href="https://leetcode.com/discuss/post/7736707/brutal-system-design-round-databricks-se-kfng/">题目来源 · LeetCode Discuss</a></p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../encode-and-decode-strings/">Encode and Decode Strings</a>　<a href="../decode-string/">Decode String</a>　<a href="../">返回目录</a></nav>
+</main>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"initial","note":"先取一个 3。pending 始终保存还没归入任何块的第一个值。","rows":[["当前块",["·","·","·","·","·","·","·","·"],[]],["每值 2 位",["·","·","·","·","·","·","·","·"],[]],["预读",["3"],[0]],["寄存值",["尚未成块"],[]],["输出块",["·","·","·"],[]]]},
+  {"line":"batch","note":"补读至多 7 个数。现在有 8 个 3，还不能断定这一段只有 8 个。","rows":[["当前块",[3,3,3,3,3,3,3,3],[0,1,2,3,4,5,6,7]],["每值 2 位",["11","11","11","11","11","11","11","11"],[0,1,2,3,4,5,6,7]],["预读",["未预读"],[]],["寄存值",["长度 8"],[]],["输出块",["·","·","·"],[]]]},
+  {"line":"read","note":"再读一个 3。先把它留在 pending，判断它是否能接到当前块。","rows":[["当前块",[3,3,3,3,3,3,3,3],[]],["每值 2 位",["11","11","11","11","11","11","11","11"],[]],["预读",["3"],[0]],["寄存值",["长度 8"],[]],["输出块",["·","·","·"],[]]]},
+  {"line":"grow","note":"第 9 个数仍是 3，只把 count 从 8 加到 9，不再扩充数组。","rows":[["当前块",[3,3,3,3,3,3,3,3],[]],["每值 2 位",["11","11","11","11","11","11","11","11"],[]],["预读",["3"],[]],["寄存值",["count = 9"],[0]],["输出块",["·","·","·"],[]]]},
+  {"line":"look","note":"遇到 0，连续的 3 到此结束。这个 0 必须留给下一块。","rows":[["当前块",[3,3,3,3,3,3,3,3],[]],["每值 2 位",["11","11","11","11","11","11","11","11"],[]],["预读",["0"],[0]],["寄存值",["count = 9"],[]],["输出块",["·","·","·"],[]]]},
+  {"line":"rle","note":"输出一对值和次数。第 9 个 3 已算进 count，下一轮从 0 开始。","rows":[["当前块",[3,3,3,3,3,3,3,3],[]],["每值 2 位",["11","11","11","11","11","11","11","11"],[]],["预读",["0"],[]],["寄存值",["count = 9"],[]],["输出块",["RLE(3,9)","·","·"],[0]]]},
+  {"line":"batch","note":"把预读的 0 放在首位，再拿 7 个值。此时恰好装满第二块。","rows":[["当前块",[0,1,2,3,0,1,2,3],[0,1]],["每值 2 位",["00","01","10","11","00","01","10","11"],[0,1]],["预读",["未预读"],[]],["寄存值",["长度 8"],[]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"same","note":"0 和 1 不同，不能只记一个值和次数。预读的 1 属于下一块。","rows":[["当前块",[0,1,2,3,0,1,2,3],[0,1]],["每值 2 位",["00","01","10","11","00","01","10","11"],[0,1]],["预读",["1"],[]],["寄存值",["进入 BP"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"pack","note":"第一个 0 占两位 00。单看整数 bits 的值无法知道前面有几个零。","rows":[["当前块",[0,1,2,3,0,1,2,3],[0]],["每值 2 位",["00","·","·","·","·","·","·","·"],[0]],["预读",["1"],[]],["寄存值",["bits = 0"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"pack","note":"左移两位给 1 留位置，末两位写入 01。","rows":[["当前块",[0,1,2,3,0,1,2,3],[1]],["每值 2 位",["00","01","·","·","·","·","·","·"],[1]],["预读",["1"],[]],["寄存值",["bits = 1"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"pack","note":"再左移两位并写入 10，得到二进制 000110，十进制 6。","rows":[["当前块",[0,1,2,3,0,1,2,3],[2]],["每值 2 位",["00","01","10","·","·","·","·","·"],[2]],["预读",["1"],[]],["寄存值",["bits = 6"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"pack","note":"写入 11 后，前四个值占满 8 位，整数为 27。","rows":[["当前块",[0,1,2,3,0,1,2,3],[3]],["每值 2 位",["00","01","10","11","·","·","·","·"],[3]],["预读",["1"],[]],["寄存值",["bits = 27"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"pack","note":"同样处理后四个值，两个 00011011 拼成的整数是 6939。","rows":[["当前块",[0,1,2,3,0,1,2,3],[4,5,6,7]],["每值 2 位",["00","01","10","11","00","01","10","11"],[4,5,6,7]],["预读",["1"],[]],["寄存值",["bits = 6939"],[0]],["输出块",["RLE(3,9)","·","·"],[]]]},
+  {"line":"bp","note":"同时输出 6939 和长度 8。这样解码器知道要恢复 16 位，包括开头的 00。","rows":[["当前块",[0,1,2,3,0,1,2,3],[]],["每值 2 位",["00","01","10","11","00","01","10","11"],[]],["预读",["1"],[]],["寄存值",["bits = 6939"],[]],["输出块",["RLE(3,9)","BP(6939,8)","·"],[1]]]},
+  {"line":"same","note":"流已结束，尾块只剩两个 1。按本题约定，相同的短尾也用 RLE。","rows":[["当前块",[1,1,"·","·","·","·","·","·"],[0,1]],["每值 2 位",["01","01","·","·","·","·","·","·"],[0,1]],["预读",["结束"],[]],["寄存值",["长度 2"],[]],["输出块",["RLE(3,9)","BP(6939,8)","·"],[]]]},
+  {"line":"rle","note":"输出最后一块。若尾部是 1、2，则应写 BP(6,2)，因为 01 和 10 拼成 0110。","rows":[["当前块",[1,1,"·","·","·","·","·","·"],[]],["每值 2 位",["01","01","·","·","·","·","·","·"],[]],["预读",["结束"],[]],["寄存值",["count = 2"],[]],["输出块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[2]]]},
+  {"line":"repeat","note":"轮到解码。第一块把值 3 重复输出 9 次，完全不必执行位运算。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[0]],["位移",[14,12,10,8,6,4,2,0],[]],["BP 位组",["00","01","10","11","00","01","10","11"],[]],["取值",["value = 3，count = 9"],[0]],["已解码",["3 × 9"],[0]]]},
+  {"line":"extract","note":"第二块从最高位组开始，6939 右移 14 位得到 0。与掩码 11 相与，取出 00。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[1]],["位移",[14,12,10,8,6,4,2,0],[0]],["BP 位组",["00","01","10","11","00","01","10","11"],[0]],["取值",["6939 >> 14 → 0，0 & 3 → 0"],[0]],["已解码",["3 × 9","0"],[1]]]},
+  {"line":"extract","note":"右移 12 位，取最低两位得到 01，也就是 1。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[1]],["位移",[14,12,10,8,6,4,2,0],[1]],["BP 位组",["00","01","10","11","00","01","10","11"],[1]],["取值",["6939 >> 12 → 1，1 & 3 → 1"],[0]],["已解码",["3 × 9","0,1"],[1]]]},
+  {"line":"extract","note":"右移 10 位剩下 110。掩码滤掉高位，只保留 10，也就是 2。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[1]],["位移",[14,12,10,8,6,4,2,0],[2]],["BP 位组",["00","01","10","11","00","01","10","11"],[2]],["取值",["6939 >> 10 → 6，6 & 3 → 2"],[0]],["已解码",["3 × 9","0,1,2"],[1]]]},
+  {"line":"extract","note":"每步少移两位，直到位移为 0。最后两位 11 还原为 3。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[1]],["位移",[14,12,10,8,6,4,2,0],[7]],["BP 位组",["00","01","10","11","00","01","10","11"],[7]],["取值",["6939 & 3 → 3"],[0]],["已解码",["3 × 9","01230123"],[1]]]},
+  {"line":"repeat","note":"最后再输出两个 1，共还原 9 + 8 + 2 = 19 个数，顺序与原输入一致。","rows":[["编码块",["RLE(3,9)","BP(6939,8)","RLE(1,2)"],[2]],["位移",[14,12,10,8,6,4,2,0],[]],["BP 位组",["00","01","10","11","00","01","10","11"],[]],["取值",["value = 1，count = 2"],[0]],["已解码",["3 × 9","01230123","1 × 2"],[2]]]}
+]
+</script>
+<script src="../assets/core.js"></script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>

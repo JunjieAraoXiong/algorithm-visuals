@@ -169,7 +169,8 @@ sameMembers(tagSlots, slugs, 'catalog tag slots must exactly match src/questions
 const questionsBySlug = new Map(questions.map(question => [question.slug, question]));
 const readList = name => JSON.parse(readText(path.join(sourceRoot, name + '.json')));
 const byteByteGo = readList('bytebytego');
-const readingList = readingLists(readList('blind-75'), byteByteGo, questionsBySlug, escapeHtml);
+const databricks = readList('databricks');
+const readingList = readingLists(readList('blind-75'), byteByteGo, databricks, questionsBySlug, escapeHtml);
 const isCompany = id => registry.tags[id].kind === 'company';
 // Topic pills first, then company pills, as on LeetCode's problem list.
 const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(isCompany)];
@@ -177,8 +178,10 @@ const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(i
 const tagLabel = tag => tag.titleZh === tag.title ? escapeHtml(tag.title)
   : `${escapeHtml(tag.title)}<span lang="zh-CN">${escapeHtml(tag.titleZh)}</span>`;
 const listTitles = new Map();
-for (const group of byteByteGo) {
-  for (const item of group.items) listTitles.set(item.slug, item.title);
+for (const group of [...byteByteGo, ...databricks]) {
+  for (const item of group.items) {
+    listTitles.set(item.slug, [listTitles.get(item.slug), item.title].filter(Boolean).join(' '));
+  }
 }
 const tagCounts = new Map();
 for (const question of questions) {

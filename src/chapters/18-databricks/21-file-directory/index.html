@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>File Directory · Encryption Cost · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>File Directory · Encryption Cost · 文件目录的最小加密成本</h1></header>
+  <p class="problem">树中每个文件有加密标记。一次调用可加密一个文件或整个目录，费用非负。返回已加密数、未加密数和补齐加密的最低费用。默认每个节点独立定价。<br><strong>示例</strong>　根(12) 下有 A(7) 和 B(9)。A 含 a(6)、b(5)，B 含 c(8)、d(3)，仅 c 已加密 → (1, 3, 10)。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="文件目录的最小加密成本逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="api">def plan(root, children, encrypted, cost, rates=None):</span><span class="code-line" data-source-key="dfs">    def visit(node):</span><span class="code-line" data-source-key="leaf">        if node not in children:</span><span class="code-line" data-source-key="done">            if encrypted[node]:</span><span class="code-line" data-source-key="skip">                return 1, 0, 0</span><span class="code-line" data-source-key="fee">            fee = cost[node] if rates is None else sum(rates)</span><span class="code-line" data-source-key="file">            return 0, 1, fee</span><span class="code-line" data-source-key="init">        done = pending = separate = 0</span><span class="code-line" data-source-key="loop">        for child in children[node]:</span><span class="code-line" data-source-key="rec">            yes, no, best = visit(child)</span><span class="code-line" data-source-key="yes">            done += yes</span><span class="code-line" data-source-key="no">            pending += no</span><span class="code-line" data-source-key="acc">            separate += best</span><span class="code-line" data-source-key="flat">        if rates is None:</span><span class="code-line" data-source-key="price">            whole = cost[node]</span><span class="code-line" data-source-key="other">        else:</span><span class="code-line" data-source-key="rates">            request, per_file = rates</span><span class="code-line" data-source-key="all">            whole = request + (done + pending) * per_file</span><span class="code-line" data-source-key="choose">        best = min(whole, separate)</span><span class="code-line" data-source-key="result">        return done, pending, best</span><span class="code-line" data-source-key="call">    return visit(root)</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>把一次选择留给父目录</h2>
+    <p>children 只给目录列出孩子，空目录也有空列表。文件是递归的终点。已加密的文件仍贡献一个计数，但费用为 0。目录先把孩子返回的三项分别相加。</p>
+    <h3>两种选择就覆盖了所有方案</h3>
+    <p>如果选当前目录，再选任何后代都只会增加或维持费用。如果跳过当前目录，每个孩子的文件互不重叠，可以各自取最小值。两种费用取小，文件计数保持不变。</p>
+    <h3>另一种计价方式</h3>
+    <p>传入 rates = (固定请求费, 每个文件处理费) 时，整包费用要把已经加密的文件也算进去。若请求费为 2、每个文件为 3，B 整包要 8，单独处理 d 只要 5。</p>
+    <h3>复杂度</h3>
+    <p>每个节点只访问一次。n 个节点用 O(n) 时间，递归栈用 O(h) 空间，h 是树高。</p>
+    <p><a href="https://prachub.com/interview-experiences/databricks-senior-software-engineer-interview-experience-phone-screen-plus-five-onsite-rounds-then-an-offer" target="_blank" rel="noopener">面经记录 ↗</a></p>
+  </section>
+<nav class="related-nav" aria-label="相关题目">相关题目　<a href="../path-between-nodes/">Path Between Nodes</a>　<a href="../">返回目录</a></nav>
+</main>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"call","note":"根有两个目录。a 和 b 都要加密，c 已加密，d 还要加密。先从 A 的文件开始。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["·","·","·"],[]],["最小费用",["·","·","·"],[]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[0],"directed":false}},
+  {"line":"file","note":"单独处理 a 要 6，b 要 5。如果分开调用，一共要 11。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","·","·"],[0]],["最小费用",["6 + 5","·","·"],[0]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[3,4],"directed":false}},
+  {"line":"choose","note":"处理整个 A 只要 7，比 11 便宜。向根目录汇报 7。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","·","·"],[0]],["最小费用",[7,"·","·"],[0]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[1],"directed":false}},
+  {"line":"file","note":"c 已经加密，跳过它就能省下费用。只需要为 d 支付 3。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","1 / 1","·"],[1]],["最小费用",[7,"0 + 3","·"],[1]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[5,6],"directed":false}},
+  {"line":"choose","note":"整个 B 要 9，单独处理 d 只要 3。因此保留 B 的分开处理方案。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","1 / 1","·"],[1]],["最小费用",[7,3,"·"],[1]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[2],"directed":false}},
+  {"line":"acc","note":"合并两个孩子的计数。根下有 1 个已加密文件、3 个未加密文件，分开处理的费用是 7 + 3。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","1 / 1","1 / 3"],[2]],["最小费用",[7,3,10],[2]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[1,2],"directed":false}},
+  {"line":"choose","note":"直接选根要 12，比两个孩子的最优费用之和 10 更贵。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","1 / 1","1 / 3"],[2]],["最小费用",[7,3,10],[2]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[0],"directed":false}},
+  {"line":"result","note":"返回 (1, 3, 10)。实际只需两次调用，分别处理目录 A 和文件 d。","rows":[["子树",["A","B","根"],[]],["已加密 / 待加密",["0 / 2","1 / 1","1 / 3"],[2]],["最小费用",[7,3,10],[2]]],"graph":{"nodes":[[0,"根",200,24],[1,"A",95,96],[2,"B",304,96],[3,"a",42,174],[4,"b",153,174],[5,"c",251,174],[6,"d",357,174]],"edges":[[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],"active":[1,6],"directed":false}}
+]
+</script>
+<script src="../assets/core.js"></script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>

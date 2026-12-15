@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Run-Length Encoded Iterator · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+  <style>
+    .problem, .trace-reading p { overflow-wrap: anywhere; }
+    .trace-row dt { font-family: var(--font-body); }
+
+    .trace-row:nth-child(2) dd span { border: 0; color: var(--color-muted); padding-block: 0; }
+    .trace-row:nth-child(3) dd span { border-bottom-style: dashed; }
+    .trace-row:nth-child(4) { margin-top: -10px; }
+    .trace-row:nth-child(4) dd span { border-top: 0; }
+    @media (max-width: 1000px), (max-height: 760px) { .trace-row:nth-child(4) { margin-top: -6px; } }
+  </style>
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>Run-Length Encoded Iterator · 游程编码迭代器</h1></header>
+  <p class="problem">给定交替存放次数和值的整数数组 <code>encoding</code>，每对 [次数, 值] 表示重复该值若干次，次数可以为 0。实现 <code>next(n)</code> 消费接下来的 n 个元素并返回最后一个，n 为正数。若剩余不足，全部消费后返回 −1。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="游程编码迭代器逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="游程编码迭代器的当前状态"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="line-1">class RLEIterator:</span><span class="code-line" data-source-key="line-2">    """Consume positive requests from a fixed count/value array."""</span><span class="code-line" data-source-key="line-3"></span><span class="code-line" data-source-key="line-4">    def __init__(self, encoding):</span><span class="code-line" data-source-key="line-5">        self.encoding = encoding</span><span class="code-line" data-source-key="init">        self.i = 0</span><span class="code-line" data-source-key="line-7">        self.used = 0</span><span class="code-line" data-source-key="line-8"></span><span class="code-line" data-source-key="line-9">    def next(self, n):</span><span class="code-line" data-source-key="line-10">        while self.i &lt; len(self.encoding):</span><span class="code-line" data-source-key="left">            left = self.encoding[self.i] - self.used</span><span class="code-line" data-source-key="fits">            if n &lt;= left:</span><span class="code-line" data-source-key="line-13">                self.used += n</span><span class="code-line" data-source-key="done">                return self.encoding[self.i + 1]</span><span class="code-line" data-source-key="line-15"></span><span class="code-line" data-source-key="line-16">            # Consume this run, including a possible zero-length run.</span><span class="code-line" data-source-key="line-17">            n -= left</span><span class="code-line" data-source-key="line-18">            self.i += 2</span><span class="code-line" data-source-key="reset">            self.used = 0</span><span class="code-line" data-source-key="line-20"></span><span class="code-line" data-source-key="empty">        return -1</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>读到段尾时，答案属于哪一段？</h2>
+    <p>展开序列可能占用大量内存。只保留次数所在的下标 i 和当前段已经读过的数量 used，段内剩余就是 encoding[i] − used。需求小于或等于剩余时，最后消费的元素仍在当前段，它的值在 i + 1。</p>
+    <h3>示例与返回值</h3>
+    <p><code>encoding = [2, 7, 0, 8, 3, 4, 1, 6]</code> 表示 <code>[7, 7, 4, 4, 4, 6]</code>。创建 <code>RLEIterator(encoding)</code> → <code>next(1)</code> 返回 7 → <code>next(3)</code> 返回 4 → <code>next(1)</code> 返回 4 → <code>next(2)</code> 返回 −1 → <code>next(1)</code> 仍返回 −1。</p>
+    <h3>跳过空段会不会卡住？</h3>
+    <p>需求超过当前剩余时，扣掉剩余，再跳过次数和值这两个位置。即使这一段的次数为 0，i 也会增加 2。若越过最后一段仍有需求，说明所有元素都已消费，返回 −1。</p>
+    <h3>复杂度</h3>
+    <p>输入数组保持不变，初始化时间和额外空间都是 O(1)。有 r 段时，一次调用最坏 O(r)。每一段最多跳过一次，q 次调用总时间 O(r + q)。</p>
+    <p><a href="https://leetcode.com/problems/rle-iterator/">题型参考 · Run-Length Encoded Iterator</a></p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../lazy-array/">Lazy Array</a>　<a href="../">返回目录</a></nav>
+</main>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"init","note":"每列代表一对 [次数, 值]。i 指向这一对的次数下标，used 只记录当前段已经消费了几个。","rows":[["调用",["RLEIterator(encoding)"],[]],["下标 i",[0,2,4,6],[0]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[2,0,3,1],[0]],["位置",["i = 0","used = 0"],[]],["本次",["还需 ·","返回 ·"],[]]]},
+  {"line":"left","note":"第一段有两个 7，只需读一个。","rows":[["调用",["next(1)"],[]],["下标 i",[0,2,4,6],[0]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[2,0,3,1],[0]],["位置",["i = 0","used = 0"],[]],["本次",["还需 1","返回 ·"],[]]]},
+  {"line":"done","note":"返回 7，记住 used = 1。下次调用从这段剩余的一个 7 开始。","rows":[["调用",["next(1)"],[]],["下标 i",[0,2,4,6],[0]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[1,0,3,1],[0]],["位置",["i = 0","used = 1"],[]],["本次",["还需 0","返回 7"],[1]]]},
+  {"line":"fits","note":"这次还需要 3 个，第一段只剩一个。必须继续向后找。","rows":[["调用",["next(3)"],[]],["下标 i",[0,2,4,6],[0]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[1,0,3,1],[0]],["位置",["i = 0","used = 1"],[]],["本次",["还需 3","返回 ·"],[]]]},
+  {"line":"reset","note":"用掉剩余的 7，还差 2 个。跳到下一对时 i 加 2，used 归零。","rows":[["调用",["next(3)"],[]],["下标 i",[0,2,4,6],[1]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,3,1],[1]],["位置",["i = 2","used = 0"],[]],["本次",["还需 2","返回 ·"],[]]]},
+  {"line":"left","note":"第二段的值是 8，但次数是 0，跳过它不会消耗本次请求的名额。","rows":[["调用",["next(3)"],[]],["下标 i",[0,2,4,6],[1]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,3,1],[1]],["位置",["i = 2","used = 0"],[]],["本次",["还需 2","返回 ·"],[]]]},
+  {"line":"reset","note":"来到第三段，仍需 2 个。这一段有三个 4。","rows":[["调用",["next(3)"],[]],["下标 i",[0,2,4,6],[2]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,3,1],[2]],["位置",["i = 4","used = 0"],[]],["本次",["还需 2","返回 ·"],[]]]},
+  {"line":"done","note":"本次实际读取了 7、4、4。最后一个是 4，段内还剩一个 4。","rows":[["调用",["next(3)"],[]],["下标 i",[0,2,4,6],[2]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,1,1],[2]],["位置",["i = 4","used = 2"],[]],["本次",["还需 0","返回 4"],[1]]]},
+  {"line":"fits","note":"当前刚好剩一个 4，等于需求。这里必须允许等号，否则会错过本段最后的值。","rows":[["调用",["next(1)"],[]],["下标 i",[0,2,4,6],[2]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,1,1],[2]],["位置",["i = 4","used = 2"],[]],["本次",["还需 1","返回 ·"],[]]]},
+  {"line":"done","note":"返回 4，used 变成 3。i 可以暂留在这里，下次看到剩余为 0 再跳过。","rows":[["调用",["next(1)"],[]],["下标 i",[0,2,4,6],[2]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,0,1],[2]],["位置",["i = 4","used = 3"],[]],["本次",["还需 0","返回 4"],[1]]]},
+  {"line":"reset","note":"跳过已经耗尽的第三段。最后一段只有一个 6，这次却需要两个元素。","rows":[["调用",["next(2)"],[]],["下标 i",[0,2,4,6],[3]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,0,1],[3]],["位置",["i = 6","used = 0"],[]],["本次",["还需 2","返回 ·"],[]]]},
+  {"line":"reset","note":"消费最后的 6 后仍缺一个，i 已到数组末尾 8。","rows":[["调用",["next(2)"],[]],["下标 i",[0,2,4,6],[]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,0,0],[]],["位置",["i = 8","used = 0"],[]],["本次",["还需 1","返回 ·"],[]]]},
+  {"line":"empty","note":"需求没有满足，返回 −1。已经消费的 6 不会还回去。","rows":[["调用",["next(2)"],[]],["下标 i",[0,2,4,6],[]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,0,0],[]],["位置",["i = 8","used = 0"],[]],["本次",["还需 1","返回 -1"],[1]]]},
+  {"line":"empty","note":"再读一个也直接返回 −1，这说明失败的调用已经用完了尾段。","rows":[["调用",["next(1)"],[]],["下标 i",[0,2,4,6],[]],["次数",[2,0,3,1],[]],["值",[7,8,4,6],[]],["段内剩余",[0,0,0,0],[]],["位置",["i = 8","used = 0"],[]],["本次",["还需 1","返回 -1"],[1]]]}
+]
+</script>
+<script src="../assets/core.js"></script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>

@@ -87,7 +87,8 @@
     const section = row.closest('section');
     const number = entry.querySelector('.blind-number').textContent;
     const terms = [section.querySelector('h2').textContent, slug, entry.dataset.alias,
-      entry.querySelector('.blind-name').textContent, entry.querySelector('.blind-id')?.textContent || ''].map(normalize);
+      entry.querySelector('.blind-name').textContent, entry.querySelector('.blind-id')?.textContent || '',
+      entry.querySelector('.blind-level').textContent].map(normalize);
     star.hidden = false;
     star.addEventListener('click', () => {
       progress.toggleReview(slug);
@@ -115,7 +116,9 @@
     quick.setAttribute('aria-pressed', String(reading));
     titles.setAttribute('aria-pressed', String(!reading));
     review.setAttribute('aria-pressed', String(onlyStars));
-    document.querySelector('[data-other]').search = reading ? '?view=read' : '';
+    for (const link of document.querySelectorAll('[data-other]')) {
+      link.search = reading ? '?view=read' : '';
+    }
     const query = '?list=' + list + (view.size ? '&' + view : '');
     for (const item of rows) {
       const {entry, row, star, slug, id, terms, number, title} = item;

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IP Range to CIDR Blocks · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>IP Range to CIDR Blocks · 连续地址的最少前缀块</h1></header>
+  <p class="problem">从给定 IPv4 地址起，恰好覆盖 n 个连续地址，返回数量最少的 CIDR 块。n 为正，范围不会越过 IPv4 上界。前缀 /p 固定高 p 位。<br><strong>示例</strong>　起点 192.0.2.6，n = 11 → [192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32]。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="连续地址的最少前缀块逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="def">def cover(ip, n):</span><span class="code-line" data-source-key="start">    start = int(IPv4Address(ip))</span><span class="code-line" data-source-key="init">    blocks = []</span><span class="code-line" data-source-key="loop">    while n:</span><span class="code-line" data-source-key="align">        aligned = (start &amp; -start) or (1 &lt;&lt; 32)</span><span class="code-line" data-source-key="budget">        budget = 1 &lt;&lt; (n.bit_length() - 1)</span><span class="code-line" data-source-key="size">        size = min(aligned, budget)</span><span class="code-line" data-source-key="prefix">        prefix = 32 - (size.bit_length() - 1)</span><span class="code-line" data-source-key="append">        blocks.append(f&quot;{IPv4Address(start)}/{prefix}&quot;)</span><span class="code-line" data-source-key="advance">        start += size</span><span class="code-line" data-source-key="shrink">        n -= size</span><span class="code-line" data-source-key="finish">    return blocks</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>起点和长度都要满足</h2>
+    <p>大小为 2ᵏ 的地址块必须从 2ᵏ 的倍数开始。start &amp; -start 提取最低的 1，给出起点允许的最大块。起点为零时可以对齐到整个 32 位空间。另一个上限来自剩余长度，用 bit_length 找到能装下的最大二次幂。</p>
+    <h3>为什么每次取最大块</h3>
+    <p>对齐的二次幂区间要么互不相交，要么一个包含另一个。覆盖最左地址的合法块不可能越过当前最大块的右端。把覆盖这段的所有小块合成当前最大块，块数只会减少或保持不变。对剩余区间重复即可。</p>
+    <h3>复杂度</h3>
+    <p>若输出 b 个块，固定 32 位地址下时间 O(b)，除返回列表外空间 O(1)。</p>
+    <p><a href="https://www.hellointerview.com/community/questions/ip-cidr-conversion/cm5eguhac02l9838ou1owbtje" target="_blank" rel="noopener">社区题目 ↗</a></p>
+  </section>
+<nav class="related-nav" aria-label="相关题目">相关题目　<a href="../cidr/">CIDR · Ordered Firewall Rules</a>　<a href="../">返回目录</a></nav>
+</main>
+<script type="application/json" data-trace-frames>
+[
+  {"line":"start","note":"用末段表示 192.0.2.6 到 192.0.2.16，共 11 个地址。右边界包含 .16。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",["·"],[]],["已选块",["空"],[]]]},
+  {"line":"align","note":"6 的二进制末尾只有一个 0，只能从这里对齐到大小为 2 的块。取 4 个会从 .4 或 .8 开始。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",["待定"],[]],["已选块",["空"],[]]]},
+  {"line":"size","note":"最多还能取 11 个，取不超过它、也不超过对齐上限的最大二次幂，得到 2。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[0,1]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[0,1]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",[2],[]],["已选块",["空"],[]]]},
+  {"line":"append","note":"2 个地址需要 1 个可变位，前缀长度为 31。记下 .6/31。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[0,1]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[0,1]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",[2],[]],["已选块",[".6/31"],[]]]},
+  {"line":"align","note":"新起点 .8 末尾有三个 0，允许一次取 8 个。还剩 9 个，正好容得下。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["✓","✓","8","9","10","11","12","13","14","15","16"],[]],["起点 / 剩余",[".8",9],[]],["对齐上限",[8],[]],["本次取",["待定"],[]],["已选块",[".6/31"],[]]]},
+  {"line":"size","note":"最多还能取 9 个，取不超过它、也不超过对齐上限的最大二次幂，得到 8。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[2,3,4,5,6,7,8,9]],["覆盖",["✓","✓","8","9","10","11","12","13","14","15","16"],[2,3,4,5,6,7,8,9]],["起点 / 剩余",[".8",9],[]],["对齐上限",[8],[]],["本次取",[8],[]],["已选块",[".6/31"],[]]]},
+  {"line":"append","note":"8 个地址需要 3 个可变位，前缀长度为 29。记下 .8/29。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[2,3,4,5,6,7,8,9]],["覆盖",["✓","✓","8","9","10","11","12","13","14","15","16"],[2,3,4,5,6,7,8,9]],["起点 / 剩余",[".8",9],[]],["对齐上限",[8],[]],["本次取",[8],[]],["已选块",[".6/31",".8/29"],[]]]},
+  {"line":"align","note":"到 .16 虽然能对齐到大小 16，但只剩 1 个地址。不能为了对齐多覆盖范围外的地址。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["✓","✓","✓","✓","✓","✓","✓","✓","✓","✓","16"],[]],["起点 / 剩余",[".16",1],[]],["对齐上限",[16],[]],["本次取",["待定"],[]],["已选块",[".6/31",".8/29"],[]]]},
+  {"line":"size","note":"最多还能取 1 个，取不超过它、也不超过对齐上限的最大二次幂，得到 1。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[10]],["覆盖",["✓","✓","✓","✓","✓","✓","✓","✓","✓","✓","16"],[10]],["起点 / 剩余",[".16",1],[]],["对齐上限",[16],[]],["本次取",[1],[]],["已选块",[".6/31",".8/29"],[]]]},
+  {"line":"append","note":"1 个地址需要 0 个可变位，前缀长度为 32。记下 .16/32。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[10]],["覆盖",["✓","✓","✓","✓","✓","✓","✓","✓","✓","✓","16"],[10]],["起点 / 剩余",[".16",1],[]],["对齐上限",[16],[]],["本次取",[1],[]],["已选块",[".6/31",".8/29",".16/32"],[]]]},
+  {"line":"finish","note":"11 个地址刚好分成 2 + 8 + 1。每个起点都紧跟前一块的末尾，没有空隙或多余地址。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["✓","✓","✓","✓","✓","✓","✓","✓","✓","✓","✓"],[]],["起点 / 剩余",[".17",0],[]],["对齐上限",["·"],[]],["本次取",["结束"],[]],["已选块",[".6/31",".8/29",".16/32"],[]]]}
+]
+</script>
+<script src="../assets/core.js"></script>
+<script src="../assets/trace-lesson.js"></script>
+</body>
+</html>
