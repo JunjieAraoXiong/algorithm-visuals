@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { themeColors, themePage, themePaletteCss } from './theme-palette.mjs';
-import { blind75 } from './blind-75.mjs';
+import { readingLists } from './blind-75.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(repositoryRoot, 'src');
@@ -167,13 +167,19 @@ for (const { tag, slug } of systemDesignCards) {
 const tagSlots = [...catalog.matchAll(/data-question-tags="([^"]+)"/g)].map(match => match[1]);
 sameMembers(tagSlots, slugs, 'catalog tag slots must exactly match src/questions.json');
 const questionsBySlug = new Map(questions.map(question => [question.slug, question]));
-const readingList = blind75(JSON.parse(readText(path.join(sourceRoot, 'blind-75.json'))), questionsBySlug, escapeHtml);
+const readList = name => JSON.parse(readText(path.join(sourceRoot, name + '.json')));
+const byteByteGo = readList('bytebytego');
+const readingList = readingLists(readList('blind-75'), byteByteGo, questionsBySlug, escapeHtml);
 const isCompany = id => registry.tags[id].kind === 'company';
 // Topic pills first, then company pills, as on LeetCode's problem list.
 const orderedTags = ids => [...ids.filter(id => !isCompany(id)), ...ids.filter(isCompany)];
 // A name that is the same in both languages (e.g. Meta) is shown once.
 const tagLabel = tag => tag.titleZh === tag.title ? escapeHtml(tag.title)
   : `${escapeHtml(tag.title)}<span lang="zh-CN">${escapeHtml(tag.titleZh)}</span>`;
+const listTitles = new Map();
+for (const group of byteByteGo) {
+  for (const item of group.items) listTitles.set(item.slug, item.title);
+}
 const tagCounts = new Map();
 for (const question of questions) {
   for (const id of question.tags) tagCounts.set(id, (tagCounts.get(id) || 0) + 1);
@@ -198,7 +204,7 @@ const taggedCatalog = catalog
   .replace(/<span class="difficulty">(Easy|Medium|Hard)/g, (_, level) => `<span class="difficulty" data-level="${level.toLowerCase()}">${level}`)
   .replace(/<span class="chips" data-question-tags="([^"]+)"><\/span>/g, (_, slug) => {
     const ids = orderedTags(questionsBySlug.get(slug).tags);
-    const aliases = ids.flatMap(id => registry.tags[id].aliases).join(' ');
+    const aliases = [...ids.flatMap(id => registry.tags[id].aliases), listTitles.get(slug)].filter(Boolean).join(' ');
     const chips = ids.map(id => `<span class="chip${isCompany(id) ? ' chip-company' : ''}">${tagLabel(registry.tags[id])}</span>`).join('');
     return `<span class="chips" data-tags="${ids.join(' ')}" data-search-aliases="${escapeHtml(aliases)}">${chips}</span>`;
   });
@@ -225,9 +231,12 @@ fs.appendFileSync(path.join(outputRoot, 'assets', 'theme.css'), themePaletteCss(
 const progressAssets = assetPath => `<link rel="stylesheet" href="${assetPath}/progress.css">\n<script src="${assetPath}/progress.js"></script>\n<script src="${assetPath}/return.js"></script>\n`;
 fs.writeFileSync(path.join(outputRoot, 'index.html'), themePage(taggedCatalog, './assets').replace('</head>', `${progressAssets('./assets')}</head>`));
 fs.copyFileSync(path.join(sourceRoot, '.nojekyll'), path.join(outputRoot, '.nojekyll'));
-fs.mkdirSync(path.join(outputRoot, 'blind-75'), { recursive: true });
-const listPage = path.join(outputRoot, 'blind-75', 'index.html');
-fs.writeFileSync(listPage, themePage(readingList.index, '../assets'));
+const listPages = readingList.pages.map(list => {
+  fs.mkdirSync(path.join(outputRoot, list.path), { recursive: true });
+  const page = path.join(outputRoot, list.path, 'index.html');
+  fs.writeFileSync(page, themePage(list.index, '../assets'));
+  return page;
+});
 
 
 // "From idea to code" walkthroughs: check the step data, then inject the shared asset.
@@ -272,7 +281,7 @@ for (const question of systemDesign) {
 
 validateOutputLinks([
   path.join(outputRoot, 'index.html'),
-  listPage,
+  ...listPages,
   ...[...questions, ...systemDesign].map((question) => path.join(outputRoot, question.slug, 'index.html'))
 ]);
 

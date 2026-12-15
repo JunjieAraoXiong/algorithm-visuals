@@ -163,6 +163,6 @@ test('back to the catalog returns to the chapter and scroll position the reader 
   await expect(page).toHaveURL(/\/n-queens\//);
   await page.locator('a.back-link').click();
   await expect(page).toHaveURL(/\?chapter=backtracking$/);
-  await expect(page.locator('.card:visible')).toHaveCount(12);
+  await expect(page.locator('.card:visible')).toHaveCount(inChapter('backtracking'));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(left);
 });

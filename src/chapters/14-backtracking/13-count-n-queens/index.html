@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>N Queens · N 皇后方案计数 · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+  <link rel="stylesheet" href="../assets/backtrack-lesson.css">
+</head>
+<body>
+<main class="bt-lesson">
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>N Queens · <span lang="zh-CN">N 皇后方案计数</span></h1></header>
+  <p class="problem">在 n × n 棋盘上放置 n 个皇后，任意两个皇后都不能位于同一行、同一列或同一条对角线。返回不同摆法的总数。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="N 皇后方案计数逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count aria-live="polite"></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label class="step-picker">跳到步骤 <select data-step-select aria-label="跳到步骤"></select></label>
+      </div>
+      <div class="stage" data-stage tabindex="0" role="group" aria-label="N 皇后搜索过程">
+        <svg data-scene role="img" aria-labelledby="search-title search-desc">
+          <title id="search-title">N 皇后搜索树与棋盘</title>
+          <desc id="search-desc">每个分支代表一行的列选择。棋盘中的 Q 表示皇后，三个集合记录被占用的列与对角线，total 记录完整方案数。</desc>
+        </svg>
+      </div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code data-expression></code><p data-explanation></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="def">def n_queens(n):</span><span class="code-line" data-source-key="init">    cols, down, up = set(), set(), set()</span><span class="code-line" data-source-key="zero">    total = 0</span><span class="code-line" data-source-key="search">    def search(row):</span><span class="code-line" data-source-key="share">        nonlocal total</span><span class="code-line" data-source-key="full">        if row == n:</span><span class="code-line" data-source-key="count">            total += 1</span><span class="code-line" data-source-key="leave">            return</span><span class="code-line" data-source-key="loop">        for col in range(n):</span><span class="code-line" data-source-key="check">            if col in cols or row - col in down or row + col in up:</span><span class="code-line" data-source-key="skip">                continue</span><span class="code-line" data-source-key="column">            cols.add(col)</span><span class="code-line" data-source-key="down">            down.add(row - col)</span><span class="code-line" data-source-key="up">            up.add(row + col)</span><span class="code-line" data-source-key="descend">            search(row + 1)</span><span class="code-line" data-source-key="free-column">            cols.remove(col)</span><span class="code-line" data-source-key="free-down">            down.remove(row - col)</span><span class="code-line" data-source-key="free-up">            up.remove(row + col)</span><span class="code-line" data-source-key="start">    search(0)</span><span class="code-line" data-source-key="done">    return total</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>解题思路</h2>
+    <p>每行只能放一个皇后，要放满 n 个就必须每行恰好一个。按行搜索后，只需要判断候选位置的列和两条对角线是否已经被占用。</p>
+    <p>沿着右下方向移动，行号和列号同时加 1，行列差不变。沿着右上方向移动，行号减 1、列号加 1，行列和不变。用 <code>down</code> 和 <code>up</code> 分别保存这两个量。</p>
+    <p>每条走到第 n 行的搜索路径都唯一对应一种摆法。递归返回时撤销列和对角线的占用，让其他选择能从同一状态出发。累计的方案数 total 始终保留。</p>
+    <h3>复杂度</h3>
+    <p>只考虑列限制，最多有 n! 种列排列。每次调用最多检查 n 列，按集合平均常数时间计算，宽松的时间上界为 O(n × n!)。三个集合和递归栈共用 O(n) 额外空间。</p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../n-queens/">N-Queens（列出棋盘）</a> <a href="../permutations/">Find All Permutations</a> <a href="../">返回目录</a></nav>
+</main>
+<script src="../assets/core.js"></script>
+<script src="../assets/backtrack-lesson.js"></script>
+<script>
+(function(){
+  'use strict';
+  const root = document.querySelector('main');
+  const lesson = window.BacktrackLesson;
+  const record = lesson.recorder();
+  const n = 4, indices = [0, 1, 2, 3];
+  const path = [], cols = new Set(), down = new Set(), up = new Set();
+  let total = 0;
+
+  function blocked(row, col) {
+    return cols.has(col) || down.has(row - col) || up.has(row + col);
+  }
+
+  function capture(cur, keys, label, line, text, rejected = []) {
+    const cells = indices.map(r => indices.map(c => {
+      if (path[r] === c) return {t: 'Q', s: 'queen'};
+      if (r === path.length && rejected.includes(c)) return {t: '×', s: 'bad'};
+      if (r >= path.length && blocked(r, c)) return {t: '', s: 'attack'};
+      return {t: ''};
+    }));
+    const sets = Object.entries({cols, down, up}).map(([name, values]) => ({
+      label: name, group: 'sets', kind: 'cells', empty: '{}',
+      items: lesson.fmt.cells([...values].sort((a, b) => a - b))
+    }));
+    record.frame({
+      label, keys, line, text, cur,
+      panels: [
+        {label: 'n = 4', kind: 'grid', side: true, cell: 28, cells},
+        ...sets,
+        {label: 'total', kind: 'cells', items: [{t: String(total), s: keys.includes('count') ? 'hot' : ''}]}
+      ]
+    });
+  }
+
+  function search(row, id, parent) {
+    record.node(id, parent, {label: row === 0 ? '∅' : path.at(-1)});
+    if (row === n) {
+      record.mark(id, 'answer');
+      total++;
+      capture(id, ['full', 'count', 'leave'], `第 ${total} 种方案`, 'total += 1',
+        `四行的皇后依次在第 ${path.join('、')} 列。所有限制都满足，把 total 加到 ${total}。`);
+      return;
+    }
+    if (!row) capture(id, ['start'], '从第 0 行开始', 'search(0)', '每层选一列。树上的每个数字都代表该行选择的列号。');
+    let rejected = [];
+    function showConflicts() {
+      if (!rejected.length) return;
+      capture(id, ['check', 'skip'], `第 ${row} 行跳过第 ${rejected.join('、')} 列`,
+        'if col in cols or row - col in down or row + col in up:',
+        `第 ${row} 行标 × 的位置与上方的皇后共用列或对角线，跳过这些位置。`, rejected);
+      rejected = [];
+    }
+    let placed = false;
+    for (const col of indices) {
+      if (blocked(row, col)) {
+        rejected.push(col);
+        continue;
+      }
+      showConflicts();
+      placed = true;
+      path.push(col);
+      cols.add(col);
+      down.add(row - col);
+      up.add(row + col);
+      capture(id, ['column', 'down', 'up'], `在 (${row},${col}) 放置皇后`,
+        'cols.add(col), down.add(row - col), up.add(row + col)',
+        `第 ${col} 列可以放。记录列号 ${col}、行列差 ${row - col} 和行列和 ${row + col}，后面的行必须避开这三条线。`);
+      capture(id, ['descend'], `进入第 ${row + 1} 行`, 'search(row + 1)',
+        row + 1 === n ? '最后一行也放好了，下一次调用将命中终止条件。' : `保留已有选择，继续检查第 ${row + 1} 行。`);
+      search(row + 1, id + '-' + col, id);
+      path.pop();
+      cols.delete(col);
+      down.delete(row - col);
+      up.delete(row + col);
+      capture(id, ['free-column', 'free-down', 'free-up'], `撤销 (${row},${col})`,
+        'cols.remove(col), down.remove(row - col), up.remove(row + col)',
+        `撤销第 ${row} 行的选择，释放这三条线。已经计入的 ${total} 种完整方案保留。`);
+    }
+    if (!placed) record.mark(id, 'dead');
+    showConflicts();
+  }
+
+  capture(null, ['init', 'zero'], '初始化', 'total = 0',
+    '三个集合均为空，当前还没有完整方案。只用 total 记录方案数。');
+  search(0, 'root', null);
+  capture('root', ['done'], '返回方案数', 'return total',
+    '所有起始列都已尝试，三个集合也恢复为空。两条走到第 4 层的路径各贡献一种方案，返回 2。');
+  lesson.mount({root, frames: record.frames, nodes: record.nodes, levelGap: [48, 36], describe: 'N 皇后方案计数'});
+})();
+</script>
+</body>
+</html>

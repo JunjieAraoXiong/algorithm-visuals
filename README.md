@@ -24,6 +24,10 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 [Read the Blind 75 in NeetCode order](https://junjiearaoxiong.github.io/algorithm-visuals/blind-75/). The ordered list in `src/blind-75.json` points to existing lesson slugs. Reading position and completion are stored separately in the browser.
 
+### ByteByteGo 101
+
+[Read ByteByteGo 101](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/) or [read the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/?view=read). The first 15 chapters follow the study sequence in `src/bytebytego.json`. The last four use the order of [Coding Interview Patterns](https://bytebytego.com/exercises/coding-patterns). Both lists use the same completion and review marks for shared lessons, with separate reading positions.
+
 ### Company question sets
 
 Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive the Companies filter and the 题单 / Question set switch in the catalog's progress panel. Google, Meta, Amazon, Databricks and Mercor are registered. To add questions to a company's set, append its id to each question's `tags`, e.g. `"tags": ["two-pointers", "google", "meta"]`. A company appears in the catalog once at least one question carries its tag. To add another company, register a new tag with `"kind": "company"`; no code changes are needed.
@@ -43,6 +47,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Longest Common Prefix / 最长公共前缀](https://junjiearaoxiong.github.io/algorithm-visuals/longest-common-prefix/)
 - [Valid Palindrome / 验证回文串](https://junjiearaoxiong.github.io/algorithm-visuals/valid-palindrome/)
 - [Palindromic Substrings / 回文子串](https://junjiearaoxiong.github.io/algorithm-visuals/palindromic-substrings/)
+- [Pair Sum - Sorted / 有序数组的两数之和](https://junjiearaoxiong.github.io/algorithm-visuals/pair-sum-sorted/)
 
 ### 02 · Hash Maps and Sets / 哈希表与集合
 
@@ -56,6 +61,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Contains Duplicate / 存在重复元素](https://junjiearaoxiong.github.io/algorithm-visuals/contains-duplicate/)
 - [Group Anagrams / 字母异位词分组](https://junjiearaoxiong.github.io/algorithm-visuals/group-anagrams/)
 - [Encode and Decode Strings / 字符串的编码与解码](https://junjiearaoxiong.github.io/algorithm-visuals/encode-and-decode-strings/)
+- [Verify Sudoku Board / 验证数独棋盘](https://junjiearaoxiong.github.io/algorithm-visuals/verify-sudoku-board/)
 
 ### 03 · Linked Lists / 链表
 
@@ -213,6 +219,9 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Graph Valid Tree / 图是否为树](https://junjiearaoxiong.github.io/algorithm-visuals/graph-valid-tree/)
 - [Number of Connected Components in an Undirected Graph / 无向图中连通分量的数目](https://junjiearaoxiong.github.io/algorithm-visuals/number-of-connected-components-in-an-undirected-graph/)
 - [Alien Dictionary / 火星词典](https://junjiearaoxiong.github.io/algorithm-visuals/alien-dictionary/)
+- [Matrix Infection / 矩阵感染](https://junjiearaoxiong.github.io/algorithm-visuals/matrix-infection/)
+- [Bipartite Graph Validation / 二分图验证](https://junjiearaoxiong.github.io/algorithm-visuals/bipartite-graph-validation/)
+- [Longest Increasing Path / 矩阵中的最长递增路径](https://junjiearaoxiong.github.io/algorithm-visuals/longest-increasing-path/)
 
 ### 14 · Backtracking / 回溯
 
@@ -228,6 +237,7 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Palindrome Partitioning / 分割回文串](https://junjiearaoxiong.github.io/algorithm-visuals/palindrome-partitioning/)
 - [N-Queens / N 皇后](https://junjiearaoxiong.github.io/algorithm-visuals/n-queens/)
 - [Sudoku Solver / 解数独](https://junjiearaoxiong.github.io/algorithm-visuals/sudoku-solver/)
+- [N Queens / N 皇后方案计数](https://junjiearaoxiong.github.io/algorithm-visuals/count-n-queens/)
 
 ### 15 · Dynamic Programming / 动态规划
 
@@ -249,12 +259,15 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Word Break / 单词拆分](https://junjiearaoxiong.github.io/algorithm-visuals/word-break/)
 - [Longest Increasing Subsequence / 最长递增子序列](https://junjiearaoxiong.github.io/algorithm-visuals/longest-increasing-subsequence/)
 - [Jump Game / 跳跃游戏](https://junjiearaoxiong.github.io/algorithm-visuals/jump-game/)
+- [Gas Stations / 加油站](https://junjiearaoxiong.github.io/algorithm-visuals/gas-stations/)
+- [Candies / 分发糖果](https://junjiearaoxiong.github.io/algorithm-visuals/candies/)
 
 ### 16 · Sort and Search / 排序与搜索
 
 - [Dutch National Flag / 荷兰国旗问题](https://junjiearaoxiong.github.io/algorithm-visuals/dutch-national-flag/)
 - [Sort an Array / 排序数组](https://junjiearaoxiong.github.io/algorithm-visuals/sort-an-array/)
 - [Minimum Moves to Equal Array Elements II / 最小操作次数使数组元素相等 II](https://junjiearaoxiong.github.io/algorithm-visuals/minimum-moves-to-equal-array-elements-ii/)
+- [Sort Linked List / 链表排序](https://junjiearaoxiong.github.io/algorithm-visuals/sort-linked-list/)
 
 ### 17 · Math and Geometry / 数学与几何
 
@@ -271,6 +284,10 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Rotate Image / 旋转图像](https://junjiearaoxiong.github.io/algorithm-visuals/rotate-image/)
 - [Spiral Matrix / 螺旋矩阵](https://junjiearaoxiong.github.io/algorithm-visuals/spiral-matrix/)
 - [Set Matrix Zeroes / 矩阵置零](https://junjiearaoxiong.github.io/algorithm-visuals/set-matrix-zeroes/)
+- [Lonely Integer / 只出现一次的整数](https://junjiearaoxiong.github.io/algorithm-visuals/lonely-integer/)
+- [Swap Odd and Even Bits / 交换奇偶位](https://junjiearaoxiong.github.io/algorithm-visuals/swap-odd-and-even-bits/)
+- [Reverse 32-Bit Integer / 反转 32 位整数](https://junjiearaoxiong.github.io/algorithm-visuals/reverse-32-bit-integer/)
+- [Maximum Collinear Points / 最多共线点数](https://junjiearaoxiong.github.io/algorithm-visuals/maximum-collinear-points/)
 
 ## System Design
 

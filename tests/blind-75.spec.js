@@ -34,7 +34,7 @@ test('quick reading toggles every recap without marking lessons complete', async
   await expect(recaps).toHaveCount(0);
   await page.locator('[data-quick]').click();
   await expect(recaps).toHaveText(lessons.map(lesson => lesson.recap));
-  await page.locator('[data-quick]').click();
+  await page.getByRole('button', { name: '只看题目' }).click();
   await expect(recaps).toHaveCount(0);
   await expect(page.locator('[data-completed]')).toContainText(/\b0\s*\/\s*75/);
 });

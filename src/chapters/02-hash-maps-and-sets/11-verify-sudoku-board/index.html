@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Verify Sudoku Board · Algorithm Visuals</title>
+  <link rel="stylesheet" href="../assets/guide.css">
+  <link rel="stylesheet" href="../assets/visual.css">
+  <link rel="stylesheet" href="../assets/trace-lesson.css">
+<style>
+.trace-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 310px) minmax(100px, 27%);
+  align-items: center;
+  gap: var(--space-sm);
+}
+.sudoku { border-collapse: collapse; table-layout: fixed; width: 100%; font: 15px/1 var(--font-outlier); }
+.sudoku th { font: 12px/1 var(--font-outlier); color: var(--color-muted); }
+.sudoku td { text-align: center; border: 1px solid var(--color-field-edge); padding: 0; }
+.sudoku td span { display: grid; place-items: center; aspect-ratio: 1; }
+.sudoku tr:nth-child(3n+2) td { border-top: 2px solid var(--color-ink); }
+.sudoku td:nth-child(3n+2) { border-left: 2px solid var(--color-ink); }
+.sudoku tr:last-child td { border-bottom: 2px solid var(--color-ink); }
+.sudoku td:last-child { border-right: 2px solid var(--color-ink); }
+.sudoku .checking { background: var(--color-paper-3); }
+.sudoku .active { background: var(--color-accent); color: var(--color-accent-ink); font-weight: bold; }
+.sudoku .duplicate { outline: 2px dashed var(--color-accent); outline-offset: -4px; font-weight: bold; }
+.records { font: 14px/1.6 var(--font-outlier); margin: 0; }
+.records dt { color: var(--color-muted); }
+.records dd { margin: 0 0 var(--space-sm); }
+.records dd.is-current { font-weight: bold; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1000px), (max-height: 760px) {
+  .trace-scene { grid-template-columns: minmax(0, 230px) 90px; gap: var(--space-xs); }
+  .sudoku, .records { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
+  <header class="heading"><h1>Verify Sudoku Board · 验证数独棋盘</h1></header>
+  <p class="problem">给定 9 × 9 的整数棋盘，0 表示空格。检查已填的 1 至 9 在每行、每列和每个 3 × 3 宫内是否都没有重复，无需补全棋盘。</p>
+  <div class="learning-layout" data-learning-layout>
+    <section class="animation-panel" data-animation-panel aria-label="验证数独棋盘逐步执行">
+      <div class="controls">
+        <button type="button" data-action="previous">← 上一步</button>
+        <output data-count></output>
+        <button type="button" data-action="next">下一步 →</button>
+        <label>跳到步骤 <select data-step-select></select></label>
+      </div>
+      <div class="trace-scene" tabindex="0" role="group" aria-label="当前数据结构与变量"></div>
+      <div class="operation" aria-live="polite" aria-atomic="true"><code></code><p></p></div>
+    </section>
+    <section class="code-panel" data-code-panel aria-label="Python 代码">
+      <h2>完整 Python 代码</h2>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="def">def verify_sudoku_board(board):</span><span class="code-line" data-source-key="doc">    """Check filled digits on a 9 by 9 board with 0 for blanks."""</span><span class="code-line" data-source-key="rows">    rows = [set() for _ in range(9)]</span><span class="code-line" data-source-key="cols">    cols = [set() for _ in range(9)]</span><span class="code-line" data-source-key="boxes">    boxes = [set() for _ in range(9)]</span><span class="code-line" data-source-key="row">    for r in range(9):</span><span class="code-line" data-source-key="read">        for c, digit in enumerate(board[r]):</span><span class="code-line" data-source-key="empty">            if digit == 0:</span><span class="code-line" data-source-key="skip">                continue</span><span class="code-line" data-source-key="index">            box = (r // 3) * 3 + c // 3</span><span class="code-line" data-source-key="rowCheck">            if digit in rows[r]:</span><span class="code-line" data-source-key="rowFail">                return False</span><span class="code-line" data-source-key="colCheck">            if digit in cols[c]:</span><span class="code-line" data-source-key="colFail">                return False</span><span class="code-line" data-source-key="boxCheck">            if digit in boxes[box]:</span><span class="code-line" data-source-key="boxFail">                return False</span><span class="code-line" data-source-key="rowAdd">            rows[r].add(digit)</span><span class="code-line" data-source-key="colAdd">            cols[c].add(digit)</span><span class="code-line" data-source-key="boxAdd">            boxes[box].add(digit)</span><span class="code-line" data-source-key="done">    return True</span></code></pre>
+    </section>
+  </div>
+  <section class="section trace-reading">
+    <h2>解题思路</h2>
+    <p>每个数字同时属于一行、一列和一个宫。分别记录三个区域内已经出现过的数字。先在三处检查，再把新数字写入集合，避免和自己冲突。</p>
+    <p>宫从左到右、从上到下编号为 0 到 8。<code>r // 3</code> 表示上方有几整排宫，每排有 3 个。加上 <code>c // 3</code> 得到这一格的宫编号。</p>
+    <p>空格可以重复出现，所以遇到 0 直接跳过。扫描完没有冲突就返回 True，这只说明目前的数字合法，不能保证有解。</p>
+    <h3>复杂度</h3>
+    <p>9 × 9 棋盘最多访问 81 格，集合的数量和容量都有固定上限。时间和额外空间均为 O(1)。</p>
+  </section>
+  <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../set-matrix-zeroes/">Set Matrix Zeroes</a> <a href="../sudoku-solver/">Sudoku Solver</a> <a href="../">返回目录</a></nav>
+</main>
+<script src="../assets/core.js"></script>
+<script>
+(() => {
+  'use strict';
+  const root = document.querySelector('[data-learning-layout]');
+  const scene = root.querySelector('.trace-scene');
+  const lines = new Map([...root.querySelectorAll('[data-source-key]')].map(
+    span => [span.dataset.sourceKey, span.textContent.trim()]));
+  const board = Array.from({length: 9}, () => Array(9).fill(0));
+  board[0][0] = 5;
+  board[1][1] = 5;
+  const table = document.createElement('table');
+  table.className = 'sudoku';
+  table.setAttribute('aria-label', '数独棋盘，空白表示 0，行列从 0 开始');
+  const heading = table.insertRow();
+  function label(row, text, scope) {
+    const th = document.createElement('th');
+    th.textContent = text;
+    th.scope = scope;
+    row.append(th);
+  }
+  label(heading, '', 'col');
+  board.forEach((_, c) => label(heading, c, 'col'));
+  const cells = board.map((values, r) => {
+    const row = table.insertRow();
+    label(row, r, 'row');
+    return values.map(value => {
+      const cell = row.insertCell();
+      const span = document.createElement('span');
+      span.textContent = value || '';
+      cell.append(span);
+      return cell;
+    });
+  });
+  const records = document.createElement('dl');
+  records.className = 'records';
+  scene.append(table, records);
+
+  const frames = [];
+  // One record in each set after processing the first 5. Empty cells add nothing.
+  function step(key, r, c, writes, group, note) {
+    frames.push({sourceKeys: [key], state: {r, c, writes, group}, note});
+  }
+  step('rows', null, null, 0, null, '建立九个独立的行集合，每行单独记住已经见过的数字。');
+  step('cols', null, null, 0, null, '再建立九个列集合。行号和列号相同也属于两个不同的约束。');
+  step('boxes', null, null, 0, null, '每个九宫格也各有一个集合。现在三组记录都是空的。');
+  step('read', 0, 0, 0, null, '从左上角开始，读到数字 5。');
+  step('index', 0, 0, 0, 2, '行列下标都为 0，所以九宫格编号是 0 × 3 + 0 = 0。');
+  step('rowCheck', 0, 0, 0, 0, '第 0 行还没有 5。');
+  step('colCheck', 0, 0, 0, 1, '第 0 列也没有 5。');
+  step('boxCheck', 0, 0, 0, 2, '左上宫还没有 5，三项检查全部通过。');
+  step('rowAdd', 0, 0, 1, 0, '把 5 写入 rows[0]。同一行之后再遇到 5 就会冲突。');
+  step('colAdd', 0, 0, 2, 1, '把 5 写入 cols[0]，记住它出现过的列。');
+  step('boxAdd', 0, 0, 3, 2, '把 5 写入 boxes[0]，该宫里的其他格子不能再填 5。');
+  step('read', 0, 1, 3, null, '下一格的值为 0，表示这里还没有填入数字。');
+  step('skip', 0, 1, 3, null, '跳过这个空格。后面直到 (1, 0) 也都是空格，记录保持不变。');
+  step('read', 1, 1, 3, null, '来到 (1, 1)，读到另一个 5。');
+  step('index', 1, 1, 3, 2, '1 // 3 为 0，所以这里也属于左上角的 0 号宫。');
+  step('rowCheck', 1, 1, 3, 0, '第 1 行的记录为空，上一行的 5 不影响这一行。');
+  step('colCheck', 1, 1, 3, 1, '第 1 列的记录也为空。');
+  step('boxCheck', 1, 1, 3, 2, 'boxes[0] 已经有来自 (0, 0) 的 5。行和列都不同，九宫格却相同。');
+  step('boxFail', 1, 1, 3, 2, '同一个宫内出现两个 5，返回 False。第二个 5 不会写入任何集合。');
+
+  const trace = AlgorithmVisualCore.createTrace({
+    root,
+    cloneState: state => state,
+    formatStepOption: (frame, i) => (i + 1) + '. ' + lines.get(frame.sourceKeys[0]),
+    onRender({state, frame}) {
+      const {r, c, writes, group} = state;
+      const key = frame.sourceKeys[0];
+      const box = (row, col) => Math.floor(row / 3) * 3 + Math.floor(col / 3);
+      const conflict = r === 1 && (key === 'boxCheck' || key === 'boxFail');
+      cells.forEach((row, y) => row.forEach((cell, x) => {
+        const checking = [r === y, c === x, box(y, x) === box(r, c)];
+        cell.classList.toggle('checking', Boolean(checking[group]));
+        cell.classList.toggle('active', r === y && c === x);
+        cell.classList.toggle('duplicate', conflict && y === 0 && x === 0);
+      }));
+      records.replaceChildren();
+      const initialized = key === 'rows' ? 1 : key === 'cols' ? 2 : 3;
+      const showBox = r !== null && board[r][c] && key !== 'read';
+      const indices = [r, c, showBox ? box(r, c) : null];
+      ['rows', 'cols', 'boxes'].forEach((name, i) => {
+        const title = document.createElement('dt');
+        const value = document.createElement('dd');
+        const index = indices[i];
+        title.textContent = index === null ? name : name + '[' + index + ']';
+        if (index !== null) value.textContent = writes > i && index === 0 ? '{5}' : '∅';
+        else value.textContent = i >= initialized ? '尚未建立' : r === null ? '9 个空集' : '未查询';
+        value.classList.toggle('is-current', i === group);
+        records.append(title, value);
+      });
+      root.querySelector('.operation code').textContent = lines.get(key);
+      root.querySelector('.operation p').textContent = frame.note;
+    }
+  });
+  trace.setFrames(frames);
+})();
+</script>
+</body>
+</html>

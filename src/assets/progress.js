@@ -61,6 +61,9 @@
   // Lesson pages: <base>/<slug>/ with a step workspace or a design lesson.
   function lessonSlug() {
     if (document.body.classList.contains('catalog-page')) return null;
+    // Alternate implementation pages count toward one question in a reading list.
+    const listSlug = document.querySelector('nav[data-list-slug]')?.dataset.listSlug;
+    if (listSlug) return listSlug;
     const parts = location.pathname.split('/').filter(Boolean);
     const last = parts.at(-1) === 'index.html' ? parts.at(-2) : parts.at(-1);
     return last && /^[a-z0-9-]+$/.test(last) ? last : null;
