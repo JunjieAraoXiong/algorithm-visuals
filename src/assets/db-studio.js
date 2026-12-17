@@ -150,7 +150,7 @@
   }
 
   // Decorate text nodes only, preserving indentation spans and source keys.
-  const tokens = /(#.*$|"""[^"]*"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:class|def|return|if|else|elif|in|not|and|or|for|from|import|as|yield|break|continue|while|raise|is|pass|None|True|False|define|declare|call|store|load|br|icmp|ret|alloca|label|i32|ptr)\b|\b\d+\b|\b[A-Za-z_]\w*(?=\())/g;
+  const tokens = /(#.*$|"""[^"]*"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:class|def|return|if|else|elif|in|not|and|or|for|from|import|as|yield|break|continue|while|raise|is|pass|None|True|False|with|lambda|try|except|finally|del|assert|global|nonlocal)\b|\b\d+\b|\b[A-Za-z_]\w*(?=\())/g;
   for (const line of lines) {
     for (const node of [...line.childNodes]) {
       if (node.nodeType !== Node.TEXT_NODE) continue;
