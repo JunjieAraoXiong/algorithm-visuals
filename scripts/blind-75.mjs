@@ -12,7 +12,7 @@ export function readingLists(blind, byte, databricks, questions, escape) {
       url: item => 'https://bytebytego.com/exercises/coding-patterns/' + item.exercise
     },
     {
-      key: 'databricks', path: 'databricks', title: 'Databricks 27', size: 27, groups: databricks,
+      key: 'databricks', path: 'databricks', title: 'Databricks 26', size: 26, groups: databricks,
       url: item => item.source
     }
   ];

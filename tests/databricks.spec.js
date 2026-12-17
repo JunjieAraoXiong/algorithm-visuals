@@ -3,7 +3,7 @@ const lessons = require('../src/databricks.json').flatMap(group => group.items);
 
 test('Databricks follows the study order, including the shared TimeMap lesson', async ({page}) => {
   await page.goto('/');
-  await page.getByRole('link', {name: 'Databricks 27', exact: true}).click();
+  await page.getByRole('link', {name: 'Databricks 26', exact: true}).click();
   const entries = page.locator('[data-blind-id]');
   expect(await entries.evaluateAll(links => links.map(link => link.dataset.slug))).toEqual([
     'lazy-array', 'modified-tic-tac-toe', 'hit-counter', 'mock-hashmap', 'rle-iterator',
@@ -12,22 +12,21 @@ test('Databricks follows the study order, including the shared TimeMap lesson', 
     'string-interval-deletion', 'dependencies', 'file-directory', 'group-connection',
     'falling-block', 'server-failover', 'top-k-values-per-key', 'minimum-knight-moves',
     'largest-square-and-rectangle', 'max-area-of-island', 'time-based-key-value-store',
-    'ip-range-to-cidr', 'llvm-integer-division'
+    'ip-range-to-cidr'
   ]);
   await page.getByRole('button', {name: '速读模式'}).click();
   await expect(page.locator('.recap:visible')).toHaveText(lessons.map(lesson => lesson.recap));
   await entries.nth(24).locator('.recap').click();
-  await expect(page.locator('.blind-nav .reading-position')).toHaveText('25 / 27');
+  await expect(page.locator('.blind-nav .reading-position')).toHaveText('25 / 26');
   await page.locator('.blind-nav [rel=next]').click();
-  await page.locator('.blind-nav [rel=next]').click();
-  await expect(page.locator('[data-code-panel] h2')).toHaveText('完整 LLVM IR 代码');
+  await expect(page.locator('h1')).toContainText('IP Range');
   await page.locator('[data-finish]').click();
-  await expect(page).toHaveURL(/databricks\/\?view=read#q-llvm-integer-division$/);
-  await expect(page.locator('[data-resume]')).toContainText('27');
+  await expect(page).toHaveURL(/databricks\/\?view=read#q-ip-range-to-cidr$/);
+  await expect(page.locator('[data-resume]')).toContainText('26');
   await page.locator('[data-other="bytebytego"]').click();
   await expect(page.locator('[data-quick]')).toHaveAttribute('aria-pressed','true');
   await page.locator('[data-other="databricks"]').click();
-  await expect(page.locator('[data-resume]')).toContainText('27');
+  await expect(page.locator('[data-resume]')).toContainText('26');
 });
 
 test('a topic search keeps the two matching lessons and independent step controls', async ({page}) => {
@@ -66,7 +65,7 @@ test('every coding question opens with an example, an interactive trace and comp
     await expect(page.locator('.db-step-heading strong')).toHaveText(/\S/);
     await page.getByRole('button', {name: /返回原步/}).click();
     await expect(progress).toHaveValue('0');
-    await expect(page.locator('[data-code-panel] h2')).toHaveText(/完整 (Python|LLVM IR) 代码/);
+    await expect(page.locator('[data-code-panel] h2')).toHaveText('完整 Python 代码');
     await expect(page.locator('[data-code-scroll] [aria-current=step]').first()).toBeVisible();
     const next = page.locator('.blind-nav [rel=next]');
     if (lessons[index+1]) await expect(next).toHaveAttribute('href', '../' + lessons[index+1].slug + '/?list=databricks');

@@ -28,9 +28,9 @@ Source folders are ordered for repository browsing. The build keeps the public U
 
 [Read ByteByteGo 101](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/) or [read the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/bytebytego/?view=read). The first 15 chapters follow the study sequence in `src/bytebytego.json`. The last four use the order of [Coding Interview Patterns](https://bytebytego.com/exercises/coding-patterns). Both lists use the same completion and review marks for shared lessons, with separate reading positions.
 
-### Databricks 27
+### Databricks 26
 
-[Read the 27 coding questions](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/) or [review the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/?view=read). The sequence in `src/databricks.json` combines interview reports and related practice versions across roles. Question 25 shares the existing Time Based Key-Value Store lesson. The integer division lesson uses LLVM IR.
+[Read the 26 coding questions](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/) or [review the summaries](https://junjiearaoxiong.github.io/algorithm-visuals/databricks/?view=read). The sequence in `src/databricks.json` combines interview reports and related practice versions across roles. Question 25 shares the existing Time Based Key-Value Store lesson.
 
 ### Company question sets
 
@@ -320,7 +320,6 @@ Company tags (`"kind": "company"` under `tags` in `src/questions.json`) drive th
 - [Largest Square and Rectangle / 最大全 1 正方形与矩形](https://junjiearaoxiong.github.io/algorithm-visuals/largest-square-and-rectangle/)
 - [Max Area of Island / 最大岛屿面积](https://junjiearaoxiong.github.io/algorithm-visuals/max-area-of-island/)
 - [IP Range to CIDR Blocks / 连续地址的最少前缀块](https://junjiearaoxiong.github.io/algorithm-visuals/ip-range-to-cidr/)
-- [LLVM · Integer Division / 用 LLVM IR 实现整数除法](https://junjiearaoxiong.github.io/algorithm-visuals/llvm-integer-division/)
 
 ## System Design
 

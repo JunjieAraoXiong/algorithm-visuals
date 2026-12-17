@@ -208,42 +208,9 @@
     text(258,232,status,'bold',18);
   }
 
-  function division({text,rect,line,arrow}, {rows},i) {
-    const [a,b]=rows[1][1], [rem,old,flag]=rows[3][1];
-    text(15,20,'可写内存','bold',18,'start');
-    text(363,20,'本轮寄存器','bold',18,'start');
-    ['%rest','%count'].forEach((key,j)=>{
-      const y=52+j*73, changed=rows[1][2].includes(j);
-      const source=changed&&[6,10,14].includes(i) ? 'warm' : changed?'active':'plain';
-      rect(16,y,147,53,source);
-      text(28,y+26,key,'mono',16,'start');
-      text(138,y+26,rows[1][1][j],'mono bold',23);
-      const val=j?old:rem;
-      rect(350,y,151,53,val==='·'?'ghost':'cool');
-      text(363,y+26,j?'%old':'%rem','mono',16,'start');
-      text(473,y+26,val,'mono bold',23);
-      if(val==='·')return;
-      if(changed && i!==16) {
-        arrow(339,y+33,174,y+33,'active');
-        text(256,y+14,j?'加 1 写回':'减 4 写回','active bold',16);
-      } else {
-        arrow(174,y+33,339,y+33,'cool');
-        text(256,y+14,'load','cool mono',16);
-      }
-    });
-    line(15,196,502,196);
-    if (i===17) {
-      text(260,227,'printf 输出  '+rows[4][1][0],'bold active',23);
-    } else if(flag==='·') {
-      text(258,226,'被除数 12        除数 4','bold',18);
-    } else {
-      text(15,226,rem+' ≥ 4  →  '+flag,'mono bold',18,'start');
-      text(498,226,i===5||i===9||i===13?'等待商加一':b+' × 4 + '+a+' = 12','active bold',18,'end');
-    }
-  }
   Object.assign(window.DBScenes, {
     cidr: rules, 'file-directory': files, 'falling-block': block,
     'largest-square-and-rectangle': areas, 'max-area-of-island': island,
-    'ip-range-to-cidr': addresses, 'llvm-integer-division': division
+    'ip-range-to-cidr': addresses
   });
 })();
