@@ -8,39 +8,87 @@
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
   <style>
-    body[data-db-lesson] .av-workbench .av-options { row-gap: var(--space-2xs); }
-    .cidr-path { display: flex; gap: 0 1em; flex-wrap: wrap; margin-top: .4em; font-size: .92em; }
-    .problem [data-db-case-link] { color: var(--db-green); text-underline-offset: .24em; white-space: nowrap; }
-    .problem .cidr-path [aria-current] { color: var(--color-ink); text-decoration: none; font-weight: 600; }
-    @media (max-width: 950px) { .cidr-path { gap: 0 .6em; font-size: 12px; } }
+    #cidr-pair {
+      margin-block: var(--space-xl) var(--space-lg);
+      border-top: 1px solid var(--color-rule);
+      padding-top: var(--space-lg);
+      scroll-margin-top: var(--space-sm);
+    }
+    .cidr-heading, .cidr-jump, .cidr-label {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-xs); min-width: 0;
+    }
+    .cidr-heading { flex-wrap: wrap; margin-bottom: var(--space-md); }
+    .cidr-heading h2 { margin: 0; font: 500 21px/1.4 var(--font-body); }
+    .cidr-heading label, .cidr-jump label {
+      display: flex; gap: var(--space-xs); align-items: center; min-width: 0;
+      color: var(--color-muted); font: 13px/1.5 var(--font-body); white-space: nowrap;
+    }
+    #cidr-pair :is(select, .cidr-jump button) {
+      min-width: 0; min-height: 31px; padding: 3px var(--space-xs);
+      color: var(--color-ink); background: var(--color-paper);
+      border: 1px solid var(--color-field-edge); border-radius: var(--radius-card);
+      font: 13px/1.5 var(--font-body); cursor: pointer;
+    }
+    .cidr-pair-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+      grid-template-rows: repeat(6, auto) minmax(150px, 1fr);
+      height: clamp(580px, 100svh - 102px, 890px);
+      column-gap: var(--space-xl); row-gap: var(--space-xs); position: relative;
+    }
+    .cidr-pair-grid::after {
+      content: ""; position: absolute; left: 50%; inset-block: 0;
+      border-left: 1px solid var(--color-rule);
+    }
+    .cidr-side { min-width: 0; display: grid; grid-row: span 7; grid-template-rows: subgrid; }
+    .cidr-side h3 { margin: 0; font: 600 17px/1.5 var(--font-body); }
+    .cidr-side h3 span { font: 14px var(--font-outlier); color: var(--db-green); margin-right: .7em; }
+    .cidr-answer {
+      display: grid; grid-template-columns: auto 1fr; gap: var(--space-xs);
+      margin: 0; font: 13px/1.55 var(--font-body); color: var(--color-muted);
+    }
+    .cidr-answer samp { color: var(--db-green); font: 600 14px/1.45 var(--font-outlier); overflow-wrap: anywhere; }
+    .cidr-picture { align-self: center; }
+    .cidr-picture .db-drawing { max-width: 570px; }
+    .cidr-side .operation {
+      background: var(--db-sheet); color: var(--color-ink);
+      margin: 0; padding: var(--space-sm); border-color: var(--reader-rule);
+      min-height: 126px; font: 14px/1.6 var(--font-body);
+    }
+    .cidr-label { margin-bottom: var(--space-2xs); color: var(--db-green); }
+    .cidr-label small { color: var(--color-muted); white-space: nowrap; }
+    .cidr-side .operation p { margin: var(--space-2xs) 0 0; }
+    #cidr-pair .av-transport { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-xs); }
+    #cidr-pair .av-transport button { min-height: 37px; }
+    .cidr-jump label { flex: 1; }
+    .cidr-jump select { flex: 1; }
+    .cidr-jump button { white-space: nowrap; }
+    .cidr-side .av-helper-code { display: flex; flex-direction: column; border-radius: 6px; }
+    .cidr-side [data-code-scroll] { flex: 1; height: 0; min-height: 0; }
+    .cidr-side .code-line:empty { height: .75em; }
+    .cidr-side .code-line:empty::before { visibility: hidden; }
+    @media (max-width: 1000px), (max-height: 840px) {
+      #cidr-pair { padding-top: var(--space-sm); }
+      .cidr-heading { margin-bottom: var(--space-sm); }
+      .cidr-heading h2 { font-size: 18px; }
+      .cidr-pair-grid { column-gap: var(--space-lg); row-gap: 6px; height: clamp(580px, 100svh - 81px, 790px); }
+      .cidr-side h3 { font-size: 15px; }
+      .cidr-side .operation { font-size: 13px; min-height: 122px; padding: var(--space-xs); }
+      .cidr-side .operation code { font-size: 12px; }
+      .cidr-answer samp { font-size: 12px; }
+      #cidr-pair .av-transport button { min-height: 32px; }
+      .cidr-side .db-drawing { max-width: clamp(356px, 100svh - 320px, 500px); }
+    }
   </style>
 </head>
 <body data-focus-step="8" data-db-lesson="ip-range-to-cidr">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
   <header class="heading"><h1>IP Range to CIDR Blocks <span lang="zh-CN">连续地址的最少前缀块</span></h1></header>
-  <p class="problem">
-    <span data-cidr-prompt="original">从给定 IPv4 地址起，用最少的 CIDR 块恰好覆盖 n 个连续地址。n 为正，范围不越界。</span>
-    <span data-cidr-prompt="decode" hidden>给定块内的 IPv4 地址和前缀，求这个块的首尾地址。再用<a href="?case=aligned#step=0" data-db-case-link="aligned">这两个端点还原 CIDR</a>。</span>
-    <span data-cidr-prompt="range" hidden>给定起止 IP，两端都算。先求地址数 n，再用最少的 CIDR 块恰好覆盖整个区间。</span>
-    <span class="cidr-path" role="navigation" aria-label="转换方向">
-      <a href="?case=original#step=0" data-db-case-link="original">原题 · 起点和数量</a>
-      <a href="?case=decode#step=0" data-db-case-link="decode">① CIDR → 起止 IP</a>
-      <a href="?case=range#step=0" data-db-case-link="range">② 起止 IP → CIDR</a>
-    </span>
-  </p>
-  <div class="example-io"><div><span>示例输入</span><samp data-example-in>起点 192.0.2.6，n = 11</samp></div><div><span>预期输出</span><samp data-example-out>192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32</samp></div></div>
+  <p class="problem">从给定 IPv4 地址起，用最少的 CIDR 块恰好覆盖 n 个连续地址。n 为正，范围不越界。前缀 /p 固定高 p 位。</p>
+  <div class="example-io"><div><span>示例输入</span><samp>起点 192.0.2.6，n = 11</samp></div><div><span>预期输出</span><samp>192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="连续地址的最少前缀块逐步执行">
-      <label class="settings">示例
-        <select data-db-case aria-label="CIDR 转换示例">
-          <option value="original" data-focus="8" data-in="起点 192.0.2.6，n = 11" data-out="192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32">原题 · 从 .6 起取 11 个</option>
-          <option value="decode" data-focus="7" data-in="255.0.0.11/29" data-out="255.0.0.8 – 255.0.0.15">① 清除主机位 · .11/29</option>
-          <option value="aligned">② 对齐 · .8 到 .15</option>
-          <option value="range">② 未对齐 · .62 到 .69</option>
-          <option value="ten">② 两端各多一个 · .7 到 .16</option>
-        </select>
-      </label>
       <div class="controls">
         <button type="button" data-action="previous">← 上一步</button>
         <output data-count></output>
@@ -57,14 +105,56 @@
   </div>
   <template data-db-code="decode"><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="def">def cidrToRange(cidr):</span><span class="code-line" data-source-key="split">    ip, prefix_text = cidr.split(&quot;/&quot;)</span><span class="code-line" data-source-key="address">    address = int(IPv4Address(ip))</span><span class="code-line" data-source-key="prefix">    prefix = int(prefix_text)</span><span class="code-line" data-source-key="host">    host_bits = 32 - prefix</span><span class="code-line" data-source-key="size">    size = 1 &lt;&lt; host_bits</span><span class="code-line" data-source-key="network">    start = (address &gt;&gt; host_bits) &lt;&lt; host_bits</span><span class="code-line" data-source-key="last">    end = start + size - 1</span><span class="code-line" data-source-key="return">    return str(IPv4Address(start)), str(IPv4Address(end))</span></template>
   <template data-db-code="range"><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="range">def rangeToCIDR(start_ip, end_ip):</span><span class="code-line" data-source-key="first">    start = int(IPv4Address(start_ip))</span><span class="code-line" data-source-key="last">    end = int(IPv4Address(end_ip))</span><span class="code-line" data-source-key="count">    n = end - start + 1</span><span class="code-line" data-source-key="call">    return cover(start_ip, n)</span><span class="code-line" data-source-key="gap"></span></template>
+  <section id="cidr-pair" aria-labelledby="cidr-title">
+    <div class="cidr-heading">
+      <h2 id="cidr-title">CIDR 与起止 IP 的双向转换</h2>
+      <label>右图输入
+        <select id="cidr-example">
+          <option value="aligned">左图的结果 · .8 到 .15</option>
+          <option value="range">同样 8 个地址 · .62 到 .69</option>
+          <option value="ten">两端各扩一个 · .7 到 .16</option>
+        </select>
+      </label>
+    </div>
+    <div class="cidr-pair-grid">
+      <article class="cidr-side" id="cidr-decode" data-learning-layout aria-labelledby="decode-title">
+        <h3 id="decode-title"><span>Part 1</span>CIDR → 起止 IP</h3>
+        <p class="cidr-answer">输出范围 <samp>255.0.0.8 – 255.0.0.15</samp></p>
+      </article>
+      <article class="cidr-side" id="cidr-encode" data-learning-layout aria-labelledby="encode-title">
+        <h3 id="encode-title"><span>Part 2</span>起止 IP → CIDR</h3>
+        <p class="cidr-answer">最少分块 <samp></samp></p>
+      </article>
+    </div>
+  </section>
+  <template id="cidr-walkthrough">
+    <div class="cidr-picture" tabindex="0" role="group"></div>
+    <div class="operation" aria-live="polite" aria-atomic="true">
+      <div class="cidr-label"><strong></strong><small></small></div>
+      <code></code><p></p>
+    </div>
+    <div class="av-transport">
+      <button type="button" data-action="previous">← 上一步</button>
+      <output data-count></output>
+      <button type="button" data-action="next">下一步 →</button>
+    </div>
+    <div class="cidr-jump">
+      <label>跳到步骤 <select data-step-select></select></label>
+      <button type="button" data-auto>自动播放</button>
+    </div>
+    <div class="av-helper-code">
+      <h3>完整 Python 代码</h3>
+      <pre data-code-scroll tabindex="0"><code></code></pre>
+    </div>
+  </template>
   <section class="section trace-reading">
     <h2>同样是 8 个地址，为什么块数不同？</h2>
-    <p>一个大小为 8 的块必须从 8 的倍数开始。<a href="?case=aligned#step=0" data-db-case-link="aligned">.8 到 .15</a> 正好是一块。<a href="?case=range#step=0" data-db-case-link="range">.62 到 .69</a> 跨过了 .64 这条边界，需要拆成 2、4、2 个地址。</p>
-    <h3>① 给定 CIDR，先找它的边界</h3>
-    <p><a href="?case=decode#step=0" data-db-case-link="decode">255.0.0.11/29</a> 的前 29 位固定，后 3 位可以变化。把末尾的 <code>011</code> 清成 <code>000</code> 就得到起点 .8，填成 <code>111</code> 就得到终点 .15。保留两个端点，才能还原这个块。</p>
-    <h3>② 给定两个端点，先求数量</h3>
-    <p>两端都算在内。<code>end - start</code> 数的是间隔，补上起点才是地址数。即使起点和终点相同，也有 1 个地址，对应 /32。先转成整数再相减，跨过 .255 时也能正确计数。</p>
-    <p>得到 <code>n</code> 后，调用原题的 <code>cover(start_ip, n)</code>。如果把 .8 到 .15 的两端各扩一个地址，<a href="?case=ten#step=0" data-db-case-link="ten">.7 到 .16</a> 就需要在原来的 /29 两边各加一个 /32。</p>
+    <p>左图的 .11 位于一个 /29 块内。把末尾的 <code>011</code> 清成 <code>000</code> 得到 .8，填成 <code>111</code> 得到 .15。反向转换时，.8 是 8 的倍数，整个范围正好用一个 /29 表示。</p>
+    <h3>起点决定能否合成一块</h3>
+    <p>.62 到 .69 也有 8 个地址，却跨过了 .64 这条边界。包含 .62 的 /29 从 .56 开始，包含 .69 的 /29 到 .71 结束。为了不多覆盖，只能把范围拆成 2、4、2 个地址。</p>
+    <h3>两个端点都算在内</h3>
+    <p><code>end - start</code> 数的是间隔，补上起点才是地址数。即使两端相同，也有 1 个地址，对应 /32。先转成整数再相减，跨过 .255 时也能正确计数。</p>
+    <p>把 .8 到 .15 两端各扩一个地址，就得到 .7 到 .16。调用原题的 <code>cover(start_ip, n)</code>，会在原来的 /29 两边各加一个 /32。</p>
   </section>
   <section id="reasoning" class="section trace-reading">
     <h2>起点和长度都要满足</h2>
@@ -106,14 +196,6 @@
     rangeCode.append(line.cloneNode(true));
   }
 
-  function addTrace(name, program, frames) {
-    const script = document.createElement('script');
-    script.type = 'application/json';
-    Object.assign(script.dataset, {traceFrames: '', case: name, code: program});
-    script.textContent = JSON.stringify(frames);
-    document.body.append(script);
-  }
-
   const binary = v => v.toString(2).padStart(8, '0');
   const asInt = ip => ip.split('.').reduce((value, part) => value * 256 + Number(part), 0);
   const decode = [
@@ -127,12 +209,12 @@
     ['last', '算出包含在内的终点', '起点 .8 已经算第一个地址，再走 7 次到 .15。此时末尾 3 位都是 1。', '末段  8 + 8 − 1 = 15'],
     ['return', '返回首尾两个 IP', '两端都包含在内。反过来用 .8 到 .15 做输入，就能得到标准网络地址 255.0.0.8/29。', '255.0.0.8  →  255.0.0.15']
   ];
-  addTrace('decode', 'decode', decode.map(([phase, stepLabel, note, result]) => ({
-    line: phase === 'shift' ? 'network' : phase, stepLabel, note, result, kind: 'decode',
+  const decodeFrames = decode.map(([phase, stepLabel, note, result]) => ({
+    line: phase === 'shift' ? 'network' : phase, stepLabel, note, result,
     rows: [['末段', ['00001011']], ['计算结果', [result]]],
     divided: !['split', 'address'].includes(phase), shifted: phase === 'shift',
     hasStart: ['network', 'last', 'return'].includes(phase), hasEnd: ['last', 'return'].includes(phase)
-  })));
+  }));
 
   function drawDecode({text, rect, line}, f) {
     text(12, 18, '255.0.0.11/29', 'mono bold', 19, 'start');
@@ -161,8 +243,7 @@
 
   // Each range example fits in a single last-octet strip. Calculate the two
   // bounds on the full unsigned address, even for high first octets.
-  function rangeCase(name, base, first, last) {
-    const option = document.querySelector('option[value="' + name + '"]');
+  function rangeCase(base, first, last) {
     const from = base + first, to = base + last;
     const lo = asInt(from), hi = asInt(to);
     const frames = [], blocks = [];
@@ -174,7 +255,7 @@
       for (const key of ['aligned', 'budget', 'size', 'prefix']) {
         if (state[key] != null) rows.push([key, [state[key]]]);
       }
-      frames.push({kind: 'range', line, stepLabel, note, rows, first, last, base, start, n,
+      frames.push({line, stepLabel, note, rows, first, last, base, start, n,
         blocks: blocks.slice(), ...state});
     };
     push('first', '起点转成整数', '先把 ' + from + ' 转为整数。图中每格代表一个地址，格内只写最后一段。', {caption: 'start = ' + lo});
@@ -209,14 +290,8 @@
     }
     push('finish', '检查完整覆盖', blocks.length === 1 ? '起点是 8 的倍数，长度正好是 8。这个区间只需一个 /29。' :
       '每块都从上一块之后的第一个地址开始。两端都包含在内，块之间没有重叠或空隙。');
-    option.dataset.in = from + ' – ' + to;
-    option.dataset.out = blocks.map(block => block.cidr).join(', ');
-    option.dataset.focus = frames.findIndex(f => f.line === 'size') + 1;
-    addTrace(name, 'range', frames);
+    return {frames, result: blocks.map(block => block.cidr).join(', ')};
   }
-  rangeCase('aligned', '255.0.0.', 8, 15);
-  rangeCase('range', '117.145.102.', 62, 69);
-  rangeCase('ten', '255.0.0.', 7, 16);
 
   function drawRange({text, rect, path, line, arrow}, f) {
     const {first, last, start, blocks, line: key} = f;
@@ -286,21 +361,100 @@
     }
   }
 
-  const slug = document.body.dataset.dbLesson;
-  const drawOriginal = window.DBScenes[slug];
-  window.DBScenes[slug] = (draw, frame, step, frames) => {
-    const mode = frame.kind || 'original';
-    for (const prompt of document.querySelectorAll('[data-cidr-prompt]')) {
-      prompt.hidden = prompt.dataset.cidrPrompt !== mode;
+  // Each diagram has its own trace. Only the original workbench owns #step.
+  const left = document.querySelector('#cidr-decode');
+  const right = document.querySelector('#cidr-encode');
+  const picker = document.querySelector('#cidr-example');
+  const template = document.querySelector('#cidr-walkthrough');
+
+  function mountSide(root, program, paint) {
+    root.append(template.content.cloneNode(true));
+    const source = document.querySelector('template[data-db-code="' + program + '"]');
+    root.querySelector('pre code').append(source.content.cloneNode(true));
+    const title = root.querySelector('h3').textContent;
+    const scene = root.querySelector('.cidr-picture');
+    const note = root.querySelector('.operation');
+    const play = root.querySelector('[data-auto]');
+    const lines = new Map([...root.querySelectorAll('.code-line')].map((line, i) =>
+      [line.dataset.sourceKey, {number: i + 1, expression: line.textContent.trim()}]));
+    scene.setAttribute('aria-label', title + ' 逐步演示');
+    root.querySelector('pre').setAttribute('aria-label', title + ' 的 Python 代码');
+    let timer;
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+      play.textContent = '自动播放';
     }
-    for (const link of document.querySelectorAll('.cidr-path a')) {
-      if (link.dataset.dbCaseLink === mode) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
+    const trace = window.AlgorithmVisualCore.createTrace({
+      root, cloneState: state => state,
+      rememberStep: false, syncStepHash: false, copyLinkLabel: '',
+      getFrameSourceKeys: frame => [frame.line],
+      formatStepOption: (frame, i) => (i + 1) + '. ' + frame.stepLabel,
+      onRender({frame, step, frames}) {
+        const {number, expression} = lines.get(frame.line);
+        const description = frame.rows.map(([key, values]) => key + '，' + values.join('、')).join('。');
+        const draw = window.createDBDrawing(frame.stepLabel, frame.note + ' ' + description);
+        paint(draw, frame);
+        // The drawing helper normally creates only one SVG per page.
+        // Scope its title, description and arrowheads to this diagram.
+        const prefix = root.id + '-';
+        for (const node of draw.svg.querySelectorAll('[id]')) node.id = prefix + node.id;
+        for (const arrow of draw.svg.querySelectorAll('[marker-end]')) {
+          arrow.setAttribute('marker-end', arrow.getAttribute('marker-end').replace('#', '#' + prefix));
+        }
+        draw.svg.setAttribute('aria-labelledby', prefix + 'db-scene-title ' + prefix + 'db-scene-desc');
+        scene.replaceChildren(draw.svg);
+        note.querySelector('strong').textContent = frame.stepLabel;
+        note.querySelector('small').textContent = '第 ' + number + ' 行';
+        note.querySelector('code').textContent = expression;
+        note.querySelector('p').textContent = frame.note;
+        if (timer && step === frames.length - 1) stop();
+      }
+    });
+    play.addEventListener('click', () => {
+      if (timer) return stop();
+      if (trace.step === trace.frames.length - 1) trace.showStep(0);
+      play.textContent = '暂停播放';
+      timer = setInterval(() => trace.showStep(trace.step + 1), 3400);
+    });
+    for (const event of ['click', 'keydown', 'change']) {
+      root.addEventListener(event, e => { if (timer && e.target !== play) stop(); }, true);
     }
-    if (frame.kind === 'decode') drawDecode(draw, frame);
-    else if (frame.kind === 'range') drawRange(draw, frame);
-    else drawOriginal(draw, frame, step, frames);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    return (frames, initialStep = 0) => {
+      stop();
+      trace.setFrames(frames, {initialStep});
+    };
+  }
+
+  const showLeft = mountSide(left, 'decode', drawDecode);
+  const showRight = mountSide(right, 'range', drawRange);
+  const examples = {
+    aligned: ['255.0.0.', 8, 15],
+    range: ['117.145.102.', 62, 69],
+    ten: ['255.0.0.', 7, 16]
   };
+  function selectRange(initialStep) {
+    const {frames, result} = rangeCase(...examples[picker.value]);
+    right.querySelector('samp').textContent = result;
+    showRight(frames, initialStep);
+  }
+
+  // Existing links to single-case views now open the pair at the same step.
+  const url = new URL(location.href);
+  const saved = url.searchParams.get('case');
+  const savedStep = Number(new URLSearchParams(url.hash.slice(1)).get('step'));
+  const isRange = Object.hasOwn(examples, saved);
+  if (isRange) picker.value = saved;
+  showLeft(decodeFrames, saved === 'decode' ? savedStep : 0);
+  selectRange(isRange ? savedStep : 0);
+  picker.addEventListener('change', () => selectRange(0));
+  if (isRange || saved === 'decode') {
+    url.searchParams.delete('case');
+    url.hash = 'cidr-pair';
+    history.replaceState(history.state, '', url);
+    window.addEventListener('load', () => document.querySelector('#cidr-pair').scrollIntoView());
+  }
 })();
 </script>
 <script src="../assets/db-studio.js"></script>
