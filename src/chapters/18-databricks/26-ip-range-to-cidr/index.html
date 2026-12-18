@@ -7,15 +7,40 @@
   <link rel="stylesheet" href="../assets/guide.css">
   <link rel="stylesheet" href="../assets/visual.css">
   <link rel="stylesheet" href="../assets/trace-lesson.css">
+  <style>
+    body[data-db-lesson] .av-workbench .av-options { row-gap: var(--space-2xs); }
+    .cidr-path { display: flex; gap: 0 1em; flex-wrap: wrap; margin-top: .4em; font-size: .92em; }
+    .problem [data-db-case-link] { color: var(--db-green); text-underline-offset: .24em; white-space: nowrap; }
+    .problem .cidr-path [aria-current] { color: var(--color-ink); text-decoration: none; font-weight: 600; }
+    @media (max-width: 950px) { .cidr-path { gap: 0 .6em; font-size: 12px; } }
+  </style>
 </head>
 <body data-focus-step="8" data-db-lesson="ip-range-to-cidr">
 <main>
   <nav class="back-nav"><a class="back-link" href="../">← Algo Visual / 返回目录</a></nav>
   <header class="heading"><h1>IP Range to CIDR Blocks <span lang="zh-CN">连续地址的最少前缀块</span></h1></header>
-  <p class="problem">从给定 IPv4 地址起，恰好覆盖 n 个连续地址，返回数量最少的 CIDR 块。n 为正，范围不会越过 IPv4 上界。前缀 /p 固定高 p 位。</p>
-  <div class="example-io"><div><span>示例输入</span><samp>起点 192.0.2.6，n = 11</samp></div><div><span>预期输出</span><samp>192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32</samp></div></div>
+  <p class="problem">
+    <span data-cidr-prompt="original">从给定 IPv4 地址起，用最少的 CIDR 块恰好覆盖 n 个连续地址。n 为正，范围不越界。</span>
+    <span data-cidr-prompt="decode" hidden>给定块内的 IPv4 地址和前缀，求这个块的首尾地址。再用<a href="?case=aligned#step=0" data-db-case-link="aligned">这两个端点还原 CIDR</a>。</span>
+    <span data-cidr-prompt="range" hidden>给定起止 IP，两端都算。先求地址数 n，再用最少的 CIDR 块恰好覆盖整个区间。</span>
+    <span class="cidr-path" role="navigation" aria-label="转换方向">
+      <a href="?case=original#step=0" data-db-case-link="original">原题 · 起点和数量</a>
+      <a href="?case=decode#step=0" data-db-case-link="decode">① CIDR → 起止 IP</a>
+      <a href="?case=range#step=0" data-db-case-link="range">② 起止 IP → CIDR</a>
+    </span>
+  </p>
+  <div class="example-io"><div><span>示例输入</span><samp data-example-in>起点 192.0.2.6，n = 11</samp></div><div><span>预期输出</span><samp data-example-out>192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32</samp></div></div>
   <div class="learning-layout" data-learning-layout>
     <section class="animation-panel" data-animation-panel aria-label="连续地址的最少前缀块逐步执行">
+      <label class="settings">示例
+        <select data-db-case aria-label="CIDR 转换示例">
+          <option value="original" data-focus="8" data-in="起点 192.0.2.6，n = 11" data-out="192.0.2.6/31, 192.0.2.8/29, 192.0.2.16/32">原题 · 从 .6 起取 11 个</option>
+          <option value="decode" data-focus="7" data-in="255.0.0.11/29" data-out="255.0.0.8 – 255.0.0.15">① 清除主机位 · .11/29</option>
+          <option value="aligned">② 对齐 · .8 到 .15</option>
+          <option value="range">② 未对齐 · .62 到 .69</option>
+          <option value="ten">② 两端各多一个 · .7 到 .16</option>
+        </select>
+      </label>
       <div class="controls">
         <button type="button" data-action="previous">← 上一步</button>
         <output data-count></output>
@@ -27,21 +52,32 @@
     </section>
     <section class="code-panel" data-code-panel aria-label="Python 代码">
       <h2>完整 Python 代码</h2>
-      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="def">def cover(ip, n):</span><span class="code-line" data-source-key="start">    start = int(IPv4Address(ip))</span><span class="code-line" data-source-key="init">    blocks = []</span><span class="code-line" data-source-key="loop">    while n:</span><span class="code-line" data-source-key="align">        aligned = (start &amp; -start) or (1 &lt;&lt; 32)</span><span class="code-line" data-source-key="budget">        budget = 1 &lt;&lt; (n.bit_length() - 1)</span><span class="code-line" data-source-key="size">        size = min(aligned, budget)</span><span class="code-line" data-source-key="prefix">        prefix = 32 - (size.bit_length() - 1)</span><span class="code-line" data-source-key="append">        blocks.append(f&quot;{IPv4Address(start)}/{prefix}&quot;)</span><span class="code-line" data-source-key="advance">        start += size</span><span class="code-line" data-source-key="shrink">        n -= size</span><span class="code-line" data-source-key="finish">    return blocks</span></code></pre>
+      <pre data-code-scroll tabindex="0" aria-label="完整 Python 实现"><code data-db-code="original"><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="def">def cover(ip, n):</span><span class="code-line" data-source-key="start">    start = int(IPv4Address(ip))</span><span class="code-line" data-source-key="init">    blocks = []</span><span class="code-line" data-source-key="loop">    while n:</span><span class="code-line" data-source-key="align">        aligned = (start &amp; -start) or (1 &lt;&lt; 32)</span><span class="code-line" data-source-key="budget">        budget = 1 &lt;&lt; (n.bit_length() - 1)</span><span class="code-line" data-source-key="size">        size = min(aligned, budget)</span><span class="code-line" data-source-key="prefix">        prefix = 32 - (size.bit_length() - 1)</span><span class="code-line" data-source-key="append">        blocks.append(f&quot;{IPv4Address(start)}/{prefix}&quot;)</span><span class="code-line" data-source-key="advance">        start += size</span><span class="code-line" data-source-key="shrink">        n -= size</span><span class="code-line" data-source-key="finish">    return blocks</span></code></pre>
     </section>
   </div>
+  <template data-db-code="decode"><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="def">def cidrToRange(cidr):</span><span class="code-line" data-source-key="split">    ip, prefix_text = cidr.split(&quot;/&quot;)</span><span class="code-line" data-source-key="address">    address = int(IPv4Address(ip))</span><span class="code-line" data-source-key="prefix">    prefix = int(prefix_text)</span><span class="code-line" data-source-key="host">    host_bits = 32 - prefix</span><span class="code-line" data-source-key="size">    size = 1 &lt;&lt; host_bits</span><span class="code-line" data-source-key="network">    start = (address &gt;&gt; host_bits) &lt;&lt; host_bits</span><span class="code-line" data-source-key="last">    end = start + size - 1</span><span class="code-line" data-source-key="return">    return str(IPv4Address(start)), str(IPv4Address(end))</span></template>
+  <template data-db-code="range"><span class="code-line" data-source-key="import">from ipaddress import IPv4Address</span><span class="code-line" data-source-key="blank"></span><span class="code-line" data-source-key="range">def rangeToCIDR(start_ip, end_ip):</span><span class="code-line" data-source-key="first">    start = int(IPv4Address(start_ip))</span><span class="code-line" data-source-key="last">    end = int(IPv4Address(end_ip))</span><span class="code-line" data-source-key="count">    n = end - start + 1</span><span class="code-line" data-source-key="call">    return cover(start_ip, n)</span><span class="code-line" data-source-key="gap"></span></template>
+  <section class="section trace-reading">
+    <h2>同样是 8 个地址，为什么块数不同？</h2>
+    <p>一个大小为 8 的块必须从 8 的倍数开始。<a href="?case=aligned#step=0" data-db-case-link="aligned">.8 到 .15</a> 正好是一块。<a href="?case=range#step=0" data-db-case-link="range">.62 到 .69</a> 跨过了 .64 这条边界，需要拆成 2、4、2 个地址。</p>
+    <h3>① 给定 CIDR，先找它的边界</h3>
+    <p><a href="?case=decode#step=0" data-db-case-link="decode">255.0.0.11/29</a> 的前 29 位固定，后 3 位可以变化。把末尾的 <code>011</code> 清成 <code>000</code> 就得到起点 .8，填成 <code>111</code> 就得到终点 .15。保留两个端点，才能还原这个块。</p>
+    <h3>② 给定两个端点，先求数量</h3>
+    <p>两端都算在内。<code>end - start</code> 数的是间隔，补上起点才是地址数。即使起点和终点相同，也有 1 个地址，对应 /32。先转成整数再相减，跨过 .255 时也能正确计数。</p>
+    <p>得到 <code>n</code> 后，调用原题的 <code>cover(start_ip, n)</code>。如果把 .8 到 .15 的两端各扩一个地址，<a href="?case=ten#step=0" data-db-case-link="ten">.7 到 .16</a> 就需要在原来的 /29 两边各加一个 /32。</p>
+  </section>
   <section id="reasoning" class="section trace-reading">
     <h2>起点和长度都要满足</h2>
-    <p>大小为 2ᵏ 的地址块必须从 2ᵏ 的倍数开始。start &amp; -start 提取最低的 1，给出起点允许的最大块。起点为零时可以对齐到整个 32 位空间。另一个上限来自剩余长度，用 bit_length 找到能装下的最大二次幂。</p>
+    <p>前缀 /p 固定 IPv4 的前 p 位。大小为 2ᵏ 的地址块必须从 2ᵏ 的倍数开始。start &amp; -start 提取最低的 1，给出起点允许的最大块。起点为零时可以对齐到整个 32 位空间。另一个上限来自剩余长度，用 bit_length 找到能装下的最大二次幂。</p>
     <h3>为什么每次取最大块</h3>
     <p>对齐的二次幂区间要么互不相交，要么一个包含另一个。覆盖最左地址的合法块不可能越过当前最大块的右端。把覆盖这段的所有小块合成当前最大块，块数只会减少或保持不变。对剩余区间重复即可。</p>
     <h3>复杂度</h3>
-    <p>若输出 b 个块，固定 32 位地址下时间 O(b)，除返回列表外空间 O(1)。</p>
+    <p>IPv4 固定为 32 位。求首尾地址只需 O(1) 时间和空间，无须列出每个 IP。反向转换每轮写出一个块，输出 b 个块用时 O(b)，除返回列表外空间 O(1)。</p>
     <p><a href="https://www.hellointerview.com/community/questions/ip-cidr-conversion/cm5eguhac02l9838ou1owbtje" target="_blank" rel="noopener">社区题目 ↗</a></p>
   </section>
 <nav class="related-nav" aria-label="相关题目">相关题目　<a href="../cidr/">CIDR · Ordered Firewall Rules</a>　<a href="../">返回目录</a></nav>
 </main>
-<script type="application/json" data-trace-frames>
+<script type="application/json" data-trace-frames data-case="original" data-code="original">
 [
   {"line":"start","note":"用末段表示 192.0.2.6 到 192.0.2.16，共 11 个地址。右边界包含 .16。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",["·"],[]],["已选块",["空"],[]]],"stepLabel":"标出精确范围"},
   {"line":"align","note":"6 的二进制末尾只有一个 0，只能从这里对齐到大小为 2 的块。取 4 个会从 .4 或 .8 开始。","rows":[["末段",[6,7,8,9,10,11,12,13,14,15,16],[]],["覆盖",["6","7","8","9","10","11","12","13","14","15","16"],[]],["起点 / 剩余",[".6",11],[]],["对齐上限",[2],[]],["本次取",["待定"],[]],["已选块",["空"],[]]],"stepLabel":"检查起点对齐"},
@@ -59,6 +95,214 @@
 <script src="../assets/core.js"></script>
 <script src="../assets/db-draw.js"></script>
 <script src="../assets/db-spatial.js"></script>
+<script>
+(() => {
+  'use strict';
+  // Reuse the exact program on the original page after the range wrapper.
+  const rangeCode = document.querySelector('template[data-db-code="range"]').content;
+  const original = document.querySelector('code[data-db-code="original"]');
+  for (const line of original.querySelectorAll('.code-line')) {
+    if (['import', 'blank'].includes(line.dataset.sourceKey)) continue;
+    rangeCode.append(line.cloneNode(true));
+  }
+
+  function addTrace(name, program, frames) {
+    const script = document.createElement('script');
+    script.type = 'application/json';
+    Object.assign(script.dataset, {traceFrames: '', case: name, code: program});
+    script.textContent = JSON.stringify(frames);
+    document.body.append(script);
+  }
+
+  const binary = v => v.toString(2).padStart(8, '0');
+  const asInt = ip => ip.split('.').reduce((value, part) => value * 256 + Number(part), 0);
+  const decode = [
+    ['split', '拆开地址和前缀', '斜杠左边是块内的一个 IP，右边的 29 表示前 29 位固定。', 'ip = 255.0.0.11    prefix_text = "29"'],
+    ['address', '把 IP 当作一个整数', '四段各占 8 位。图中只展开最后一段，11 写成 8 位二进制是 00001011。', 'address = ' + asInt('255.0.0.11')],
+    ['prefix', '找到固定的 29 位', '前三段占 24 位，末段还要固定前 5 位。分界线右边的 3 位可以变化。', 'prefix = 24 + 5 = 29'],
+    ['host', '分出主机位', '32 位减去 29 个固定位，剩下 3 个主机位。原地址末尾是 011。', 'host_bits = 32 − 29 = 3'],
+    ['size', '数主机位的组合', '从 000 到 111 有 8 种组合。每个组合对应一个地址，整块共有 8 个地址。', 'size = 1 << 3 = 8'],
+    ['shift', '右移 3 位，去掉 011', '先看括号内的 address >> 3。末尾的 011 被丢弃，保留网络前缀。此时还没有得到起点。', '00001011  >>  3  →  保留 00001'],
+    ['network', '左移 3 位，补回 000', '左移补零，末段变成 00001000。最小的地址是 .8，输入的 .11 位于块内。', 'start = 255.0.0.8'],
+    ['last', '算出包含在内的终点', '起点 .8 已经算第一个地址，再走 7 次到 .15。此时末尾 3 位都是 1。', '末段  8 + 8 − 1 = 15'],
+    ['return', '返回首尾两个 IP', '两端都包含在内。反过来用 .8 到 .15 做输入，就能得到标准网络地址 255.0.0.8/29。', '255.0.0.8  →  255.0.0.15']
+  ];
+  addTrace('decode', 'decode', decode.map(([phase, stepLabel, note, result]) => ({
+    line: phase === 'shift' ? 'network' : phase, stepLabel, note, result, kind: 'decode',
+    rows: [['末段', ['00001011']], ['计算结果', [result]]],
+    divided: !['split', 'address'].includes(phase), shifted: phase === 'shift',
+    hasStart: ['network', 'last', 'return'].includes(phase), hasEnd: ['last', 'return'].includes(phase)
+  })));
+
+  function drawDecode({text, rect, line}, f) {
+    text(12, 18, '255.0.0.11/29', 'mono bold', 19, 'start');
+    text(508, 18, '末段的 8 位', 'muted', 17, 'end');
+    if (f.divided) {
+      text(216, 54, '固定 5 位', 'cool bold', 16);
+      text(392, 54, '主机位', 'warm bold', 16);
+      line(324, 40, 324, 207, 'muted dash');
+    }
+    function bits(y, label, value, highlight) {
+      text(14, y, label, highlight ? 'active bold' : 'ink', 17, 'start');
+      for (let i = 0; i < 8; i++) {
+        const x = 132 + i * 42 + (i >= 5 ? 6 : 0);
+        const digit = value?.[i];
+        const tone = !digit ? 'ghost' : !f.divided ? 'plain' : i < 5 ? 'cool' : highlight ? 'active' : 'warm';
+        rect(x - 18, y - 17, 36, 34, tone, 4);
+        text(x, y, digit || '·', 'mono bold', 20);
+      }
+      text(506, y, value?.length === 8 ? '.' + parseInt(value, 2) : '', 'mono bold', 18, 'end');
+    }
+    bits(89, '输入 IP', binary(11), false);
+    bits(135, f.shifted ? '保留前缀' : '起点 start', f.shifted ? '00001' : f.hasStart ? binary(8) : '', f.line === 'network');
+    bits(181, '终点 end', f.hasEnd ? binary(15) : '', f.line === 'last');
+    text(260, 234, f.result, 'active mono bold', 19);
+  }
+
+  // Each range example fits in a single last-octet strip. Calculate the two
+  // bounds on the full unsigned address, even for high first octets.
+  function rangeCase(name, base, first, last) {
+    const option = document.querySelector('option[value="' + name + '"]');
+    const from = base + first, to = base + last;
+    const lo = asInt(from), hi = asInt(to);
+    const frames = [], blocks = [];
+    let start = first, n = hi - lo + 1;
+    const push = (line, stepLabel, note, state = {}) => {
+      const rows = [['区间', [from, to]], ['已选块', blocks.length ? blocks.map(b => b.cidr) : ['空']]];
+      if (state.caption) rows.push(['当前计算', [state.caption]]);
+      else rows.push(['start 和 n', ['.' + start, n]]);
+      for (const key of ['aligned', 'budget', 'size', 'prefix']) {
+        if (state[key] != null) rows.push([key, [state[key]]]);
+      }
+      frames.push({kind: 'range', line, stepLabel, note, rows, first, last, base, start, n,
+        blocks: blocks.slice(), ...state});
+    };
+    push('first', '起点转成整数', '先把 ' + from + ' 转为整数。图中每格代表一个地址，格内只写最后一段。', {caption: 'start = ' + lo});
+    push('last', '终点也在范围内', '终点 ' + to + ' 也要覆盖。两个整数相减得到的是从起点走到终点的次数。', {caption: 'end = ' + hi});
+    push('count', '间隔数加 1 才是地址数', '从 .' + first + ' 走到 .' + last + ' 有 ' + (n - 1) + ' 个间隔。加上起点本身，共 ' + n + ' 个地址。', {caption: 'n = ' + last + ' − ' + first + ' + 1 = ' + n});
+    push('call', '复用原题的 cover', '把起点和数量传给 cover。接下来 start 指向第一个未覆盖的地址，n 表示还剩多少个。', {caption: 'cover("' + from + '", ' + n + ')'});
+    while (n > 0) {
+      const value = lo + start - first;
+      const aligned = ((value & -value) >>> 0) || 2 ** 32;
+      const budget = 2 ** Math.floor(Math.log2(n));
+      const size = Math.min(aligned, budget);
+      const prefix = 32 - Math.log2(size);
+      const zeros = Math.log2(aligned);
+      const decision = {aligned, budget, size};
+      const span = '.' + start + (size === 1 ? '' : ' 到 .' + (start + size - 1));
+      push('align', '检查 .' + start + ' 的对齐上限',
+        start === 62 ? '.62 末尾只有 1 个零。包含它的 /29 从 .56 开始，会多覆盖 .56 到 .61，所以最多只能取 2 个。' :
+        zeros ? '.' + start + ' 的二进制末尾有 ' + zeros + ' 个零，允许从这里取 ' + aligned + ' 个地址。还要检查剩余数量。' :
+        '.' + start + ' 是奇数，末位为 1。任何更大的块都必须从偶数开始，这里只能取 1 个。', {aligned});
+      push('budget', '检查剩余的 ' + n + ' 个地址', '还剩 ' + n + ' 个地址。最大的可用 2 的幂是 ' + budget + '，再翻倍就超过右端点 .' + last + '。', {aligned, budget});
+      push('size', '在 .' + start + ' 取 ' + size + ' 个地址',
+        (aligned === budget ? '两项限制相同' : aligned < budget ? '起点对齐限制了大小' : '剩余数量限制了大小') +
+        '，取 ' + size + ' 个地址，覆盖 ' + span + '。', decision);
+      push('prefix', '从 ' + size + ' 个地址推回 /' + prefix, size + ' 个地址需要 ' + (32 - prefix) + ' 个主机位。32 − ' + (32 - prefix) + ' = ' + prefix + '，所以用 /' + prefix + '。', {...decision, prefix});
+      const cidr = base + start + '/' + prefix;
+      blocks.push({start, size, prefix, cidr});
+      push('append', '记下 .' + start + '/' + prefix, '将 ' + cidr + ' 放入 blocks。括号标出刚刚覆盖的 ' + size + ' 个地址。', {...decision, prefix});
+      start += size;
+      push('advance', '起点移到 .' + start, '跳过刚记下的 ' + size + ' 个地址，start 移到 .' + start + '。下一行才会扣减 n。', {size});
+      n -= size;
+      push('shrink', '更新剩余数量为 ' + n, n ? '还剩 ' + n + ' 个地址，从 .' + start + ' 重新检查对齐。' : '最后一块刚好覆盖到 .' + last + '，n 已经是 0。', {size});
+    }
+    push('finish', '检查完整覆盖', blocks.length === 1 ? '起点是 8 的倍数，长度正好是 8。这个区间只需一个 /29。' :
+      '每块都从上一块之后的第一个地址开始。两端都包含在内，块之间没有重叠或空隙。');
+    option.dataset.in = from + ' – ' + to;
+    option.dataset.out = blocks.map(block => block.cidr).join(', ');
+    option.dataset.focus = frames.findIndex(f => f.line === 'size') + 1;
+    addTrace(name, 'range', frames);
+  }
+  rangeCase('aligned', '255.0.0.', 8, 15);
+  rangeCase('range', '117.145.102.', 62, 69);
+  rangeCase('ten', '255.0.0.', 7, 16);
+
+  function drawRange({text, rect, path, line, arrow}, f) {
+    const {first, last, start, blocks, line: key} = f;
+    const count = last - first + 1;
+    const pitch = 496 / count;
+    const x = value => 12 + (value - first) * pitch;
+    const center = value => x(value) + pitch / 2;
+    const full = f.base + first + ' – ' + f.base + last;
+    text(12, 16, full, 'mono bold', 18, 'start');
+    if (key !== 'first' && key !== 'last') text(508, 16, 'n = ' + f.n, 'active mono bold', 18, 'end');
+    if (f.caption) {
+      text(260, 60, f.caption, 'active mono bold', 20);
+    } else if (start <= last) {
+      text(14, 58, 'start .' + start, 'mono bold', 18, 'start');
+      const bits = binary(start);
+      const zeros = bits.length - bits.lastIndexOf('1') - 1;
+      [...bits].forEach((bit, i) => {
+        const left = 141 + i * 30;
+        rect(left, 42, 26, 32, i >= 8 - zeros ? 'cool' : i === 7 - zeros ? 'warm' : 'soft', 3);
+        text(left + 13, 58, bit, 'mono bold', 18);
+      });
+      text(504, 58, '末尾 ' + zeros + ' 个 0', 'cool bold', 16, 'end');
+      arrow(center(start), 79, center(start), 99, 'active').dataset.motion = 'current';
+    } else {
+      text(260, 59, '已到右端点之后  ·  start = .' + start, 'mono bold', 18);
+    }
+    for (let v = first; v <= last; v++) {
+      const selected = (key === 'size' || key === 'prefix' || key === 'append') && v >= start && v < start + f.size;
+      const endpoint = (key === 'first' && v === first) || (key === 'last' && v === last);
+      const tone = selected || endpoint ? 'active' : v < start ? 'cool' : 'plain';
+      rect(x(v), 103, pitch - 3, 38, tone, 4);
+      text(center(v) - 1.5, 122, '.' + v, 'mono bold', 18);
+    }
+    if (f.caption) {
+      const a = center(first), b = center(last);
+      line(a, 163, b, 163, 'muted');
+      for (let v = first; v <= last; v++) line(center(v), 157, center(v), 169, 'muted');
+      text(260, 192, (count - 1) + ' 个间隔', 'bold', 17);
+      text(260, 230, key === 'count' || key === 'call' ? '加上起点，共 ' + count + ' 个地址' : '起点和终点都要覆盖', 'active bold', 19);
+      return;
+    }
+    const planned = key === 'prefix' ? [...blocks, f] : blocks;
+    planned.forEach((block, i) => {
+      const w = pitch * block.size - 3;
+      const current = i === planned.length - 1 && ['prefix','append'].includes(key);
+      const tone = current ? 'active' : 'cool';
+      path('M' + x(block.start) + ' 148 v9 h' + w + ' v-9', tone + (key === 'prefix' && current ? ' dash' : ' thick'));
+      text(x(block.start) + w/2, 177, '/' + block.prefix, tone + ' mono bold', 18);
+    });
+    if (key === 'finish') {
+      const total = blocks.length === 1 ? count : blocks.map(b => b.size).join(' + ') + ' = ' + count;
+      text(260, 226, total + ' 个地址，共 ' + blocks.length + ' 块', 'active bold', 20);
+    } else if (key === 'advance' || key === 'shrink') {
+      // The completed block belongs to the old start. Avoid showing its
+      // alignment as if it applied to the newly advanced pointer.
+      const block = blocks.at(-1);
+      const change = key === 'advance'
+        ? 'start   .' + block.start + '  →  .' + start
+        : 'n = ' + (f.n + block.size) + ' − ' + block.size + ' = ' + f.n;
+      text(260, 226, change, 'active mono bold', 20);
+    } else {
+      [['aligned','align'],['budget','budget'],['size','size']].forEach(([name, lineKey], i) => {
+        const left = 10 + i * 170;
+        rect(left, 207, 160, 38, key === lineKey ? 'active' : 'plain');
+        text(left + 80, 226, name + ' = ' + (f[name] ?? '·'), 'mono bold', 17);
+      });
+    }
+  }
+
+  const slug = document.body.dataset.dbLesson;
+  const drawOriginal = window.DBScenes[slug];
+  window.DBScenes[slug] = (draw, frame, step, frames) => {
+    const mode = frame.kind || 'original';
+    for (const prompt of document.querySelectorAll('[data-cidr-prompt]')) {
+      prompt.hidden = prompt.dataset.cidrPrompt !== mode;
+    }
+    for (const link of document.querySelectorAll('.cidr-path a')) {
+      if (link.dataset.dbCaseLink === mode) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (frame.kind === 'decode') drawDecode(draw, frame);
+    else if (frame.kind === 'range') drawRange(draw, frame);
+    else drawOriginal(draw, frame, step, frames);
+  };
+})();
+</script>
 <script src="../assets/db-studio.js"></script>
 </body>
 </html>
