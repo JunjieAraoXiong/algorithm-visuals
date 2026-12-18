@@ -7,10 +7,15 @@
   const panel = root.querySelector('[data-animation-panel]');
   const note = panel.querySelector('.operation');
   const scene = panel.querySelector('.db-scene');
-  const lines = [...root.querySelectorAll('.code-line')];
-  const byKey = new Map(lines.map((line, i) => [line.dataset.sourceKey, {
-    number: i + 1, expression: line.textContent.trim()
-  }]));
+  let lines;
+  let byKey;
+  function readLines() {
+    lines = [...root.querySelectorAll('.code-line')];
+    byKey = new Map(lines.map((line, i) => [line.dataset.sourceKey, {
+      number: i + 1, expression: line.textContent.trim()
+    }]));
+  }
+  readLines();
   const bar = document.createElement('div');
   bar.className = 'db-player';
   bar.innerHTML = `<button type="button" data-play title="自动播放" aria-label="自动播放">
@@ -83,7 +88,10 @@
     lineNo.textContent = number ? '第 ' + number + ' 行' : '';
   }
   function describe(frame) {
-    const rows = frame.rows.map(([key, entries]) => key + '，' + entries.join('、'));
+    const rows = frame.rows ? frame.rows.map(([key, entries]) => key + '，' + entries.join('、'))
+      : ['values，' + frame.values.join('、'),
+        ...frame.views.map(([view, fns]) => view + '.fns，' + (fns.join('、') || '空')),
+        ...frame.calls.map(([fn, count]) => fn + ' 调用 ' + count + ' 次')];
     return [frame.note, ...rows].join(' ');
   }
   let lastStep;
@@ -120,15 +128,108 @@
     note.querySelector('p').textContent = frame.note;
     update(step, frames.length, frame.stepLabel, number);
   }
+  // Decorate text nodes only, preserving indentation spans and source keys.
+  // A swapped-in program is decorated once, when it is installed.
+  const decorated = new WeakSet();
+  function decorate() {
+    const tokens = /(#.*$|"""[^"]*"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:class|def|return|if|else|elif|in|not|and|or|for|from|import|as|yield|break|continue|while|raise|is|pass|None|True|False|with|lambda|try|except|finally|del|assert|global|nonlocal)\b|\b\d+\b|\b[A-Za-z_]\w*(?=\())/g;
+    for (const line of lines) {
+      if (decorated.has(line)) continue;
+      decorated.add(line);
+      for (const node of [...line.childNodes]) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const pieces = node.data.split(tokens);
+        if (pieces.length === 1) continue;
+        const content = pieces.map((part,i) => {
+          if (i % 2 === 0) return part;
+          const token = document.createElement('span');
+          const kind = part.startsWith('#') || part.startsWith('"""') ? 'comment'
+            : /^['"0-9]/.test(part) ? 'literal'
+            : pieces[i+1].startsWith('(') ? 'fn' : 'keyword';
+          token.className = 'db-' + kind;
+          token.textContent = part;
+          return token;
+        });
+        node.replaceWith(...content);
+      }
+    }
+  }
+
+  // A lesson may offer several examples, each with its own frames. An example
+  // may also name a different program, e.g. a first pass and its follow-up.
+  const caseSelect = root.querySelector('[data-db-case]');
+  const codeBox = root.querySelector('[data-code-scroll] code');
+  const caseKey = 'algorithm-visuals:case:' + location.pathname;
+  const programs = new Map([...document.querySelectorAll('template[data-db-code]')]
+    .map(template => [template.dataset.dbCode, template.content]));
+  let program = codeBox?.dataset.dbCode;
+  if (program) programs.set(program, fragmentOf(codeBox));
+  function fragmentOf(node) {
+    const fragment = document.createDocumentFragment();
+    for (const child of node.childNodes) fragment.append(child.cloneNode(true));
+    return fragment;
+  }
+  function installCode(name) {
+    if (!name || name === program) return;
+    codeBox.replaceChildren(programs.get(name).cloneNode(true));
+    codeBox.dataset.dbCode = program = name;
+    // The workbench numbers rows once at mount; a swapped program needs its own.
+    codeBox.querySelectorAll('.code-line').forEach((line, i) => { line.dataset.lineNumber = i + 1; });
+    readLines();
+    decorate();
+  }
+  function chooseCase() {
+    if (!caseSelect) return null;
+    const values = [...caseSelect.options].map(option => option.value);
+    let stored = null;
+    try { stored = localStorage.getItem(caseKey); } catch { /* storage can be disabled in embeds */ }
+    const name = [new URLSearchParams(location.search).get('case'), stored]
+      .find(value => values.includes(value)) || values[0];
+    caseSelect.value = name;
+    return name;
+  }
+  function useCase(name, initial) {
+    const sets = [...document.querySelectorAll('[data-trace-frames]')];
+    const set = sets.find(script => script.dataset.case === name) || sets[0];
+    installCode(set.dataset.code);
+    const option = caseSelect?.selectedOptions[0];
+    if (option) {
+      document.body.dataset.focusStep = option.dataset.focus;
+      document.querySelector('[data-example-in]').textContent = option.dataset.in;
+      document.querySelector('[data-example-out]').textContent = option.dataset.out;
+    }
+    previousStep = null;
+    lastStep = undefined;
+    trace.setFrames(JSON.parse(set.textContent), initial ? {} : {initialStep: 0});
+  }
+  caseSelect?.addEventListener('change', () => {
+    setPlaying(false);
+    const url = new URL(location.href);
+    url.searchParams.set('case', caseSelect.value);
+    history.replaceState(history.state, '', url);
+    try { localStorage.setItem(caseKey, caseSelect.value); } catch { /* storage can be disabled in embeds */ }
+    useCase(caseSelect.value, false);
+  });
+  for (const link of document.querySelectorAll('[data-db-case-link]')) {
+    link.addEventListener('click', event => {
+      if (!caseSelect) return;
+      event.preventDefault();
+      caseSelect.value = link.dataset.dbCaseLink;
+      caseSelect.dispatchEvent(new Event('change'));
+      // Instant: the code panel scrolls its own source in the same frame,
+      // which would cancel a smooth page scroll.
+      root.scrollIntoView({block: 'start'});
+    });
+  }
+
   if (scene) {
-    const frames = JSON.parse(document.querySelector('[data-trace-frames]').textContent);
     trace = window.AlgorithmVisualCore.createTrace({
       root, cloneState: state => state,
       getFrameSourceKeys: frame => [frame.line],
       formatStepOption: (frame, i) => (i + 1) + '. ' + frame.stepLabel,
       onRender: drawScene
     });
-    trace.setFrames(frames);
+    useCase(chooseCase(), true);
   } else {
     // TimeMap retains its movable pointers, alternative inputs and own renderer.
     const select = root.querySelector('[data-step-select]');
@@ -148,25 +249,5 @@
     new MutationObserver(sync).observe(root.querySelector('[data-count]'), {childList:true, subtree:true});
     sync();
   }
-
-  // Decorate text nodes only, preserving indentation spans and source keys.
-  const tokens = /(#.*$|"""[^"]*"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:class|def|return|if|else|elif|in|not|and|or|for|from|import|as|yield|break|continue|while|raise|is|pass|None|True|False|with|lambda|try|except|finally|del|assert|global|nonlocal)\b|\b\d+\b|\b[A-Za-z_]\w*(?=\())/g;
-  for (const line of lines) {
-    for (const node of [...line.childNodes]) {
-      if (node.nodeType !== Node.TEXT_NODE) continue;
-      const pieces = node.data.split(tokens);
-      if (pieces.length === 1) continue;
-      const content = pieces.map((part,i) => {
-        if (i % 2 === 0) return part;
-        const token = document.createElement('span');
-        const kind = part.startsWith('#') || part.startsWith('"""') ? 'comment'
-          : /^['"0-9]/.test(part) ? 'literal'
-          : pieces[i+1].startsWith('(') ? 'fn' : 'keyword';
-        token.className = 'db-' + kind;
-        token.textContent = part;
-        return token;
-      });
-      node.replaceWith(...content);
-    }
-  }
+  decorate();
 })();

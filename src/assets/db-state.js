@@ -72,6 +72,85 @@
     text(507, 236, '函数调用 ' + count + ' 次', 'active bold', 17, 'end');
   }
 
+  // First pass: each view owns a tuple of functions over one shared values
+  // list. Nothing runs until indexOf pushes values[i] through that tuple.
+  function lazyFirstPass({ text, rect, path, line, arrow }, frame, index, frames) {
+    const names = frames.at(-1).views.map(([name]) => name);
+    const fnsOf = new Map(frame.views);
+    const cardY = k => 46 + 40 * k;
+    const left = 304, cellW = 40, top = 52;
+    text(13, 19, frame.op, 'ink mono bold', 18, 'start');
+
+    names.forEach((name, k) => {
+      const y = cardY(k);
+      const fns = fnsOf.get(name);
+      const focus = frame.focus === name;
+      rect(12, y, 30, 30, focus ? 'active' : fns ? 'plain' : 'ghost', 4);
+      text(27, y + 15, name, (focus ? 'active' : fns ? 'ink' : 'muted') + ' bold mono', 18);
+      if (!fns) {
+        text(50, y + 15, '尚未创建', 'muted', 16, 'start');
+        return;
+      }
+      const tuple = fns.length === 1 ? '(' + fns[0] + ',)' : '(' + fns.join(', ') + ')';
+      text(50, y + 15, 'fns = ' + tuple, focus ? 'active bold mono' : 'ink mono', 17, 'start');
+    });
+
+    // Every created view reaches the same values list: one list, never copied.
+    const centers = names.filter(name => fnsOf.has(name)).map((_, k) => cardY(k) + 15);
+    const busX = 286, mid = top + 21;
+    centers.forEach(y => line(276, y, busX, y, 'muted'));
+    line(busX, Math.min(mid, ...centers), busX, Math.max(mid, ...centers), 'muted');
+    arrow(busX, mid, left - 3, mid, 'muted');
+    text(left, top - 12, 'values', 'muted mono', 16, 'start');
+    frame.values.forEach((value, col) => {
+      const x = left + col * cellW;
+      const mark = frame.marks[col];
+      const lit = mark === 'cur' || mark === 'hit';
+      rect(x, top, cellW, 42, lit ? 'active' : mark === 'miss' ? 'soft' : 'plain', 2);
+      text(x + cellW / 2, mid, value, lit ? 'active bold mono' : mark === 'miss' ? 'muted mono' : 'ink mono', 19);
+      text(x + cellW / 2, top + 58, col, lit ? 'active bold mono' : 'muted mono', 16);
+    });
+    if (frame.skipped) {
+      const from = left + (frame.i + 1) * cellW + 4;
+      const to = left + frame.values.length * cellW - 4;
+      path('M' + from + ' ' + (top + 70) + ' V' + (top + 76) + ' H' + to + ' V' + (top + 70), 'muted');
+      text((from + to) / 2, top + 92, '未计算', 'muted', 16);
+    }
+
+    // The local variable value, reassigned once per function in fns.
+    const rowY = 206;
+    if (frame.chain) {
+      const [start, ...steps] = frame.chain;
+      text(13, rowY, 'i = ' + frame.i, 'active bold mono', 17, 'start');
+      let x = 76;
+      const box = (value, lit) => {
+        rect(x, rowY - 17, 48, 34, lit ? 'active' : 'plain', 3);
+        text(x + 24, rowY, value, lit ? 'active bold mono' : 'ink mono', 19);
+      };
+      box(start, frame.line === 'loop');
+      for (let j = 0; j < steps.length; j += 2) {
+        const lit = frame.fresh === 'all' || (frame.fresh === steps[j] && j === steps.length - 2);
+        arrow(x + 52, rowY, x + 124, rowY, lit ? 'active' : 'edge');
+        text(x + 88, rowY - 15, steps[j], lit ? 'active bold mono' : 'ink mono', 16);
+        x += 128;
+        box(steps[j + 1], lit);
+      }
+      if (frame.cmp) {
+        const [hit, target] = frame.cmp;
+        text(x + 60, rowY, (hit ? '= ' : '≠ ') + target, hit ? 'active bold mono' : 'ink mono', 19, 'start');
+      }
+    } else if (frame.line === 'miss') {
+      const target = /indexOf\((-?\d+)\)/.exec(frame.op)[1];
+      text(13, rowY, frame.values.length + ' 个元素都不等于 ' + target, 'ink', 17, 'start');
+    }
+
+    const before = new Map(index ? frames[index - 1].calls : []);
+    frame.calls.forEach(([fn, count], k) => {
+      const changed = index > 0 && before.get(fn) !== count;
+      text(13 + k * 200, 246, fn + ' 调用 ' + count + ' 次', changed ? 'active bold' : 'ink', 17, 'start');
+    });
+  }
+
   function ticTacToe({ text, rect, path, line, circle, arrow }, frame, index) {
     // The same four directions appear on the board and in the compass.
     const x = col => 67 + 62 * col;
@@ -460,7 +539,7 @@
   }
 
   Object.assign(window.DBScenes, {
-    'lazy-array': lazyArray,
+    'lazy-array': (draw, frame, index, frames) => (frame.views ? lazyFirstPass : lazyArray)(draw, frame, index, frames),
     'modified-tic-tac-toe': ticTacToe,
     'customer-revenue-management-api': revenue,
     'mock-hashmap': mockMap,

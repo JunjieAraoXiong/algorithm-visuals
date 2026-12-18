@@ -78,13 +78,13 @@ test('playback, key decision and manual seeking share the same trace', async ({p
   await page.goto('/lazy-array/?list=databricks#step=2');
   const progress = page.getByRole('slider', {name: '演示进度'});
   await page.getByRole('button', {name: /关键一步/}).click();
-  await expect(page).toHaveURL(/#step=11$/);
-  await expect(page.locator('.db-scene title')).toHaveText('复用父级缓存');
-  await expect(page.locator('.code-line[aria-current=step]')).toContainText('node.cache');
+  await expect(page).toHaveURL(/#step=7$/);
+  await expect(page.locator('.db-scene title')).toHaveText('命中立即返回');
+  await expect(page.locator('.code-line[aria-current=step]')).toContainText('return i');
   await page.getByRole('button', {name: /返回原步/}).click();
   await expect(progress).toHaveValue('2');
   await progress.press('End');
-  await expect(progress).toHaveValue('13');
+  await expect(progress).toHaveValue('14');
   await page.getByRole('button', {name: '自动播放'}).click();
   await expect(progress).toHaveValue('0');
   await page.clock.fastForward(3500);
@@ -95,6 +95,28 @@ test('playback, key decision and manual seeking share the same trace', async ({p
   await expect(progress).toHaveValue('2');
   await page.getByRole('button', {name: '回到第一步'}).click();
   await expect(progress).toHaveValue('0');
+});
+
+test('LazyArray switches from the first pass to the cached follow-up with its own code', async ({page}) => {
+  await page.goto('/lazy-array/?list=databricks');
+  const progress = page.getByRole('slider', {name: '演示进度'});
+  const activeLine = page.locator('.code-line[aria-current=step]');
+  await expect(page.locator('[data-example-out]')).toHaveText('b.indexOf(40) → 1，c.indexOf(240) → 3');
+  await expect(page.locator('.code-line')).toContainText(['        return LazyArray(self.values, self.fns + (fn,))']);
+  await page.locator('[data-db-case]').selectOption('branches');
+  await expect(page.locator('[data-example-out]')).toContainText('b.indexOf(5) → -1');
+  await progress.press('End');
+  await expect(activeLine).toHaveText('        return -1');
+  await page.getByRole('link', {name: '逐步查看追问版'}).click();
+  await expect(page).toHaveURL(/[?&]case=cached#step=0$/);
+  await expect(page.locator('[data-example-out]')).toHaveText('c.indexOf(10) → 1，d.indexOf(9) → 0');
+  await page.getByRole('button', {name: /关键一步/}).click();
+  await expect(page.locator('.db-scene title')).toHaveText('复用父级缓存');
+  await expect(activeLine).toContainText('node.cache');
+  await expect(activeLine).toHaveAttribute('data-line-number', '24');
+  await page.reload();
+  await expect(page.locator('[data-db-case]')).toHaveValue('cached');
+  await expect(page.locator('.code-line')).toHaveCount(37);
 });
 
 test('TimeMap switches the example, answer and key decision together', async ({page}) => {
